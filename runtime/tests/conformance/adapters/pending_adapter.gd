@@ -3,9 +3,7 @@ extends VNCaseAdapter
 ## casos são pulados com a tarefa que vai ligá-los. Ao entregar o módulo, a tarefa cria o adaptador
 ## dela em [code]adapters/[/code] e tira o [code]kind[/code] desta lista.
 
-const PENDING := {
-	"record": "recordes de plugin: entram com o M3-06",
-}
+const PENDING := {}
 
 
 func kinds() -> PackedStringArray:

@@ -43,6 +43,11 @@ func format_value(v: Variant) -> String:
 	return _formatter().format_value(v)
 
 
+## Marca de recorde pelo [code]format[/code] do quadro (SDK §9.1).
+func format_record(v: Variant, format: String) -> String:
+	return _formatter().format_record(v, format)
+
+
 ## Número com até 2 casas, sem zeros à direita, separadores do idioma (RT §12.1).
 func format_number(x: float) -> String:
 	return _formatter().format_number(x)

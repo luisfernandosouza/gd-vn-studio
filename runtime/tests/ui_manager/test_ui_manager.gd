@@ -704,6 +704,7 @@ func test_extras_modo_livre() -> String:
 	var starts := host.calls.filter(func(c): return c.method == &"start_activity")
 	if starts.size() != 1 or starts[0].args != [&"fishing.fishing_game", {"difficulty": "hard"}, VNPluginHost.MODE_FREE_PLAY]:
 		return "play_activity: %s" % [starts]
+	m.saves.record_formats["fishing/high_scores"] = &"number"
 	m.saves.submit_record(&"fishing", &"high_scores", 1234.5)
 	host.finish_activity(VNPluginHost.STATUS_COMPLETED, &"won")
 	if m.variables.read("sys.ui.last_activity_outcome") != "won":

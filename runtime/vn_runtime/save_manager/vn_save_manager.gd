@@ -123,3 +123,24 @@ static func thumbnail_path(slot: StringName) -> String:
 @abstract func set_plugin_profile_data(plugin: StringName, data: Variant) -> VNResult
 @abstract func submit_record(plugin: StringName, board: StringName, score: float, meta: Dictionary = {}) -> int
 @abstract func get_records(plugin: StringName, board: StringName) -> Array[Dictionary]
+
+## O plugin carregou: declara os quadros do manifesto
+## ([code][{ id, order, keep, format }][/code]) e as versões gravadas no perfil;
+## quadro removido é descartado e [code]order[/code]/[code]keep[/code] novos reordenam as marcas.
+func declare_plugin_profile(_plugin: StringName, _plugin_version: String, _data_version: int, _boards: Array) -> void:
+	pass
+
+
+## [code]data_version[/code] dos dados de perfil do plugin no disco (1 se não há).
+func plugin_profile_data_version(_plugin: StringName) -> int:
+	return 1
+
+
+## [code]format[/code] do quadro ([code]integer[/code], [code]number[/code], [code]time_ms[/code]).
+func record_format(_plugin: StringName, _board: StringName) -> StringName:
+	return &"integer"
+
+
+## O quadro foi declarado no manifesto do plugin.
+func has_record_board(_plugin: StringName, _board: StringName) -> bool:
+	return true

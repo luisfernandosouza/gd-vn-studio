@@ -869,6 +869,7 @@ func _do(a: Dictionary, run: Dictionary) -> Variant:
 				refresh()
 				return r
 			_free_play_screen = String(run.ctx.get("screen", ""))
+			_set_sys("sys.ui.last_record_rank", 0)   # "Novo recorde!" vale só para esta rodada (SDK §6.1)
 			refresh_sys_ui()
 		"reset_profile":
 			if game:

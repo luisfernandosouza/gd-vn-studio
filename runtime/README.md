@@ -69,7 +69,7 @@ O executor aceita a pasta `docs/specs/conformance/` (os `*.json` do primeiro ní
   | `canonical`, `hmac` | `VNCanonicalJson` (`vn_runtime/save_manager/`), sem depender de módulo | nunca pulado (M2-10) |
   | `text` | `VNTextFormatter` (`vn_runtime/text_formatter/`, serviço sem dublê) | nunca pulado (M1-07) |
   | `rng` | `VNPcg32` e `VNGameRng` (`vn_runtime/rng/`) | nunca pulado (M1-08) |
-  | `record` | sem contrato no M0-07 | M3-06: a tarefa cria o adaptador dela em `tests/conformance/adapters/` e tira o `kind` de `pending_adapter.gd` |
+  | `record` | `VNRecordBoard` (`vn_runtime/save_manager/`) e `VNTextFormatter.format_record()` | nunca pulado (M3-06) |
 
   Um `kind` sem adaptador é falha, não pulado: caso novo só entra com o executor pronto para ele (spec 08 §4).
 
@@ -136,6 +136,8 @@ Os testes usam o Engine real com os dublês dos outros módulos; os casos `flow.
 ## Atividades de plugin (M3-04)
 
 O Plugin Host (`plugin_host/vn_plugin_host_impl.gd`) completa o RT §5.3 e o Plugin SDK §6: `current_activity()` informa `skippable`, `min_fps` (o UI Manager o usa no limite de FPS) e `input_capture` (a capacidade `input.capture`, que o UI Manager usa para tirar a entrada da UI narrativa e deixar só o `vn_menu`); `set_activity_paused()` (chamado pelo Narrative Engine em `set_paused`) para o que é do plugin e o relógio do timeout; `settings.activity_timeout_seconds` encerra a atividade da história como `failed` (`on_error`), sem timeout no modo livre; o pulo ("Pular minijogo", D26) e o timeout encerram o handle antes de `_vn_cancel_activity`. `on_result.effects` (com `{result}`) é aplicado pelo Narrative Engine pelo State Manager. Em debug, o `payload` do `complete` é conferido contra o `result_schema` (só avisa).
+
+Perfil e recordes por plugin (M3-06, Plugin SDK §6.1 e §9.1): a ponte do Plugin Host liga `ctx.profile` (`VNProfileAPI`) ao Save Manager, que grava em `profile.json → plugins.<namespace>`. Ao carregar um plugin com `profile.data`, o Host declara os `records` do manifesto (`VNSaveManager.declare_plugin_profile`: quadro removido é descartado; `order`/`keep` novos reordenam as marcas) e migra os dados em cadeia com `_vn_migrate_profile_data` antes do `_vn_init`. `submit_record` só aceita quadro declarado e, no modo livre, grava a posição em `sys.ui.last_record_rank`. A regra dos quadros é `VNRecordBoard` (a mesma dos vetores `records.json`); `records_list` mostra a marca pelo `format` do quadro. Teste: `godot --headless --path runtime --script res://tests/plugin_host/test_profile.gd` (com o addon copiado, como nos outros testes do SDK).
 
 ```bash
 mkdir -p runtime/addons && cp -r sdk/runtime/addons/vn_runtime_sdk runtime/addons/ && rm runtime/addons/vn_runtime_sdk/vn_result.gd*
