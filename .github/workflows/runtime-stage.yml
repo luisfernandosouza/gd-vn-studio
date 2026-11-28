@@ -1,5 +1,5 @@
 # Stage do runtime (tarefas M2-02, M2-03 e M2-04; RT §1.1, §5.2, §8.5; DM §9.1, §10.2; UI Spec §6).
-# M2-03: caixa de diálogo, digitação, automático, pular e histórico (tests/stage/test_dialog.gd).
+# M2-03: caixa de diálogo, digitação, automático, pular e histórico (tests/stage/test_dialog.gd); sem histórico próprio, que é do Narrative Engine.
 # Roda os testes do Stage real e das escolhas e do interact contra os dublês dos outros módulos, com as cenas da demo
 # de docs/specs/examples/demo-project/ em 16:9, 21:9 e 4:3.
 name: Runtime stage
