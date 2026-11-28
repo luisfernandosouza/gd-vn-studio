@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { formatSummary, summarizeProject } from '../project/summary.js';
 import { runStage, STAGE_USAGE } from '../build/cli.js';
+import { runCompile } from '../bundle/cli.js';
 import { runValidate } from '../validate/cli.js';
 import { CLI_VERSION } from '../version.js';
 
@@ -11,6 +12,8 @@ const USAGE = `uso: vnstudio <comando>
                                        confere o projeto (Data Model §11, UI Spec §11)
   stage <pasta> --out <staging> [--plugin <pasta>...]
                                        monta o Build Staging (Build System §4)
+  compile [--edition standard|censored] [--stage] <pasta> <saída> [<plugin>...]
+                                       gera o bundle (BS §5.1, §5.3, §5.4)
   --version                            versão da CLI
 
 Os demais comandos de build e exportação chegam com as outras tarefas M5.`;
@@ -25,6 +28,8 @@ if (cmd === '--version' || cmd === '-v') {
   process.exitCode = args.includes('--help') ? (console.log(STAGE_USAGE), 0) : await runStage(args);
 } else if (cmd === 'validate') {
   process.exitCode = runValidate(args);
+} else if (cmd === 'compile') {
+  process.exitCode = runCompile(args);
 } else {
   console.error(USAGE);
   process.exitCode = cmd === undefined || cmd === '--help' || cmd === '-h' ? 0 : 2;

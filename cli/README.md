@@ -53,6 +53,12 @@ Escolhas onde a spec é omissa: o bundle entra na forma canônica em JSON (o run
 
 `writeVnbBundle(pasta, compilado, { key })` grava `narrative.vnb`, `locales/<idioma>.vnb`, `plugins.vnb` e `licenses.vnb` ([BS §5.2](../docs/specs/05-build-system-specification.md)) e devolve o `CONTENT_HASHES` do `build_config.gd` (BS §4.4). `key` é a `CONTENT_KEY` do build (`generateContentKey()`, 32 bytes novos a cada build); com `key: null` os arquivos saem sem cifra (build de debug, BS §11.1). `decodeVnb` faz as mesmas conferências do `VNBundleLoader` do runtime. A ida e volta com o Godot roda na CI (`vnb-roundtrip.yml`, `scripts/vnb_roundtrip.mjs`).
 
+### Idiomas e edição censurada no build (M5-04)
+
+- `project.json → build.locales` limita os idiomas do build ([BS §5.3](../docs/specs/05-build-system-specification.md)): só esses `locales/<idioma>.json` são gerados e `bundle.project.locales` traz a mesma lista (na ordem de `project.locales`), então o `content_hash` muda com ela. Sem o campo entram todos. O `compile_bundle.py` faz o mesmo.
+- `--edition censored` (BS §5.4) tira os originais: [`stage.ts`](src/bundle/stage.ts) (`assetFilesFor`, `stageAssets`) não copia o arquivo de um asset com `censored.hide`, e o de um com `censored.replace_with` nem é referenciado, pois o bundle aponta para a substituta.
+- `vnstudio compile [--edition standard|censored] [--stage] <projeto> <saída> [<plugin>...]` valida, compila e, com `--stage`, copia os assets. É o equivalente em TypeScript do `compile_bundle.py`; o `vnstudio build` completo é o M5-11.
+
 ## Validador de conteúdo (M5-01)
 
 `vnstudio validate [--export] [--json] <projeto> [<plugin>...]` aplica as regras do Content Validator (Data Model §11, UI Spec §11, spec 09 §5): todos os códigos S, R, T, P, W e U. `--export` liga as regras de exportação (R021, P013; W013 e U009 viram erro). Sai com 1 se houver erro.
