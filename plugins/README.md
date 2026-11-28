@@ -14,4 +14,5 @@ plugins/fishing/
 
 - Os assets de cada plugin oficial são originais e têm a licença declarada no próprio plugin. Mídia só pode ficar em `plugins/*/vn_plugins/*/runtime/` e `plugins/*/sandbox/` (spec 09 §1.1; conferido por `repo-hygiene.yml`).
 - Tag `plugin-<namespace>-v<versão>` (ex.: `plugin-fishing-v1.0.0`), com o `.vnplugin` na Release.
-- Enquanto `plugins/fishing/` não tem código, o exemplo das specs em `docs/specs/examples/fishing-plugin/` é a referência. Quando o plugin oficial existir (tarefa M3-08), o exemplo passa a ser gerado a partir dele pela CI.
+- `plugins/fishing/` é a fonte do plugin de referência. O exemplo das specs em `docs/specs/examples/fishing-plugin/` é uma cópia gerada de `plugins/fishing/vn_plugins/fishing/` (sem mídia) por `python3 docs/specs/tools/sync_fishing_example.py`; a CI (`plugin-fishing.yml`) falha se a cópia divergir. Edite sempre o plugin, nunca o exemplo.
+- Para rodar o projeto: copie `sdk/runtime/addons/vn_runtime_sdk/` para `plugins/fishing/addons/` (ou `vnplugin doctor --fix`), abra `plugins/fishing/` no Godot 4.7.2 e use F5 (sandbox), ou rode os testes: `godot --headless --fixed-fps 60 --path plugins/fishing --script res://addons/vn_runtime_sdk/testing/vn_plugin_test_runner.gd`.

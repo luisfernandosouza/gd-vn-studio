@@ -8,3 +8,5 @@
 - Variáveis próprias `plugin.fishing.total_caught` e `plugin.fishing.best_score` (perfil).
 - Eventos `fishing.completed` e `fishing.rare_fish_caught`.
 - Save com nível da vara (`save.data_version` 1).
+- Traduções em nove idiomas: en, pt-BR, de, es, fr, it, ja, zh-Hans e zh-Hant.
+- Plugin oficial em `plugins/fishing/`, com projeto de desenvolvimento, sandbox e testes (`VNTestHarness`).

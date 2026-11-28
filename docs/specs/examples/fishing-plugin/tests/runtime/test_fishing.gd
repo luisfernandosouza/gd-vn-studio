@@ -71,3 +71,14 @@ func test_textos_traduzidos_para_o_jogador() -> void:
 	var h := VNTestHarness.new(MANIFEST, {"locale": "pt-BR"})
 	var hud := h.plugin_context().i18n.text("runtime/hud/fish_count", "Fish: {count}", {"count": 2})
 	assert_eq(hud, "Peixes: 2")
+
+
+func test_hud_nos_nove_idiomas() -> void:
+	var esperado := {
+		"en": "Fish: 2", "pt-BR": "Peixes: 2", "de": "Fische: 2", "es": "Peces: 2", "fr": "Poissons : 2",
+		"it": "Pesci: 2", "ja": "魚：2", "zh-Hans": "鱼：2", "zh-Hant": "魚：2",
+	}
+	for locale in esperado:
+		var h := VNTestHarness.new(MANIFEST, {"locale": locale})
+		var hud := h.plugin_context().i18n.text("runtime/hud/fish_count", "Fish: {count}", {"count": 2})
+		assert_eq(hud, esperado[locale], "idioma %s" % locale)
