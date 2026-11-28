@@ -1023,9 +1023,14 @@ func gallery_pressed(_screen: VNUIScreen, item: Dictionary) -> void:
 		if m.audio != null:
 			m.audio.play(String(item.asset), VNAudioManager.MUSIC)
 		return
+	if item.get("hidden", false):
+		return
 	var tex := load_texture(String(item.asset))
 	if tex == null or not _layers.has(VNLayers.SYSTEM):
 		return
+	# Ver a versão censurada também desbloqueia o item (RT §5.2): marca o original.
+	if m != null and m.saves != null and String(item.get("kind", "")) == "image":
+		m.saves.mark_asset_seen(String(item.id))
 	var viewer := VNUIDialog.new()
 	viewer.setup("", "×", "")
 	var img := TextureRect.new()

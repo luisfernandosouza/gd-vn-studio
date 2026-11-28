@@ -254,3 +254,29 @@ func add_overlay(_node: Node) -> bool:
 ## Tira [param node] da camada do plugin (quem chama o libera).
 func remove_overlay(_node: Node) -> void:
 	pass
+
+
+# --- Perfil e recordes (Plugin SDK §9.1) --------------------------------------
+# Só a interface: o Plugin Host grava em [code]profile.json → plugins.<namespace>[/code]
+# (M3-06) e o [VNTestHarness] guarda em memória. As fachadas conferem a
+# capacidade [code]profile.data[/code] antes de chamar.
+
+## Dados de perfil gravados pelo plugin, ou [code]null[/code] se nunca gravou.
+func profile_get_data() -> Variant:
+	return null
+
+
+## Grava os dados de perfil (JSON, até 64 KB, já conferido pela fachada).
+func profile_set_data(_data: Variant) -> VNResult:
+	return VNResult.failure(VNRuntimeSDK.INVALID_STATE, "perfil indisponível")
+
+
+## Insere a marca no quadro [param board] (declarado no manifesto) e devolve a
+## posição alcançada (1…keep) ou 0.
+func profile_submit_record(_board: StringName, _score: float, _meta: Dictionary) -> int:
+	return 0
+
+
+## [code][{ score, at, meta }][/code], já ordenado pela [code]order[/code] do quadro.
+func profile_get_records(_board: StringName) -> Array[Dictionary]:
+	return []

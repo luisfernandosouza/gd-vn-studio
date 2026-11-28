@@ -35,11 +35,13 @@ func write(op: StringName, id: String, value: Variant = null, caller: StringName
 
 func commit_transaction(tx: VNStateTransaction) -> VNResult:
 	_rec(&"commit_transaction", [tx.ops.duplicate(true), tx.caller])
+	last_caller = tx.caller
 	return _apply(tx.ops, tx.expectations)
 
 
 func apply_effects(effects: Array, bindings: Dictionary = {}, caller: StringName = CALLER_CONTENT, extra: Array[Dictionary] = []) -> VNResult:
 	_rec(&"apply_effects", [effects, bindings, caller, extra])
+	last_caller = caller
 	var ops: Array[Dictionary] = []
 	for e in effects:
 		var op: Dictionary = e.duplicate()

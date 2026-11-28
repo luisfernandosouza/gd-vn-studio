@@ -92,6 +92,7 @@ var _order: PackedStringArray = []     # namespaces carregados, na ordem do _vn_
 var _failures: Array[Dictionary] = []  # [{ plugin, id, error }]
 var _activity: Dictionary = {}
 var _activity_token := 0
+var _last_tick_usec := 0
 var _foreign_saves: Dictionary = {}    # state.plugins de plugins ausentes, preservados
 var _last_saves: Dictionary = {}       # último state.plugins de cada plugin
 var _bundle: Dictionary = {}
@@ -147,6 +148,9 @@ func attach(parent: Node) -> void:
 		var tree := parent.get_tree()
 		if not tree.process_frame.is_connected(_drain_script_errors):
 			tree.process_frame.connect(_drain_script_errors)
+		if not tree.process_frame.is_connected(_on_frame):
+			tree.process_frame.connect(_on_frame)
+		_last_tick_usec = Time.get_ticks_usec()
 
 
 func detach() -> void:
@@ -154,6 +158,8 @@ func detach() -> void:
 		var tree := _parent.get_tree()
 		if tree.process_frame.is_connected(_drain_script_errors):
 			tree.process_frame.disconnect(_drain_script_errors)
+		if tree.process_frame.is_connected(_on_frame):
+			tree.process_frame.disconnect(_on_frame)
 	if _container != null:
 		for child in _container.get_children():
 			_container.remove_child(child)
@@ -512,7 +518,13 @@ func start_activity(activity: StringName, params: Dictionary, mode: StringName =
 		"skippable": bool(decl.get("skippable", false)), "min_fps": int(decl.get("min_fps", 0)),
 		"plugin": ns, "id": StringName(act), "token": _activity_token,
 		"outcomes": decl.get("outcomes", []), "default_outcome": decl.get("default_outcome", ""),
+		"input_capture": has_capability(ns, &"input.capture"),
+		"result_schema": decl.get("result_schema", {}),
+		# RT §5.3 passo 8: só a atividade da história tem limite de tempo (o modo livre não).
+		"timeout": _activity_timeout() if mode == MODE_STORY else 0.0,
+		"elapsed": 0.0, "paused": false,
 	}
+	_last_tick_usec = Time.get_ticks_usec()
 	var handle = handle_factory.call(self, current_activity()) if handle_factory.is_valid() else _sdk_handle(ns, StringName(act), params, mode)
 	if _activity.get("token", -1) == _activity_token:
 		_activity.handle = handle
@@ -529,12 +541,76 @@ func cancel_activity(status: StringName) -> void:
 		return
 	var act := _activity
 	_activity = {}  # o handle fica inativo antes de _vn_cancel_activity (SDK §6)
+	_apply_pause()
 	if status == STATUS_FAILED:
 		report_error(act.plugin, "timeout da atividade %s" % act.activity)
 	_close_handle(act.get("handle"))
 	_invoke(act.plugin, &"_vn_cancel_activity", [act.get("handle")])
 	var outcome := StringName(act.default_outcome) if status == STATUS_SKIPPED else &""
 	activity_ended.emit(status, outcome, {})
+
+
+func set_activity_paused(paused: bool) -> void:
+	if _activity.is_empty():
+		return
+	_activity.paused = paused
+	_apply_pause()
+
+
+## Pausa o que é do plugin (a [code]VNPlugins[/code] e o que ele pendurou nela):
+## o minijogo para junto com a pausa do jogo, e o tempo do timeout também
+## (RT §5.3 passo 7). A UI do runtime continua rodando.
+func _apply_pause() -> void:
+	if _container != null and is_instance_valid(_container):
+		_container.process_mode = Node.PROCESS_MODE_DISABLED if _activity.get("paused", false) else Node.PROCESS_MODE_INHERIT
+
+
+func _activity_timeout() -> float:
+	var st: Dictionary = _bundle.get("project", {}).get("settings", {})
+	return float(st.get("activity_timeout_seconds", 0.0))
+
+
+func _on_frame() -> void:
+	var now := Time.get_ticks_usec()
+	var delta := float(now - _last_tick_usec) / 1000000.0
+	_last_tick_usec = now
+	tick(delta)
+
+
+## Avança o relógio da atividade em [param delta] segundos; no limite do
+## [code]settings.activity_timeout_seconds[/code], a atividade falha
+## (RT §5.3 passo 8). Parada enquanto o jogo está pausado.
+func tick(delta: float) -> void:
+	if _activity.is_empty() or _activity.get("paused", false) or float(_activity.get("timeout", 0.0)) <= 0.0:
+		return
+	_activity.elapsed += delta
+	if _activity.elapsed >= _activity.timeout:
+		cancel_activity(STATUS_FAILED)
+
+
+## Debug (SDK §6): avisa de campo obrigatório ausente ou de tipo errado no
+## [code]payload[/code] segundo o [code]result_schema[/code]; não rejeita.
+func _warn_result(payload: Dictionary) -> void:
+	var schema: Dictionary = _activity.get("result_schema", {})
+	for key in schema.get("required", []):
+		if not payload.has(key):
+			push_warning("[vn_plugin] %s: payload sem o campo obrigatório '%s'" % [_activity.activity, key])
+	var props: Dictionary = schema.get("properties", {})
+	for key in payload:
+		var t := String(props.get(key, {}).get("type", ""))
+		if t != "" and not _json_type_ok(t, payload[key]):
+			push_warning("[vn_plugin] %s: campo '%s' do payload não é %s" % [_activity.activity, key, t])
+
+
+static func _json_type_ok(t: String, v: Variant) -> bool:
+	match t:
+		"boolean": return typeof(v) == TYPE_BOOL
+		"integer": return typeof(v) == TYPE_INT or (typeof(v) == TYPE_FLOAT and v == floorf(v))
+		"number": return typeof(v) in [TYPE_INT, TYPE_FLOAT]
+		"string": return typeof(v) in [TYPE_STRING, TYPE_STRING_NAME]
+		"array": return typeof(v) == TYPE_ARRAY
+		"object": return typeof(v) == TYPE_DICTIONARY
+	return true
 
 
 func current_activity() -> Dictionary:
@@ -544,6 +620,7 @@ func current_activity() -> Dictionary:
 		"activity": _activity.activity, "mode": _activity.mode,
 		"params": _activity.params, "skippable": _activity.skippable,
 		"min_fps": _activity.get("min_fps", 0),
+		"input_capture": _activity.get("input_capture", false),
 	}
 
 
@@ -570,6 +647,8 @@ func complete_activity(token: int, outcome: StringName, payload: Dictionary = {}
 		_end_activity(STATUS_FAILED, &"", {})
 		report_error(ns, "outcome desconhecido '%s' em %s" % [outcome, act])
 		return
+	if OS.is_debug_build():
+		_warn_result(payload)
 	_end_activity(STATUS_COMPLETED, outcome, payload)
 
 
@@ -584,7 +663,11 @@ func fail_activity(token: int, reason: String) -> void:
 	report_error(ns, "atividade %s falhou: %s" % [act, reason])
 
 
-# --- Saves (caminho básico; M3-05 completa) --------------------------------
+# --- Saves (RT §8.2–§8.3; Plugin SDK §9) ------------------------------------
+
+## Tamanho acima do qual o dado do plugin ganha aviso (Plugin SDK §9: DEVERIA ter menos de 256 KB).
+const SAVE_DATA_SOFT_LIMIT := 256 * 1024
+
 
 func save_data() -> Dictionary:
 	var out := _foreign_saves.duplicate(true)
@@ -599,6 +682,14 @@ func save_data() -> Dictionary:
 		if not _has_method(rec, &"_vn_save"):
 			continue
 		var data = _invoke(StringName(ns), &"_vn_save")
+		if not _is_json_value(data):
+			# Dado que não vai para JSON: o save segue com o último estado bom (se houver).
+			report_error(StringName(ns), "_vn_save devolveu um valor que não é JSON; dados do plugin não gravados")
+			if _last_saves.has(ns):
+				out[ns] = _last_saves[ns].duplicate(true)
+			continue
+		if JSON.stringify(data).length() > SAVE_DATA_SOFT_LIMIT:
+			push_warning("[vn_plugin %s] dados de save acima de 256 KB" % ns)
 		var entry := {"plugin_version": rec.version, "data_version": _data_version(rec), "data": data}
 		_last_saves[ns] = entry
 		out[ns] = entry.duplicate(true)
@@ -609,30 +700,81 @@ func load_data(plugins_state: Dictionary) -> void:
 	_foreign_saves.clear()
 	_last_saves.clear()
 	for ns in plugins_state:
-		if not _order.has(String(ns)):
-			push_warning("[vn_plugin] dados de save do plugin ausente '%s' preservados" % ns)
-			_foreign_saves[ns] = plugins_state[ns].duplicate(true)
+		var known: bool = _order.has(String(ns))
+		if known and not has_capability(StringName(ns), &"save.data"):
+			known = false
+		if not known:
+			push_warning("[vn_plugin] dados de save do plugin '%s' preservados (plugin ausente ou sem save.data)" % ns)
+			_foreign_saves[ns] = _copy_entry(plugins_state[ns])
 	for ns in _order:
 		var rec: Dictionary = _plugins[ns]
+		var entry: Variant = plugins_state.get(ns)
 		if rec.faulted:
-			if plugins_state.has(ns):
-				_last_saves[ns] = plugins_state[ns].duplicate(true)
+			if entry is Dictionary:
+				_last_saves[ns] = entry.duplicate(true)
 			continue
 		_invoke(StringName(ns), &"_vn_game_started", [false])
-		var entry: Dictionary = plugins_state.get(ns, {})
-		if entry.is_empty():
+		if not has_capability(StringName(ns), &"save.data") or not (entry is Dictionary) or entry.is_empty():
 			_invoke(StringName(ns), &"_vn_load", [null])
 			continue
-		var data = entry.get("data")
-		var from := int(entry.get("data_version", 1))
-		var current := _data_version(rec)
-		if from > current:
-			push_warning("[vn_plugin %s] data_version %d do save é maior que a do plugin (%d)" % [ns, from, current])
-		while from < current and _has_method(rec, &"_vn_migrate_save_data"):
-			data = _invoke(StringName(ns), &"_vn_migrate_save_data", [data, from])
-			from += 1
-		_last_saves[ns] = {"plugin_version": rec.version, "data_version": current, "data": data}
-		_invoke(StringName(ns), &"_vn_load", [data])
+		_load_plugin_entry(StringName(ns), rec, entry)
+
+
+## Migra em cadeia (de [code]data_version[/code] em [code]data_version[/code]) e chama
+## [code]_vn_load[/code]. Falha na migração: o dado original continua no save e o plugin
+## começa do estado inicial ([code]_vn_load(null)[/code]).
+func _load_plugin_entry(ns: StringName, rec: Dictionary, entry: Dictionary) -> void:
+	var data = entry.get("data")
+	var saved_from: int = maxi(1, int(entry.get("data_version", 1)))
+	var from := saved_from
+	var current := _data_version(rec)
+	var kept := entry.duplicate(true)
+	if from > current:
+		push_warning("[vn_plugin %s] data_version %d do save é maior que a do plugin (%d)" % [ns, from, current])
+		_last_saves[String(ns)] = kept
+		_invoke(ns, &"_vn_load", [data])
+		return
+	while from < current:
+		if not _has_method(rec, &"_vn_migrate_save_data"):
+			push_warning("[vn_plugin %s] sem _vn_migrate_save_data: dados v%d usados como estão" % [ns, from])
+			break
+		data = _invoke(ns, &"_vn_migrate_save_data", [data, from])
+		from += 1
+		if rec.faulted or not _is_json_value(data):
+			if not rec.faulted:
+				report_error(ns, "_vn_migrate_save_data (v%d) devolveu um valor que não é JSON" % (from - 1))
+			_last_saves[String(ns)] = kept
+			if not rec.faulted:
+				_invoke(ns, &"_vn_load", [null])
+			return
+	_last_saves[String(ns)] = {"plugin_version": rec.version, "data_version": current, "data": data}
+	_invoke(ns, &"_vn_load", [data])
+
+
+func _copy_entry(entry: Variant) -> Variant:
+	return entry.duplicate(true) if entry is Dictionary or entry is Array else entry
+
+
+## Só tipos de JSON: null, bool, int, float finito, String, Array e Dictionary com chaves String.
+func _is_json_value(v: Variant, depth := 0) -> bool:
+	if depth > 64:
+		return false
+	match typeof(v):
+		TYPE_NIL, TYPE_BOOL, TYPE_INT, TYPE_STRING:
+			return true
+		TYPE_FLOAT:
+			return is_finite(v)
+		TYPE_ARRAY:
+			for x in v:
+				if not _is_json_value(x, depth + 1):
+					return false
+			return true
+		TYPE_DICTIONARY:
+			for k in v:
+				if typeof(k) != TYPE_STRING or not _is_json_value(v[k], depth + 1):
+					return false
+			return true
+	return false
 
 
 # --- Interno: carga ----------------------------------------------------------
@@ -994,6 +1136,7 @@ func _report_wrong_thread(plugin: StringName, call: String) -> void:
 
 func _end_activity(status: StringName, outcome: StringName, payload: Dictionary) -> void:
 	_activity = {}
+	_apply_pause()
 	activity_ended.emit(status, outcome, payload)
 
 

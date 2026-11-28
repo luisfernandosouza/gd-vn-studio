@@ -257,6 +257,7 @@ func set_background(node: Dictionary) -> void:
 		if not _assets_meta.has(asset):
 			push_warning("Stage: asset de cenário desconhecido: %s" % asset)
 		state.asset = asset
+		_mark_seen(asset)
 	_bg = state
 	_bg_censor = censor
 	if censor.is_empty():
@@ -372,6 +373,22 @@ func _make_set_view(set_id: String, states: Dictionary) -> VNSetView:
 		elif _bg_base is Dictionary and _bg_base.set == set_id:
 			_bg_base.set_states = view.states())
 	return view
+
+
+## Galeria (RT §5.2): um nó [code]background[/code] com [code]asset[/code]
+## do tipo [code]image[/code] ou [code]background[/code] marca o asset
+## [b]original[/b] em [code]profile.seen_assets[/code], com ou sem
+## [code]gallery: true[/code] e mesmo com o modo stream mostrando a substituta.
+## Sets não contam. Também vale ao restaurar um save.
+func _mark_seen(asset_id: String) -> void:
+	if asset_id.is_empty():
+		return
+	var t := String((_assets_meta.get(asset_id, {}) as Dictionary).get("type", ""))
+	if t != "image" and t != "background":
+		return
+	var m := modules()
+	if m != null and m.saves != null:
+		m.saves.mark_asset_seen(asset_id)
 
 
 func _texture_or_video(asset_id: String) -> Resource:
@@ -1053,6 +1070,7 @@ func restore(stage: Dictionary) -> void:
 		_bg = {"asset": null, "set": String(set_id), "set_states": (stage.get("set_states", {}) as Dictionary).duplicate()}
 	elif stage.get("background") != null:
 		_bg = {"asset": String(stage.background), "set": null, "set_states": {}}
+		_mark_seen(String(stage.background))
 	var censor := String(stage.get("background_censor", ""))
 	if censor == "skip" or censor == "only":
 		_bg_censor = censor

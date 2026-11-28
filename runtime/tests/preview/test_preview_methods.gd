@@ -90,7 +90,7 @@ func _initialize() -> void:
 func _run_all() -> void:
 	for t in ["load", "load_erros", "start_e_estados", "start_erros", "pause_step_stop", "get_state",
 			"set_variables", "input_basico", "input_atividades", "reload_incremental", "reload_erros",
-			"reload_completo", "reload_plugins", "set_setting_locale_screen", "explain_selection"]:
+			"reload_completo", "reload_plugins", "set_setting_locale_screen", "explain_selection", "notificacoes_dos_metodos", "game_state_rng"]:
 		var err: String = await call("test_" + t)
 		if err.is_empty():
 			_passed += 1
@@ -476,4 +476,39 @@ func test_explain_selection() -> String:
 	r = await rig.call_method("preview.explain_selection", {"scene": "019a7a00-0000-7000-8000-000000000000"})
 	if _err(r) != "NOT_FOUND":
 		return "cena inexistente: %s" % r
+	return ""
+
+
+## M4-06: o set_variables sai como state.changed com source preview (PP §3, §4).
+func test_notificacoes_dos_metodos() -> String:
+	var rig := await _ready_rig()
+	await rig.load_bundle()
+	await rig.call_method("preview.start", {"paused": true})
+	await rig.call_method("preview.set_variables", {"variables": {"global.money": 50}})
+	var notes: Array = rig.out.filter(func(m): return m is Dictionary and m.get("method") == "state.changed")
+	if notes.size() != 1:
+		return "esperava uma state.changed: %s" % [rig.out]
+	var p: Dictionary = notes[0].params
+	if p.source != "preview" or p.changes.size() != 1 or p.changes[0].variable != "global.money" or int(p.changes[0].new) != 50:
+		return "state.changed fora do esperado: %s" % p
+	if int(p.seq) < 1 or p.phase != String(rig.engine.phase()):
+		return "seq/phase: %s" % p
+	return ""
+
+
+## M4-06: GameState.rng só com settings.reproducible_rng (PP §5).
+func test_game_state_rng() -> String:
+	var rig := await _ready_rig()
+	await rig.load_bundle()
+	await rig.call_method("preview.start")
+	var r := await rig.call_method("preview.get_state")
+	if r.result.has("rng"):
+		return "rng não deveria vir com reproducible_rng desligado"
+	rig.modules.rng.configure(true)
+	rig.modules.rng.new_game("0123456789abcdef")
+	r = await rig.call_method("preview.get_state")
+	if not r.result.has("rng") or r.result.rng.seed != "0123456789abcdef" or r.result.rng.state != rig.modules.rng.state_hex():
+		return "rng do GameState: %s" % r.result.get("rng")
+	if not r.result.has("stage"):
+		return "stage ausente"
 	return ""

@@ -206,6 +206,8 @@ func return_to_title() -> void:
 
 func set_paused(paused: bool) -> void:
 	_paused = paused
+	if _phase == VNPhase.ACTIVITY and modules() != null and modules().plugins != null:
+		modules().plugins.set_activity_paused(paused)   # o minijogo pausa junto (RT §5.3 passo 7)
 	if not paused and _wait_pending_resume:
 		_wait_pending_resume = false
 		_finish_wait()
@@ -341,6 +343,7 @@ func _finish_scene(then: Variant, ending: Variant = null) -> void:
 	var m := modules()
 	var done := _scene
 	m.scheduler.complete_scene(done)                            # 1
+	scene_ended.emit(done, then)
 	_emit_sys("sys.scene_ended", {"scene": done, "chapter": _chapter})   # 2
 	m.variables.exit_scene()                                    # 3
 	m.stage.clear_interaction()
@@ -580,7 +583,9 @@ func choose(option_id: String) -> VNResult:
 			extra.append({"op": "set", "variable": String(node.record), "value": value})
 		var effects: Array = item.get("effects", [])
 		if not effects.is_empty() or not extra.is_empty():
+			applying_choice = true
 			_report_effects(m.state.apply_effects(effects, {}, VNStateManager.CALLER_CONTENT, extra))
+			applying_choice = false
 		_emit_sys("sys.choice_made", {"scene": _scene, "node": String(node.id), "option": option_id, "value": value})
 	_run(_goto_or_next(node, item.get("goto")))
 	return VNResult.success()
@@ -674,6 +679,7 @@ func _on_activity_ended(status: StringName, outcome: StringName, payload: Dictio
 	var m := modules()
 	var node: Dictionary = _scene_def.nodes[_index[_node]]
 	var on_result: Dictionary = node.get("on_result", {})
+	activity_finished.emit(_scene, String(node.id), String(node.activity), status, outcome)
 	_set_phase(VNPhase.SCENE_RUNNING)
 	var target: String
 	match status:
