@@ -21,7 +21,7 @@ func _init() -> void:
 		"semver", "ordem_topologica_e_ciclo_de_vida", "falhas_de_carga_e_jogo_segue",
 		"confianca", "capacidades_e_variaveis", "permission_denied_e_jogo_segue",
 		"faulted_apos_cinco_erros", "erro_de_script_conta", "eventos_e_cenas",
-		"atividade_basica", "saves_ordem_do_load", "shutdown",
+		"atividade_basica", "saves_ordem_do_load", "saves_retomam_o_estado", "saves_invalidos_e_versoes", "shutdown",
 	]:
 		_run(t)
 	print("%d/%d testes do Plugin Host passaram." % [_passed, _passed + _failed])
@@ -537,6 +537,70 @@ func test_saves_ordem_do_load() -> String:
 		return "migração em cadeia: %s" % h.plugin_instance(&"keeper").loaded
 	if h.save_data().get("gone", {}).get("data") != 7:
 		return "dados de plugin ausente não foram preservados"
+	h.shutdown()
+	return ""
+
+
+func test_saves_retomam_o_estado() -> String:
+	_clean()
+	var entry := _plugin("fishing", {"save": {"data_version": 1}}, {"capabilities": ["runtime:save.data"]})
+	var h := _host()
+	h.load_plugins(_bundle([entry]))
+	h.plugin_instance(&"fishing").saved = {"rod": 3, "fish": 5}
+	var saved := h.save_data()
+	h.shutdown()
+	# Nova sessão: o plugin começa do zero e o load restaura o estado.
+	var h2 := _host()
+	h2.load_plugins(_bundle([entry]))
+	var q = h2.plugin_instance(&"fishing")
+	if q.loaded is Dictionary:
+		return "estado inicial inesperado: %s" % [q.loaded]
+	h2.load_data(saved)
+	if q.loaded != {"rod": 3, "fish": 5}:
+		return "estado não retomou: %s" % [q.loaded]
+	# Save sem dados do plugin: _vn_load(null) volta ao estado inicial.
+	h2.load_data({})
+	if q.loaded != null:
+		return "load(null) não foi chamado: %s" % [q.loaded]
+	h2.shutdown()
+	return ""
+
+
+func test_saves_invalidos_e_versoes() -> String:
+	_clean()
+	var src := PLUGIN_SRC.replace("var saved = {}", "var saved = {}\nvar bad = false")
+	src = src.replace("\treturn saved", "\tif bad: return {\"f\": Callable()}\n\treturn saved")
+	src = src.replace("\tvar d = data.duplicate()", "\tif data.get(\"poison\", false): return Callable()\n\tvar d = data.duplicate()")
+	var h := _host()
+	h.load_plugins(_bundle([
+		_plugin("keeper", {"save": {"data_version": 2}}, {"capabilities": ["runtime:save.data"]}, src),
+		_plugin("nocap"),
+	]))
+	var p = h.plugin_instance(&"keeper")
+	p.saved = {"ok": 1}
+	var good := h.save_data()
+	if good.get("keeper", {}).get("data_version") != 2:
+		return "data_version do save: %s" % good
+	# _vn_save com valor fora do JSON: o save mantém o último estado bom.
+	p.bad = true
+	var again := h.save_data()
+	if again.get("keeper", {}).get("data") != {"ok": 1}:
+		return "save com dado inválido não manteve o último bom: %s" % again
+	p.bad = false
+	# Migração que devolve valor inválido: dado original preservado, plugin recomeça.
+	h.load_data({"keeper": {"plugin_version": "0.9.0", "data_version": 1, "data": {"poison": true}}})
+	if p.loaded != null:
+		return "migração inválida: _vn_load deveria receber null (%s)" % [p.loaded]
+	if h.save_data().get("keeper", {}).get("data") != {"poison": true}:
+		return "dado original não foi preservado"
+	# Save de versão futura do plugin: carrega sem migrar.
+	h.load_data({"keeper": {"plugin_version": "9.0.0", "data_version": 5, "data": {"x": 1}}})
+	if p.loaded != {"x": 1}:
+		return "data_version maior: %s" % [p.loaded]
+	# Dados de plugin sem save.data são preservados.
+	h.load_data({"nocap": {"plugin_version": "1.0.0", "data_version": 1, "data": 3}})
+	if h.save_data().get("nocap", {}).get("data") != 3:
+		return "dados de plugin sem save.data não foram preservados"
 	h.shutdown()
 	return ""
 
