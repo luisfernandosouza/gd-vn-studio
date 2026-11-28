@@ -618,7 +618,8 @@ O addon do Runtime SDK inclui o `VNTestHarness`, uma NarrativeAPI falsa em memó
 class_name VNTestHarness
 func _init(manifest_path: String, opts: Dictionary = {})
     # opts: variables, config, grants (padrão: tudo que o manifesto pede), seed, locale, profile,
-    #       content_filter (padrão false; muda ctx.content_filter, §5.6)
+    #       content_filter (padrão false; muda ctx.content_filter, §5.6),
+    #       readable, writable, scene_grants, characters, assets, hidden_assets, texts, resolution (o resto do bundle mínimo)
 func run_activity(id: StringName, params: Dictionary, input: VNScriptedInput = null,
                   max_seconds: float = 600.0, mode: StringName = &"story") -> VNActivityResult   # { outcome, payload, failed, reason, seconds }
 func skip_activity_after(id: StringName, params: Dictionary, seconds: float) -> VNActivityResult
@@ -632,6 +633,13 @@ func logs() -> Array[Dictionary]
 func profile_data() -> Variant                         # dados de perfil gravados pelo plugin
 func records(board: StringName) -> Array[Dictionary]  # quadro de recordes, como em VNProfileAPI.get_records
 func plugin_context() -> VNPluginContext              # o ctx entregue ao plugin, para testar i18n, theme etc.
+func send_event(name: String, payload: Dictionary = {}, source: String = "sys") -> void   # entrega um evento do jogo ao plugin
+func set_content_filter(enabled: bool) -> void         # liga o modo stream e entrega sys.content_filter_changed
+func set_locale(locale: String) -> void
+func denied() -> Array[Dictionary]                     # chamadas recusadas por permissão: { capability, call }
+func sounds() -> Array[Dictionary]                     # sons tocados: { asset, channel, volume }
+func scene_requests() -> Array[String]                 # cenas pedidas com scenes.request
+func shutdown() -> void                                # encerra o plugin agora (opcional: ao sair de escopo ele se encerra no quadro seguinte)
 
 class_name VNScriptedInput
 func press(action: StringName, at: float) -> VNScriptedInput
@@ -641,7 +649,9 @@ func repeat(action: StringName, every: float, from: float = 0.0, until: float = 
 func event(ev: InputEvent, at: float) -> VNScriptedInput
 ```
 
-Os tempos de `VNScriptedInput` são segundos desde o início da atividade, no relógio virtual. Os testes ficam em `tests/runtime/`, em classes que estendem `VNPluginTest` (métodos `test_*`, com `assert_eq`, `assert_true` e `assert_false`). `vnplugin test` roda todos com Godot headless e o mesmo `seed`, de modo que o resultado é reproduzível. Exemplo completo em [`examples/fishing-plugin/tests/runtime/test_fishing.gd`](examples/fishing-plugin/tests/runtime/test_fishing.gd).
+**Relógio virtual.** O harness não substitui o relógio do motor: o Godot é iniciado com `--fixed-fps 60`, que dá a todo quadro exatamente 1/60 s e dispensa a espera do tempo real. Assim `_process`, `Timer`, `get_tree().create_timer()` e `Tween` andam no mesmo tempo, e `vnplugin test` passa a opção sempre. O `VNPluginTestRunner` (o script que `vnplugin test` executa) se reinicia com a opção se ela faltar; um harness criado fora dele, sem a opção, segue o tempo real e avisa no `logs()`. O harness cria o plugin do zero a cada instância (um `VNPluginContext` próprio), e a ponte em memória (`VNTestBridge`) imita o Plugin Host: a validação de escrita na ordem do Runtime Spec §6.2, o modo livre do §6.1 (a história não muda, o perfil sim) e os recordes do §9.1.
+
+Os tempos de `VNScriptedInput` são segundos desde o início da atividade, no relógio virtual. Os testes ficam em `tests/runtime/`, em classes que estendem `VNPluginTest` (métodos `test_*`, com `assert_eq`, `assert_true` e `assert_false`). `vnplugin test` roda todos com Godot headless e o mesmo `seed`, de modo que o resultado é reproduzível. `VNPluginTest` também tem `assert_ne`, `assert_null`, `assert_not_null`, `assert_almost_eq`, `fail` e os ganchos `before_each` e `after_each`; `assert_eq` compara por valor (`3 == 3.0`, `String` = `StringName`, dicionários e listas pelo conteúdo). Exemplo completo em [`examples/fishing-plugin/tests/runtime/test_fishing.gd`](examples/fishing-plugin/tests/runtime/test_fishing.gd).
 
 ### 12.2. Testes de editor e validação
 

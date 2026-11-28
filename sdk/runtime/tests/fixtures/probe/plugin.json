@@ -1,0 +1,52 @@
+{
+  "manifest_version": 1,
+  "id": "test.probe",
+  "namespace": "probe",
+  "name": "Probe",
+  "version": "1.0.0",
+  "default_locale": "en",
+  "entrypoints": { "runtime": "runtime/probe.gd" },
+  "capabilities": { "runtime": ["events.emit", "events.subscribe", "save.data", "profile.data", "ui.overlay", "audio.play", "assets.read", "variables.read", "variables.write", "transactions", "scenes.request"] },
+  "variables": [
+    { "key": "counter", "type": "integer", "default": 0, "constraints": { "min": 0, "max": 10 } },
+    { "key": "strict", "type": "integer", "default": 0, "constraints": { "max": 5, "on_overflow": "reject" } },
+    { "key": "best", "type": "integer", "default": 0, "persistence": "profile" },
+    { "key": "flag", "type": "boolean", "default": false }
+  ],
+  "events": { "emits": [ { "name": "probe.done" } ] },
+  "records": [
+    { "id": "high", "name": "High", "order": "desc", "keep": 3, "format": "integer" },
+    { "id": "fast", "name": "Fast", "order": "asc", "keep": 2, "format": "time_ms" }
+  ],
+  "save": { "data_version": 3 },
+  "config_schema": {
+    "type": "object",
+    "properties": { "greeting": { "type": "string", "default": "oi" }, "lives": { "type": "integer", "default": 3 }, "listen": { "type": "boolean", "default": false } }
+  },
+  "activities": [
+    {
+      "id": "wait",
+      "params_schema": {
+        "type": "object", "required": ["seconds"], "additionalProperties": false,
+        "properties": {
+          "seconds": { "type": "number", "minimum": 0.1, "maximum": 100 },
+          "level": { "enum": ["easy", "hard"], "default": "easy" },
+          "rounds": { "type": "integer", "default": 2 }
+        }
+      },
+      "outcomes": ["done", "late"],
+      "result_schema": { "type": "object", "required": ["ticks"], "properties": { "ticks": { "type": "number" } } },
+      "skippable": true,
+      "default_outcome": "late",
+      "free_play": { "params": { "seconds": 1.0 } }
+    },
+    { "id": "timer", "params_schema": { "type": "object", "properties": { "seconds": { "type": "number", "default": 2 } } }, "outcomes": ["done"], "skippable": false },
+    { "id": "fail", "params_schema": { "type": "object" }, "outcomes": ["done"] },
+    { "id": "bad", "params_schema": { "type": "object" }, "outcomes": ["done"] },
+    { "id": "never", "params_schema": { "type": "object" }, "outcomes": ["done"], "skippable": true, "default_outcome": "done" }
+  ],
+  "plugin_locales": {
+    "en": { "runtime/hello": "Hello {name}", "runtime/only_en": "Only English" },
+    "pt-BR": { "runtime/hello": "Olá {name}" }
+  }
+}

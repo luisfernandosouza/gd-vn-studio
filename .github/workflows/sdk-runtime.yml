@@ -3,6 +3,8 @@
 # 1. Testes unitários das fachadas contra uma ponte de teste (tests/fake_bridge.gd).
 # 1b. Os testes também conferem as APIs usadas pelo fishing de exemplo.
 # 2. Os plugins de exemplo das specs carregam com o addon (fishing-plugin e o probe das fixtures).
+# 3. Os testes de runtime do fishing de exemplo (tests/runtime/test_fishing.gd) rodam verdes no
+#    VNTestHarness, com o relógio virtual (--fixed-fps 60), pelo VNPluginTestRunner (M3-07).
 name: Runtime SDK
 
 on:
@@ -46,7 +48,8 @@ jobs:
       - name: Testes unitários do addon
         run: |
           set -euo pipefail
-          godot --headless --path sdk/runtime --script res://tests/run_tests.gd 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          # --fixed-fps 60: relógio virtual do VNTestHarness (Plugin SDK §12.1)
+          godot --headless --fixed-fps 60 --path sdk/runtime --script res://tests/run_tests.gd 2>&1 | tee "$RUNNER_TEMP/tests.log"
       - name: Plugins de exemplo carregam com o addon
         run: |
           set -euo pipefail
@@ -55,7 +58,6 @@ jobs:
           cp sdk/runtime/project.godot "$p/"
           cp -r sdk/runtime/addons/vn_runtime_sdk "$p/addons/"
           cp -r docs/specs/examples/fishing-plugin "$p/vn_plugins/fishing"
-          rm -rf "$p/vn_plugins/fishing/tests"   # VNPluginTest/VNTestHarness chegam com M3-07
           for d in runtime/tests/fixtures/src/projects/*/plugins/*/vn_plugins/*; do cp -r "$d" "$p/vn_plugins/"; done
           cat > "$p/load_plugins.gd" <<'GD'
           extends SceneTree
@@ -77,10 +79,16 @@ jobs:
           sed -i 's/^          //' "$p/load_plugins.gd"
           godot --headless --path "$p" --import > "$RUNNER_TEMP/plugins-import.log" 2>&1
           godot --headless --path "$p" --script res://load_plugins.gd 2>&1 | tee "$RUNNER_TEMP/plugins.log"
+      - name: Testes de runtime do fishing de exemplo (VNTestHarness)
+        run: |
+          set -euo pipefail
+          p="$RUNNER_TEMP/plugin-project"
+          # Sem argumentos, o executor roda res://vn_plugins/*/tests/runtime/ e se reinicia com --fixed-fps 60 se faltar.
+          godot --headless --fixed-fps 60 --path "$p" --script res://addons/vn_runtime_sdk/testing/vn_plugin_test_runner.gd 2>&1 | tee "$RUNNER_TEMP/plugin-tests.log"
       - name: Sem erros no log do Godot
         run: |
           # O Godot sai com 0 mesmo quando um script não compila; qualquer ERROR nos logs falha a CI.
-          if grep -hE '(^|[^A-Z_])(ERROR|SCRIPT ERROR):' "$RUNNER_TEMP"/{import,tests,plugins-import,plugins}.log; then
-            echo "::error title=Godot registrou erros::O addon e os plugins de exemplo devem compilar sem erros (M3-02)."
+          if grep -hE '(^|[^A-Z_])(ERROR|SCRIPT ERROR):' "$RUNNER_TEMP"/{import,tests,plugins-import,plugins,plugin-tests}.log; then
+            echo "::error title=Godot registrou erros::O addon, os plugins de exemplo e os testes deles devem rodar sem erros (M3-02, M3-07)."
             exit 1
           fi

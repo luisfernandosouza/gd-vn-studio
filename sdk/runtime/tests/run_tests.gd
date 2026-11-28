@@ -1,9 +1,12 @@
 extends SceneTree
 ## Executor dos testes do addon: godot --headless --path sdk/runtime --script res://tests/run_tests.gd
-## Roda todo res://tests/test_*.gd; sai com 0 sem falhas e 1 com falha.
+## Roda todo res://tests/test_*.gd (com --fixed-fps 60, ver a spec 03 §12.1); sai com 0 sem falhas e 1 com falha.
 
 
 func _init() -> void:
+	# Os testes do harness precisam da árvore de pé e do relógio virtual: rode com
+	# `godot --headless --fixed-fps 60 ...` (a CI faz isso).
+	await process_frame
 	var files := DirAccess.get_files_at("res://tests")
 	var total := 0
 	var failed := 0
