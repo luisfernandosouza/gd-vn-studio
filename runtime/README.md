@@ -155,6 +155,10 @@ Cada módulo da tabela do RT §1 tem uma classe base abstrata (`@abstract`) em `
 
 O Audio Manager faz parte do Stage no RT §1 ("Stage (UI/Audio/Asset Manager)"), mas tem contrato e pasta próprios porque M2-02 e M2-05 andam na mesma onda.
 
+### State Manager (M1-06)
+
+`vn_runtime/state_manager/vn_state_manager_impl.gd` (`VNStateManagerImpl`) implementa o contrato `VNStateManager`: única porta de escrita do estado (RT §6.1). Cada operação, transação (`VNStateTransaction`) ou lista de efeitos passa pelas dez verificações do RT §6.2 na ordem de `VNErrors.WRITE_CHECK_ORDER` e é tudo ou nada: as operações são aplicadas em sequência (cada efeito enxerga o anterior, DM §6.2) com registro de desfazer, e a primeira falha desfaz tudo. `expect` compara com o valor de antes da transação (`CONFLICT`). Escrita fora da thread principal devolve `WRONG_THREAD`. Em sucesso emite `state_changed` uma vez, com uma mudança por variável, e drena o Event Bus (RT §6.4, §7.2). `number` em `integer` trunca em direção a zero; `min`/`max`/`max_length` cortam, ou viram `CONSTRAINT_VIOLATION` com `on_overflow: reject`; valor fora de `values` é sempre violação. Testes: `godot --headless --path runtime --script res://tests/state_manager/test_state_manager.gd`; vetores: `--vn-test docs/specs/conformance/effects.json`.
+
 ### Caixa de diálogo e digitação (M2-03)
 
 - `stage/vn_dialog_box.gd` (`VNDialogBox`): a caixa da camada 30, criada pelo `VNRuntimeStage`. Digita a fala a `text_speed`, trata `vn_advance` (completa, depois avança), `vn_skip` (segurar), `vn_auto`, `vn_hide` e `vn_backlog`, e não age com tela aberta, Engine pausado ou atividade que captura a entrada.
