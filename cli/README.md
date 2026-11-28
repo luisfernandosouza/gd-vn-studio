@@ -26,6 +26,7 @@ Porte em TypeScript de `docs/specs/tools/compile_bundle.py` ([Build System §5.1
 | `compile.ts` | compilação, uma função por entidade (cena, capítulo, tela, asset…) | não |
 | `incremental.ts` | `planReload`/`applyPatch`: patches do `preview.reload` (Preview Protocol §3) | não |
 | `load.ts`, `write.ts` | leitura do projeto e gravação do bundle | sim |
+| `vnb.ts` | formato `.vnb` (M5-03): Zstandard nível 19 + AES-256-CBC, `CONTENT_HASHES`, leitura de conferência (G001/G002) | sim (`node:zlib`, `node:crypto`) |
 
 Os módulos puros servem também ao Studio (WebView). O compilador não valida: quem chama roda o validador antes (M5-01) e para em erro, como a referência.
 
@@ -47,6 +48,10 @@ Os testes conferem os 7 vetores de `conformance/canonical.json`, os 8 de `confor
 | `staging.ts` | `stageBuild`: template do runtime e do SDK, `vn_content/` (bundle, idiomas, plugins, licenças, assets, `build.json`), `vn_plugins/<namespace>/` só com `plugin.json`, `LICENSE` e `runtime/` (BS §4.5), `build_id`, B005, B014, B018 |
 
 Escolhas onde a spec é omissa: o bundle entra na forma canônica em JSON (o runtime de debug a lê, RT §2.1) porque o `.vnb` é a M5-03, então o tipo `release` é recusado até lá; `CONTENT_HASHES` já traz o hash do JSON canônico de cada `.vnb`; sem `autoload/*`, porque o runtime não tem scripts de autoload (a cena `boot.tscn` monta os módulos); sem splash, `boot_splash/show_image=false` com a cor `colors.background` do tema, ou preto se o tema não a define; todos os assets de `assets.json` são copiados (a seleção só dos usados é a M5-07). A workflow [`cli-staging.yml`](../.github/workflows/cli-staging.yml) monta o staging da demo e o abre no Godot 4.7.2; o `--vn-selfcheck` entra com a M5-08.
+
+### Formato `.vnb` (M5-03)
+
+`writeVnbBundle(pasta, compilado, { key })` grava `narrative.vnb`, `locales/<idioma>.vnb`, `plugins.vnb` e `licenses.vnb` ([BS §5.2](../docs/specs/05-build-system-specification.md)) e devolve o `CONTENT_HASHES` do `build_config.gd` (BS §4.4). `key` é a `CONTENT_KEY` do build (`generateContentKey()`, 32 bytes novos a cada build); com `key: null` os arquivos saem sem cifra (build de debug, BS §11.1). `decodeVnb` faz as mesmas conferências do `VNBundleLoader` do runtime. A ida e volta com o Godot roda na CI (`vnb-roundtrip.yml`, `scripts/vnb_roundtrip.mjs`).
 
 ## Validador de conteúdo (M5-01)
 
