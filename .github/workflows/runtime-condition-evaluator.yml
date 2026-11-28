@@ -1,4 +1,4 @@
-# Testes unitários do Condition Evaluator: tipos e valores (M1-02) e expressões e funções (M1-03).
+# Testes unitários do Condition Evaluator: tipos e valores (M1-02), expressões e funções (M1-03) e condições (M1-04).
 name: Runtime condition evaluator
 
 on:
