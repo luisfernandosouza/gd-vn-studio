@@ -30,7 +30,7 @@ jobs:
       - name: Exemplo das specs igual ao plugin oficial
         run: python docs/specs/tools/sync_fishing_example.py --check
       - name: Validador sobre o plugin oficial
-        run: python docs/specs/tools/validate.py plugins/fishing/vn_plugins/fishing
+        run: python docs/specs/tools/validate.py docs/specs/examples/demo-project plugins/fishing/vn_plugins/fishing
       - name: Cache do Godot ${{ env.GODOT_VERSION }}
         id: cache-godot
         uses: actions/cache@v5
