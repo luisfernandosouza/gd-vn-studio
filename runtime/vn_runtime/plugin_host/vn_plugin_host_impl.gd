@@ -92,6 +92,7 @@ var _order: PackedStringArray = []     # namespaces carregados, na ordem do _vn_
 var _failures: Array[Dictionary] = []  # [{ plugin, id, error }]
 var _activity: Dictionary = {}
 var _activity_token := 0
+var _last_tick_usec := 0
 var _foreign_saves: Dictionary = {}    # state.plugins de plugins ausentes, preservados
 var _last_saves: Dictionary = {}       # último state.plugins de cada plugin
 var _bundle: Dictionary = {}
@@ -147,6 +148,9 @@ func attach(parent: Node) -> void:
 		var tree := parent.get_tree()
 		if not tree.process_frame.is_connected(_drain_script_errors):
 			tree.process_frame.connect(_drain_script_errors)
+		if not tree.process_frame.is_connected(_on_frame):
+			tree.process_frame.connect(_on_frame)
+		_last_tick_usec = Time.get_ticks_usec()
 
 
 func detach() -> void:
@@ -154,6 +158,8 @@ func detach() -> void:
 		var tree := _parent.get_tree()
 		if tree.process_frame.is_connected(_drain_script_errors):
 			tree.process_frame.disconnect(_drain_script_errors)
+		if tree.process_frame.is_connected(_on_frame):
+			tree.process_frame.disconnect(_on_frame)
 	if _container != null:
 		for child in _container.get_children():
 			_container.remove_child(child)
@@ -512,7 +518,13 @@ func start_activity(activity: StringName, params: Dictionary, mode: StringName =
 		"skippable": bool(decl.get("skippable", false)), "min_fps": int(decl.get("min_fps", 0)),
 		"plugin": ns, "id": StringName(act), "token": _activity_token,
 		"outcomes": decl.get("outcomes", []), "default_outcome": decl.get("default_outcome", ""),
+		"input_capture": has_capability(ns, &"input.capture"),
+		"result_schema": decl.get("result_schema", {}),
+		# RT §5.3 passo 8: só a atividade da história tem limite de tempo (o modo livre não).
+		"timeout": _activity_timeout() if mode == MODE_STORY else 0.0,
+		"elapsed": 0.0, "paused": false,
 	}
+	_last_tick_usec = Time.get_ticks_usec()
 	var handle = handle_factory.call(self, current_activity()) if handle_factory.is_valid() else _sdk_handle(ns, StringName(act), params, mode)
 	if _activity.get("token", -1) == _activity_token:
 		_activity.handle = handle
@@ -529,12 +541,76 @@ func cancel_activity(status: StringName) -> void:
 		return
 	var act := _activity
 	_activity = {}  # o handle fica inativo antes de _vn_cancel_activity (SDK §6)
+	_apply_pause()
 	if status == STATUS_FAILED:
 		report_error(act.plugin, "timeout da atividade %s" % act.activity)
 	_close_handle(act.get("handle"))
 	_invoke(act.plugin, &"_vn_cancel_activity", [act.get("handle")])
 	var outcome := StringName(act.default_outcome) if status == STATUS_SKIPPED else &""
 	activity_ended.emit(status, outcome, {})
+
+
+func set_activity_paused(paused: bool) -> void:
+	if _activity.is_empty():
+		return
+	_activity.paused = paused
+	_apply_pause()
+
+
+## Pausa o que é do plugin (a [code]VNPlugins[/code] e o que ele pendurou nela):
+## o minijogo para junto com a pausa do jogo, e o tempo do timeout também
+## (RT §5.3 passo 7). A UI do runtime continua rodando.
+func _apply_pause() -> void:
+	if _container != null and is_instance_valid(_container):
+		_container.process_mode = Node.PROCESS_MODE_DISABLED if _activity.get("paused", false) else Node.PROCESS_MODE_INHERIT
+
+
+func _activity_timeout() -> float:
+	var st: Dictionary = _bundle.get("project", {}).get("settings", {})
+	return float(st.get("activity_timeout_seconds", 0.0))
+
+
+func _on_frame() -> void:
+	var now := Time.get_ticks_usec()
+	var delta := float(now - _last_tick_usec) / 1000000.0
+	_last_tick_usec = now
+	tick(delta)
+
+
+## Avança o relógio da atividade em [param delta] segundos; no limite do
+## [code]settings.activity_timeout_seconds[/code], a atividade falha
+## (RT §5.3 passo 8). Parada enquanto o jogo está pausado.
+func tick(delta: float) -> void:
+	if _activity.is_empty() or _activity.get("paused", false) or float(_activity.get("timeout", 0.0)) <= 0.0:
+		return
+	_activity.elapsed += delta
+	if _activity.elapsed >= _activity.timeout:
+		cancel_activity(STATUS_FAILED)
+
+
+## Debug (SDK §6): avisa de campo obrigatório ausente ou de tipo errado no
+## [code]payload[/code] segundo o [code]result_schema[/code]; não rejeita.
+func _warn_result(payload: Dictionary) -> void:
+	var schema: Dictionary = _activity.get("result_schema", {})
+	for key in schema.get("required", []):
+		if not payload.has(key):
+			push_warning("[vn_plugin] %s: payload sem o campo obrigatório '%s'" % [_activity.activity, key])
+	var props: Dictionary = schema.get("properties", {})
+	for key in payload:
+		var t := String(props.get(key, {}).get("type", ""))
+		if t != "" and not _json_type_ok(t, payload[key]):
+			push_warning("[vn_plugin] %s: campo '%s' do payload não é %s" % [_activity.activity, key, t])
+
+
+static func _json_type_ok(t: String, v: Variant) -> bool:
+	match t:
+		"boolean": return typeof(v) == TYPE_BOOL
+		"integer": return typeof(v) == TYPE_INT or (typeof(v) == TYPE_FLOAT and v == floorf(v))
+		"number": return typeof(v) in [TYPE_INT, TYPE_FLOAT]
+		"string": return typeof(v) in [TYPE_STRING, TYPE_STRING_NAME]
+		"array": return typeof(v) == TYPE_ARRAY
+		"object": return typeof(v) == TYPE_DICTIONARY
+	return true
 
 
 func current_activity() -> Dictionary:
@@ -544,6 +620,7 @@ func current_activity() -> Dictionary:
 		"activity": _activity.activity, "mode": _activity.mode,
 		"params": _activity.params, "skippable": _activity.skippable,
 		"min_fps": _activity.get("min_fps", 0),
+		"input_capture": _activity.get("input_capture", false),
 	}
 
 
@@ -570,6 +647,8 @@ func complete_activity(token: int, outcome: StringName, payload: Dictionary = {}
 		_end_activity(STATUS_FAILED, &"", {})
 		report_error(ns, "outcome desconhecido '%s' em %s" % [outcome, act])
 		return
+	if OS.is_debug_build():
+		_warn_result(payload)
 	_end_activity(STATUS_COMPLETED, outcome, payload)
 
 
@@ -994,6 +1073,7 @@ func _report_wrong_thread(plugin: StringName, call: String) -> void:
 
 func _end_activity(status: StringName, outcome: StringName, payload: Dictionary) -> void:
 	_activity = {}
+	_apply_pause()
 	activity_ended.emit(status, outcome, payload)
 
 

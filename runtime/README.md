@@ -133,6 +133,18 @@ godot --headless --path runtime --script res://tests/narrative_engine/test_narra
 
 Os testes usam o Engine real com os dublês dos outros módulos; os casos `flow.json` reais fecham no M1-12. O texto das cenas vem do próprio nó (idioma-fonte); `set_locale(locale, strings)` entrega as traduções por caminho de texto. A workflow [`runtime-narrative-engine.yml`](../.github/workflows/runtime-narrative-engine.yml) roda os testes.
 
+## Atividades de plugin (M3-04)
+
+O Plugin Host (`plugin_host/vn_plugin_host_impl.gd`) completa o RT §5.3 e o Plugin SDK §6: `current_activity()` informa `skippable`, `min_fps` (o UI Manager o usa no limite de FPS) e `input_capture` (a capacidade `input.capture`, que o UI Manager usa para tirar a entrada da UI narrativa e deixar só o `vn_menu`); `set_activity_paused()` (chamado pelo Narrative Engine em `set_paused`) para o que é do plugin e o relógio do timeout; `settings.activity_timeout_seconds` encerra a atividade da história como `failed` (`on_error`), sem timeout no modo livre; o pulo ("Pular minijogo", D26) e o timeout encerram o handle antes de `_vn_cancel_activity`. `on_result.effects` (com `{result}`) é aplicado pelo Narrative Engine pelo State Manager. Em debug, o `payload` do `complete` é conferido contra o `result_schema` (só avisa).
+
+```bash
+mkdir -p runtime/addons && cp -r sdk/runtime/addons/vn_runtime_sdk runtime/addons/ && rm runtime/addons/vn_runtime_sdk/vn_result.gd*
+godot --headless --path runtime --import
+godot --headless --path runtime --script res://tests/plugin_host/test_activity_flow.gd
+```
+
+O teste roda os casos `plugin_resultado_e_outcome` e `plugin_pulado_sem_efeitos` de `flow.json` com o Engine, o State Manager e o Plugin Host reais, o Runtime SDK e um plugin real, no lugar da entrada simulada. O adaptador `flow` do executor de vetores continua sendo do M1-12. A cópia de `runtime/addons/` é só do teste e não entra no Git.
+
 ## Contratos dos módulos
 
 Cada módulo da tabela do RT §1 tem uma classe base abstrata (`@abstract`) em `vn_runtime/<módulo>/`, só com assinaturas, sinais e documentação, e um dublê em `tests/fakes/<módulo>/` (tarefa M0-07). Uma tarefa implementa o seu módulo estendendo a classe base, na pasta dele, e testa contra os dublês dos outros; as tarefas de integração (M1-12, M2-16) trocam os dublês pelos módulos reais.

@@ -206,6 +206,8 @@ func return_to_title() -> void:
 
 func set_paused(paused: bool) -> void:
 	_paused = paused
+	if _phase == VNPhase.ACTIVITY and modules() != null and modules().plugins != null:
+		modules().plugins.set_activity_paused(paused)   # o minijogo pausa junto (RT §5.3 passo 7)
 	if not paused and _wait_pending_resume:
 		_wait_pending_resume = false
 		_finish_wait()

@@ -1,0 +1,325 @@
+extends SceneTree
+## Atividades de plugin de ponta a ponta (tarefa M3-04; Plugin SDK §4.2, §6; RT §5.3; DM §6.1; D26).
+##
+## Narrative Engine, State Manager, Variable Manager, Condition Evaluator, Event Bus e Plugin Host
+## reais, com o Runtime SDK de verdade e um plugin real (gravado em user://) que termina a
+## atividade pelo [code]VNActivityHandle[/code]. Só o Scheduler, o Stage, o Save Manager e os
+## demais ficam como dublês. Os dois casos [code]flow.json[/code] de atividade rodam daqui, com o
+## plugin no lugar da entrada simulada ([code]inputs[/code] → [code]activity[/code]).
+##
+## O addon ainda não faz parte do projeto do runtime: copie antes do import, como em
+## [code]test_plugin_host_sdk.gd[/code]:
+##
+##   mkdir -p runtime/addons && cp -r sdk/runtime/addons/vn_runtime_sdk runtime/addons/
+##   rm runtime/addons/vn_runtime_sdk/vn_result.gd*
+##   godot --headless --path runtime --import
+##   godot --headless --path runtime --script res://tests/plugin_host/test_activity_flow.gd
+
+const ROOT := "user://activity_flow_test/vn_plugins/"
+const FLOW := "../docs/specs/conformance/flow.json"
+
+## Plugin de teste: guarda o handle e registra o que o runtime faz com ele.
+const FISHING_SRC := """extends VNRuntimePlugin
+var handle: VNActivityHandle
+var starts := []
+var cancels := []
+func _vn_start_activity(activity_id: StringName, params: Dictionary, h: VNActivityHandle) -> void:
+	handle = h
+	starts.append([activity_id, params.duplicate(), h.mode])
+func _vn_cancel_activity(h: VNActivityHandle) -> void:
+	cancels.append(h.is_active())
+"""
+
+var _passed := 0
+var _failed := 0
+var _case_modules: VNCaseModules
+
+
+func _init() -> void:
+	if not _has_class(&"VNPluginBridge"):
+		print("FALHOU  addon vn_runtime_sdk ausente em runtime/addons/ (veja o cabeçalho deste teste)")
+		quit(1)
+		return
+	_case_modules = VNCaseModules.discover()
+	for t in [
+		"flow_resultado_e_outcome", "flow_pulado_sem_efeitos", "payload_incompleto_usa_default",
+		"min_fps_e_input_capture", "sem_input_capture", "pausa_congela_plugin_e_timeout",
+		"timeout_falha_para_on_error", "pular_pela_pausa_chama_cancel_depois_do_handle",
+		"voltar_ao_titulo_cancela", "modo_livre_sem_timeout",
+	]:
+		_run(t)
+	print("%d/%d testes de atividades passaram." % [_passed, _passed + _failed])
+	quit(1 if _failed > 0 else 0)
+
+
+func _run(test: String) -> void:
+	var ret: Variant = call("test_" + test)
+	var err: String = ret if ret is String else "o teste parou num erro de script"
+	if err.is_empty():
+		_passed += 1
+		print("ok      ", test)
+	else:
+		_failed += 1
+		print("FALHOU  ", test, ": ", err)
+
+
+func _has_class(cls: StringName) -> bool:
+	for c in ProjectSettings.get_global_class_list():
+		if c.get("class", &"") == cls:
+			return true
+	return false
+
+
+# --- Montagem -----------------------------------------------------------------------------------
+
+func _write_plugin(capabilities: Array, min_fps := 30) -> void:
+	var dir := ROOT + "fishing/"
+	DirAccess.make_dir_recursive_absolute(dir + "runtime/src")
+	var m := {
+		"manifest_version": 1, "id": "test.fishing", "namespace": "fishing", "name": "fishing", "version": "1.0.0",
+		"default_locale": "en", "license": "MIT", "sdk": {"runtime": "^1.0.0"},
+		"compatibility": {"runtime": "^1.0.0"}, "targets": ["runtime"],
+		"entrypoints": {"runtime": "runtime/src/main.gd"},
+		"activities": [{
+			"id": "fishing_game", "outcomes": ["won", "lost"], "skippable": true, "default_outcome": "lost",
+			"min_fps": min_fps,
+			"result_schema": {"type": "object", "required": ["won"], "properties": {"won": {"type": "boolean"}}},
+			"free_play": {"params": {"difficulty": "easy"}},
+		}],
+	}
+	var f := FileAccess.open(dir + "plugin.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify(m))
+	f.close()
+	f = FileAccess.open(dir + "runtime/src/main.gd", FileAccess.WRITE)
+	f.store_string(FISHING_SRC)
+	f.close()
+
+
+## Cena com o nó plugin, capítulo ch1, variáveis do caso e o plugin carregado; começa o jogo.
+func _game(nodes: Array, variables: Dictionary, settings := {}, capabilities := ["runtime:input.capture"]) -> VNModules:
+	_write_plugin(capabilities)
+	var m := VNFakeModules.create()
+	for id in [&"engine", &"conditions", &"state", &"variables", &"events"]:
+		m.set(id, (_case_modules.implementations[id] as Script).new())
+	var host := VNPluginHostImpl.new()
+	host.plugins_root = ROOT
+	m.plugins = host
+	m.bind_all()
+	var bundle := VNCaseModules.empty_bundle()
+	bundle.project["start_chapter"] = "ch1"
+	bundle.project["settings"].merge(settings, true)
+	VNCaseModules.ensure_chapter(bundle, {"id": "ch1"})
+	VNCaseModules.ensure_scene(bundle, {"id": "s1", "chapter": "ch1", "nodes": nodes})
+	# O caso dá o valor com que a cena começa; new_game() volta aos defaults, então eles valem esse valor.
+	var vars := variables.duplicate(true)
+	for id in vars:
+		vars[id]["default"] = vars[id]["value"]
+	VNCaseModules.add_variables(bundle, vars, "ch1", "s1")
+	VNCaseModules.load_state(m, bundle, vars, "ch1", "s1")
+	host.load_plugins({"plugins": {"test.fishing": {
+		"id": "test.fishing", "namespace": "fishing", "version": "1.0.0", "path": ROOT + "fishing/",
+		"trust": "local", "embedded": true, "capabilities": capabilities,
+		"variables": {"read": [], "write": []}, "scenes": [], "config": {},
+	}}})
+	(m.scheduler as FakeSceneScheduler).decisions = [{"action": VNSceneScheduler.ACTION_START_SCENE, "chosen": "s1"}]
+	var seen := []
+	m.events.on("sys.*", func(name: String, _payload, _source): seen.append(name), &"test")
+	m.set_meta("seen", seen)
+	m.engine.new_game()
+	return m
+
+
+## Textos das falas mostradas ao jogador, em ordem.
+func _lines(m: VNModules) -> Array:
+	return (m.stage as FakeStage).calls.filter(func(c): return c.method == &"show_line").map(func(c): return c.args[0].text)
+
+
+## Eventos sys.* entregues até agora.
+func _names(m: VNModules) -> Array:
+	m.events.drain()
+	return m.get_meta("seen")
+
+
+func _plugin(m: VNModules) -> Object:
+	return (m.plugins as VNPluginHostImpl).plugin_instance(&"fishing")
+
+
+func _vars() -> Dictionary:
+	return {
+		"global.money": {"type": "integer", "value": 30, "default": 0, "constraints": {"min": 0, "max": 100, "on_overflow": "reject"}},
+		"global.won": {"type": "boolean", "value": false, "default": false},
+		"global.score": {"type": "integer", "value": 0, "default": 0},
+	}
+
+
+func _case(id: String) -> Dictionary:
+	var path := ProjectSettings.globalize_path("res://").path_join(FLOW)
+	var r := VNCaseJson.parse(FileAccess.get_file_as_string(path))
+	for c in r.value.cases:
+		if c.id == id:
+			return c
+	return {}
+
+
+## Roda um caso de [code]flow.json[/code] de atividade com o plugin real: o [code]inputs[/code] manda
+## no plugin o que antes era entrada simulada, e o fim do jogo confere as variáveis e o texto.
+func _run_flow(id: String) -> Array:
+	var c := _case(id)
+	var m := _game(c.scene.nodes, c.variables)
+	var engine := m.engine
+	var plugin := _plugin(m)
+	var stage := m.stage as FakeStage
+	for input in c.inputs:
+		if input is Dictionary and input.has("activity"):
+			var a: Dictionary = input.activity
+			if a.get("skipped", false):
+				m.plugins.cancel_activity(VNPluginHost.STATUS_SKIPPED)    # o que "Pular minijogo" faz
+			else:
+				plugin.handle.complete(StringName(a.outcome), a.get("payload", {}))
+		else:
+			stage.press_advance()
+	return [m, _names(m)]
+
+
+# --- Casos flow com plugin real -------------------------------------------------------------------
+
+func test_flow_resultado_e_outcome() -> String:
+	var r := _run_flow("plugin_resultado_e_outcome")
+	var m: VNModules = r[0]
+	var lines := _lines(m)
+	if lines != ["won 35 7"]:
+		return "textos %s" % [lines]
+	if m.variables.read("global.won") != true or m.variables.read("global.money") != 35 or m.variables.read("global.score") != 7:
+		return "variáveis: won=%s money=%s score=%s" % [m.variables.read("global.won"), m.variables.read("global.money"), m.variables.read("global.score")]
+	if typeof(m.variables.read("global.score")) != TYPE_INT:
+		return "7.0 do payload deveria virar inteiro"
+	if not "sys.activity_started" in r[1] or not "sys.activity_completed" in r[1]:
+		return "eventos %s" % [r[1]]
+	var p := _plugin(m)
+	if p.starts != [[&"fishing_game", {"difficulty": "easy"}, &"story"]]:
+		return "_vn_start_activity: %s" % [p.starts]
+	return ""
+
+
+func test_flow_pulado_sem_efeitos() -> String:
+	var r := _run_flow("plugin_pulado_sem_efeitos")
+	var m: VNModules = r[0]
+	var lines := _lines(m)
+	if lines != ["skipped, won=false"]:
+		return "textos %s" % [lines]
+	var p := _plugin(m)
+	if p.cancels != [false]:
+		return "o handle deve estar inativo quando _vn_cancel_activity roda: %s" % [p.cancels]
+	return ""
+
+
+func test_payload_incompleto_usa_default() -> String:
+	var c := _case("plugin_resultado_e_outcome")
+	var m := _game(c.scene.nodes, c.variables)
+	_plugin(m).handle.complete(&"won", {"won": true})    # sem coins (default 5) e sem stats.score (padrão do tipo)
+	if m.variables.read("global.money") != 35 or m.variables.read("global.score") != 0:
+		return "money=%s score=%s" % [m.variables.read("global.money"), m.variables.read("global.score")]
+	return ""
+
+
+# --- min_fps e input.capture ----------------------------------------------------------------------
+
+func test_min_fps_e_input_capture() -> String:
+	var c := _case("plugin_resultado_e_outcome")
+	var m := _game(c.scene.nodes, c.variables)
+	var act := m.plugins.current_activity()
+	if act.get("min_fps") != 30 or act.get("input_capture") != true or act.get("skippable") != true:
+		return "current_activity: %s" % [act]
+	_plugin(m).handle.complete(&"won", {"won": true})
+	if not m.plugins.current_activity().is_empty():
+		return "a atividade deveria ter acabado"
+	return ""
+
+
+func test_sem_input_capture() -> String:
+	var c := _case("plugin_resultado_e_outcome")
+	var m := _game(c.scene.nodes, c.variables, {}, [])
+	return "" if m.plugins.current_activity().get("input_capture") == false else "sem a capacidade, input_capture deveria ser falso"
+
+
+# --- Pausa, pulo e timeout (RT §5.3 passos 7 e 8; D26) ---------------------------------------------
+
+func test_pausa_congela_plugin_e_timeout() -> String:
+	var c := _case("plugin_resultado_e_outcome")
+	var m := _game(c.scene.nodes, c.variables, {"activity_timeout_seconds": 10})
+	var host := m.plugins as VNPluginHostImpl
+	host.attach(root)
+	m.engine.set_paused(true)
+	var container := root.get_node("VNPlugins")
+	if container.process_mode != Node.PROCESS_MODE_DISABLED:
+		return "a pausa deveria parar o que é do plugin"
+	host.tick(60.0)    # parado: não conta
+	if m.plugins.current_activity().is_empty():
+		return "o timeout não corre com o jogo pausado"
+	m.engine.set_paused(false)
+	if container.process_mode != Node.PROCESS_MODE_INHERIT:
+		return "despausar devolve o processamento"
+	host.tick(9.0)
+	if m.plugins.current_activity().is_empty():
+		return "9 de 10 segundos ainda não estoura"
+	host.tick(2.0)
+	var done := m.plugins.current_activity().is_empty()
+	host.detach()
+	return "" if done else "no limite a atividade deveria terminar"
+
+
+func test_timeout_falha_para_on_error() -> String:
+	var nodes := [
+		{"id": "p", "type": "plugin", "activity": "fishing.fishing_game", "on_error": "err", "on_result": {}},
+		{"id": "ok", "type": "line", "text": "ok"},
+		{"id": "err", "type": "line", "text": "erro"},
+		{"id": "e", "type": "end"},
+	]
+	var m := _game(nodes, _vars(), {"activity_timeout_seconds": 5})
+	var errors := []
+	m.engine.content_error.connect(func(code, _msg, _ctx): errors.append(String(code)))
+	var plugin := _plugin(m)
+	(m.plugins as VNPluginHostImpl).tick(5.0)
+	if m.engine.current_node() != "err" or errors != ["ACTIVITY_FAILED"]:
+		return "nó %s, erros %s" % [m.engine.current_node(), errors]
+	if plugin.cancels != [false]:
+		return "_vn_cancel_activity depois do handle encerrado: %s" % [plugin.cancels]
+	plugin.handle.complete(&"won", {"won": true})    # tarde demais: ignorado, sem segunda conclusão
+	return "" if m.engine.current_node() == "err" else "complete depois do timeout mudou o fluxo"
+
+
+func test_pular_pela_pausa_chama_cancel_depois_do_handle() -> String:
+	var c := _case("plugin_pulado_sem_efeitos")
+	var m := _game(c.scene.nodes, c.variables)
+	var plugin := _plugin(m)
+	m.engine.set_paused(true)
+	m.engine.set_paused(false)    # a ação skip_activity fecha a pilha de telas (despausa) e cancela
+	m.plugins.cancel_activity(VNPluginHost.STATUS_SKIPPED)
+	if plugin.handle.is_active() or plugin.cancels != [false]:
+		return "handle ativo ou cancel fora de ordem: %s" % [plugin.cancels]
+	if m.engine.current_node() != "019a7b00-0048-7000-8000-000000000000":
+		return "deveria seguir o outcome padrão (lost): %s" % m.engine.current_node()
+	return ""
+
+
+func test_voltar_ao_titulo_cancela() -> String:
+	var c := _case("plugin_resultado_e_outcome")
+	var m := _game(c.scene.nodes, c.variables)
+	var plugin := _plugin(m)
+	m.engine.return_to_title()
+	if plugin.handle.is_active() or plugin.cancels != [false]:
+		return "o handle deveria estar encerrado antes do _vn_cancel_activity: %s" % [plugin.cancels]
+	if "sys.activity_completed" in _names(m):
+		return "voltar ao título não conclui a atividade"
+	return "" if m.engine.phase() == VNPhase.TITLE else "fase %s" % m.engine.phase()
+
+
+func test_modo_livre_sem_timeout() -> String:
+	var c := _case("plugin_resultado_e_outcome")
+	var m := _game(c.scene.nodes, c.variables, {"activity_timeout_seconds": 1})
+	m.plugins.cancel_activity(VNPluginHost.STATUS_CANCELLED)    # sai da atividade da história
+	var host := m.plugins as VNPluginHostImpl
+	if not host.start_activity(&"fishing.fishing_game", {"difficulty": "easy"}, VNPluginHost.MODE_FREE_PLAY).ok:
+		return "modo livre não iniciou"
+	host.tick(30.0)
+	return "" if not m.plugins.current_activity().is_empty() else "o modo livre não tem timeout"
