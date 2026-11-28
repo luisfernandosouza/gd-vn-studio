@@ -18,6 +18,11 @@ extends VNModule
 ## Cada item: [code]{ "variable": id, "old": v0, "new": v1 }[/code].
 signal state_changed(changes: Array[Dictionary])
 
+## Quem aplicou a transação do último [signal state_changed] (um [code]CALLER_*[/code] ou
+## [code]plugin:<namespace>[/code]); vale dentro dos receptores do sinal. O Preview usa para o
+## [code]source[/code] de [code]state.changed[/code] (PP §4).
+var last_caller: StringName = CALLER_CONTENT
+
 ## Chamadores (verificação 6 do RT §6.2). Plugins usam [method plugin_caller].
 const CALLER_CONTENT := &"content"   ## nós da cena (efeitos, escolhas, on_result)
 const CALLER_UI := &"ui"             ## ações effects de telas (UI Spec §4)

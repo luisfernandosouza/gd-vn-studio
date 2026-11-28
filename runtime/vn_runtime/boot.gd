@@ -26,6 +26,9 @@ const FAKE_MODULES := "res://tests/fakes/vn_fake_modules.gd"
 ## Registro dos módulos (null enquanto os módulos reais não existem).
 var modules: VNModules
 var boot: VNBoot
+## Os métodos do Preview da sessão atual: o registro dos handlers só guarda [Callable]s, que não seguram
+## o objeto (o último de uma conexão que caiu é solto quando a próxima chega).
+var _preview_methods: VNPreviewMethods
 
 
 func _ready() -> void:
@@ -43,12 +46,18 @@ func _ready() -> void:
 		return
 	modules.attach_all(self)
 	# Preview (PP §1): só abre com as opções do Studio, e só em debug ou no runtime do Preview.
-	VNPreview.launch(self, modules, func(session: VNPreviewSession): VNPreviewMethods.install(session, modules),
+	VNPreview.launch(self, modules, _on_preview_session,
 		PackedStringArray(["reproducible_rng", "show_screen"]))
 	boot = VNBoot.new(modules, loader)
 	boot.failed.connect(_show_fatal)
 	boot.reached_title.connect(func(): print("vn-boot: título aberto (%s, idioma %s)." % [loader.bundle.content_hash, boot.locale]))
 	boot.run()
+
+
+func _on_preview_session(session: VNPreviewSession) -> void:
+	if _preview_methods != null:
+		_preview_methods.release()
+	_preview_methods = VNPreviewMethods.install(session, modules)
 
 
 ## Janela fechada: grava o perfil pendente (RT §8.5, "ao sair").

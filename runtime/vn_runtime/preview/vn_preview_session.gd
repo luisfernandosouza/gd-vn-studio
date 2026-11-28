@@ -30,6 +30,8 @@ signal outgoing(text: String)
 signal close_requested(code: int, reason: String)
 ## O [code]session.hello[/code] foi aceito.
 signal authenticated
+## A sessão acabou (o transporte caiu ou fechou); nada mais sai.
+signal closed
 ## O estado do Preview mudou (PP §2).
 signal state_changed(state: StringName, previous: StringName)
 
@@ -162,7 +164,10 @@ func poll(now_ms: int = Time.get_ticks_msec()) -> void:
 
 ## A conexão caiu ou foi fechada pelo transporte; nada mais sai.
 func mark_closed() -> void:
+	if _closed:
+		return
 	_closed = true
+	closed.emit()
 	user_data.release()
 
 
@@ -440,3 +445,4 @@ func _close(code: int, reason: String) -> void:
 		return
 	_closed = true
 	close_requested.emit(code, reason)
+	closed.emit()

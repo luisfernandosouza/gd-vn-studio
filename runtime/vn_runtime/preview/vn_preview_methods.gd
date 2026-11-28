@@ -20,6 +20,8 @@ const UI_ONLY_ENTITIES: Array[String] = ["ui", "sets", "theme"]
 
 var session: VNPreviewSession
 var modules: VNModules
+## Notificações do runtime (PP §4, M4-06).
+var notifier: VNPreviewNotifier
 ## Carregador do bundle (injetável nos testes). Recebe o diretório e devolve um [VNBundleLoader].
 var loader_factory: Callable = func(dir: String) -> VNBundleLoader: return VNBundleLoader.new(dir)
 
@@ -39,12 +41,20 @@ static func install(p_session: VNPreviewSession, p_modules: VNModules) -> VNPrev
 	m.session = p_session
 	m.modules = p_modules
 	p_session.modules = p_modules
+	m.notifier = VNPreviewNotifier.new(p_session, p_modules)
+	m.notifier.attach()
 	for method in ["preview.load", "preview.start", "preview.stop", "preview.pause", "preview.resume",
 			"preview.step", "preview.input", "preview.set_variables", "preview.get_state",
 			"preview.explain_selection", "preview.reload", "preview.reload_plugins",
 			"preview.show_screen", "preview.set_setting", "preview.set_locale"]:
 		p_session.register(method, Callable(m, "_" + method.trim_prefix("preview.")))
 	return m
+
+
+## Solta as ligações com os módulos (a sessão acabou). A sessão também o faz ao fechar.
+func release() -> void:
+	if notifier != null:
+		notifier.detach()
 
 
 # --- load -------------------------------------------------------------------
@@ -186,6 +196,8 @@ func _start(p: Dictionary) -> Variant:
 	if p.has("profile") and modules.saves != null and modules.saves.has_method("set_session_profile"):
 		modules.saves.call("set_session_profile", p["profile"])
 	var engine := modules.engine
+	if not scene.is_empty():
+		notifier.force_scene(scene)
 	if scene.is_empty():
 		if not chapter.is_empty() and engine.has_method("preview_start_at"):
 			engine.call("preview_start_at", chapter, "", "")
@@ -325,7 +337,10 @@ func _play_activity(p: Dictionary) -> Variant:
 		return {"accepted": false}   # sem free_play (P020)
 	var params: Dictionary = decl["free_play"].get("params", {}).duplicate(true) if decl["free_play"] is Dictionary else {}
 	params.merge(p.get("params", {}), true)
-	return {"accepted": modules.plugins.start_activity(StringName(p["activity"]), params, VNPluginHost.MODE_FREE_PLAY).ok}
+	var started := modules.plugins.start_activity(StringName(p["activity"]), params, VNPluginHost.MODE_FREE_PLAY).ok
+	if started:
+		notifier.free_play_started(String(p["activity"]))
+	return {"accepted": started}
 
 
 func _activity_decl(activity: String) -> Dictionary:
@@ -401,7 +416,10 @@ func _game_state(include: Array) -> Dictionary:
 	if "history" in include and modules.scheduler != null:
 		out["history"] = modules.scheduler.get_history()
 	if "stage" in include and modules.stage != null:
-		out["stage"] = modules.stage.snapshot()
+		var stage := modules.stage.snapshot()
+		if modules.audio != null:
+			stage["audio"] = modules.audio.snapshot()
+		out["stage"] = stage
 	if "backlog" in include:
 		var bl: Array = e.snapshot().get("backlog", [])
 		out["backlog"] = bl.slice(maxi(0, bl.size() - 50))
@@ -412,6 +430,8 @@ func _game_state(include: Array) -> Dictionary:
 			pl[ns] = {"enabled": true, "faulted": modules.plugins.is_faulted(StringName(ns)),
 				"activity": String(cur.get("activity", "")) if String(cur.get("activity", "")).begins_with(ns + ".") else null}
 		out["plugins"] = pl
+	if modules.rng != null and modules.rng.reproducible and not modules.rng.state_hex().is_empty():
+		out["rng"] = {"seed": modules.rng.seed_hex, "state": modules.rng.state_hex()}
 	return out
 
 

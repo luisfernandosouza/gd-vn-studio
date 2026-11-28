@@ -29,7 +29,8 @@ func _init() -> void:
 func select(content_request: String = "") -> Dictionary:
 	_rec(&"select", [content_request])
 	var d: Dictionary = decisions.pop_front() if not decisions.is_empty() else {"action": ACTION_END_GAME, "reason": "exhausted"}
-	var ev := {"selection_count": history.selection_count, "action": d.get("action"), "chosen": d.get("chosen"), "reason": d.get("reason", "priority"), "candidates": []}
+	var ev := {"selection_count": history.selection_count, "chapter": modules().engine.current_chapter() if modules() != null and modules().engine != null else "",
+		"action": d.get("action"), "chosen": d.get("chosen"), "reason": d.get("reason", "priority"), "candidates": []}
 	history.pending_request = null
 	if d.get("action") == ACTION_START_SCENE:
 		_start(String(d.chosen))
