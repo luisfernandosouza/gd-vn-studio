@@ -1,0 +1,61 @@
+# `--vn-selfcheck` do runtime (tarefa M5-08; BS §12, §13 B006 e B018).
+# Gera os bundles das fixtures (M0-08), importa o projeto e roda os testes do selfcheck com os módulos reais:
+# os 4 passos nas fixtures, B018 para caminho de asset fora de res://, B006 para as demais falhas e o limite de tempo.
+name: Runtime selfcheck
+
+on:
+  pull_request:
+    paths: [runtime/vn_runtime/**, runtime/tests/**, runtime/project.godot, docs/specs/tools/**, docs/specs/schemas/**, docs/specs/presets/**, .github/workflows/runtime-selfcheck.yml]
+  push:
+    branches: [main]
+    paths: [runtime/vn_runtime/**, runtime/tests/**, runtime/project.godot, docs/specs/tools/**, docs/specs/schemas/**, docs/specs/presets/**, .github/workflows/runtime-selfcheck.yml]
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+
+jobs:
+  selfcheck:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -q 'jsonschema>=4.18'
+      - name: Gera os bundles das fixtures
+        run: python runtime/tests/fixtures/generate.py
+      - name: Cache do Godot ${{ env.GODOT_VERSION }}
+        id: cache-godot
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/godot-bin
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
+      - name: Baixa o Godot ${{ env.GODOT_VERSION }}
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          url="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" "$url"
+          mkdir -p ~/.cache/godot-bin
+          unzip -q "$RUNNER_TEMP/godot.zip" -d ~/.cache/godot-bin
+      - name: Instala o Godot
+        run: |
+          set -euo pipefail
+          install -m 755 ~/.cache/godot-bin/"Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          godot --headless --version
+      - name: Importa o projeto
+        run: godot --headless --path runtime --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+      - name: Testes do selfcheck
+        # Os testes quebram plugins de propósito, então o log tem "SCRIPT ERROR"; o resultado é o código de saída.
+        run: |
+          set -euo pipefail
+          godot --headless --path runtime --script res://tests/selfcheck/test_selfcheck.gd 2>&1 | tee "$RUNNER_TEMP/selfcheck.log"
+          grep -q "^14/14 testes do selfcheck passaram" "$RUNNER_TEMP/selfcheck.log"
+      - name: Sem erros no import
+        run: |
+          if grep -hE '(^|[^A-Z_])(ERROR|SCRIPT ERROR):' "$RUNNER_TEMP/import.log"; then
+            echo "::error title=Godot registrou erros::O projeto deve importar sem erros (M5-08)."
+            exit 1
+          fi

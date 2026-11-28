@@ -51,6 +51,10 @@ var loader: VNBundleLoader
 var modules: VNModules
 ## Nó onde os módulos que precisam de árvore se penduram (o do boot).
 var parent: Node
+## Limite do passo 4, em segundos (o do BS §12; os testes usam menos).
+var time_limit := TIME_LIMIT_SECONDS
+## Raiz dos plugins no pacote; só os testes mudam.
+var plugins_root := ""
 
 ## &"" sem erro; senão [constant CODE_START] ou [constant CODE_PATH].
 var code: StringName = &""
@@ -84,17 +88,17 @@ func run() -> bool:
 		return false
 	if not _build_modules():
 		return false
-	if not _step_plugins():
-		_cleanup()
-		return false
-	var ok: bool = await _step_new_game()
-	_cleanup()
+	var ok := _step_plugins()
+	if ok:
+		ok = await _step_new_game()
+	await _cleanup()
 	return ok
 
 
 # --- Passo 1: bundle -------------------------------------------------------------
 
 func _step_bundle() -> bool:
+	loader.check_asset_paths = false   # o passo 2 acusa o caminho com B018, em vez do G001 do boot
 	if not loader.load_all():
 		return _fail(CODE_START, _loader_cause(loader.error_code), "%s: %s" % [loader.error_code, loader.error_detail])
 	var proj := project()
@@ -128,7 +132,8 @@ func _step_assets() -> bool:
 			return _fail(CODE_PATH, "o pacote do jogo aponta para um arquivo fora dele (%s)" % id, "asset %s: caminho '%s' não é res:// do pacote" % [id, path])
 	for id in ids:
 		var path := _staged_path(String(assets[id].path))
-		if not (FileAccess.file_exists(path) or ResourceLoader.exists(path)):
+		# O arquivo original, não o importado: o selfcheck é do staging, e um .import sobrando não prova nada.
+		if not FileAccess.file_exists(path):
 			return _fail(CODE_START, "o arquivo do asset %s não está no pacote do jogo" % id, "asset %s: %s não existe" % [id, path])
 	_done(2, "%d assets com caminho res:// e arquivo presente" % assets.size())
 	return true
@@ -168,6 +173,9 @@ func _build_modules() -> bool:
 	if not missing.is_empty():
 		return _fail(CODE_START, "o runtime do pacote está incompleto: faltam módulos", "sem implementação de: %s" % ", ".join(missing))
 	modules.storage = VNMemoryStorage.new()
+	# A chave de assinatura de debug (BS §11.1): o build_config.gd do staging pode não ter chave, e o
+	# selfcheck não grava nada fora da memória.
+	modules.saves.configure({"save_key": VNBuildConfig.DEBUG_SAVE_KEY})
 	_stage = StagePlugin.new()
 	modules.stage = _stage
 	_host = PluginHostScript.new()
@@ -175,6 +183,8 @@ func _build_modules() -> bool:
 	modules.bind_all()
 	modules.load_bundle(loader.bundle)
 	modules.ui.set_licenses(loader.licenses)
+	if loader.dir != VNBundleLoader.DEFAULT_DIR:
+		modules.assets.set_assets_base(loader.dir + "assets/")   # como o boot com --vn-bundle (RT §2.1)
 	var lang := String(project().get("default_locale", "en"))
 	var strings: Variant = loader.load_locale(lang)
 	modules.engine.set_locale(lang, strings if strings is Dictionary else {})
@@ -217,6 +227,8 @@ func project() -> Dictionary:
 # --- Passo 3: plugins ----------------------------------------------------------------------
 
 func _step_plugins() -> bool:
+	if not plugins_root.is_empty():
+		_host.plugins_root = plugins_root
 	_host.attach(parent)
 	_host.load_plugins(loader.plugins)
 	var failures: Array[Dictionary] = _host.load_failures()
@@ -274,16 +286,16 @@ func _step_new_game() -> bool:
 	engine.content_error.connect(_on_content_error)
 	_stage.stuck.connect(func(): _finish_game(_stage.failure))
 	var tree := Engine.get_main_loop() as SceneTree
-	tree.create_timer(TIME_LIMIT_SECONDS).timeout.connect(func():
-		_finish_game("o jogo não chegou a um ponto de seleção em %d s" % int(TIME_LIMIT_SECONDS)))
+	tree.create_timer(time_limit).timeout.connect(func():
+		_finish_game("o jogo não chegou a um ponto de seleção em %s s" % str(time_limit)))
 	engine.new_game()
 	if not _step4_done:
 		await _finished
 	if code != &"":
 		return false
-	_done(4, "novo jogo rodou %d cena(s), %d fala(s), %d escolha(s), %d atividade(s) e chegou a %s" % [
+	_done(4, "novo jogo: %d cena(s), %d fala(s), %d escolha(s), %d atividade(s); parou %s" % [
 		_scenes_started, _stage.lines_shown, _stage.choices_made, _host.activities_run,
-		"um ponto de seleção" if _selection_points > 0 else "o fim do jogo"])
+		"no ponto de seleção" if _selection_points > 0 else "no fim do jogo"])
 	return true
 
 
@@ -318,11 +330,24 @@ func _finish_game(failure: String, technical: String = "") -> void:
 func _cleanup() -> void:
 	if modules == null:
 		return
+	# O fim pode ter vindo de dentro de uma chamada do Engine: espera ela voltar antes de desmontar.
+	var tree := Engine.get_main_loop() as SceneTree
+	await tree.process_frame
 	if modules.engine != null and modules.engine.phase() != VNPhase.TITLE:
 		modules.engine.return_to_title()
 	if _host != null:
 		_host.shutdown()
 		_host.detach()
+	# O UI Manager monta HUD e título ao reagir às fases, mesmo sem tela: libera os nós.
+	modules.ui.set_hud_visible(false)
+	modules.ui.close_all()
+	modules.ui.detach()
+	await tree.process_frame
+	# Os módulos e o registro se referenciam; sem desfazer o ciclo, o Godot acusa vazamento ao sair.
+	for id in VNModules.MODULE_IDS:
+		modules.set(id, null)
+	_stage = null
+	_host = null
 
 
 # --- Resultado ---------------------------------------------------------------------------

@@ -44,6 +44,9 @@ var dir: String = DEFAULT_DIR
 var config: VNBuildConfig
 ## Aceita a forma canônica em JSON (debug e editor, RT §2.1).
 var allow_json: bool = OS.is_debug_build()
+## Confere que todo caminho de asset começa com [code]res://[/code] (G001). O selfcheck desliga:
+## ele mesmo acusa o caminho, com B018 (BS §12 passo 2).
+var check_asset_paths: bool = true
 
 var form: StringName = &""
 var bundle: Dictionary = {}
@@ -144,7 +147,7 @@ func _check_bundle(text: String) -> bool:
 		return _fail(VNBootMessages.G001, "assets inválido")
 	for id in assets:
 		var a: Variant = assets[id]
-		if not (a is Dictionary and String(a.get("path", "")).begins_with("res://")):
+		if check_asset_paths and not (a is Dictionary and String(a.get("path", "")).begins_with("res://")):
 			return _fail(VNBootMessages.G001, "asset %s com caminho fora de res://" % id)
 	return true
 
