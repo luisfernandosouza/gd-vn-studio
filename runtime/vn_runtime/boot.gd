@@ -4,6 +4,9 @@ extends Node
 ## Opções da linha de comando, depois de [code]--[/code]:
 ## [br]- [code]--vn-test <casos>[/code]: roda os vetores de conformidade e sai
 ## com o código do executor (RT §12, spec 08 §4);
+## [br]- [code]--vn-selfcheck[/code]: a verificação do staging (BS §12, só em
+## debug): confere o bundle, os caminhos de asset, os plugins e roda um novo jogo
+## até o primeiro ponto de seleção. Sai com 0, ou com 1 se falhar (B006 ou B018);
 ## [br]- [code]--vn-bundle <res://pasta>[/code]: lê o bundle de outra pasta do
 ## projeto (RT §2.1), só em debug e no editor;
 ## [br]- [code]--vn-fakes[/code]: monta o registro com os dublês de
@@ -18,6 +21,7 @@ extends Node
 ## templates de exportação (spec 09 §1.2).
 
 const TEST_FLAG := "--vn-test"
+const SELFCHECK_FLAG := "--vn-selfcheck"
 const BUNDLE_FLAG := "--vn-bundle"
 const FAKES_FLAG := "--vn-fakes"
 const TEST_RUNNER := "res://tests/vn_test_runner.gd"
@@ -32,6 +36,9 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if TEST_FLAG in args:
 		get_tree().quit(_run_tests(args))
+		return
+	if SELFCHECK_FLAG in args:
+		_run_selfcheck(args)
 		return
 	var loader := VNBundleLoader.new(_bundle_dir(args), VNBuildConfig.load_default())
 	modules = _create_modules(args)
@@ -101,3 +108,23 @@ func _run_tests(args: PackedStringArray) -> int:
 		return 2
 	var runner: RefCounted = load(TEST_RUNNER).new()
 	return runner.run(args)
+
+
+## [code]--vn-selfcheck[/code] (BS §12): imprime uma linha por passo e, no fim,
+## [code]vn-selfcheck: ok[/code] ou [code]vn-selfcheck: falhou (B006): causa[/code]
+## com o detalhe técnico na linha seguinte. Código de saída 0 ou 1.
+func _run_selfcheck(args: PackedStringArray) -> void:
+	if not OS.is_debug_build():
+		printerr("vn-selfcheck: só existe no runtime de debug do staging.")
+		get_tree().quit(2)
+		return
+	var check := VNSelfcheck.new(VNBundleLoader.new(_bundle_dir(args), VNBuildConfig.load_default()), self)
+	var ok: bool = await check.run()
+	for line in check.report:
+		print("vn-selfcheck: ", line)
+	if ok:
+		print("vn-selfcheck: ok")
+	else:
+		printerr("vn-selfcheck: falhou (%s): %s" % [check.code, check.cause])
+		printerr("vn-selfcheck: detalhes: %s" % check.detail)
+	get_tree().quit(0 if ok else 1)
