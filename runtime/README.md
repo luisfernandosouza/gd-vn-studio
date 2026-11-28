@@ -9,7 +9,7 @@ Runtime das visual novels: projeto Godot 4.7.2 + GDScript ([Runtime Spec](../doc
 | `vn_runtime/boot/` | Boot (M2-01): leitor do bundle em JSON e `.vnb`, JSON canônico (JCS), constantes do build, sequência do RT §3.0 e tela dos erros fatais G001/G002 |
 | `vn_runtime/sets/` | Sets compostos e hotspots cosméticos (M2-08): `VNSetView` (camadas, estados, animação, parallax, ações cosméticas) e `VNSetHotspot`; usados pelo UI Manager (fundo das telas) e pelo Stage (fundo das cenas). Testes: `godot --headless --path runtime --script res://tests/sets/test_sets.gd` |
 | `vn_runtime/text_formatter/` | Formatador de texto e interpolação (M1-07, RT §12.1, DM §9 e §9.1, SDK §9.1): `VNTextFormatter` — `concat`, números por idioma com `settings.number_formats`, `{variavel}` com `{{`/`}}` literais, marcas de recorde (`integer`, `number`, `time_ms`) e a marcação mínima (escape, BBCode, texto puro, validação R018). Testes: `godot --headless --path runtime --script res://tests/text_formatter/test_text_formatter.gd` |
-| `vn_runtime/` | Narrative Engine (`narrative_engine/`, ver [Narrative Engine](#narrative-engine)), Scheduler, State Manager, UI Manager… |
+| `vn_runtime/` | Narrative Engine (`narrative_engine/`, ver [Narrative Engine](#narrative-engine)), Scheduler (`scheduler/`, ver [Scene Scheduler](#scene-scheduler)), State Manager, UI Manager… |
 | `vn_runtime/presets/` | Cópia gerada de `docs/specs/presets/` + fontes embutidas em `fonts/` (os ids `preset/font_*`); fora do Git e nunca editada à mão |
 | `vn_runtime/licenses/` | Gerada: licenças do runtime (MIT), do Godot e das bibliotecas dele, e a OFL de cada fonte do preset, com o índice `index.json` ([Build System §4.5](../docs/specs/05-build-system-specification.md)); fora do Git |
 | `tests/` | Testes e runner headless dos vetores (`--vn-test`) |
@@ -197,3 +197,7 @@ A workflow [`runtime-contracts.yml`](../.github/workflows/runtime-contracts.yml)
 Testes: `godot --headless --path runtime --script res://tests/condition_evaluator/test_vn_value.gd` (workflow [`runtime-condition-evaluator.yml`](../.github/workflows/runtime-condition-evaluator.yml)).
 
 `VNValue.from_literal` tipa um literal pelo tipo do Godot (`int` → `integer`, `float` → `number`), como o lê o `VNCaseJson` dos vetores. O `JSON` do Godot lê todo número como `float`; para conteúdo lido por ele, `integral_floats = true` faz um `float` com parte fracionária zero dentro do intervalo virar `integer`. Quem conhece o tipo esperado passa `hint`. `VNValue.typed` normaliza o valor de uma variável pelo tipo declarado.
+
+## Scene Scheduler
+
+`vn_runtime/scheduler/vn_scene_scheduler_impl.gd` (`VNSceneSchedulerImpl`, M1-10) implementa o contrato `VNSceneScheduler` (RT §4): elegibilidade (modo, capítulo e cenas globais, `max_plays`, `cooldown`, `exclusive_groups`, `conditions`), prioridade, desempate determinístico ou sorteio ponderado (pelo `modules().rng`), pedidos do conteúdo e de plugin, fim de capítulo, `on_exhausted` (`advance`, `scene` com limite de 100 e `end_game`) e o histórico do save. Os 26 vetores de `selection.json` rodam no executor (`--vn-test`). Testes unitários: `godot --headless --path runtime --script res://tests/scheduler/test_scene_scheduler.gd`.
