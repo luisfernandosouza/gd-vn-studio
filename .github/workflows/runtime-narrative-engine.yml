@@ -4,10 +4,10 @@ name: Runtime narrative engine
 
 on:
   pull_request:
-    paths: [runtime/vn_runtime/core/**, runtime/vn_runtime/narrative_engine/**, runtime/tests/narrative_engine/**, runtime/tests/fakes/**, runtime/project.godot, .github/workflows/runtime-narrative-engine.yml]
+    paths: [runtime/vn_runtime/core/**, runtime/vn_runtime/narrative_engine/**, runtime/vn_runtime/text_formatter/**, runtime/vn_runtime/ui_manager/vn_ui_text.gd, runtime/tests/narrative_engine/**, runtime/tests/fakes/**, runtime/project.godot, .github/workflows/runtime-narrative-engine.yml]
   push:
     branches: [main]
-    paths: [runtime/vn_runtime/core/**, runtime/vn_runtime/narrative_engine/**, runtime/tests/narrative_engine/**, runtime/tests/fakes/**, runtime/project.godot, .github/workflows/runtime-narrative-engine.yml]
+    paths: [runtime/vn_runtime/core/**, runtime/vn_runtime/narrative_engine/**, runtime/vn_runtime/text_formatter/**, runtime/vn_runtime/ui_manager/vn_ui_text.gd, runtime/tests/narrative_engine/**, runtime/tests/fakes/**, runtime/project.godot, .github/workflows/runtime-narrative-engine.yml]
   workflow_dispatch:
 
 env:

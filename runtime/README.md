@@ -8,6 +8,7 @@ Runtime das visual novels: projeto Godot 4.7.2 + GDScript ([Runtime Spec](../doc
 | `vn_runtime/boot.tscn`, `boot.gd` | Cena de boot: despacha `--vn-test`, lê `--vn-bundle` e `--vn-fakes` e roda o boot do RT §3.0 (ver [Boot](#boot)) |
 | `vn_runtime/boot/` | Boot (M2-01): leitor do bundle em JSON e `.vnb`, JSON canônico (JCS), constantes do build, sequência do RT §3.0 e tela dos erros fatais G001/G002 |
 | `vn_runtime/sets/` | Sets compostos e hotspots cosméticos (M2-08): `VNSetView` (camadas, estados, animação, parallax, ações cosméticas) e `VNSetHotspot`; usados pelo UI Manager (fundo das telas) e pelo Stage (fundo das cenas). Testes: `godot --headless --path runtime --script res://tests/sets/test_sets.gd` |
+| `vn_runtime/text_formatter/` | Formatador de texto e interpolação (M1-07, RT §12.1, DM §9 e §9.1, SDK §9.1): `VNTextFormatter` — `concat`, números por idioma com `settings.number_formats`, `{variavel}` com `{{`/`}}` literais, marcas de recorde (`integer`, `number`, `time_ms`) e a marcação mínima (escape, BBCode, texto puro, validação R018). Testes: `godot --headless --path runtime --script res://tests/text_formatter/test_text_formatter.gd` |
 | `vn_runtime/` | Narrative Engine (`narrative_engine/`, ver [Narrative Engine](#narrative-engine)), Scheduler, State Manager, UI Manager… |
 | `vn_runtime/presets/` | Cópia gerada de `docs/specs/presets/` + fontes embutidas em `fonts/` (os ids `preset/font_*`); fora do Git e nunca editada à mão |
 | `vn_runtime/licenses/` | Gerada: licenças do runtime (MIT), do Godot e das bibliotecas dele, e a OFL de cada fonte do preset, com o índice `index.json` ([Build System §4.5](../docs/specs/05-build-system-specification.md)); fora do Git |
@@ -66,7 +67,9 @@ O executor aceita a pasta `docs/specs/conformance/` (os `*.json` do primeiro ní
   | `selection` | `VNSceneScheduler.select()` (com o Condition Evaluator) | M1-10; o caso `weighted` também espera o contrato do estado do RNG (M1-08) |
   | `flow` | Narrative Engine e o traço da spec 07 §4.2 | M1-12 (integração do núcleo) |
   | `canonical`, `hmac` | `VNCanonicalJson` (`vn_runtime/save_manager/`), sem depender de módulo | nunca pulado (M2-10) |
-  | `text`, `rng`, `record` | sem contrato no M0-07 | M1-07, M1-08, M3-06: a tarefa cria o adaptador dela em `tests/conformance/adapters/` e tira o `kind` de `pending_adapter.gd` |
+  | `text` | `VNTextFormatter` (`vn_runtime/text_formatter/`, serviço sem dublê) | nunca pulado (M1-07) |
+  | `rng` | `VNPcg32` e `VNGameRng` (`vn_runtime/rng/`) | nunca pulado (M1-08) |
+  | `record` | sem contrato no M0-07 | M3-06: a tarefa cria o adaptador dela em `tests/conformance/adapters/` e tira o `kind` de `pending_adapter.gd` |
 
   Um `kind` sem adaptador é falha, não pulado: caso novo só entra com o executor pronto para ele (spec 08 §4).
 
