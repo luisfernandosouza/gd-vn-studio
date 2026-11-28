@@ -6,7 +6,7 @@ Editor de visual novels: Tauri 2 + React + TypeScript (ADD §2.1, [spec 09 §1](
 |---|---|
 | `src/` | Interface (React) |
 | `src-tauri/` | Processo nativo (Rust): arquivos, Godot embutido, Git |
-| `preview/` | Painel do Preview: ponte com o runtime Web ([Preview Protocol §1.1](../docs/specs/07-preview-protocol.md)) |
+| `preview/` | Painel do Preview: protocolo `vnpreview`, cliente JSON-RPC, recarga incremental e barra com o modo stream ([Preview Protocol §1.1](../docs/specs/07-preview-protocol.md), M6-10) |
 | `scripts/` | Scripts do build (ícones gerados) |
 
 Os schemas e os presets não são copiados à mão para cá: o build do Studio os lê de `docs/specs/schemas/` e `docs/specs/presets/` (spec 09 §1 e §1.2).
@@ -25,6 +25,12 @@ Só as aceitas no [README das specs](../docs/specs/README.md) (2026-11-14): Reac
 - **`.gitignore`**: o bloco `# Visual Novel Studio` é criado e mantido ao criar e ao abrir, sem mexer nas linhas do autor.
 
 O disco é acessado só pela interface `ProjectFs`: no app, os comandos `pm_*` de `src-tauri/src/project_fs.rs` (gravação atômica); nos testes, `MemoryFs`. O seletor de pasta usa `tauri-plugin-dialog`.
+
+## Configurações do projeto (M7-10)
+
+`src/settings/` edita tudo o que `project.json` aceita (Data Model §2), sem JSON: título, versão, autores, idiomas, resolução base e tamanhos de janela, modo de tela, FPS, velocidade do texto, salvamento automático, `reproducible_rng`, formato de números, capítulo inicial e ordem, seleção de cenas, grupos de exclusividade, finais, modo stream (`content_filter`), galeria, eventos `story.*`, exportação e versão do runtime. A tela edita uma cópia; **Salvar** confere os valores (`model.ts`) e grava `project.json` de forma atômica. O teste `validator.test.ts` roda `validate.py` num projeto com todas as opções preenchidas.
+
+A seção de acessibilidade mostra o contraste de `theme.colors.text` sobre `theme.colors.panel` e avisa abaixo de 4,5:1 (Req §12). O painel costuma ser translúcido, então a conta usa o pior caso entre cena toda preta e toda branca atrás dele.
 
 ## Desenvolvimento
 
