@@ -1,6 +1,6 @@
 extends SceneTree
-## Testes unitários do Condition Evaluator real (tarefa M1-03): o que os vetores de
-## conformidade não cobrem (DM §6.1: {"result"}, {"if"}, escopo; DM §6.1.1: aridade,
+## Testes unitários do Condition Evaluator real (tarefas M1-03 e M1-04): o que os vetores de
+## conformidade não cobrem (DM §6.1: {"result"}, {"if"}, escopo; DM §5: estrutura, erros, curto-circuito; DM §6.1.1: aridade,
 ## random_int, T007/T008). Sai com 1 se algo falhar.
 ##
 ##   godot --headless --path runtime --script res://tests/condition_evaluator/test_condition_evaluator.gd
@@ -144,3 +144,121 @@ func test_explain() -> String:
 	if not ce.explain_conditions([]).is_empty():
 		return "condição verdadeira não explica nada"
 	return ""
+
+
+# --- Condições (M1-04): o que os vetores de conditions.json não cobrem --------
+
+func _cond_ev() -> VNConditionEvaluatorImpl:
+	var ce := _ev()
+	ce.quiet = true
+	return ce
+
+
+func _cv(ce: VNConditionEvaluatorImpl, c: Variant, want: Variant) -> String:
+	var r := ce.evaluate_conditions(c)
+	if want is StringName:
+		return "" if (not r.ok and r.error == want and r.value == false) else "%s: esperava erro %s, veio %s %s %s" % [JSON.stringify(c), want, r.ok, r.error, r.value]
+	if not r.ok or r.value != want:
+		return "%s: esperava %s, veio ok=%s %s %s" % [JSON.stringify(c), want, r.ok, r.error, r.value]
+	return ""
+
+
+func test_condicoes_estrutura() -> String:
+	var ce := _cond_ev()
+	var t := {"variable": "global.money", "operator": "equals", "value": 5}
+	var f := {"variable": "global.money", "operator": "equals", "value": 6}
+	var cases := [
+		[[], true], [{"all": []}, true], [{"any": []}, false], [{"not": f}, true], [{"not": t}, false],
+		[{"all": [t, f]}, false], [{"all": [t, t]}, true], [{"any": [f, t]}, true], [[t, {"not": f}], true],
+		[{"not": {"all": [t, f]}}, true],
+	]
+	for c in cases:
+		var e := _cv(ce, c[0], c[1])
+		if e != "":
+			return e
+	return ""
+
+
+func test_condicoes_curto_circuito() -> String:
+	var ce := _cond_ev()
+	var t := {"variable": "global.money", "operator": "equals", "value": 5}
+	var f := {"variable": "global.money", "operator": "equals", "value": 6}
+	var bad := {"variable": "global.nada", "operator": "equals", "value": 1}
+	# A folha com erro não é avaliada quando o resultado já está decidido.
+	for c in [[f, bad], {"all": [f, bad]}, {"any": [t, bad]}]:
+		var e := _cv(ce, c, false if (c is Array or c.has("all")) else true)
+		if e != "":
+			return e
+	# Antes do curto-circuito, o erro propaga (não é engolido por any/not).
+	for c in [[t, bad], {"any": [f, bad]}, {"not": bad}]:
+		var e := _cv(ce, c, VNErrors.VARIABLE_NOT_FOUND)
+		if e != "":
+			return e
+	return ""
+
+
+func test_condicoes_erros() -> String:
+	var ce := _cond_ev()
+	var cases := [
+		[{"variable": "global.nada", "operator": "equals", "value": 1}, VNErrors.VARIABLE_NOT_FOUND],
+		[{"variable": "scene.x", "operator": "equals", "value": 1}, VNErrors.VARIABLE_NOT_FOUND],
+		[{"variable": "global.money", "operator": "equals", "value": "5"}, VNErrors.TYPE_MISMATCH],
+		[{"variable": "global.mood", "operator": "greater_than", "value": "a"}, VNErrors.TYPE_MISMATCH],
+		[{"variable": "global.money", "operator": "contains", "value": 5}, VNErrors.TYPE_MISMATCH],
+		[{"variable": "global.money", "operator": "in", "value": 5}, VNErrors.TYPE_MISMATCH],
+		[{"variable": "global.money", "operator": "in", "value": ["a"]}, VNErrors.TYPE_MISMATCH],
+		[{"variable": "global.money", "operator": "equals"}, VNErrors.TYPE_MISMATCH],
+		[{"variable": "global.money", "operator": "nope", "value": 1}, VNErrors.TYPE_MISMATCH],
+		[{"foo": 1}, VNErrors.TYPE_MISMATCH],
+		[7, VNErrors.TYPE_MISMATCH],
+		[{"variable": "global.money", "operator": "equals", "value": {"var": "global.mood"}}, VNErrors.TYPE_MISMATCH],
+	]
+	for c in cases:
+		var e := _cv(ce, c[0], c[1])
+		if e != "":
+			return e
+	return ""
+
+
+func test_condicoes_valor_expressao() -> String:
+	var ce := _cond_ev()
+	var cases := [
+		[{"variable": "global.money", "operator": "equals", "value": {"fn": "add", "args": [2, 3]}}, true],
+		[{"variable": "global.money", "operator": "equals", "value": {"var": "global.money"}}, true],
+		[{"variable": "global.money", "operator": "less_than", "value": {"fn": "add", "args": [{"var": "global.money"}, 1]}}, true],
+		[{"variable": "global.mood", "operator": "in", "value": ["calm", "angry"]}, true],
+		[{"variable": "global.mood", "operator": "not_in", "value": ["angry"]}, true],
+		[{"variable": "global.money", "operator": "equals", "value": 5.5}, false],   # T001 é do validador; no runtime compara pelo valor
+	]
+	for c in cases:
+		var e := _cv(ce, c[0], c[1])
+		if e != "":
+			return e
+	var r := ce.evaluate_conditions({"variable": "global.money", "operator": "equals", "value": {"result": "n"}}, {"result": {"n": 5}})
+	return "" if r.ok and r.value == true else "bindings em value: %s" % r.value
+
+
+func test_condicoes_is_default_e_evento() -> String:
+	var ce := _cond_ev()
+	var m := ce.modules()
+	var d := {"variable": "global.money", "operator": "is_default"}
+	var e := _cv(ce, d, true)
+	if e != "":
+		return e
+	m.variables.store("global.money", 9)
+	e = _cv(ce, d, false)
+	if e != "":
+		return e
+	m.variables.store("global.money", 5)
+	e = _cv(ce, d, true)   # mudou e voltou ao padrão
+	if e != "":
+		return e
+	var ev := {"event_since_last_selection": "fishing.completed"}
+	e = _cv(ce, ev, false)
+	if e != "":
+		return e
+	m.scheduler.record_event("fishing.completed")
+	e = _cv(ce, [ev, {"not": {"event_since_last_selection": "outro"}}], true)
+	if e != "":
+		return e
+	return _cv(ce, {"event_since_last_selection": "outro"}, false)
