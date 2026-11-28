@@ -4,7 +4,6 @@ extends VNCaseAdapter
 ## dela em [code]adapters/[/code] e tira o [code]kind[/code] desta lista.
 
 const PENDING := {
-	"text": "formatador de texto e interpolação sem contrato (M1-07)",
 	"record": "recordes de plugin: entram com o M3-06",
 }
 

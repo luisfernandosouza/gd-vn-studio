@@ -96,18 +96,19 @@ func _test_runner() -> void:
 			"expect": {"changes": [{"variable": "global.money", "old": 30, "new": 50}]}},
 		{"id": "texto", "kind": "text", "mode": "concat", "value": 1, "expect": {"text": "1"}},
 	])
-	# Sem módulos reais: tudo pulado, nada passa, sai com 0.
+	# Sem módulos reais: os casos que dependem de módulo são pulados e nada falha, sai com 0. O `text`
+	# (M1-07) não depende de módulo: o formatador é um serviço, então ele roda e passa.
 	var none := _run(path, {})
 	_check(none[0] == 0, "sem módulos reais sai com 0")
-	_check("0/0 (passaram/executados), 5 pulados" in none[1], "sem módulos reais tudo é pulado: " + none[1])
+	_check("1/1 (passaram/executados), 4 pulados" in none[1], "sem módulos reais só o texto roda: " + none[1])
 
 	var fakes := {&"conditions": FakeConditionEvaluator, &"state": FakeStateManager}
 	var out := _run(path, fakes)
 	_check(out[0] == 1, "falha sai com 1")
 	_check("FALHOU a.json#var_wrong\n  esperado: {\"type\": \"integer\", \"value\": 31}\n  obtido:   {\"type\": \"integer\", \"value\": 30}" in out[1], "linha FALHOU com esperado e obtido: " + out[1])
 	_check("FALHOU a.json#var_ok" not in out[1] and "FALHOU a.json#set_money" not in out[1] and "FALHOU a.json#missing_var" not in out[1], "casos certos passam")
-	_check("3/4 (passaram/executados), 1 pulados" in out[1], "resumo N/M com pulados: " + out[1])
-	_check("formatador de texto" in out[1], "motivo do pulado aparece")
+	_check("4/5 (passaram/executados), 0 pulados" in out[1], "resumo N/M: " + out[1])
+	_check("sem implementação real de VNConditionEvaluator" in none[1], "motivo do pulado aparece")
 
 	var one := _run(path + "#var_ok", fakes)
 	_check(one[0] == 0 and "1/1 (passaram/executados), 0 pulados" in one[1], "arquivo#id roda um caso só: " + one[1])
@@ -142,4 +143,4 @@ func _test_all_adapters_with_fakes() -> void:
 				total += int(line.get_slice("/", 1).get_slice(" ", 0))
 	_check(out[0] == 1, "com dublês no lugar dos módulos reais os vetores falham (exit 1)")
 	_check("sem implementação real" not in out[1], "com todos os módulos, nenhum caso é pulado por falta de módulo")
-	_check(total == 69, "expressões, condições e seleção executadas (inclusive weighted, M1-08): %d" % total)
+	_check(total == 94, "expressões, condições, seleção e texto executadas (inclusive weighted, M1-08): %d" % total)
