@@ -1,6 +1,6 @@
 class_name VNConditionEvaluatorImpl
 extends VNConditionEvaluator
-## Condition Evaluator real (tarefas M1-03 e a parte de M1-04 de que as expressões dependem).
+## Condition Evaluator real (tarefas M1-03, expressões e funções, e M1-04, condições).
 ##
 ## Expressões de valor (DM §6.1) e funções (DM §6.1.1): literal, [code]{"var"}[/code],
 ## [code]{"fn","args"}[/code], [code]{"if","then","else"}[/code] e [code]{"result"}[/code].
@@ -18,7 +18,14 @@ extends VNConditionEvaluator
 ##   [code]result[/code], ou lista): [code]TYPE_MISMATCH[/code].
 ## [br]- [code]{"result"}[/code] sem [code]bindings.result[/code] ou fora de [code]on_result[/code]:
 ##   usa o [code]default[/code] ou o padrão do tipo de destino, como num campo ausente.
-## [br]Condições (DM §5) ficam no mínimo que o [code]if[/code] precisa; os vetores e o detalhe são do M1-04.
+## [br]Condições (DM §5, M1-04): lista = todas verdadeiras (vazia é verdadeira); [code]all[/code]/[code]any[/code]
+##   com curto-circuito da esquerda para a direita ([code]any[/code] vazio é falso); [code]not[/code]; folhas com
+##   [code]equals[/code]/[code]not_equals[/code], ordenação, [code]in[/code]/[code]not_in[/code], [code]contains[/code] e
+##   [code]is_default[/code]; [code]value[/code] literal ou expressão ([code]{"var"}[/code] etc.).
+##   Erro de conteúdo (variável inexistente, escopo inativo, tipos incompatíveis, operador ou forma desconhecidos):
+##   a condição vale [code]false[/code], com [member VNEvalResult.ok] falso e o código de erro; o
+##   [method evaluate_conditions] registra um aviso (DM §5.3) e o erro interrompe a avaliação, sem ser engolido por
+##   [code]any[/code] nem por [code]not[/code].
 
 const _ARITY := {
 	&"add": [2, 2], &"sub": [2, 2], &"mul": [2, 2], &"div": [2, 2], &"mod": [2, 2],
@@ -58,8 +65,15 @@ func evaluate_expression(expr: Variant, bindings: Dictionary = {}, target_type: 
 	return _mismatch("forma de expressão desconhecida")
 
 
+## Desliga o aviso de erro de conteúdo (testes que provocam o erro de propósito).
+var quiet := false
+
+
 func evaluate_conditions(conditions: Variant, bindings: Dictionary = {}) -> VNEvalResult:
-	return _cond(conditions, bindings)
+	var r := _cond(conditions, bindings)
+	if not r.ok and not quiet:
+		push_warning("Condição inválida (%s): %s" % [r.error, r.message])
+	return r
 
 
 func explain_conditions(conditions: Variant) -> Array[Dictionary]:
@@ -145,7 +159,7 @@ func _result(e: Dictionary, bindings: Dictionary, target_type: StringName) -> VN
 	return VNValue.typed(VNValue.default_of(type), type)
 
 
-# --- Condições (mínimo para o if; M1-04 completa) -----------------------------
+# --- Condições (DM §5) --------------------------------------------------------
 
 func _cond(c: Variant, bindings: Dictionary) -> VNEvalResult:
 	if typeof(c) == TYPE_ARRAY:
@@ -201,7 +215,8 @@ func _leaf(d: Dictionary, bindings: Dictionary) -> VNEvalResult:
 		if not r.ok or op == &"in":
 			return r
 		return VNValue.boolean(not r.value)
-	var b := evaluate_expression(d["value"], bindings)
+	# O tipo da variável é o de destino de um {"result"} em value.
+	var b := evaluate_expression(d["value"], bindings, a.type if a.type != VNValue.ENUM else VNValue.STRING)
 	if not b.ok:
 		return b
 	return VNValue.compare(op, a, b)
