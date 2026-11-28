@@ -663,7 +663,11 @@ func fail_activity(token: int, reason: String) -> void:
 	report_error(ns, "atividade %s falhou: %s" % [act, reason])
 
 
-# --- Saves (caminho básico; M3-05 completa) --------------------------------
+# --- Saves (RT §8.2–§8.3; Plugin SDK §9) ------------------------------------
+
+## Tamanho acima do qual o dado do plugin ganha aviso (Plugin SDK §9: DEVERIA ter menos de 256 KB).
+const SAVE_DATA_SOFT_LIMIT := 256 * 1024
+
 
 func save_data() -> Dictionary:
 	var out := _foreign_saves.duplicate(true)
@@ -678,6 +682,14 @@ func save_data() -> Dictionary:
 		if not _has_method(rec, &"_vn_save"):
 			continue
 		var data = _invoke(StringName(ns), &"_vn_save")
+		if not _is_json_value(data):
+			# Dado que não vai para JSON: o save segue com o último estado bom (se houver).
+			report_error(StringName(ns), "_vn_save devolveu um valor que não é JSON; dados do plugin não gravados")
+			if _last_saves.has(ns):
+				out[ns] = _last_saves[ns].duplicate(true)
+			continue
+		if JSON.stringify(data).length() > SAVE_DATA_SOFT_LIMIT:
+			push_warning("[vn_plugin %s] dados de save acima de 256 KB" % ns)
 		var entry := {"plugin_version": rec.version, "data_version": _data_version(rec), "data": data}
 		_last_saves[ns] = entry
 		out[ns] = entry.duplicate(true)
@@ -688,30 +700,81 @@ func load_data(plugins_state: Dictionary) -> void:
 	_foreign_saves.clear()
 	_last_saves.clear()
 	for ns in plugins_state:
-		if not _order.has(String(ns)):
-			push_warning("[vn_plugin] dados de save do plugin ausente '%s' preservados" % ns)
-			_foreign_saves[ns] = plugins_state[ns].duplicate(true)
+		var known: bool = _order.has(String(ns))
+		if known and not has_capability(StringName(ns), &"save.data"):
+			known = false
+		if not known:
+			push_warning("[vn_plugin] dados de save do plugin '%s' preservados (plugin ausente ou sem save.data)" % ns)
+			_foreign_saves[ns] = _copy_entry(plugins_state[ns])
 	for ns in _order:
 		var rec: Dictionary = _plugins[ns]
+		var entry: Variant = plugins_state.get(ns)
 		if rec.faulted:
-			if plugins_state.has(ns):
-				_last_saves[ns] = plugins_state[ns].duplicate(true)
+			if entry is Dictionary:
+				_last_saves[ns] = entry.duplicate(true)
 			continue
 		_invoke(StringName(ns), &"_vn_game_started", [false])
-		var entry: Dictionary = plugins_state.get(ns, {})
-		if entry.is_empty():
+		if not has_capability(StringName(ns), &"save.data") or not (entry is Dictionary) or entry.is_empty():
 			_invoke(StringName(ns), &"_vn_load", [null])
 			continue
-		var data = entry.get("data")
-		var from := int(entry.get("data_version", 1))
-		var current := _data_version(rec)
-		if from > current:
-			push_warning("[vn_plugin %s] data_version %d do save é maior que a do plugin (%d)" % [ns, from, current])
-		while from < current and _has_method(rec, &"_vn_migrate_save_data"):
-			data = _invoke(StringName(ns), &"_vn_migrate_save_data", [data, from])
-			from += 1
-		_last_saves[ns] = {"plugin_version": rec.version, "data_version": current, "data": data}
-		_invoke(StringName(ns), &"_vn_load", [data])
+		_load_plugin_entry(StringName(ns), rec, entry)
+
+
+## Migra em cadeia (de [code]data_version[/code] em [code]data_version[/code]) e chama
+## [code]_vn_load[/code]. Falha na migração: o dado original continua no save e o plugin
+## começa do estado inicial ([code]_vn_load(null)[/code]).
+func _load_plugin_entry(ns: StringName, rec: Dictionary, entry: Dictionary) -> void:
+	var data = entry.get("data")
+	var saved_from: int = maxi(1, int(entry.get("data_version", 1)))
+	var from := saved_from
+	var current := _data_version(rec)
+	var kept := entry.duplicate(true)
+	if from > current:
+		push_warning("[vn_plugin %s] data_version %d do save é maior que a do plugin (%d)" % [ns, from, current])
+		_last_saves[String(ns)] = kept
+		_invoke(ns, &"_vn_load", [data])
+		return
+	while from < current:
+		if not _has_method(rec, &"_vn_migrate_save_data"):
+			push_warning("[vn_plugin %s] sem _vn_migrate_save_data: dados v%d usados como estão" % [ns, from])
+			break
+		data = _invoke(ns, &"_vn_migrate_save_data", [data, from])
+		from += 1
+		if rec.faulted or not _is_json_value(data):
+			if not rec.faulted:
+				report_error(ns, "_vn_migrate_save_data (v%d) devolveu um valor que não é JSON" % (from - 1))
+			_last_saves[String(ns)] = kept
+			if not rec.faulted:
+				_invoke(ns, &"_vn_load", [null])
+			return
+	_last_saves[String(ns)] = {"plugin_version": rec.version, "data_version": current, "data": data}
+	_invoke(ns, &"_vn_load", [data])
+
+
+func _copy_entry(entry: Variant) -> Variant:
+	return entry.duplicate(true) if entry is Dictionary or entry is Array else entry
+
+
+## Só tipos de JSON: null, bool, int, float finito, String, Array e Dictionary com chaves String.
+func _is_json_value(v: Variant, depth := 0) -> bool:
+	if depth > 64:
+		return false
+	match typeof(v):
+		TYPE_NIL, TYPE_BOOL, TYPE_INT, TYPE_STRING:
+			return true
+		TYPE_FLOAT:
+			return is_finite(v)
+		TYPE_ARRAY:
+			for x in v:
+				if not _is_json_value(x, depth + 1):
+					return false
+			return true
+		TYPE_DICTIONARY:
+			for k in v:
+				if typeof(k) != TYPE_STRING or not _is_json_value(v[k], depth + 1):
+					return false
+			return true
+	return false
 
 
 # --- Interno: carga ----------------------------------------------------------
