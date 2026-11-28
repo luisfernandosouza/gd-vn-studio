@@ -41,7 +41,7 @@ func _run_all() -> void:
 		"set_parado_com_estado", "snapshot_e_restore", "modo_stream_resolve_assets",
 		"conteudo_sensivel", "clear_e_detach",
 		"stream_vetores_da_spec", "stream_snapshot_e_restore", "stream_cenario_sem_base_usa_placeholder",
-		"stream_substituta_ao_voltar_a_base",
+		"stream_substituta_ao_voltar_a_base", "galeria_marca_cenario",
 	]:
 		_run(t)
 	print("%d/%d testes do Stage passaram." % [_passed, _passed + _failed])
@@ -758,4 +758,26 @@ func test_stream_substituta_ao_voltar_a_base() -> String:
 	st.set_content_filter(false)
 	if _sprite(st, PROBE) == null:
 		return "personagem some ao desligar"
+	return ""
+
+
+func test_galeria_marca_cenario() -> String:
+	var m := _make()
+	var st := _stage(m)
+	var saves := m.saves as FakeSaveManager
+	st.set_background({"asset": "bg/train_beach"})
+	st.set_background({"asset": "bg/train_beach"})
+	st.show_character({"character": PROBE, "expression": "tall", "position": 0.3})
+	var seen: Array = saves.profile().get("seen_assets", [])
+	if seen != ["bg/train_beach"]:
+		return "o cenário conta uma vez e personagem não: %s" % [seen]
+	st.set_content_filter(true)
+	st.set_background({"asset": "test/bg_hidden"})
+	if not (saves.profile().get("seen_assets", []) as Array).has("test/bg_hidden"):
+		return "no modo stream o original também fica marcado"
+	var m2 := _make()
+	var st2 := _stage(m2)
+	st2.restore({"background": "bg/train_beach", "characters": []})
+	if (m2.saves as FakeSaveManager).profile().get("seen_assets", []) != ["bg/train_beach"]:
+		return "o cenário restaurado também conta"
 	return ""

@@ -290,8 +290,17 @@ static func gallery_items(screen: VNUIScreen, source: String) -> Array[Dictionar
 		var ay: Dictionary = bundle.assets[y]
 		return [ax.get("gallery_order", 2147483647), x] < [ay.get("gallery_order", 2147483647), y])
 	for aid in ids:
-		out.append({"id": aid, "kind": "music" if source == "music" else "image", "asset": aid,
-			"title": String(aid).get_file(), "unlocked": seen_assets.has(aid)})
+		var item := {"id": aid, "kind": "music" if source == "music" else "image", "asset": aid,
+			"title": String(aid).get_file(), "unlocked": seen_assets.has(aid)}
+		# Modo stream (UI Spec §3.1): a grade mostra a substituta, ou o placeholder se o asset é hide.
+		var cens: Dictionary = bundle.assets[aid].get("censored", {})
+		if source == "images" and bool(m.get_setting(&"content_filter")) and not cens.is_empty():
+			if cens.get("hide", false):
+				item["hidden"] = true
+				item["asset"] = String(bundle.get("project", {}).get("content_filter", {}).get("placeholder", ""))
+			elif cens.has("replace_with"):
+				item["asset"] = String(cens.replace_with)
+		out.append(item)
 	return out
 
 
@@ -308,7 +317,11 @@ static func _gallery_grid(screen: VNUIScreen, def: Dictionary) -> Control:
 		b.custom_minimum_size = Vector2(240, 160)
 		b.expand_icon = true
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		if item.unlocked:
+		if item.unlocked and item.get("hidden", false):
+			b.text = screen.manager.text("runtime/content_filter/hidden", "Hidden")
+			if not String(item.asset).is_empty():
+				b.icon = screen.load_texture(String(item.asset))
+		elif item.unlocked:
 			b.text = VNUIText.strip_markup(String(item.title))
 			if item.kind != "music" and not String(item.asset).is_empty():
 				b.icon = screen.load_texture(String(item.asset))
