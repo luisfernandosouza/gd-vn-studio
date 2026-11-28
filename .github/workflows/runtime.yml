@@ -2,6 +2,7 @@
 # 1. O projeto runtime/ importa e abre sem erros (tarefa M0-02).
 # 2. O executor headless roda os vetores de conformidade: godot --headless -- --vn-test (RT §12, spec 08 §4).
 #    Cada caso cujo módulo ainda não tem implementação real em runtime/vn_runtime/ sai como pulado (M1-01);
+#    os casos `flow` rodam no Narrative Engine real e a CI não aceita nenhum pulado deles (M1-12);
 #    o autoteste do executor (tests/conformance/test_runner.gd) confere a leitura, a comparação e a saída.
 # 3. A referência Python (tools/conformance.py) roda junto: spec 08 §4 pede o runner nativo e a referência
 #    em toda mudança no runtime ou nos casos.
@@ -56,6 +57,13 @@ jobs:
           set -euo pipefail
           # O código de saída do executor vale: 0 sem falhas, 1 com falha, 2 com erro de uso.
           godot --headless --path runtime -- --vn-test docs/specs/conformance 2>&1 | tee "$RUNNER_TEMP/vn-test.log"
+      - name: Nenhum vetor de fluxo pulado (M1-12)
+        run: |
+          # Os 21 casos de flow.json rodam no Narrative Engine real; só os recordes de plugin (M3-06) podem ser pulados.
+          if grep -E '^  pulados .*\[flow\.json' "$RUNNER_TEMP/vn-test.log"; then
+            echo "::error title=Vetores de fluxo pulados::flow.json deve rodar inteiro no runner nativo (M1-12)."
+            exit 1
+          fi
       - name: Autoteste do executor (--vn-test)
         run: |
           set -euo pipefail

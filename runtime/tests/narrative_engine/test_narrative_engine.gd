@@ -5,7 +5,7 @@ extends SceneTree
 ##
 ## Usa o [VNRuntimeNarrativeEngine] real com os dublês dos outros módulos ([code]tests/fakes/[/code]) e
 ## um avaliador de condições que entende as condições simples do DM §5.1. Os casos [code]flow.json[/code]
-## reais ficam para o M1-12. Sai com 1 se algo falhar.
+## rodam com os módulos reais no adaptador [code]tests/conformance/adapters/flow_adapter.gd[/code] (M1-12). Sai com 1 se algo falhar.
 
 var _passed := 0
 var _failed := 0
