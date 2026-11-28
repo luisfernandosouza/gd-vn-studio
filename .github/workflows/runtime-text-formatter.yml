@@ -1,0 +1,56 @@
+# Testes unitários do formatador de texto e interpolação (tarefa M1-07; RT §12.1, DM §9, §9.1, SDK §9.1).
+name: Runtime Text Formatter
+
+on:
+  pull_request:
+    paths: [runtime/vn_runtime/text_formatter/**, runtime/vn_runtime/condition_evaluator/vn_value.gd, runtime/vn_runtime/condition_evaluator/vn_decimal.gd, runtime/vn_runtime/ui_manager/vn_ui_text.gd, runtime/vn_runtime/core/**, runtime/tests/text_formatter/**, docs/specs/conformance/text.json, runtime/tests/conformance/**, runtime/project.godot, .github/workflows/runtime-text-formatter.yml]
+  push:
+    branches: [main]
+    paths: [runtime/vn_runtime/text_formatter/**, runtime/vn_runtime/condition_evaluator/vn_value.gd, runtime/vn_runtime/condition_evaluator/vn_decimal.gd, runtime/vn_runtime/ui_manager/vn_ui_text.gd, runtime/vn_runtime/core/**, runtime/tests/text_formatter/**, docs/specs/conformance/text.json, runtime/tests/conformance/**, runtime/project.godot, .github/workflows/runtime-text-formatter.yml]
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Cache do Godot ${{ env.GODOT_VERSION }}
+        id: cache-godot
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/godot-bin
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
+      - name: Baixa o Godot ${{ env.GODOT_VERSION }}
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          url="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" "$url"
+          mkdir -p ~/.cache/godot-bin
+          unzip -q "$RUNNER_TEMP/godot.zip" -d ~/.cache/godot-bin
+      - name: Instala o Godot
+        run: |
+          set -euo pipefail
+          install -m 755 ~/.cache/godot-bin/"Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          godot --headless --version
+      - name: Importa o projeto
+        run: godot --headless --path runtime --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+      - name: Testes do formatador
+        run: |
+          set -euo pipefail
+          godot --headless --path runtime --script res://tests/text_formatter/test_text_formatter.gd 2>&1 | tee "$RUNNER_TEMP/unit.log"
+      - name: Vetores text.json (--vn-test)
+        run: |
+          set -euo pipefail
+          godot --headless --path runtime -- --vn-test docs/specs/conformance/text.json 2>&1 | tee "$RUNNER_TEMP/vn-test.log"
+          grep -q "25/25 (passaram/executados)" "$RUNNER_TEMP/vn-test.log"
+      - name: Sem erros no log do Godot
+        run: |
+          if grep -hE '(^|[^A-Z_])(ERROR|SCRIPT ERROR):' "$RUNNER_TEMP"/{import,unit,vn-test}.log; then
+            echo "::error title=Godot registrou erros::O formatador deve rodar sem erros (M1-07)."
+            exit 1
+          fi
