@@ -122,6 +122,7 @@ func _run(ops: Array, expectations: Array, caller: StringName, bindings: Diction
 		if not _same(originals[id], now):
 			changes.append({"variable": id, "old": originals[id], "new": now})
 	if not changes.is_empty():
+		last_caller = caller
 		state_changed.emit(changes)
 	if m.events != null:
 		m.events.drain()

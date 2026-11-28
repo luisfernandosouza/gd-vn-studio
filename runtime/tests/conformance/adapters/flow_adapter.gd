@@ -16,6 +16,10 @@ extends VNCaseAdapter
 
 const CHAPTER := "019a7b00-ffff-7000-8000-000000000001"
 
+## Chamado com os módulos montados, antes do jogo novo (o teste das notificações do Preview liga o
+## [VNPreviewNotifier] por aqui; M4-06).
+var on_modules: Callable = Callable()
+
 var _m: VNModules
 var _trace: Array = []
 var _recording := false
@@ -120,6 +124,8 @@ func _setup(c: Dictionary) -> String:
 	_m.state.state_changed.connect(func(changes): _on_changes(changes))
 	_m.events.event_delivered.connect(func(name, _p, _src): _on_event(String(name)))
 	_m.engine.phase_changed.connect(func(phase, _prev): _on_phase(phase))
+	if on_modules.is_valid():
+		on_modules.call(_m)
 	return ""
 
 

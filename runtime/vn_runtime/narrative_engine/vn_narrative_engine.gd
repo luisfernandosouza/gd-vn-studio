@@ -21,6 +21,19 @@ signal phase_changed(phase: StringName, previous: StringName)
 ## Nós pulados pelo modo stream não emitem (RT §5.5).
 signal node_entered(scene: String, node: String, node_type: StringName)
 
+## Uma cena terminou (RT §5.4), antes do evento [code]sys.scene_ended[/code]. [param then] é o
+## [code]then[/code] do fim: [code]"schedule"[/code], [code]"end_chapter"[/code], [code]"end_game"[/code]
+## ou [code]{scene}[/code] (pedido de cena). Para o Preview: [code]scene.ended[/code] (PP §4).
+signal scene_ended(scene: String, then: Variant)
+
+## Uma atividade de história terminou, antes de o Engine seguir para o nó seguinte (RT §5.3 passo 7).
+## [param status] é um [code]VNPluginHost.STATUS_*[/code]. Para o Preview: [code]activity.ended[/code] (PP §4).
+signal activity_finished(scene: String, node: String, activity: String, status: StringName, outcome: StringName)
+
+## Verdadeiro enquanto os efeitos de uma opção escolhida estão sendo aplicados: o
+## [code]source[/code] das mudanças é [code]choice[/code] em vez de [code]scene[/code] (PP §4).
+var applying_choice := false
+
 ## Erro de conteúdo (RT §9): em debug/Preview o runtime pausa e mostra o
 ## overlay; em release só registra. [param context] traz
 ## [code]scene[/code], [code]node[/code] e, se houver, [code]variable[/code].
