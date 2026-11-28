@@ -15,9 +15,6 @@ func run(c: Dictionary) -> Dictionary:
 		return missing
 	var st: Dictionary = c.get("state", {})
 	var m := modules.create(true)
-	if st.has("rng_state"):
-		# Sorteio ponderado (RT §4.3): o Scheduler sorteia por modules().rng, no estado do caso (M1-08).
-		m.rng.set_state_hex(String(st["rng_state"]))
 	var chapter: Dictionary = c["chapter"]
 	var cid := String(chapter["id"])
 	var bundle := VNCaseModules.empty_bundle()
@@ -33,6 +30,10 @@ func run(c: Dictionary) -> Dictionary:
 	if err != "":
 		return result({"setup_error": err})
 	VNCaseModules.load_state(m, bundle, vars, cid, "")
+	if st.has("rng_state"):
+		# Sorteio ponderado (RT §4.3): o Scheduler sorteia por modules().rng, no estado do caso (M1-08).
+		# Depois do load_state: carregar o bundle reconfigura (e zera) o RNG.
+		m.rng.set_state_hex(String(st["rng_state"]))
 
 	var engine := m.engine as FakeNarrativeEngine
 	engine.chapter = cid

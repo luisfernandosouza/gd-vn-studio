@@ -114,9 +114,17 @@ func module_id() -> StringName:
 ## (jogador saiu do modo livre ou voltou ao título).
 @abstract func cancel_activity(status: StringName) -> void
 
-## A atividade em curso: [code]{ activity, mode, params, skippable, min_fps }[/code]
-## ([code]min_fps[/code]: 0 se o manifesto não declara, Plugin SDK §6), ou vazio.
+## A atividade em curso: [code]{ activity, mode, params, skippable, min_fps, input_capture }[/code]
+## ([code]min_fps[/code]: 0 se o manifesto não declara, Plugin SDK §6;
+## [code]input_capture[/code]: o plugin tem a capacidade [code]input.capture[/code], §4.2),
+## ou vazio.
 @abstract func current_activity() -> Dictionary
+
+## O jogo foi pausado ou despausado durante a atividade (RT §5.3 passo 7): o que
+## é do plugin para, o tempo do timeout também. Sem efeito sem atividade.
+## O Narrative Engine chama junto com [method VNNarrativeEngine.set_paused].
+func set_activity_paused(_paused: bool) -> void:
+	pass
 
 
 # --- Saves (RT §8.2–§8.3; Plugin SDK §9) ------------------------------------
