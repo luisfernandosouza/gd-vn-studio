@@ -38,9 +38,12 @@ extends VNStage
 ## [method snapshot]. As ações [code]stage:<camada>[/code] das telas chegam
 ## pelo sinal [signal VNRuntimeUIManager.set_target_action].
 ##
-## [b]Fora desta tarefa.[/b] Caixa de texto e digitação (M2-03), escolhas e
-## hotspots de [code]interact[/code] (M2-04) e miniatura do save (M2-10). Os
-## métodos dessas partes guardam os dados e ficam documentados como tal.
+## [b]Caixa de diálogo (M2-03).[/b] [method show_line] mostra a fala na
+## [VNDialogBox] (camada 30): plaquinha com o nome da personagem, digitação a
+## [code]text_speed[/code] com [code][speed][/code]/[code][pause][/code]
+## ([VNTextScript]), voz, e a entrada [code]vn_advance[/code]/[code]vn_skip[/code]/
+## [code]vn_auto[/code]/[code]vn_hide[/code]/[code]vn_backlog[/code]. O histórico
+## em si é do Narrative Engine (RT §5.2: ele registra o backlog e o seen_text).
 ##
 ## [b]Escolhas e [code]interact[/code] (M2-04).[/b] [VNStageInteraction] desenha
 ## os botões das opções (camada 30), os hotspots (camada 15) e a saída, e
@@ -56,6 +59,9 @@ extends VNStage
 ## continua no estado para reaparecer se o modo voltar. [method displayed]
 ## devolve o que está na tela, com os ids originais (o [code]stage[/code] dos
 ## vetores da spec 08).
+##
+## [b]Fora desta tarefa.[/b] A miniatura do save (M2-10). O método dessa parte
+## guarda os dados e fica documentado como tal.
 
 ## Camadas criadas pelo Stage. HUD (40) e telas (50) são do UI Manager;
 ## atividade (60) é do Plugin Host; a camada do sistema (100) é compartilhada.
@@ -120,6 +126,8 @@ var _theme: Dictionary = {}
 # Dados guardados para a tarefa M2-03.
 var _line: Dictionary = {}
 var _textbox_hidden := false
+var _theme_textbox: Dictionary = {}
+var _dialog: VNDialogBox = null
 
 
 func _init() -> void:
@@ -140,6 +148,7 @@ func load_bundle(bundle: Dictionary) -> void:
 		base_size = Vector2(float(res[0]), float(res[1]))
 	_placeholder = String(project.get("content_filter", {}).get("placeholder", ""))
 	_theme = bundle.get("theme", {})
+	_theme_textbox = _theme.get("textbox", {}) if _theme is Dictionary else {}
 	if _interaction != null:
 		_interaction.set_theme(_theme)
 	if _root != null:
@@ -164,6 +173,10 @@ func attach(parent: Node) -> void:
 	_bg_holder = Node2D.new()
 	_bg_holder.name = "Scenery"
 	_layers[VNLayers.BACKGROUND].add_child(_bg_holder)
+	_dialog = VNDialogBox.new(self)
+	_dialog.advance_requested.connect(func(): advanced.emit())
+	_layers[VNLayers.TEXTBOX].add_child(_dialog)
+	_dialog.layout(base_size, _theme_textbox)
 	_interaction = VNStageInteraction.new(self)
 	_interaction.set_theme(_theme)
 	_interaction.selected.connect(_on_option_selected)
@@ -187,6 +200,7 @@ func detach() -> void:
 		_root.free()
 	_root = null
 	_layers.clear()
+	_dialog = null
 	_backdrop = null
 	_bg_holder = null
 	_bg_view = null
@@ -787,6 +801,8 @@ func _relayout() -> void:
 	var offset := VNStageLayout.base_offset(base_size, view_size())
 	for layer in _layers:
 		(_layers[layer] as CanvasLayer).offset = offset
+	if _dialog != null:
+		_dialog.layout(base_size, _theme_textbox)
 	if _backdrop != null:
 		var vr := view_rect()
 		_backdrop.position = vr.position
@@ -824,9 +840,66 @@ func _redraw_all() -> void:
 
 # --- Texto, escolhas e hotspots (tarefas M2-03 e M2-04) ----------------------
 
-## Guarda a fala; a caixa de texto e a digitação são da tarefa M2-03.
+## Mostra a fala na caixa de diálogo e começa a digitar (RT §5.2). A fala traz
+## [code]text[/code] (já interpolado) e, opcionais, [code]speaker[/code] (id da
+## personagem; vazio ou [code]null[/code] é narração), [code]voice[/code] (asset
+## da voz), [code]text_path[/code] e [code]seen[/code] (o texto já foi lido, para
+## o modo pular). Sem [code]seen[/code], o Stage pergunta ao perfil
+## ([method VNSaveManager.is_text_seen] com o [code]text_path[/code]); o Engine
+## marca o texto como lido [i]depois[/i] de chamar este método, então a consulta
+## vê o estado de antes da fala. Sem perfil ou sem [code]text_path[/code], vale
+## [code]false[/code] (pular para, por segurança).
+##
+## O nome vem de [code]character/<id>/name[/code] traduzido (pelo UI Manager real,
+## que tem [code]text()[/code]) e, sem tradução, do [code]name[/code] da personagem.
 func show_line(line: Dictionary) -> void:
 	_line = line
+	if _dialog == null:
+		return
+	var speaker: Variant = line.get("speaker")
+	var id: String = speaker if speaker is String else ""
+	var display := ""
+	var color: Variant = null
+	if not id.is_empty():
+		var def: Dictionary = _character_defs.get(id, {})
+		display = String(def.get("name", ""))
+		var m := modules()
+		if m != null and m.ui != null and m.ui.has_method(&"text"):
+			display = String(m.ui.call(&"text", "character/%s/name" % id, display))
+		if def.get("color") is String and Color.html_is_valid(String(def.color)):
+			color = Color.html(String(def.color))
+	var shown := line
+	if not line.has("seen"):
+		shown = line.duplicate()
+		shown["seen"] = _text_seen(line.get("text_path"))
+	_dialog.show_line(shown, display, color)
+
+
+func _text_seen(text_path: Variant) -> bool:
+	var m := modules()
+	if not (text_path is String) or String(text_path).is_empty() or m == null or m.saves == null:
+		return false
+	return m.saves.is_text_seen(String(text_path))
+
+
+## A fala atual está sendo digitada (ainda não apareceu inteira).
+func is_typing() -> bool:
+	return _dialog != null and _dialog.is_typing()
+
+
+## O que [code]vn_advance[/code] faz na fala: completa a digitação; já completa, avança.
+func advance_input() -> void:
+	if _dialog != null:
+		_dialog.advance_input()
+
+
+## A caixa de diálogo, para o UI Manager e os testes.
+func dialog_box() -> VNDialogBox:
+	return _dialog
+
+
+func is_textbox_hidden() -> bool:
+	return _textbox_hidden
 
 
 func _on_option_selected(option_id: String) -> void:
@@ -852,6 +925,8 @@ func show_hotspots(hotspots: Array[Dictionary], exit_option: Dictionary = {}, pr
 
 
 func clear_interaction() -> void:
+	if _dialog != null:
+		_dialog.clear_line()
 	_line = {}
 	if _interaction != null:
 		_interaction.clear()
