@@ -132,9 +132,11 @@ func _test_all_adapters_with_fakes() -> void:
 	var specs := ProjectSettings.globalize_path("res://").path_join("../docs/specs/conformance").simplify_path()
 	# effects.json fica de fora: o dublê do State Manager dá erro de script com tipos errados (é o que
 	# os casos testam), e o autoteste precisa rodar sem ERROR no log.
+	# flow.json também fica de fora: o adaptador dele dirige o Narrative Engine real (M1-12), que o dublê
+	# não substitui; os 21 casos rodam no executor de verdade (CI: "Vetores de conformidade").
 	var out := [0, ""]
 	var total := 0
-	for f in ["expressions.json", "conditions.json", "selection.json", "flow.json", "text.json"]:
+	for f in ["expressions.json", "conditions.json", "selection.json", "text.json"]:
 		var r := _run(specs.path_join(f), fakes)
 		out[0] = max(out[0], r[0])
 		out[1] += r[1] + "\n"
