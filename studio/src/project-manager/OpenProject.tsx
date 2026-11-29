@@ -3,6 +3,7 @@ import { PreviewPanel } from '../../preview/PreviewPanel';
 import { closeDocumentSession, useDocumentSession } from '../document/session';
 import { AssetManager } from '../assets/AssetManager';
 import { CharacterManager } from '../characters/CharacterManager';
+import { ChapterManager } from '../chapter-manager/ChapterManager';
 import { SceneEditor } from '../scene-editor/SceneEditor';
 import { useT } from '../i18n';
 import { useReveal } from '../navigation/reveal';
@@ -14,7 +15,7 @@ import { useProjectSession } from './session';
 /** Resumo do projeto aberto. Os editores (M6-02 em diante) ocupam este lugar. */
 export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: ProjectFs; pickFolder?: (title: string) => Promise<string | null>; pickFiles?: (title: string) => Promise<string[] | null> } = {}) {
   const t = useT();
-  const [view, setView] = useState<'summary' | 'settings' | 'scenes' | 'assets' | 'characters'>('summary');
+  const [view, setView] = useState<'summary' | 'settings' | 'scenes' | 'chapters' | 'assets' | 'characters'>('summary');
   const store = useDocumentSession((s) => s.store);
   const current = useProjectSession((s) => s.current);
   const setCurrent = useProjectSession((s) => s.setCurrent);
@@ -79,6 +80,16 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
       </>
     );
   }
+  if (view === 'chapters' && store) {
+    return (
+      <>
+        <button type="button" onClick={() => setView('summary')}>
+          {t('studio/scene/back')}
+        </button>
+        <ChapterManager store={store} />
+      </>
+    );
+  }
   return (
     <section className="project-manager" aria-labelledby="pm-open-title">
       <h2 id="pm-open-title">{project.title}</h2>
@@ -109,6 +120,11 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
           }}
         >
           {t('studio/scene/open')}
+        </button>
+      )}
+      {store && (
+        <button type="button" onClick={() => setView('chapters')}>
+          {t('studio/chapters/open')}
         </button>
       )}
       {store && (

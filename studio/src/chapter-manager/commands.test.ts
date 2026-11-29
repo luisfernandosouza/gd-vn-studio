@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import { createDocumentStore, type DocumentStore, type LogicalDocument } from '../document';
+import { MemoryFs } from '../project-manager/memory-fs';
+import { runCommand } from '../scene-editor/commands';
+import { addChapterGroup, applyPreset, createChapter, moveScene, removeChapterGroup, setChapterField, setOnExhausted, setSceneGroup, setSchedulingField } from './commands';
+import { detectPreset, priorityLevel, PRESETS } from './model';
+
+function makeStore(): DocumentStore {
+  const doc = {
+    project: { chapters: ['c1'], exclusive_groups: [{ id: 'global_g' }] }, variables: {}, theme: {}, plugins: {}, ui: {}, locales: {}, assets: {}, sets: {}, characters: {},
+    chapters: { c1: { id: 'c1', title: 'Um', entry_scene: 's1' }, c2: { id: 'c2', title: 'Dois' } },
+    scenes: {
+      s1: { id: 's1', chapter: 'c1', title: 'A', nodes: [{ id: 'n', type: 'end' }] },
+      s2: { id: 's2', chapter: 'c1', title: 'B', nodes: [{ id: 'n', type: 'end' }], scheduling: { priority: 80, conditions: [{ variable: 'global.x', operator: 'equals', value: 1 }] } },
+    },
+  } as unknown as LogicalDocument;
+  const disk = { entityFiles: new Map(), savedRefs: new Map(), savedTexts: new Map(), localeFiles: new Map(), localeFileList: new Map() };
+  return createDocumentStore({ fs: new MemoryFs(), root: '/p', doc, disk, saveDelayMs: 1e9 });
+}
+const sched = (s: DocumentStore, id: string) => (s.getState().doc.scenes[id] as { scheduling?: Record<string, unknown> }).scheduling;
+
+describe('modelo', () => {
+  it('detecta a predefinição e rotula a prioridade', () => {
+    expect(detectPreset(undefined)).toBe('once');
+    expect(detectPreset({ mode: 'manual' })).toBe('manual');
+    expect(detectPreset({ priority: 500 })).toBe('important');
+    expect(detectPreset({ priority: 50, max_plays: null, cooldown: 2 })).toBe('repeat');
+    expect(detectPreset({ priority: 80 })).toBeNull();
+    expect(priorityLevel(120)).toEqual({ key: 'normal', exact: false });
+    expect(priorityLevel(900)).toEqual({ key: 'very_high', exact: true });
+  });
+});
+
+describe('comandos do gerenciador', () => {
+  it('cria capítulo e o põe na ordem do projeto; undo desfaz tudo num passo', () => {
+    const s = makeStore();
+    runCommand(s, createChapter, { id: 'c3', title: 'Três' });
+    expect(s.getState().doc.project.chapters).toEqual(['c1', 'c3']);
+    s.undo();
+    expect(s.getState().doc.chapters.c3).toBeUndefined();
+    expect(s.getState().doc.project.chapters).toEqual(['c1']);
+  });
+
+  it('predefinição preserva condições e grupos', () => {
+    const s = makeStore();
+    runCommand(s, applyPreset, { sceneId: 's2', preset: 'repeat' });
+    expect(sched(s, 's2')).toMatchObject({ mode: 'scheduled', priority: 50, max_plays: null, cooldown: 2 });
+    expect(sched(s, 's2')?.conditions).toHaveLength(1);
+    runCommand(s, applyPreset, { sceneId: 's1', preset: 'important' });
+    expect(sched(s, 's1')).toEqual(PRESETS.important);
+    runCommand(s, applyPreset, { sceneId: 's1', preset: 'manual' });
+    expect(sched(s, 's1')?.mode).toBe('manual');
+  });
+
+  it('edita campos avançados e apaga voltando ao padrão', () => {
+    const s = makeStore();
+    runCommand(s, setSchedulingField, { sceneId: 's1', field: 'cooldown', value: 3 });
+    expect(sched(s, 's1')).toEqual({ cooldown: 3 });
+    runCommand(s, setSchedulingField, { sceneId: 's1', field: 'cooldown', value: undefined });
+    expect(sched(s, 's1')).toEqual({});
+  });
+
+  it('grupos: recusa id repetido (R015), vincula cenas e apagar tira das cenas', () => {
+    const s = makeStore();
+    expect(() => runCommand(s, addChapterGroup, { chapterId: 'c1', id: 'global_g' })).toThrow(/R015/);
+    expect(() => runCommand(s, addChapterGroup, { chapterId: 'c1', id: 'Bad Name' })).toThrow();
+    runCommand(s, addChapterGroup, { chapterId: 'c1', id: 'evening' });
+    runCommand(s, setSceneGroup, { sceneId: 's2', group: 'evening', member: true });
+    expect(sched(s, 's2')?.exclusive_groups).toEqual(['evening']);
+    runCommand(s, removeChapterGroup, { chapterId: 'c1', id: 'evening' });
+    expect(sched(s, 's2')?.exclusive_groups).toBeUndefined();
+    expect((s.getState().doc.chapters.c1 as { exclusive_groups?: unknown }).exclusive_groups).toBeUndefined();
+  });
+
+  it('on_exhausted exige cena de reserva e a apaga ao sair de scene', () => {
+    const s = makeStore();
+    expect(() => runCommand(s, setOnExhausted, { chapterId: 'c1', value: 'scene' })).toThrow();
+    runCommand(s, setOnExhausted, { chapterId: 'c1', value: 'scene', fallbackScene: 's2' });
+    expect(s.getState().doc.chapters.c1).toMatchObject({ completion: { on_exhausted: 'scene', fallback_scene: 's2' } });
+    runCommand(s, setOnExhausted, { chapterId: 'c1', value: 'end_game' });
+    expect(s.getState().doc.chapters.c1).toMatchObject({ completion: { on_exhausted: 'end_game' } });
+    expect((s.getState().doc.chapters.c1 as { completion: Record<string, unknown> }).completion.fallback_scene).toBeUndefined();
+  });
+
+  it('mover cena desfaz entry_scene (R014) e a leva para outro capítulo', () => {
+    const s = makeStore();
+    runCommand(s, moveScene, { sceneId: 's1', chapter: 'c2' });
+    expect((s.getState().doc.scenes.s1 as { chapter: string }).chapter).toBe('c2');
+    expect((s.getState().doc.chapters.c1 as { entry_scene?: string }).entry_scene).toBeUndefined();
+    expect(() => runCommand(s, moveScene, { sceneId: 's1', chapter: 'nope' })).toThrow();
+  });
+
+  it('campo do capítulo cria objetos intermediários', () => {
+    const s = makeStore();
+    runCommand(s, setChapterField, { chapterId: 'c2', path: '/completion/on_exhausted', value: 'end_game' });
+    expect(s.getState().doc.chapters.c2).toMatchObject({ completion: { on_exhausted: 'end_game' } });
+  });
+});

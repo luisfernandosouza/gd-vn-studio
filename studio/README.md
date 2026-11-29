@@ -4,7 +4,7 @@ Editor de visual novels: Tauri 2 + React + TypeScript (ADD §2.1, [spec 09 §1](
 
 | Pasta | Conteúdo |
 |---|---|
-| `src/` | Interface (React): Project Manager, configurações, documento (M6-02), editor de cenas (M6-05) |
+| `src/` | Interface (React): Project Manager, configurações, documento (M6-02), editor de cenas (M6-05), gerenciador de capítulos e cenas (M6-04) |
 | `src-tauri/` | Processo nativo (Rust): arquivos, Godot embutido, Git |
 | `preview/` | Painel do Preview: protocolo `vnpreview`, cliente JSON-RPC, recarga incremental e barra com o modo stream ([Preview Protocol §1.1](../docs/specs/07-preview-protocol.md), M6-10) |
 | `scripts/` | Scripts do build (ícones gerados) |
@@ -50,6 +50,17 @@ A seção de acessibilidade mostra o contraste de `theme.colors.text` sobre `the
 Cada ação é um comando (`commands.ts`) que devolve JSON Patch; é um passo de undo (digitar numa fala junta as letras num passo só) e entra no salvamento contínuo. O inspetor (`inspector-spec.ts`) é declarativo: campos de cada tipo, listas e os campos comuns (`next`, `note`, `censor`). Referências são escolhidas por nome numa lista (personagem, asset, cenário, nó). Condições e efeitos aparecem como frases (M6-06, abaixo); só `area`, `payload`, `params` e `on_result.outcomes` ainda são JSON.
 
 O teste `acceptance.test.ts` é o aceite do M6-05: apaga as cinco cenas da demo, recria cada uma só com os comandos do editor e confere que cada cena compilada e o `content_hash` do bundle são iguais aos originais.
+
+## Gerenciador de capítulos e cenas (M6-04)
+
+`src/chapter-manager/` edita os metadados de agendamento sobre o documento do M6-02, sem JSON (Data Model §7 e §8.1, Req §3.2):
+
+- **Capítulo**: título, cena de abertura (`entry_scene`), o que fazer quando nenhuma cena pode acontecer (`on_exhausted`, com a cena de reserva obrigatória em `scene`), próximos capítulos com prioridade e grupos de exclusividade ("Só uma destas cenas pode acontecer", com as cenas do grupo). `entry_scene` e `fallback_scene` só oferecem cenas do capítulo ou globais (R014); o id de grupo repetido no projeto é recusado (R015).
+- **Cena**: as cinco predefinições do Req §3.2 (só quando outra cena chamar, evento único, evento importante, pode repetir, recheio de baixa prioridade) e o painel "Avançado" (`mode`, `priority`, `max_plays`/ilimitado, `cooldown`, `weight`, `order`, grupos e capítulo). A predefinição grava só os campos que define e preserva condições, grupos, peso e ordem. A prioridade aparece como Mínima / Baixa / Normal / Alta / Muito alta; valor fora da lista mostra o rótulo mais próximo e o número ("Normal (120)").
+- Mover a cena de capítulo desfaz o vínculo de `entry_scene`/`fallback_scene` e tira a cena dos grupos do capítulo antigo.
+- As condições de agendamento da cena, de conclusão do capítulo e de `next` usam o Condition Editor (M6-06), em frases; as de agendamento não oferecem variáveis `scene.*` (Data Model §8.1).
+
+Cada ação é um comando (`commands.ts`) que devolve JSON Patch: um passo de undo e salvamento contínuo. O teste `acceptance.test.ts` é o aceite: esvazia o capítulo 1 da demo e o agendamento das suas cenas, remonta só com os comandos do gerenciador e confere que o bundle (e o `content_hash`) é igual ao original.
 
 ## Desenvolvimento
 
