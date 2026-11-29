@@ -3,6 +3,7 @@
 //! acesso aos arquivos do projeto (`project_fs`, M6-01) e serve o painel do Preview pelo protocolo
 //! `vnpreview` (`vnpreview`, M6-10) e roda o build do assistente de exportação (`export_native`, M7-06).
 
+mod embedded;
 mod export_native;
 mod git;
 mod preview_window;

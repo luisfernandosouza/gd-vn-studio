@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "resources": {
+      "resources/runtime-preview": "runtime-preview",
+      "resources/godot": "godot",
+      "resources/engine": "engine",
+      "resources/specs": "specs",
+      "resources/node": "node",
+      "resources/export-templates": "export-templates"
+    }
+  }
+}

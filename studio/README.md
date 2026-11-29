@@ -88,6 +88,14 @@ npm test                 # testes unitários (Vitest)
 npm run tauri build      # build de release
 ```
 
+### Instaladores (M8-03)
+
+O instalador leva tudo para abrir e exportar **sem internet** (spec 09 §1, §1.2; README das specs, "Godot embutido no Studio", ~150–250 MB): o runtime do Preview e o Godot (`scripts/stage-preview-runtime.mjs`, M6-14) e, de `scripts/stage-installer.mjs`, o Node, a CLI `vnstudio` compilada com só as dependências de produção, o template do runtime e o addon do Runtime SDK, os schemas e os presets (copiados de `docs/specs/`) e os templates de exportação de release do Godot 4.7.2 (Windows, Linux, macOS e Web). O script recusa `tests/`, `docs/`, `spikes/`, `.md` e mídia fora dos presets. Tudo vai para `src-tauri/resources/` (fora do Git) e `src-tauri/tauri.installer.conf.json` o põe no instalador.
+
+Na primeira exportação, `src-tauri/src/embedded.rs` copia os templates para a pasta de dados do Godot (`~/.local/share/godot/export_templates/`, `~/Library/Application Support/Godot/export_templates/` ou `%APPDATA%\Godot\export_templates\`) e o assistente roda o Node embutido com a CLI embutida e `--godot` apontando o Godot embutido. `VNSTUDIO_CLI` e `VNSTUDIO_GODOT` continuam valendo em desenvolvimento.
+
+A workflow [`studio-installers.yml`](../.github/workflows/studio-installers.yml) gera o `.msi` e o `.exe` (Windows), o `.dmg` (macOS) e o `.deb`, o `.rpm` e o `.AppImage` (Linux). No Linux ela confere o conteúdo do `.deb` e exporta o projeto de teste numa rede sem acesso (`unshare --net`). A release (`studio-v*`, [`release.yml`](../.github/workflows/release.yml)) chama essa workflow e publica os arquivos. Assinatura de código dos instaladores (Windows e notarização no macOS) fica para quando houver certificados; sem ela o sistema mostra o aviso de aplicativo não verificado.
+
 Os ícones do app ficam fora do Git, porque o repositório não guarda imagens fora das pastas da spec 09 §1.1. `npm run icons` gera um ícone provisório de cor sólida em `src-tauri/icons/`; o `tauri dev` e o `tauri build` já chamam o script.
 
 ## CI
@@ -119,6 +127,6 @@ Cada ação é um comando de `model.ts` (JSON Patch, um passo de undo). O teste 
 
 - **Para e pede a chave.** Com `build.protection.save_key_id` e a chave fora deste computador, a etapa Proteção bloqueia (B017) em vez de gerar outra; gerar uma chave nova exige marcar a confirmação (`--new-save-key`). Depois do primeiro build de release o assistente grava o `save_key_id` do manifesto em `project.json` (BS §8.1).
 - **Relatório.** `BuildReport` mostra, por plataforma, sucesso ou falha, tamanho, duração, "Mostrar na pasta", as versões usadas (Studio, runtime, Godot, plugins) e os avisos; códigos `B0xx` viram as frases do BS §13 e o log completo fica em "Detalhes".
-- **Motor.** O build roda `vnstudio build --result-json` (comandos `export_*` em `src-tauri/src/export_native.rs`; a CLI vem de `VNSTUDIO_CLI` ou do PATH). Atrás da porta `ExportIo` (`io.ts`) para teste.
-- **Ainda não existe** (dependem de outras tarefas): importar o `.vnkey` (o botão orienta a ir às Preferências do projeto), baixar os templates do Godot pelo Studio (hoje a CLI os exige instalados e devolve B001) e o ponto automático no histórico antes do build (BS §9.3, M7-07). A validação do assistente trata P002, P020 e U001 de plugins sem manifesto na memória como aviso; o build confere de verdade.
+- **Motor.** O build roda `vnstudio build --result-json` (comandos `export_*` em `src-tauri/src/export_native.rs`; a CLI vem de `VNSTUDIO_CLI`, do motor embutido no instalador ou do PATH). Atrás da porta `ExportIo` (`io.ts`) para teste.
+- **Ainda não existe** (dependem de outras tarefas): importar o `.vnkey` (o botão orienta a ir às Preferências do projeto), baixar outros templates do Godot pelo Studio (o instalador já leva os de release de Windows, Linux, macOS e Web; com um build de outra versão do Godot a CLI devolve B001) e o ponto automático no histórico antes do build (BS §9.3, M7-07). A validação do assistente trata P002, P020 e U001 de plugins sem manifesto na memória como aviso; o build confere de verdade.
 - Os textos do assistente estão em português fixo, como o painel de tradução; a tradução da interface fica com a tarefa de i18n.

@@ -97,9 +97,19 @@ jobs:
           PY
           fi
 
+  # Studio (M8-03): os instaladores dos três sistemas saem da workflow reutilizável, que só roda quando o componente
+  # é o Studio (tag studio-v* ou workflow_dispatch com component=studio). `build` baixa os artefatos dela.
+  installers:
+    name: Instaladores do Studio
+    needs: [plan, tools]
+    if: needs.plan.outputs.component == 'studio' || inputs.component == 'studio'
+    uses: ./.github/workflows/studio-installers.yml
+
   build:
     name: Artefatos de ${{ matrix.component }}${{ matrix.plugin && format(' ({0})', matrix.plugin) || '' }}
-    needs: [plan, tools]
+    needs: [plan, tools, installers]
+    # `installers` é pulado fora do Studio; os outros componentes seguem como antes.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.tools.result == 'success' && needs.installers.result != 'failure' && needs.installers.result != 'cancelled' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -249,21 +259,37 @@ jobs:
           (cd build/runtime-web && zip -qr "$GITHUB_WORKSPACE/dist/runtime-web-$TAG_OUT.zip" .)
 
       # ---------------- studio
-      - name: Studio (instaladores)
+      - name: Instaladores do Studio (baixa os da workflow studio-installers)
+        if: matrix.component == 'studio' && needs.installers.result == 'success'
+        uses: actions/download-artifact@v5
+        with:
+          pattern: studio-installer-*
+          path: dist
+          merge-multiple: true
+      - name: Studio (confere os instaladores)
         if: matrix.component == 'studio'
         run: |
-          # Os instaladores entram quando o M8-03 terminar. Até lá não há o que conferir nem publicar:
-          # uma tag studio-v* de verdade falha, para não sair uma Release sem instaladores.
+          set -euo pipefail
           shopt -s nullglob
           files=(dist/*.msi dist/*.exe dist/*.dmg dist/*.deb dist/*.rpm dist/*.AppImage)
           if [ ${#files[@]} -eq 0 ]; then
             if [ "$DRY_RUN" = true ]; then
-              echo "::notice title=Studio::Os instaladores entram com o M8-03; nada a conferir na simulação."
-            else
-              echo "::error title=Studio::Sem instaladores (M8-03 ainda não terminou): a release do Studio não é publicada."
-              exit 1
+              echo "::notice title=Studio::Simulação sem os instaladores; rode com component=studio para gerá-los."
+              exit 0
             fi
+            echo "::error title=Studio::Sem instaladores: a release do Studio não é publicada."
+            exit 1
           fi
+          # Windows, macOS e Linux (M8-03): falta de um sistema derruba a release.
+          missing=()
+          ls dist/*.msi dist/*.exe >/dev/null 2>&1 || missing+=(Windows)
+          ls dist/*.dmg >/dev/null 2>&1 || missing+=(macOS)
+          ls dist/*.deb dist/*.AppImage >/dev/null 2>&1 || missing+=(Linux)
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error title=Studio::Faltam instaladores de: ${missing[*]}"
+            exit 1
+          fi
+          ls -l dist
 
       - uses: actions/upload-artifact@v5
         with:
