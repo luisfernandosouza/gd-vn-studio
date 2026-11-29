@@ -1,0 +1,105 @@
+# Preview real no Studio (tarefa M6-14; spec 09 §1, §1.2; Preview Protocol §1.1, §1.2; Requisitos §11.2).
+# Exporta o runtime do Preview (Web e `runtime-preview.pck`) e roda o Godot de verdade contra o `PreviewSession`
+# do Studio: `hello` com token, `load` da demo, recarga incremental de uma fala (p95 < 100 ms), `--remote-debug`
+# conectando no depurador, modo stream e a avaliação do Scheduler que o painel de disponibilidade lê.
+# Também confere que `stage-preview-runtime.mjs` monta o que o instalador embute, com o export recém-gerado.
+name: Studio preview real
+
+on:
+  pull_request:
+    paths:
+      - studio/preview/**
+      - studio/scripts/stage-preview-runtime.mjs
+      - studio/src-tauri/tauri.preview.conf.json
+      - studio/src-tauri/src/preview_window.rs
+      - studio/src-tauri/src/vnpreview.rs
+      - cli/src/bundle/**
+      - runtime/**
+      - docs/specs/presets/**
+      - docs/specs/schemas/**
+      - docs/specs/conformance/compile/**
+      - .github/workflows/studio-preview-real.yml
+  push:
+    branches: [main]
+    paths:
+      - studio/preview/**
+      - studio/scripts/stage-preview-runtime.mjs
+      - studio/src-tauri/tauri.preview.conf.json
+      - studio/src-tauri/src/preview_window.rs
+      - studio/src-tauri/src/vnpreview.rs
+      - cli/src/bundle/**
+      - runtime/**
+      - docs/specs/presets/**
+      - docs/specs/schemas/**
+      - docs/specs/conformance/compile/**
+      - .github/workflows/studio-preview-real.yml
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+
+concurrency:
+  group: studio-preview-real-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  real:
+    name: Studio com o runtime real
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: npm ci
+      - name: Cache do Godot ${{ env.GODOT_VERSION }} e dos templates Web
+        id: cache-godot
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cache/godot-bin
+            ~/.local/share/godot/export_templates
+          key: godot-web-${{ env.GODOT_VERSION }}-linux-x86_64
+      - name: Baixa o Godot ${{ env.GODOT_VERSION }} e os templates Web sem threads
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          url="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" "$url"
+          mkdir -p ~/.cache/godot-bin
+          unzip -q "$RUNNER_TEMP/godot.zip" -d ~/.cache/godot-bin
+          python3 runtime/tests/web/fetch_web_templates.py "$GODOT_VERSION"
+      - name: Instala o Godot
+        run: |
+          set -euo pipefail
+          install -m 755 ~/.cache/godot-bin/"Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          godot --headless --version
+      - name: Cópias geradas e exportação do runtime do Preview
+        run: |
+          set -euo pipefail
+          python -m pip install -q "fonttools==$(python -c 'import json;print(json.load(open("docs/specs/tools/generated_sources.json"))["fonttools"])')"
+          python docs/specs/tools/sync_generated_copies.py runtime
+          godot --headless --path runtime --import
+          mkdir -p build/runtime-web build/runtime-preview
+          godot --headless --path runtime --export-release "Web" ../build/runtime-web/index.html
+          godot --headless --path runtime --export-pack "Preview (pck)" ../build/runtime-preview/runtime-preview.pck
+      - name: Prepara o que o instalador embute
+        working-directory: studio
+        run: |
+          node scripts/stage-preview-runtime.mjs --web ../build/runtime-web --pck ../build/runtime-preview/runtime-preview.pck \
+            --godot /usr/local/bin/godot --out "$RUNNER_TEMP/resources"
+          test -s "$RUNNER_TEMP/resources/runtime-preview/index.html"
+          test -s "$RUNNER_TEMP/resources/runtime-preview/index.wasm"
+          test -s "$RUNNER_TEMP/resources/runtime-preview/runtime-preview.pck"
+          test -x "$RUNNER_TEMP/resources/godot/godot"
+      - name: Studio contra o Godot real
+        working-directory: studio
+        env:
+          VNSTUDIO_GODOT: ${{ runner.temp }}/resources/godot/godot
+          VNSTUDIO_PREVIEW_PCK: ${{ runner.temp }}/resources/runtime-preview/runtime-preview.pck
+        run: npm run test:preview-real

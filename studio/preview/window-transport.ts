@@ -48,6 +48,14 @@ export class WindowTransport implements PreviewTransport {
     const socket = create(`ws://127.0.0.1:${this.o.port}`);
     this.socket = socket;
     let everOpened = false;
+    let settled = false;
+    // Conexão recusada: o navegador dispara `error` e `close`; o Node (undici) pode disparar só `error`.
+    // Uma tentativa falha conta uma vez, venha de onde vier.
+    const failBeforeOpen = () => {
+      if (settled || this.closed || everOpened) return;
+      settled = true;
+      void this.retry();
+    };
     socket.onopen = () => {
       everOpened = true;
       this.open = true;
@@ -56,15 +64,17 @@ export class WindowTransport implements PreviewTransport {
     socket.onmessage = (ev) => {
       if (typeof ev.data === 'string') this.onmessage?.(ev.data);
     };
-    socket.onerror = () => undefined;
+    socket.onerror = failBeforeOpen;
     socket.onclose = (ev) => {
       if (this.closed) return;
       if (everOpened) {
+        if (settled) return;
+        settled = true;
         this.open = false;
         this.onclose?.(ev.code, ev.reason ?? '');
         return;
       }
-      void this.retry();
+      failBeforeOpen();
     };
   }
 
