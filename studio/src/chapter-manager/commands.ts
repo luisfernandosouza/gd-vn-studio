@@ -1,0 +1,237 @@
+import type { Command, LogicalDocument, Operation } from '../document';
+import { VNError } from '../document';
+import type { Json } from '../scene-editor/nodes';
+import { PRESETS, type PresetId, type Scheduling } from './model';
+
+/**
+ * Comandos do gerenciador de capítulos e cenas (M6-04). Como os do editor de cenas, devolvem JSON Patch
+ * sobre o documento lógico: cada ação é um passo de undo e entra no salvamento contínuo.
+ */
+const chapterOf = (doc: LogicalDocument, id: string): Json => {
+  const c = doc.chapters[id];
+  if (!c) throw new VNError('NOT_FOUND', `/chapters/${id}: capítulo não existe.`);
+  return c;
+};
+const sceneOf = (doc: LogicalDocument, id: string): Json => {
+  const s = doc.scenes[id];
+  if (!s) throw new VNError('NOT_FOUND', `/scenes/${id}: cena não existe.`);
+  return s;
+};
+const has = (o: unknown, key: string): boolean => typeof o === 'object' && o !== null && Object.prototype.hasOwnProperty.call(o, key);
+
+/** `replace` ou `add` do campo `key` de `base`; `undefined` apaga (e não falha se já não existe). */
+function setKey(base: string, target: unknown, key: string, value: unknown): Operation[] {
+  const present = has(target, key);
+  if (value === undefined) return present ? [{ op: 'remove', path: `${base}/${key}` }] : [];
+  return [{ op: present ? 'replace' : 'add', path: `${base}/${key}`, value }];
+}
+
+export interface CreateChapterArgs {
+  id: string;
+  title: string;
+}
+
+/** Cria um capítulo vazio e o põe no fim da ordem de autoria de `project.json`. */
+export const createChapter: Command<CreateChapterArgs> = {
+  id: 'chapter.create',
+  label: 'Criar capítulo',
+  build(doc, a) {
+    const ops: Operation[] = [{ op: 'add', path: `/chapters/${a.id}`, value: { id: a.id, title: a.title } }];
+    const order = (doc.project as Json).chapters;
+    if (Array.isArray(order)) ops.push({ op: 'add', path: '/project/chapters/-', value: a.id });
+    return ops;
+  },
+};
+
+export interface SetChapterFieldArgs {
+  chapterId: string;
+  /** Caminho dentro do capítulo: `/title`, `/entry_scene`, `/completion/on_exhausted`… */
+  path: string;
+  value: unknown;
+}
+
+/** Edita um campo do capítulo; `undefined` apaga. Cria `completion` quando falta. */
+export const setChapterField: Command<SetChapterFieldArgs> = {
+  id: 'chapter.set',
+  label: ({ path }) => `Editar ${path.split('/').filter(Boolean).pop() ?? 'capítulo'}`,
+  build(doc, { chapterId, path, value }) {
+    const chapter = chapterOf(doc, chapterId);
+    const segs = path.split('/').slice(1);
+    const ops: Operation[] = [];
+    let target: unknown = chapter;
+    let base = `/chapters/${chapterId}`;
+    for (const seg of segs.slice(0, -1)) {
+      if (!has(target, seg)) {
+        if (value === undefined) return [];
+        ops.push({ op: 'add', path: `${base}/${seg}`, value: {} });
+        target = {};
+      } else target = (target as Json)[seg];
+      base += `/${seg}`;
+    }
+    return [...ops, ...setKey(base, target, segs[segs.length - 1] as string, value)];
+  },
+};
+
+export interface SetSchedulingArgs {
+  sceneId: string;
+  /** Campo de `scheduling` (Data Model §8.1); `undefined` volta ao padrão. */
+  field: keyof Scheduling;
+  value: unknown;
+}
+
+/** Edita um campo de `scheduling` (painel "Avançado"). */
+export const setSchedulingField: Command<SetSchedulingArgs> = {
+  id: 'scene.scheduling.set',
+  label: ({ field }) => `Editar agendamento (${field})`,
+  build(doc, { sceneId, field, value }) {
+    const scene = sceneOf(doc, sceneId);
+    if (!has(scene, 'scheduling')) {
+      if (value === undefined) return [];
+      return [{ op: 'add', path: `/scenes/${sceneId}/scheduling`, value: { [field]: value } }];
+    }
+    return setKey(`/scenes/${sceneId}/scheduling`, scene.scheduling, field, value);
+  },
+};
+
+export interface ApplyPresetArgs {
+  sceneId: string;
+  preset: PresetId;
+}
+
+/**
+ * Aplica uma predefinição (Req §3.2): grava só os campos que ela define e preserva condições, grupos,
+ * peso e ordem. Os campos que a predefinição não define (ex.: `manual` não fala de prioridade) seguem como estão.
+ */
+export const applyPreset: Command<ApplyPresetArgs> = {
+  id: 'scene.scheduling.preset',
+  label: ({ preset }) => `Predefinição de agendamento (${preset})`,
+  build(doc, { sceneId, preset }) {
+    const scene = sceneOf(doc, sceneId);
+    const base = `/scenes/${sceneId}/scheduling`;
+    const fields = PRESETS[preset] as Record<string, unknown>;
+    if (!has(scene, 'scheduling')) return [{ op: 'add', path: base, value: { ...fields } }];
+    return Object.entries(fields).flatMap(([k, v]) => setKey(base, scene.scheduling, k, v));
+  },
+};
+
+export interface MoveSceneArgs {
+  sceneId: string;
+  /** Capítulo de destino; `null` = cena global. */
+  chapter: string | null;
+}
+
+/** Muda a cena de capítulo. Se ela era `entry_scene` ou `fallback_scene` do capítulo antigo, o vínculo é desfeito. */
+export const moveScene: Command<MoveSceneArgs> = {
+  id: 'scene.move',
+  label: 'Mover cena de capítulo',
+  build(doc, { sceneId, chapter }) {
+    const scene = sceneOf(doc, sceneId);
+    if (chapter !== null) chapterOf(doc, chapter);
+    const from = (scene.chapter as string | null | undefined) ?? null;
+    if (from === chapter) return [];
+    const ops: Operation[] = [];
+    if (from !== null && doc.chapters[from]) {
+      const c = doc.chapters[from] as Json;
+      if (c.entry_scene === sceneId) ops.push({ op: 'remove', path: `/chapters/${from}/entry_scene` });
+      const comp = c.completion as Json | undefined;
+      if (comp?.fallback_scene === sceneId) {
+        ops.push({ op: 'remove', path: `/chapters/${from}/completion/fallback_scene` });
+        if (comp.on_exhausted === 'scene') ops.push({ op: 'replace', path: `/chapters/${from}/completion/on_exhausted`, value: 'advance' });
+      }
+    }
+    // grupos do capítulo antigo não valem mais para a cena (R008)
+    const groups = (((scene.scheduling as Scheduling | undefined)?.exclusive_groups ?? []) as string[]);
+    const old = ((from && (doc.chapters[from] as Json | undefined)?.exclusive_groups) || []) as { id: string }[];
+    const oldIds = new Set(old.map((g) => g.id));
+    const kept = groups.filter((g) => !oldIds.has(g));
+    if (kept.length !== groups.length) ops.push(...setKey(`/scenes/${sceneId}/scheduling`, scene.scheduling, 'exclusive_groups', kept.length ? kept : undefined));
+    ops.push({ op: 'replace', path: `/scenes/${sceneId}/chapter`, value: chapter });
+    return ops;
+  },
+};
+
+export interface ChapterGroupArgs {
+  chapterId: string;
+  id: string;
+  description?: string;
+}
+
+/** Cria um grupo de exclusividade do capítulo (Data Model §7). O id é único no capítulo e no projeto (R015). */
+export const addChapterGroup: Command<ChapterGroupArgs> = {
+  id: 'chapter.group.add',
+  label: 'Criar grupo de exclusividade',
+  build(doc, { chapterId, id, description }) {
+    const chapter = chapterOf(doc, chapterId);
+    if (!/^[a-z][a-z0-9_]{0,63}$/.test(id)) throw new VNError('INVALID_PATCH', `Nome de grupo inválido: ${id}`);
+    const mine = ((chapter.exclusive_groups ?? []) as { id: string }[]).map((g) => g.id);
+    const project = (((doc.project as Json).exclusive_groups ?? []) as { id: string }[]).map((g) => g.id);
+    if (mine.includes(id) || project.includes(id)) throw new VNError('INVALID_PATCH', `Já existe um grupo "${id}" (R015).`);
+    const value = description ? { id, description } : { id };
+    return has(chapter, 'exclusive_groups')
+      ? [{ op: 'add', path: `/chapters/${chapterId}/exclusive_groups/-`, value }]
+      : [{ op: 'add', path: `/chapters/${chapterId}/exclusive_groups`, value: [value] }];
+  },
+};
+
+/** Apaga o grupo e o tira de todas as cenas que o usavam (senão seria R008). */
+export const removeChapterGroup: Command<{ chapterId: string; id: string }> = {
+  id: 'chapter.group.remove',
+  label: 'Apagar grupo de exclusividade',
+  build(doc, { chapterId, id }) {
+    const chapter = chapterOf(doc, chapterId);
+    const groups = (chapter.exclusive_groups ?? []) as { id: string }[];
+    const index = groups.findIndex((g) => g.id === id);
+    if (index < 0) return [];
+    const ops: Operation[] = [];
+    for (const s of Object.values(doc.scenes)) {
+      const sched = s.scheduling as Scheduling | undefined;
+      if (s.chapter !== chapterId || !sched?.exclusive_groups?.includes(id)) continue;
+      const rest = sched.exclusive_groups.filter((g) => g !== id);
+      ops.push(...setKey(`/scenes/${s.id as string}/scheduling`, sched, 'exclusive_groups', rest.length ? rest : undefined));
+    }
+    ops.push(groups.length === 1 ? { op: 'remove', path: `/chapters/${chapterId}/exclusive_groups` } : { op: 'remove', path: `/chapters/${chapterId}/exclusive_groups/${index}` });
+    return ops;
+  },
+};
+
+export interface SceneGroupArgs {
+  sceneId: string;
+  group: string;
+  member: boolean;
+}
+
+/** Põe ou tira a cena de um grupo de exclusividade. */
+export const setSceneGroup: Command<SceneGroupArgs> = {
+  id: 'scene.group.set',
+  label: 'Grupo de exclusividade da cena',
+  build(doc, { sceneId, group, member }) {
+    const scene = sceneOf(doc, sceneId);
+    const sched = scene.scheduling as Scheduling | undefined;
+    const current = sched?.exclusive_groups ?? [];
+    if (current.includes(group) === member) return [];
+    const next = member ? [...current, group] : current.filter((g) => g !== group);
+    return sched ? setKey(`/scenes/${sceneId}/scheduling`, sched, 'exclusive_groups', next.length ? next : undefined) : [{ op: 'add', path: `/scenes/${sceneId}/scheduling`, value: { exclusive_groups: next } }];
+  },
+};
+
+export interface SetExhaustedArgs {
+  chapterId: string;
+  value: 'advance' | 'scene' | 'end_game';
+  /** Cena de reserva a usar com `scene` (se o capítulo ainda não tem uma). */
+  fallbackScene?: string;
+}
+
+/** Muda `completion.on_exhausted`; com `scene` garante `fallback_scene`, sem `scene` apaga a cena de reserva. */
+export const setOnExhausted: Command<SetExhaustedArgs> = {
+  id: 'chapter.on_exhausted',
+  label: 'Editar on_exhausted',
+  build(doc, { chapterId, value, fallbackScene }) {
+    const chapter = chapterOf(doc, chapterId);
+    const base = `/chapters/${chapterId}/completion`;
+    const comp = chapter.completion as Json | undefined;
+    const fb = value === 'scene' ? ((comp?.fallback_scene as string | undefined) ?? fallbackScene) : undefined;
+    if (value === 'scene' && !fb) throw new VNError('INVALID_PATCH', 'Escolha uma cena de reserva (completion.fallback_scene).');
+    if (!comp) return [{ op: 'add', path: base, value: { on_exhausted: value, ...(fb ? { fallback_scene: fb } : {}) } }];
+    return [...setKey(base, comp, 'on_exhausted', value), ...setKey(base, comp, 'fallback_scene', fb)];
+  },
+};

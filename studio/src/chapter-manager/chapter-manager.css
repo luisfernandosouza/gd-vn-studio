@@ -1,0 +1,11 @@
+.chapter-manager { display: grid; grid-template-columns: 14rem 1fr; gap: 1rem; text-align: left; }
+.cm-chapters ul, .cm-scenes, .cm-next, .cm-groups { list-style: none; padding: 0; margin: 0 0 .5rem; }
+.cm-chapters button[aria-current='true'] { font-weight: 700; }
+.cm-toolbar { display: flex; gap: .5rem; margin-bottom: .5rem; }
+.cm-field { display: flex; flex-direction: column; gap: .15rem; margin-bottom: .5rem; font-size: .9em; }
+.cm-row { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+.cm-title { font-weight: 600; }
+.cm-scenes > li { border-bottom: 1px solid #8884; padding: .4rem 0; }
+.cm-advanced { margin: .5rem 0 .5rem 1rem; }
+.cm-note { font-size: .85em; opacity: .75; }
+.cm-next li { display: flex; gap: .5rem; align-items: center; margin-bottom: .25rem; }
