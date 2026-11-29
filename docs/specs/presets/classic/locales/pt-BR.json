@@ -3,6 +3,8 @@
   "locale": "pt-BR",
   "strings": {
     "runtime/confirm/no": "Não",
+    "runtime/confirm/ok": "OK",
+    "runtime/confirm/open_url": "Abrir este link no navegador?",
     "runtime/confirm/overwrite_save": "Substituir este save?",
     "runtime/confirm/quit": "Sair do jogo?",
     "runtime/confirm/quit_activity": "Sair do minijogo?",
@@ -20,6 +22,7 @@
     "runtime/message/g004": "Este save é de uma versão incompatível do jogo.",
     "runtime/message/g005": "Não foi possível salvar o jogo. Verifique o espaço em disco.",
     "runtime/message/g006": "Os dados do jogo foram modificados e não puderam ser usados. Um perfil novo foi criado: finais, galeria e recordes foram zerados.",
+    "runtime/message/ok": "OK",
     "runtime/records/empty": "Nenhum recorde ainda",
     "runtime/records/new_record": "Novo recorde!",
     "runtime/settings/display_mode/borderless": "Sem bordas",

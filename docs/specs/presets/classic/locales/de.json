@@ -3,6 +3,8 @@
   "locale": "de",
   "strings": {
     "runtime/confirm/no": "Nein",
+    "runtime/confirm/ok": "OK",
+    "runtime/confirm/open_url": "Diesen Link im Browser öffnen?",
     "runtime/confirm/overwrite_save": "Diesen Spielstand überschreiben?",
     "runtime/confirm/quit": "Spiel beenden?",
     "runtime/confirm/quit_activity": "Minispiel beenden?",
@@ -20,6 +22,7 @@
     "runtime/message/g004": "Dieser Spielstand stammt aus einer inkompatiblen Spielversion.",
     "runtime/message/g005": "Das Spiel konnte nicht gespeichert werden. Bitte prüfe den Speicherplatz.",
     "runtime/message/g006": "Deine Spieldaten wurden verändert und konnten nicht verwendet werden. Ein neues Profil wurde angelegt: Enden, Galerie und Rekorde wurden zurückgesetzt.",
+    "runtime/message/ok": "OK",
     "runtime/records/empty": "Noch keine Rekorde",
     "runtime/records/new_record": "Neuer Rekord!",
     "runtime/settings/display_mode/borderless": "Randlos",

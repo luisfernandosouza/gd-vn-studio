@@ -3,6 +3,8 @@
   "locale": "en",
   "strings": {
     "runtime/confirm/no": "No",
+    "runtime/confirm/ok": "OK",
+    "runtime/confirm/open_url": "Open this link in your browser?",
     "runtime/confirm/overwrite_save": "Overwrite this save?",
     "runtime/confirm/quit": "Quit the game?",
     "runtime/confirm/quit_activity": "Quit the minigame?",
@@ -20,6 +22,7 @@
     "runtime/message/g004": "This save is from an incompatible version of the game.",
     "runtime/message/g005": "The game could not be saved. Please check your disk space.",
     "runtime/message/g006": "Your game data was modified and could not be used. A new profile was started: endings, gallery and records were reset.",
+    "runtime/message/ok": "OK",
     "runtime/records/empty": "No records yet",
     "runtime/records/new_record": "New record!",
     "runtime/settings/display_mode/borderless": "Borderless",

@@ -3,6 +3,8 @@
   "locale": "fr",
   "strings": {
     "runtime/confirm/no": "Non",
+    "runtime/confirm/ok": "OK",
+    "runtime/confirm/open_url": "Ouvrir ce lien dans votre navigateur ?",
     "runtime/confirm/overwrite_save": "Écraser cette sauvegarde ?",
     "runtime/confirm/quit": "Quitter le jeu ?",
     "runtime/confirm/quit_activity": "Quitter le mini-jeu ?",
@@ -20,6 +22,7 @@
     "runtime/message/g004": "Cette sauvegarde provient d'une version incompatible du jeu.",
     "runtime/message/g005": "Impossible de sauvegarder. Vérifiez l'espace disque.",
     "runtime/message/g006": "Les données du jeu ont été modifiées et n'ont pas pu être utilisées. Un nouveau profil a été créé : les fins, la galerie et les records ont été réinitialisés.",
+    "runtime/message/ok": "OK",
     "runtime/records/empty": "Aucun record pour l'instant",
     "runtime/records/new_record": "Nouveau record !",
     "runtime/settings/display_mode/borderless": "Sans bordure",
