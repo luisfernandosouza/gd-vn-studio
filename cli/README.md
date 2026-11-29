@@ -95,3 +95,22 @@ Escolhas onde a spec é omissa:
 - **Assinatura.** Perfis em variáveis de ambiente (BS §11): `VNSTUDIO_SIGN_WINDOWS_CERT` (`.pfx`), `_PASSWORD` e `_TIMESTAMP_URL` (usa `osslsigncode`); `VNSTUDIO_SIGN_MACOS_IDENTITY` (usa `codesign` e `ditto`, só em um Mac). Sem perfil ou sem a ferramenta, a plataforma sai sem assinatura, com o aviso **B010** e `signed: false`. O cofre do sistema é do Studio. Linux e Web não têm assinatura de código no v1.
 - **Selfcheck em release.** O runtime de release não inclui o `--vn-selfcheck`; o build de release registra um aviso e o de `--debug` roda a verificação (falha: B006, código 3).
 - **Pasta de saída.** Gerar de novo a mesma versão sobrescreve só as entregas e o manifesto da pasta; a confirmação do §9.1 é do assistente do Studio, a CLI não pergunta.
+
+## CLI `vnplugin` (`src/vnplugin/`, M5-12)
+
+Os comandos do [Plugin SDK §13.1](../docs/specs/03-plugin-sdk-specification.md), menos `publish` e `revoke` (M5-13).
+
+| Comando | O que faz |
+|---|---|
+| `create <nome> [--id publisher.nome] [--namespace ns] [--targets runtime,editor] [--embedded <projeto>]` | Gera o projeto de desenvolvimento do SDK §2.4 (`project.godot`, `sandbox/`, `.vnplugin/godot.json`, `.gitignore`, o addon `vn_runtime_sdk/`, `vn_plugins/<ns>/` com manifesto, README, LICENSE, CHANGELOG, uma atividade e um teste). Com `--embedded`, cria em `plugins/<nome>/` do projeto de VN e registra o plugin em `plugins.json` e no lock (`embedded: true`) |
+| `doctor [--fix]` | Versões do CLI, Node, Godot fixado (4.7.2) e Runtime SDK; `--fix` restaura `addons/vn_runtime_sdk/` e `.vnplugin/godot.json` |
+| `godot install` / `godot open` | Baixa o editor oficial (SHA-512 da Release conferido) para `~/.vnstudio/godot/<versão>/` / abre o projeto nele |
+| `link <projeto-de-VN>` | Grava o vínculo em `.vnstudio/plugin-lock.local.json` do projeto (`link: true`, `trust: local`, sem `integrity`) e o projeto em `.vnplugin/local.json` |
+| `validate [--project <pasta>] [--json]` | Schema do manifesto, entrypoints, P011, P012, W007, W009 e a faixa de Godot. Com `--project`, valida o plugin dentro do projeto de VN |
+| `test [--filter <texto>] [--runtime\|--editor]` | Godot headless com `--fixed-fps 60` rodando o `VNPluginTestRunner`; e `npm test` em `editor/` quando há `tests/editor/` |
+| `package [--out <pasta>]` | Valida e grava `<id>-<versão>.vnplugin` reprodutível, mostrando o `integrity` |
+| `install <fonte> [--project <pasta>] [--id <id>] [--version <faixa>]` | `<id>` do catálogo oficial, `github:<owner>/<repo>` (com `--id`), `path:<pasta>` ou um `.vnplugin` (copiado para `vendor/plugins/`); atualiza `plugins.json` e o lock, e desfaz `plugins.json` se o lock não fecha |
+
+O Godot vem de `--godot`, de `VNSTUDIO_GODOT`, do instalado por `godot install` ou do `godot` no PATH. O addon do SDK vem de `--sdk`, de `VNSTUDIO_SDK`, do monorepo ou de uma cópia `sdk-addon/` do pacote.
+
+O `validate` sem projeto usa dois códigos que só a CLI emite por enquanto: `W026` (`compatibility.godot` não inclui o Godot fixado, SDK §2.4) e `W027` (`editor/dist/` ainda não compilado, mas há `editor/src/`).
