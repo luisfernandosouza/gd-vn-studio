@@ -36,3 +36,7 @@ cli/schemas/
 
 # Export Web do runtime e saída dos exports (M4-03)
 /build/
+
+# Runtime do Preview e Godot embutidos no Studio (M6-14): gerados por studio/scripts/stage-preview-runtime.mjs
+studio/src-tauri/resources/runtime-preview/
+studio/src-tauri/resources/godot/

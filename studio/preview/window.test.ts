@@ -56,6 +56,18 @@ describe('WindowTransport (PP §1.2)', () => {
     vi.useRealTimers();
   });
 
+  it('conta uma conexão recusada que só dispara `error` (Node) e não repete o aviso', async () => {
+    vi.useFakeTimers();
+    const { sockets, create } = fakeSocket();
+    const t = new WindowTransport({ port: 5555, createSocket: create, retryMs: 10 });
+    sockets[0]!.onerror?.();
+    sockets[0]!.onclose?.({ code: 1006 }); // navegador: error e close da mesma tentativa
+    await vi.advanceTimersByTimeAsync(20);
+    expect(sockets).toHaveLength(2);
+    t.close();
+    vi.useRealTimers();
+  });
+
   it('desiste quando o processo do runtime morreu', async () => {
     const { sockets, create } = fakeSocket();
     const t = new WindowTransport({ port: 5555, createSocket: create, alive: async () => false });

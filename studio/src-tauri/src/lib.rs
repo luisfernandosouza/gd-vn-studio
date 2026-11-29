@@ -28,7 +28,7 @@ fn app_ready(app: tauri::AppHandle) {
 
 /// Pasta do export Web do runtime para o Preview, embutido no Studio (spec 09 §1). Em desenvolvimento,
 /// `VNSTUDIO_PREVIEW_RUNTIME` aponta outra pasta. Pasta ausente só faz o `/runtime/…` dar 404: o painel
-/// cai no dublê até o M6-14 trazer o runtime real.
+/// cai no dublê. O instalador embute a pasta (`scripts/stage-preview-runtime.mjs`, M6-14).
 fn preview_runtime_dir(app: &tauri::AppHandle) -> PathBuf {
     if let Some(dir) = env::var_os("VNSTUDIO_PREVIEW_RUNTIME") {
         return PathBuf::from(dir);
@@ -39,7 +39,7 @@ fn preview_runtime_dir(app: &tauri::AppHandle) -> PathBuf {
         .unwrap_or_else(|_| PathBuf::from("runtime-preview"))
 }
 
-/// O export Web do runtime está embutido? Sem ele (até o M6-14), o painel usa o dublê do runtime.
+/// O export Web do runtime está embutido? Sem ele, o painel usa o dublê do runtime.
 #[tauri::command]
 fn preview_runtime_available(app: tauri::AppHandle) -> bool {
     preview_runtime_dir(&app).join("index.html").is_file()
@@ -73,7 +73,7 @@ fn resource_dir(app: &tauri::AppHandle) -> PathBuf {
         .unwrap_or_else(|_| PathBuf::from("."))
 }
 
-/// O Godot embutido e o `runtime-preview.pck` existem? Sem eles o botão "Abrir em janela" fica desligado (até o M6-14).
+/// O Godot embutido e o `runtime-preview.pck` existem? Sem eles o botão "Abrir em janela" fica desligado.
 #[tauri::command]
 fn preview_window_available(app: tauri::AppHandle) -> bool {
     preview_window::available(&resource_dir(&app))
