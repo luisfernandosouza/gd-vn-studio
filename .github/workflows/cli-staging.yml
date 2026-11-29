@@ -1,6 +1,6 @@
 # Build Staging (tarefa M5-06, Build System §4): `vnstudio stage` monta o staging de um projeto de teste, e o Godot 4.7.2
-# importa o projeto gerado e o abre até o boot conferir o bundle. O passo `--vn-selfcheck` (BS §12) entra
-# com a tarefa M5-08, que ainda não existe no runtime; até lá, o boot que confere o bundle é a verificação.
+# importa o projeto gerado e roda `--vn-selfcheck` (BS §12, tarefa M5-08) sobre ele: bundle, caminhos de asset,
+# plugins e um novo jogo até o primeiro ponto de seleção.
 name: Build Staging
 
 on:
@@ -92,15 +92,19 @@ jobs:
           set -euo pipefail
           install -m 755 ~/.cache/godot-bin/"Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
           godot --headless --version
-      - name: Importa e abre o staging
+      - name: Importa o staging
+        run: godot --headless --path "$RUNNER_TEMP/staging" --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+      - name: Verificação do staging (--vn-selfcheck, BS §12)
         run: |
           set -euo pipefail
-          godot --headless --path "$RUNNER_TEMP/staging" --import 2>&1 | tee "$RUNNER_TEMP/import.log"
-          godot --headless --path "$RUNNER_TEMP/staging" --quit 2>&1 | tee "$RUNNER_TEMP/run.log"
-          grep -q "vn-boot: bundle res://vn_content/ conferido" "$RUNNER_TEMP/run.log"
+          godot --headless --path "$RUNNER_TEMP/staging" -- --vn-selfcheck 2>&1 | tee "$RUNNER_TEMP/selfcheck.log"
+          for step in 1 2 3 4; do
+            grep -q "^vn-selfcheck: passo $step/4:" "$RUNNER_TEMP/selfcheck.log"
+          done
+          grep -qx "vn-selfcheck: ok" "$RUNNER_TEMP/selfcheck.log"
       - name: Sem erros no log do Godot
         run: |
-          if grep -hE '(^|[^A-Z_])(ERROR|SCRIPT ERROR):' "$RUNNER_TEMP"/{import,run}.log; then
-            echo "::error title=Godot registrou erros::O staging deve importar e abrir sem erros (M5-06)."
+          if grep -hE '(^|[^A-Z_])(ERROR|SCRIPT ERROR):' "$RUNNER_TEMP"/{import,selfcheck}.log; then
+            echo "::error title=Godot registrou erros::O staging deve importar e passar no selfcheck sem erros (M5-06, M5-08)."
             exit 1
           fi

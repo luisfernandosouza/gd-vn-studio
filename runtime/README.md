@@ -5,7 +5,7 @@ Runtime das visual novels: projeto Godot 4.7.2 + GDScript ([Runtime Spec](../doc
 | Caminho | Conteúdo |
 |---|---|
 | `project.godot` | Projeto Godot: resolução base 1920×1080, `stretch_mode = canvas_items`, `stretch_aspect = expand` (RT §1.1), ações de input `vn_*` (RT §10.1), cena principal `res://vn_runtime/boot.tscn`. No build, o Build System gera um `project.godot` novo a partir deste (BS §4.3) |
-| `vn_runtime/boot.tscn`, `boot.gd` | Cena de boot: despacha `--vn-test`, lê `--vn-bundle` e `--vn-fakes` e roda o boot do RT §3.0 (ver [Boot](#boot)) |
+| `vn_runtime/boot.tscn`, `boot.gd` | Cena de boot: despacha `--vn-test` e `--vn-selfcheck`, lê `--vn-bundle` e `--vn-fakes` e roda o boot do RT §3.0 (ver [Boot](#boot)) |
 | `vn_runtime/boot/` | Boot (M2-01): leitor do bundle em JSON e `.vnb`, JSON canônico (JCS), constantes do build, sequência do RT §3.0 e tela dos erros fatais G001/G002 |
 | `vn_runtime/sets/` | Sets compostos e hotspots cosméticos (M2-08): `VNSetView` (camadas, estados, animação, parallax, ações cosméticas) e `VNSetHotspot`; usados pelo UI Manager (fundo das telas) e pelo Stage (fundo das cenas). Testes: `godot --headless --path runtime --script res://tests/sets/test_sets.gd` |
 | `vn_runtime/text_formatter/` | Formatador de texto e interpolação (M1-07, RT §12.1, DM §9 e §9.1, SDK §9.1): `VNTextFormatter` — `concat`, números por idioma com `settings.number_formats`, `{variavel}` com `{{`/`}}` literais, marcas de recorde (`integer`, `number`, `time_ms`) e a marcação mínima (escape, BBCode, texto puro, validação R018). Testes: `godot --headless --path runtime --script res://tests/text_formatter/test_text_formatter.gd` |
@@ -120,6 +120,17 @@ godot --headless --path runtime --import
 godot --headless --path runtime --script res://tests/boot/test_boot.gd
 godot --headless --path runtime --quit -- --vn-fakes --vn-bundle res://tests/fixtures/bundles/dialogue/
 ```
+
+### `--vn-selfcheck`
+
+`godot --headless --path <staging> -- --vn-selfcheck` (BS §12, M5-08; só em debug, que é o runtime do staging) roda `VNSelfcheck` (`vn_runtime/selfcheck/`) em vez do boot, com os módulos reais do runtime sobre um armazenamento em memória (nada é gravado em `user://`):
+
+1. carrega e confere todos os `.vnb` (hash do cabeçalho, `CONTENT_HASHES`, `content_hash`) e o arquivo de cada idioma do projeto;
+2. confere se todo caminho de asset começa com `res://` e se o arquivo existe no staging; caminho de outro esquema, relativo ou com `..` é **B018**;
+3. carrega scripts e cenas de todos os plugins (o Plugin Host real, até `_vn_init`);
+4. inicia um novo jogo e roda, sem renderizar, até o primeiro ponto de seleção depois de uma cena (ou até o fim do jogo, se vier antes): falas avançam sozinhas, escolhas e `interact` pegam a primeira opção habilitada (o hotspot já usado só volta pela saída) e atividades completam na hora com o `default_outcome`, ou o primeiro de `outcomes`, e payload vazio (o plugin não roda a atividade). O RNG usa uma semente fixa. Erro de conteúdo, escolha sem opção habilitada ou mais de 60 s é B006.
+
+Qualquer outra falha é **B006**, com a causa em português. Saída: uma linha `vn-selfcheck: passo N/4: …` por passo; no fim `vn-selfcheck: ok` (código de saída 0) ou, no stderr, `vn-selfcheck: falhou (B006|B018): <causa>` e `vn-selfcheck: detalhes: <texto técnico>` (código 1). O código 2 é uso fora do runtime de debug. Escolhas onde a spec é omissa: o "primeiro ponto de seleção" conta depois de uma cena rodar (senão, sem `entry_scene`, o passo 4 pararia antes de qualquer fala); um arquivo de asset ausente é B006, não B018 (B018 é "fora do pacote"); em plugins, além do `_vn_init`, todo `.gd`, `.tscn` e `.scn` de `runtime/` precisa carregar e instanciar. Testes: `godot --headless --path runtime --script res://tests/selfcheck/test_selfcheck.gd` (workflow [`runtime-selfcheck.yml`](../.github/workflows/runtime-selfcheck.yml)); os de plugin quebrado provocam `SCRIPT ERROR` no log de propósito. Fica de fora, por ora: um projeto com plugin acusa vazamento de objetos do Plugin Host/SDK na saída do Godot (referências circulares da ponte; o resultado e o código de saída não mudam).
 
 A workflow [`runtime-boot.yml`](../.github/workflows/runtime-boot.yml) roda esses comandos. O leitor de JSON do Godot pode errar o último bit de números com mais de 17 dígitos; por isso o `content_hash` é conferido sobre o texto do bundle (que o compilador grava já canônico) e só cai no JCS dos valores quando o texto não está na forma canônica.
 
