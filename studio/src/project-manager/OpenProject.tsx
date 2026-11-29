@@ -5,6 +5,7 @@ import { SceneEditor } from '../scene-editor/SceneEditor';
 import { useT } from '../i18n';
 import { useReveal } from '../navigation/reveal';
 import { ProjectSettings } from '../settings/ProjectSettings';
+import { VariablesView } from '../variables/VariablesView';
 import { ProblemsPanel } from '../validation/ProblemsPanel';
 import type { ProjectFs } from './fs';
 import { useProjectSession } from './session';
@@ -12,13 +13,14 @@ import { useProjectSession } from './session';
 /** Resumo do projeto aberto. Os editores (M6-02 em diante) ocupam este lugar. */
 export function OpenProjectSummary({ fs }: { fs?: ProjectFs } = {}) {
   const t = useT();
-  const [view, setView] = useState<'summary' | 'settings' | 'scenes'>('summary');
+  const [view, setView] = useState<'summary' | 'settings' | 'scenes' | 'variables'>('summary');
   const store = useDocumentSession((s) => s.store);
   const current = useProjectSession((s) => s.current);
   const setCurrent = useProjectSession((s) => s.setCurrent);
   const revealSeq = useReveal((s) => s.seq);
   const [seenReveal, setSeenReveal] = useState(revealSeq);
   const [sceneTarget, setSceneTarget] = useState<{ sceneId: string; nodeId?: string } | null>(null);
+  const [variableKey, setVariableKey] = useState<string | undefined>(undefined);
   // "Ir até lá": o que já tem editor abre nele; os demais editores (M6-04 em diante) observam `useReveal`
   if (seenReveal !== revealSeq) {
     setSeenReveal(revealSeq);
@@ -27,6 +29,10 @@ export function OpenProjectSummary({ fs }: { fs?: ProjectFs } = {}) {
     if (target?.kind === 'scene' && store?.getState().doc.scenes[target.sceneId]) {
       setSceneTarget({ sceneId: target.sceneId, nodeId: target.nodeId });
       setView('scenes');
+    }
+    if (target?.kind === 'variable' && store) {
+      setVariableKey(target.key);
+      setView('variables');
     }
   }
   if (!current) return null;
@@ -48,6 +54,16 @@ export function OpenProjectSummary({ fs }: { fs?: ProjectFs } = {}) {
           {t('studio/scene/back')}
         </button>
         <SceneEditor key={`${sceneTarget?.sceneId}/${sceneTarget?.nodeId}/${revealSeq}`} store={store} initialSceneId={sceneTarget?.sceneId} initialNodeId={sceneTarget?.nodeId} />
+      </>
+    );
+  }
+  if (view === 'variables' && store) {
+    return (
+      <>
+        <button type="button" onClick={() => setView('summary')}>
+          {t('studio/scene/back')}
+        </button>
+        <VariablesView key={`${variableKey}/${revealSeq}`} store={store} fs={fs} root={current.root} initialKey={variableKey} />
       </>
     );
   }
@@ -81,6 +97,17 @@ export function OpenProjectSummary({ fs }: { fs?: ProjectFs } = {}) {
           }}
         >
           {t('studio/scene/open')}
+        </button>
+      )}
+      {store && (
+        <button
+          type="button"
+          onClick={() => {
+            setVariableKey(undefined);
+            setView('variables');
+          }}
+        >
+          {t('studio/vars/open')}
         </button>
       )}
       <ProblemsPanel />
