@@ -1,0 +1,224 @@
+# Instaladores do Studio (tarefa M8-03; spec 09 §1, §1.2; README das specs, "Godot embutido no Studio").
+# Gera o instalador do Windows (.msi e .exe), do macOS (.dmg) e do Linux (.deb, .rpm e .AppImage) com o que o Studio
+# precisa para abrir e exportar sem internet: o runtime do Preview (export Web e `runtime-preview.pck`), o Godot
+# embutido, os templates de exportação de release (Windows, Linux, macOS e Web), o Node e a CLI `vnstudio` compilada,
+# mais os schemas e os presets. `studio/scripts/stage-preview-runtime.mjs` e `stage-installer.mjs` montam as pastas de
+# `src-tauri/resources/`; `tauri.installer.conf.json` as leva para o instalador.
+# No Linux, o job abre o .deb extraído numa rede sem acesso (unshare --net) e exporta o projeto de teste `dialogue`
+# (o repositório da demo é privado; as fixtures do M0-08 têm a mesma estrutura, como no cli-export.yml).
+# A release do Studio (`studio-v*`, release.yml) chama esta workflow e publica os arquivos de `dist/`.
+name: Instaladores do Studio
+
+on:
+  workflow_call:
+  pull_request:
+    paths:
+      - studio/scripts/stage-installer.mjs
+      - studio/scripts/stage-preview-runtime.mjs
+      - studio/src-tauri/tauri.installer.conf.json
+      - studio/src-tauri/src/embedded.rs
+      - studio/src-tauri/src/export_native.rs
+      - .github/workflows/studio-installers.yml
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+
+concurrency:
+  group: studio-installers-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  runtime:
+    name: Runtime do Preview (export Web e .pck)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Cache do Godot ${{ env.GODOT_VERSION }} e dos templates Web
+        id: cache-godot
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cache/godot-bin
+            ~/.local/share/godot/export_templates
+          key: godot-web-${{ env.GODOT_VERSION }}-linux-x86_64
+      - name: Baixa o Godot ${{ env.GODOT_VERSION }} e os templates Web sem threads
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          url="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" "$url"
+          mkdir -p ~/.cache/godot-bin
+          unzip -q "$RUNNER_TEMP/godot.zip" -d ~/.cache/godot-bin
+          python3 runtime/tests/web/fetch_web_templates.py "$GODOT_VERSION"
+      - name: Exporta o runtime do Preview
+        run: |
+          set -euo pipefail
+          install -m 755 ~/.cache/godot-bin/"Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          python -m pip install -q "fonttools==$(python -c 'import json;print(json.load(open("docs/specs/tools/generated_sources.json"))["fonttools"])')"
+          python docs/specs/tools/sync_generated_copies.py runtime
+          godot --headless --path runtime --import
+          mkdir -p build/runtime-web build/runtime-preview
+          godot --headless --path runtime --export-release "Web" ../build/runtime-web/index.html
+          godot --headless --path runtime --export-pack "Preview (pck)" ../build/runtime-preview/runtime-preview.pck
+      - uses: actions/upload-artifact@v5
+        with:
+          name: studio-runtime-preview
+          path: build
+          retention-days: 7
+
+  installers:
+    name: Instalador (${{ matrix.label }})
+    needs: runtime
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, label: Linux, godot_zip: 'linux.x86_64', godot_bin: 'Godot_v{v}_linux.x86_64' }
+          - { os: windows-latest, label: Windows, godot_zip: 'win64.exe', godot_bin: 'Godot_v{v}_win64.exe' }
+          - { os: macos-latest, label: macOS, godot_zip: 'macos.universal', godot_bin: 'Godot.app/Contents/MacOS/Godot' }
+    defaults:
+      run:
+        shell: bash
+    env:
+      DL: ${{ github.workspace }}/.dl
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Dependências do Tauri no Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev rpm file
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: studio/src-tauri
+      - run: npm ci
+      - name: Compila a CLI
+        run: npm run build -w @vnstudio/cli
+      - name: Cópias geradas do runtime (presets e licenças)
+        run: |
+          python -m pip install -q "fonttools==$(python -c 'import json;print(json.load(open("docs/specs/tools/generated_sources.json"))["fonttools"])')"
+          python docs/specs/tools/sync_generated_copies.py runtime
+      - uses: actions/download-artifact@v5
+        with:
+          name: studio-runtime-preview
+          path: build
+      - name: Cache do Godot e dos templates
+        id: cache-godot
+        uses: actions/cache@v5
+        with:
+          path: ${{ env.DL }}
+          key: godot-installer-${{ env.GODOT_VERSION }}-${{ runner.os }}-v1
+      - name: Baixa o Godot ${{ env.GODOT_VERSION }} e os templates de release
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p "$DL/godot" "$DL/templates"
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
+          curl -fsSL --retry 3 -o "$DL/godot.zip" "$base/Godot_v${GODOT_VERSION}_${{ matrix.godot_zip }}.zip"
+          python -m zipfile -e "$DL/godot.zip" "$DL/godot"
+          rm "$DL/godot.zip"
+          # Só os membros de release do .tpz (1,3 GB), por requisições Range.
+          python runtime/tests/web/fetch_web_templates.py "$GODOT_VERSION" --dest "$DL/templates" \
+            version.txt windows_release_x86_64.exe linux_release.x86_64 macos.zip web_nothreads_release.zip
+      - name: Prepara o que o instalador embute
+        working-directory: studio
+        run: |
+          set -euo pipefail
+          v="${GODOT_VERSION}"
+          bin="${{ matrix.godot_bin }}"; bin="${bin//\{v\}/$v}"
+          godot="$DL/godot/$bin"
+          chmod +x "$godot" 2>/dev/null || true
+          node scripts/stage-preview-runtime.mjs --web ../build/runtime-web --pck ../build/runtime-preview/runtime-preview.pck --godot "$godot"
+          extra=()
+          if [ "$RUNNER_OS" = Windows ]; then extra=(--godot-console "$DL/godot/Godot_v${v}_win64_console.exe"); fi
+          node scripts/stage-installer.mjs --cli ../cli --runtime ../runtime --sdk ../sdk/runtime --specs ../docs/specs \
+            --node "$(node -p 'process.execPath')" --templates "$DL/templates" "${extra[@]}"
+      - name: Gera os instaladores
+        working-directory: studio
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: npx tauri build --config src-tauri/tauri.installer.conf.json
+      - name: Reúne os instaladores em dist/
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cd studio/src-tauri/target/release/bundle
+          find . -type f \( -name '*.msi' -o -name '*.exe' -o -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -print -exec cp {} "$GITHUB_WORKSPACE/dist/" \;
+          ls -l "$GITHUB_WORKSPACE/dist"
+          test -n "$(ls -A "$GITHUB_WORKSPACE/dist")" || { echo "::error::nenhum instalador gerado"; exit 1; }
+      - name: Confere o conteúdo do instalador (spec 09 §1.2)
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          deb=$(ls dist/*.deb)
+          rm -rf "$RUNNER_TEMP/deb" && mkdir "$RUNNER_TEMP/deb"
+          dpkg-deb -x "$deb" "$RUNNER_TEMP/deb"
+          res=$(dirname "$(find "$RUNNER_TEMP/deb" -type d -name engine | head -1)")
+          echo "res=$res" >> "$RUNNER_TEMP/env"
+          ls "$res"
+          for need in node/node engine/cli/dist/bin/vnstudio.js specs/schemas/common.schema.json godot/godot \
+                      runtime-preview/runtime-preview.pck runtime-preview/index.wasm export-templates/4.7.2.stable/version.txt; do
+            test -s "$res/$need" || { echo "::error::o instalador não tem $need"; exit 1; }
+          done
+          # Nada de tests/, docs/, spikes/ nem .md fora das dependências; mídia só nos presets.
+          cd "$res"
+          bad=$(find engine specs runtime-preview -type f | sed 's#^engine/node_modules/##; s#^engine/cli/node_modules/##' | grep -E '(^|/)(tests?|docs|spikes)/|\.md$' || true)
+          if [ -n "$bad" ]; then echo "::error title=Caminhos proibidos::$bad"; exit 1; fi
+          media=$(find engine specs runtime-preview -type f | grep -Ei '\.(png|jpe?g|webp|gif|svg|ogg|wav|mp3|mp4)$' | grep -v -E '^(engine/runtime/vn_runtime/presets/|specs/presets/)' || true)
+          if [ -n "$media" ]; then echo "::error title=Mídia fora dos presets::$media"; exit 1; fi
+          du -sh "$RUNNER_TEMP/deb"
+      - name: Abre e exporta o projeto de teste sem internet (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          res=$(sed -n 's/^res=//p' "$RUNNER_TEMP/env")
+          python - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, 'runtime/tests/fixtures')
+          import generate
+          generate.assemble('dialogue', Path('project'), {})
+          PY
+          # Os templates do instalador entram na pasta de dados do Godot, como o Studio faz na primeira exportação.
+          data="$RUNNER_TEMP/data"; mkdir -p "$data/godot/export_templates"
+          cp -r "$res/export-templates/4.7.2.stable" "$data/godot/export_templates/"
+          export VNSTUDIO_SAVE_KEY="$(head -c 32 /dev/urandom | base64)"
+          out="$RUNNER_TEMP/offline-build"
+          # Rede sem nenhuma interface: qualquer tentativa de baixar algo falha.
+          sudo unshare --net -- env HOME="$RUNNER_TEMP/home" XDG_DATA_HOME="$data" VNSTUDIO_SAVE_KEY="$VNSTUDIO_SAVE_KEY" \
+            VNSTUDIO_SPECS="$res/specs" PATH=/usr/bin:/bin bash -euo pipefail -c '
+              if curl -sS --max-time 3 -o /dev/null https://github.com 2>/dev/null; then echo "a rede devia estar fechada"; exit 1; fi
+              "'"$res"'/node/node" "'"$res"'/engine/cli/dist/bin/vnstudio.js" build project --platform linux,web \
+                --godot "'"$res"'/godot/godot" --out "'"$out"'" --json > "'"$RUNNER_TEMP"'/manifest.json"'
+          test "$(jq '.outputs | length' "$RUNNER_TEMP/manifest.json")" = 2
+          jq -r '.outputs[].file' "$RUNNER_TEMP/manifest.json" | while IFS= read -r f; do test -s "$out/$f"; done
+      - name: Conferência do pacote no Windows e no macOS
+        if: runner.os != 'Linux'
+        run: |
+          set -euo pipefail
+          ls -l dist
+          for f in dist/*; do test -s "$f"; done
+      - uses: actions/upload-artifact@v5
+        with:
+          name: studio-installer-${{ matrix.label }}
+          path: dist
+          if-no-files-found: error
+          retention-days: 30

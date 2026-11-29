@@ -40,3 +40,8 @@ cli/schemas/
 # Runtime do Preview e Godot embutidos no Studio (M6-14): gerados por studio/scripts/stage-preview-runtime.mjs
 studio/src-tauri/resources/runtime-preview/
 studio/src-tauri/resources/godot/
+
+# Motor de exportação embutido no instalador (M8-03): gerado por studio/scripts/stage-installer.mjs
+studio/src-tauri/resources/engine/
+studio/src-tauri/resources/node/
+studio/src-tauri/resources/export-templates/

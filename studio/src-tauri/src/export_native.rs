@@ -1,7 +1,8 @@
 //! Comandos nativos do assistente de exportação (M7-06; Req §7.1): rodam `vnstudio build` (o mesmo motor da
 //! CLI, BS §1 princípio 5), mostram o andamento e abrem a pasta da entrega.
 //!
-//! A CLI vem de `VNSTUDIO_CLI` (caminho do `vnstudio` ou do `vnstudio.js`, que roda no Node) ou do `vnstudio` no PATH.
+//! A CLI vem de `VNSTUDIO_CLI` (caminho do `vnstudio` ou do `vnstudio.js`, que roda no Node), do motor embutido no
+//! instalador (`embedded`: Node, CLI, Godot e templates, tudo sem internet, M8-03) ou do `vnstudio` no PATH.
 
 use serde::{Deserialize, Serialize};
 use std::{
@@ -11,6 +12,8 @@ use std::{
     process::{Command, Stdio},
 };
 use tauri::{Emitter, Manager};
+
+use crate::embedded;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -48,7 +51,8 @@ pub fn build_args(req: &BuildRequest, result: &Path) -> Vec<String> {
     args
 }
 
-fn cli_command() -> Command {
+/// `VNSTUDIO_CLI` ganha do embutido, para desenvolver contra outra CLI.
+fn cli_command(engine: Option<&embedded::Engine>) -> Command {
     match env::var_os("VNSTUDIO_CLI") {
         Some(path) => {
             let path = PathBuf::from(path);
@@ -60,7 +64,28 @@ fn cli_command() -> Command {
                 Command::new(path)
             }
         }
-        None => Command::new("vnstudio"),
+        None => match engine {
+            Some(e) => {
+                let mut cmd = Command::new(&e.node);
+                cmd.arg(&e.cli);
+                if let Some(specs) = &e.specs {
+                    cmd.env("VNSTUDIO_SPECS", specs);
+                }
+                cmd
+            }
+            None => Command::new("vnstudio"),
+        },
+    }
+}
+
+/// `--godot` com o Godot embutido, quando não há `VNSTUDIO_CLI` nem `VNSTUDIO_GODOT` apontando outro.
+fn godot_args(engine: Option<&embedded::Engine>) -> Vec<String> {
+    if env::var_os("VNSTUDIO_CLI").is_some() || env::var_os("VNSTUDIO_GODOT").is_some() {
+        return Vec::new();
+    }
+    match engine.and_then(|e| e.godot.as_ref()) {
+        Some(godot) => vec!["--godot".to_string(), godot.to_string_lossy().into_owned()],
+        None => Vec::new(),
     }
 }
 
@@ -71,10 +96,23 @@ pub async fn export_run_build(
 ) -> Result<CliRun, String> {
     let result = env::temp_dir().join(format!("vnstudio-build-{}.json", std::process::id()));
     let _ = std::fs::remove_file(&result);
-    let args = build_args(&request, &result);
+    let resources = app
+        .path()
+        .resource_dir()
+        .unwrap_or_else(|_| PathBuf::from("."));
+    let engine = embedded::locate_engine(&resources, cfg!(windows));
+    if engine.is_some() {
+        // Os templates de exportação vêm no instalador: o Godot os acha na pasta de dados dele, sem internet.
+        if let Some(root) = embedded::current_templates_root() {
+            embedded::install_templates(&resources.join("export-templates"), &root)
+                .map_err(|e| format!("Não consegui instalar os templates de exportação ({e})."))?;
+        }
+    }
+    let mut args = build_args(&request, &result);
+    args.extend(godot_args(engine.as_ref()));
     let handle = app.clone();
     let code = tauri::async_runtime::spawn_blocking(move || -> Result<i32, String> {
-        let mut child = cli_command()
+        let mut child = cli_command(engine.as_ref())
             .args(&args)
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
