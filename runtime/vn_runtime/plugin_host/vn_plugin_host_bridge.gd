@@ -174,3 +174,47 @@ func request_scene(scene_id: String) -> VNResult:
 	if m == null or m.scheduler == null:
 		return VNResult.failure(VNErrors.INVALID_STATE, "sem jogo")
 	return m.scheduler.request(scene_id, _ns)
+
+
+# --- Perfil e recordes (Plugin SDK §9.1) ---------------------------------------
+# As fachadas do SDK já conferiram thread, capacidade e tamanho; aqui só se grava em
+# [code]profile.json → plugins.<namespace>[/code] pelo Save Manager.
+
+func profile_get_data() -> Variant:
+	var m := _modules()
+	if m == null or m.saves == null:
+		return null
+	return m.saves.get_plugin_profile_data(_ns)
+
+
+func profile_set_data(data: Variant) -> VNResult:
+	var m := _modules()
+	if m == null or m.saves == null:
+		return VNResult.failure(VNErrors.INVALID_STATE, "perfil indisponível")
+	return m.saves.set_plugin_profile_data(_ns, data)
+
+
+## Posição alcançada (1…keep) ou 0. Quadro que o manifesto não declara é recusado com erro no log.
+## No modo livre a posição vai para [code]sys.ui.last_record_rank[/code] (SDK §6.1).
+func profile_submit_record(board: StringName, score: float, meta: Dictionary) -> int:
+	var m := _modules()
+	if m == null or m.saves == null:
+		return 0
+	if not m.saves.has_record_board(_ns, board):
+		write_log(&"error", "profile.submit_record: quadro '%s' não declarado no manifesto" % board)
+		return 0
+	var rank := m.saves.submit_record(_ns, board, score, meta)
+	var h := _host()
+	if h != null and m.state != null and m.variables != null and m.variables.has("sys.ui.last_record_rank"):
+		var act: Dictionary = h.current_activity()
+		if act.get("mode") == VNPluginHost.MODE_FREE_PLAY and String(act.get("activity", "")).begins_with("%s." % _ns):
+			m.state.set_system_value("sys.ui.last_record_rank", rank)
+	return rank
+
+
+func profile_get_records(board: StringName) -> Array[Dictionary]:
+	var m := _modules()
+	if m == null or m.saves == null:
+		return []
+	return m.saves.get_records(_ns, board)
+

@@ -59,7 +59,8 @@ var _profile_loaded: bool = false
 var _profile_dirty: bool = false
 var _profile_modified: bool = false
 var _save_modified: bool = false
-var _record_boards: Dictionary = {}   # "<ns>/<board>" → { order, keep }
+var _record_boards: Dictionary = {}   # "<ns>/<board>" → { order, keep, format }
+var _plugin_versions: Dictionary = {}  # ns → { plugin_version, data_version }
 var _engine_ref: WeakRef = null   # Engine ligado ao debounce do perfil
 
 
@@ -792,40 +793,88 @@ func get_plugin_profile_data(plugin: StringName) -> Variant:
 func set_plugin_profile_data(plugin: StringName, data: Variant) -> VNResult:
 	if JSON.stringify(data).to_utf8_buffer().size() > 64 * 1024:
 		return VNResult.failure(VNErrors.OUT_OF_RANGE, "dados de perfil acima de 64 KB")
-	_plugin_entry(plugin)["data"] = data
+	var entry := _plugin_entry(plugin)
+	entry["data"] = data
+	_stamp_plugin_entry(plugin, entry, true)
 	mark_profile_dirty()
 	return VNResult.success()
 
 
 ## Declara um quadro de recordes ([code]order[/code] [code]desc[/code]/[code]asc[/code],
-## [code]keep[/code]). O Plugin Host chama com o manifesto (M3-06); sem
-## declaração, vale [code]desc[/code] e [constant DEFAULT_RECORD_KEEP].
-func set_record_board(plugin: StringName, board: StringName, order: StringName, keep: int) -> void:
-	_record_boards["%s/%s" % [plugin, board]] = {"order": order, "keep": maxi(1, keep)}
+## [code]keep[/code], [code]format[/code]). Sem declaração, vale [code]desc[/code] e
+## [constant DEFAULT_RECORD_KEEP]. O Plugin Host usa [method declare_plugin_profile].
+func set_record_board(plugin: StringName, board: StringName, order: StringName, keep: int, format: StringName = &"integer") -> void:
+	_record_boards["%s/%s" % [plugin, board]] = {"order": order, "keep": maxi(1, keep), "format": format}
+
+
+## O plugin carregou: guarda as versões (gravadas no perfil junto dos dados), declara os
+## [param boards] do manifesto ([code][{ id, order, keep, format }][/code]) e confere o que
+## já está no perfil: quadro que saiu do manifesto é descartado e mudança de
+## [code]order[/code]/[code]keep[/code] reordena as marcas (SDK §9.1).
+func declare_plugin_profile(plugin: StringName, plugin_version: String, data_version: int, boards: Array) -> void:
+	for key in _record_boards.keys():
+		if String(key).begins_with("%s/" % plugin):
+			_record_boards.erase(key)
+	var ids := {}
+	for b in boards:
+		var id := String(b.get("id", ""))
+		ids[id] = true
+		set_record_board(plugin, StringName(id), StringName(b.get("order", "desc")), int(b.get("keep", DEFAULT_RECORD_KEEP)), StringName(b.get("format", "integer")))
+	_plugin_versions[String(plugin)] = {"plugin_version": plugin_version, "data_version": maxi(1, data_version)}
+	var entry: Variant = _profile.plugins.get(String(plugin))
+	if not entry is Dictionary:
+		return
+	var changed := false
+	var records: Variant = entry.get("records")
+	if records is Dictionary:
+		for id in records.keys():
+			if not ids.has(id):
+				records.erase(id)
+				changed = true
+				continue
+			var before := JSON.stringify(records[id])
+			var cfg: Dictionary = _record_boards["%s/%s" % [plugin, id]]
+			VNRecordBoard.normalize(records[id], cfg.order, cfg.keep)
+			changed = changed or before != JSON.stringify(records[id])
+		if records.is_empty():
+			entry.erase("records")
+	if changed:
+		mark_profile_dirty()
+
+
+## [code]data_version[/code] dos dados de perfil do plugin gravados no disco (1 se não há).
+func plugin_profile_data_version(plugin: StringName) -> int:
+	return maxi(1, int(_profile.plugins.get(String(plugin), {}).get("data_version", 1)))
+
+
+## Formato do quadro ([code]integer[/code], [code]number[/code], [code]time_ms[/code]).
+func record_format(plugin: StringName, board: StringName) -> StringName:
+	return _record_boards.get("%s/%s" % [plugin, board], {}).get("format", &"integer")
+
+
+## Quadro declarado no manifesto do plugin.
+func has_record_board(plugin: StringName, board: StringName) -> bool:
+	return _record_boards.has("%s/%s" % [plugin, board])
 
 
 func submit_record(plugin: StringName, board: StringName, score: float, meta: Dictionary = {}) -> int:
 	var cfg: Dictionary = _record_boards.get("%s/%s" % [plugin, board], {"order": &"desc", "keep": DEFAULT_RECORD_KEEP})
-	var records: Dictionary = _plugin_entry(plugin).get_or_add("records", {})
+	var entry := _plugin_entry(plugin)
+	var records: Dictionary = entry.get_or_add("records", {})
 	var entries: Array = records.get_or_add(String(board), [])
-	var asc: bool = cfg.order == &"asc"
-	# Empate fica com a mais antiga: a nova entra depois das iguais.
-	var pos := entries.size()
-	for i in entries.size():
-		var s: float = entries[i].score
-		if (asc and score < s) or (not asc and score > s):
-			pos = i
-			break
-	if pos >= cfg.keep:
-		return 0
-	var entry := {"score": score, "at": _now_iso(false)}
-	if not meta.is_empty():
-		entry["meta"] = meta
-	entries.insert(pos, entry)
-	while entries.size() > cfg.keep:
-		entries.pop_back()
-	mark_profile_dirty()
-	return pos + 1
+	var rank := VNRecordBoard.insert(entries, cfg.order, cfg.keep, score, _now_iso(false), meta)
+	if rank > 0:
+		_stamp_plugin_entry(plugin, entry, false)
+		mark_profile_dirty()
+	return rank
+
+
+func _stamp_plugin_entry(plugin: StringName, entry: Dictionary, with_data_version: bool) -> void:
+	var v: Dictionary = _plugin_versions.get(String(plugin), {})
+	if v.has("plugin_version"):
+		entry["plugin_version"] = v.plugin_version
+	if with_data_version and v.has("data_version"):
+		entry["data_version"] = v.data_version
 
 
 func get_records(plugin: StringName, board: StringName) -> Array[Dictionary]:

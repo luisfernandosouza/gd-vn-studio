@@ -396,15 +396,17 @@ static func _records_list(screen: VNUIScreen, def: Dictionary) -> Control:
 	var plugin := StringName(board.get_slice(".", 0))
 	var name := StringName(board.get_slice(".", 1))
 	var records: Array = []
+	var format := "integer"
 	if m.modules() != null and m.modules().saves != null:
 		records = m.modules().saves.get_records(plugin, name)
+		format = String(m.modules().saves.record_format(plugin, name))
 	var max_items := int(def.get("max_items", 10))
 	if records.is_empty():
 		var empty := screen.text_of(def, "empty_text", String(def.get("empty_text", m.text("runtime/records/empty", "No records yet"))))
 		box.add_child(_text_line(VNUIText.to_bbcode(empty)))
 	for i in mini(records.size(), max_items):
 		var r: Dictionary = records[i]
-		box.add_child(_text_line("%d.  %s" % [i + 1, m.text_model().format_value(r.get("score", 0))]))
+		box.add_child(_text_line("%d.  %s" % [i + 1, m.text_model().format_record(r.get("score", 0), format)]))
 	parts[0].set_meta(&"vn_count", mini(records.size(), max_items))
 	return parts[0]
 

@@ -171,6 +171,14 @@ func submit_record(plugin: StringName, board: StringName, score: float, meta: Di
 	return entries.size()
 
 
+## "plugin/quadro" → format; o que não está aqui é integer.
+var record_formats: Dictionary = {}
+
+
+func record_format(plugin: StringName, board: StringName) -> StringName:
+	return record_formats.get("%s/%s" % [plugin, board], &"integer")
+
+
 func get_records(plugin: StringName, board: StringName) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	out.assign(profile_data.plugins.get(plugin, {}).get("records", {}).get(board, []))
