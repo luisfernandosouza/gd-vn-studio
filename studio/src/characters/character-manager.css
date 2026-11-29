@@ -1,0 +1,72 @@
+.character-manager {
+  width: min(960px, calc(100vw - 32px));
+  display: grid;
+  gap: 16px;
+}
+
+.cm-body {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(300px, 2fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 700px) {
+  .cm-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cm-list,
+.cm-expressions {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.cm-list button {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  font: inherit;
+}
+
+.cm-list button[aria-pressed='true'] {
+  outline: 2px solid currentColor;
+}
+
+.cm-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+}
+
+.cm-detail {
+  display: grid;
+  gap: 12px;
+}
+
+.cm-detail input,
+.cm-detail select,
+.cm-detail button,
+.character-manager > .cm-body button {
+  font: inherit;
+}
+
+.cm-expressions li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.cm-add-expr {
+  display: grid;
+  gap: 8px;
+}
