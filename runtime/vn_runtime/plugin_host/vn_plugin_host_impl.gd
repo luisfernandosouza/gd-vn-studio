@@ -130,6 +130,29 @@ func profile_get_data() -> Variant: return _core.profile_get_data()
 func profile_set_data(data: Variant) -> VNResult: return _core.profile_set_data(data)
 func profile_submit_record(board: StringName, score: float, meta: Dictionary) -> int: return _core.profile_submit_record(board, score, meta)
 func profile_get_records(board: StringName) -> Array[Dictionary]: return _core.profile_get_records(board)
+func get_locale() -> String: return _core.get_locale()
+func lookup_text(plugin_namespace: StringName, key: String) -> String: return _core.lookup_text(plugin_namespace, key)
+func format_text(template: String, args: Dictionary) -> String: return _core.format_text(template, args)
+func content_filter_enabled() -> bool: return _core.content_filter_enabled()
+func theme_resolution() -> Vector2i: return _core.theme_resolution()
+func theme_font(role: StringName) -> Font: return _core.theme_font(role)
+func theme_font_size(role: StringName) -> int: return _core.theme_font_size(role)
+func theme_color(role: StringName) -> Color: return _core.theme_color(role)
+func create_rng(plugin_namespace: StringName) -> VNRandom: return VNRandom.new(_core.rng_source(plugin_namespace))
+func character_data(character_id: String) -> Dictionary: return _core.character_data(character_id)
+func character_ids() -> PackedStringArray: return _core.character_ids()
+func is_author_chosen_asset(asset_id: String) -> bool: return _core.is_author_chosen_asset(asset_id)
+func load_asset(asset_id: String) -> Resource: return _core.load_asset(asset_id)
+func play_sound(asset: String, channel: StringName, volume: float) -> VNSound:
+	var p: AudioStreamPlayer = _core.play_sound_player(asset, channel, volume)
+	if p == null:
+		return null
+	return VNSound.create(func(_fade: float) -> void:
+		if is_instance_valid(p): p.stop(),
+		func() -> bool: return is_instance_valid(p) and p.playing)
+func stop_sounds(fade: float) -> void: _core.stop_sounds(fade)
+func add_overlay(node: Node) -> bool: return _core.add_overlay(node)
+func remove_overlay(node: Node) -> void: _core.remove_overlay(node)
 """
 
 
@@ -620,6 +643,16 @@ static func _json_type_ok(t: String, v: Variant) -> bool:
 		"array": return typeof(v) == TYPE_ARRAY
 		"object": return typeof(v) == TYPE_DICTIONARY
 	return true
+
+
+## O bundle carregado (a ponte lê personagens e traduções dele).
+func bundle() -> Dictionary:
+	return _bundle
+
+
+## A [code]config[/code] do plugin, como o projeto a escreveu em [code]plugins.json[/code].
+func plugin_config(plugin: StringName) -> Dictionary:
+	return _plugins.get(String(plugin), {}).get("config", {})
 
 
 func current_activity() -> Dictionary:

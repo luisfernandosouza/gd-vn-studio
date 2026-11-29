@@ -23,7 +23,10 @@ e os assets originais com versão censurada não entram no staging.
 Com --godot <projeto-godot>, grava o bundle e os assets em
 <projeto-godot>/vn_content/ e cada plugin em <projeto-godot>/vn_plugins/<namespace>/,
 os mesmos caminhos res:// do jogo exportado. O editor do Godot importa os assets
-e o runtime roda a demo sem o Studio (Runtime Spec §2.1).
+e o runtime roda a demo sem o Studio (Runtime Spec §2.1). Se o projeto Godot
+estiver num clone do gd-vn-studio (<projeto-godot>/../sdk/), o Runtime SDK também é
+copiado para <projeto-godot>/addons/vn_runtime_sdk/ (sem o vn_result.gd, que o
+runtime já tem), o mesmo caminho res:// do jogo exportado (Build System §4.3).
 
 É a primeira peça do Build System e a referência para o compilador do Studio:
 para o mesmo projeto, os dois DEVEM gerar os mesmos bytes (JCS) e o mesmo
@@ -49,6 +52,16 @@ PRESET_ASSETS = {                                            # ids reservados, f
 
 
 # JCS (RFC 8785): implementação única em conformance.py, conferida pelos vetores canonical.json
+
+
+def install_sdk(godot: Path):
+    """Copia o Runtime SDK do clone do gd-vn-studio para o projeto Godot (o runtime não guarda cópia no Git)."""
+    src = godot.resolve().parent / "sdk/runtime/addons/vn_runtime_sdk"
+    dst = godot / "addons/vn_runtime_sdk"
+    if dst.exists(): shutil.rmtree(dst)
+    if not src.is_dir(): return
+    shutil.copytree(src, dst)
+    for f in dst.glob("vn_result.gd*"): f.unlink()   # VNResult já existe no runtime (core/vn_result.gd)
 
 
 def sri(data: bytes): return "sha256-" + base64.b64encode(hashlib.sha256(data).digest()).decode()
@@ -406,5 +419,6 @@ if __name__ == "__main__":
     if do_stage or godot: stage(args[0], out, b, roots, list(p["plugins"]))
     if godot:
         if (out / "vn_plugins").exists(): shutil.move(str(out / "vn_plugins"), str(godot / "vn_plugins"))
+        install_sdk(godot)
     print(f"bundle gravado em {out} ({b['content_hash']}; {len(b['scenes'])} cenas, "
           f"{len(l)} idioma(s), {len(p['plugins'])} plugin(s))")

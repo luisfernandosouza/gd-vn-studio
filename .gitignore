@@ -11,6 +11,7 @@ __pycache__/
 # Gerados por compile_bundle.py --godot (Runtime Spec §2.1, spec 09 §1)
 runtime/vn_content/
 runtime/vn_plugins/
+runtime/addons/vn_runtime_sdk/
 
 # Bundles de teste gerados por runtime/tests/fixtures/generate.py (tarefa M0-08, spec 09 §1.1)
 runtime/tests/fixtures/bundles/

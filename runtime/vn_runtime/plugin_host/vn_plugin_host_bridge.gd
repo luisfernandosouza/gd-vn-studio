@@ -218,3 +218,179 @@ func profile_get_records(board: StringName) -> Array[Dictionary]:
 		return []
 	return m.saves.get_records(_ns, board)
 
+
+
+# --- Serviços do runtime (Plugin SDK §5.6 e §5.7; M2-16) ----------------------------
+# O adaptador do Plugin Host (VNPluginBridge) monta VNSound e VNRandom; aqui só entram
+# dados e nós do runtime, para este arquivo não depender do addon.
+
+var _sounds: Array[AudioStreamPlayer] = []
+
+
+func get_locale() -> String:
+	var m := _modules()
+	return "en" if m == null or m.ui == null or not m.ui.has_method("current_locale") else String(m.ui.call("current_locale"))
+
+
+## Texto-fonte de uma chave runtime/ do plugin (SDK §5.7): tradução do projeto
+## (plugin/<namespace>/runtime/… em locales/), plugin_locales[idioma], plugin_locales[default_locale].
+func lookup_text(plugin_namespace: StringName, key: String) -> String:
+	var m := _modules()
+	if m != null and m.ui != null and m.ui.has_method("locale_strings"):
+		var strings: Dictionary = m.ui.call("locale_strings")
+		var path := "plugin/%s/%s" % [plugin_namespace, key]
+		if strings.has(path):
+			return String(strings[path])
+	var h := _host()
+	if h == null:
+		return ""
+	var manifest: Dictionary = h.manifest(plugin_namespace)
+	var table: Dictionary = manifest.get("plugin_locales", {})
+	for code in [get_locale(), manifest.get("default_locale", "en")]:
+		var entry: Variant = table.get(code)
+		if entry is Dictionary and entry.has(key):
+			return String(entry[key])
+	return ""
+
+
+func format_text(template: String, args: Dictionary) -> String:
+	var f := VNTextFormatter.new()
+	f.locale = get_locale()
+	var m := _modules()
+	if m != null and m.ui != null and m.ui.has_method("project_settings"):
+		f.number_formats = m.ui.call("project_settings").get("number_formats", {})
+	return f.interpolate_args(template, args)
+
+
+func content_filter_enabled() -> bool:
+	var m := _modules()
+	return m != null and m.audio != null and m.audio.has_method("is_content_filter_enabled") and bool(m.audio.call("is_content_filter_enabled"))
+
+
+func theme_resolution() -> Vector2i:
+	var m := _modules()
+	if m != null and m.ui != null and m.ui.has_method("project_settings"):
+		var res: Variant = m.ui.call("project_settings").get("resolution", [1920, 1080])
+		if res is Array and res.size() == 2:
+			return Vector2i(int(res[0]), int(res[1]))
+	return Vector2i(1920, 1080)
+
+
+func _theme() -> VNUITheme:
+	var m := _modules()
+	if m == null or m.ui == null or not m.ui.has_method("theme_model"):
+		return null
+	return m.ui.call("theme_model")
+
+
+## [param role]: dialogue, name ou ui.
+func theme_font(role: StringName) -> Font:
+	var t := _theme()
+	if t == null:
+		return ThemeDB.fallback_font
+	var id: Variant = t.data.get("fonts", {}).get(String(role), "")
+	var f := t.font_for({"font": id}) if id is String and not id.is_empty() else t.font_for({})
+	return f if f != null else ThemeDB.fallback_font
+
+
+func theme_font_size(role: StringName) -> int:
+	var t := _theme()
+	if t == null:
+		return 16
+	return t.font_size_of({}, "dialogue" if role == &"dialogue" else "ui")
+
+
+## [param role]: text, accent, panel ou disabled.
+func theme_color(role: StringName) -> Color:
+	var t := _theme()
+	if t == null:
+		return Color.WHITE
+	return VNUITheme.color_of(t.data.get("colors", {}).get(String(role)), Color.WHITE)
+
+
+## A fonte do [code]ctx.rng[/code] do plugin (VNGameRng.plugin_stream).
+func rng_source(plugin_namespace: StringName) -> Object:
+	var m := _modules()
+	return null if m == null else m.rng.plugin_stream(String(plugin_namespace))
+
+
+func character_data(character_id: String) -> Dictionary:
+	var c := _characters()
+	for id in c:
+		var d: Dictionary = c[id]
+		if id == character_id or d.get("key", "") == character_id:
+			return {"id": d.get("key", id), "name": d.get("name", ""), "color": d.get("color", ""),
+				"expressions": Array(d.get("expressions", {}).keys())}
+	return {}
+
+
+func character_ids() -> PackedStringArray:
+	var out := PackedStringArray()
+	for id in _characters():
+		out.append(String(_characters()[id].get("key", id)))
+	return out
+
+
+func _characters() -> Dictionary:
+	var h := _host()
+	return {} if h == null or not h.has_method("bundle") else h.call("bundle").get("characters", {})
+
+
+## O asset está na config do plugin (campo vn-asset, escolhido pelo autor): SDK §4.4.
+func is_author_chosen_asset(asset_id: String) -> bool:
+	var h := _host()
+	return h != null and asset_id != "" and h.has_method("plugin_config") and _contains_string(h.call("plugin_config", _ns), asset_id)
+
+
+static func _contains_string(v: Variant, s: String) -> bool:
+	if v is String:
+		return v == s
+	if v is Dictionary:
+		for k in v:
+			if _contains_string(v[k], s):
+				return true
+	elif v is Array:
+		for x in v:
+			if _contains_string(x, s):
+				return true
+	return false
+
+
+## Asset do projeto já pelo filtro do modo stream (VNAssets); [code]null[/code] se oculto ou inexistente.
+func load_asset(asset_id: String) -> Resource:
+	var m := _modules()
+	return null if m == null or m.assets == null else m.assets.load_asset(asset_id)
+
+
+## Toca o som no Audio Manager; o player (ou [code]null[/code]) vai para o adaptador montar o [code]VNSound[/code].
+func play_sound_player(asset: String, channel: StringName, volume: float) -> AudioStreamPlayer:
+	var m := _modules()
+	if m == null or m.audio == null:
+		return null
+	var p := m.audio.play(asset, channel, volume)
+	if p != null:
+		_sounds.append(p)
+	return p
+
+
+func stop_sounds(fade: float) -> void:
+	for p in _sounds:
+		if is_instance_valid(p) and p.playing:
+			p.stop()
+	_sounds.clear()
+
+
+func add_overlay(node: Node) -> bool:
+	var m := _modules()
+	if m == null or m.stage == null:
+		return false
+	var layer := m.stage.get_layer(VNLayers.PLUGIN_OVERLAYS)
+	if layer == null:
+		return false
+	layer.add_child(node)
+	return true
+
+
+func remove_overlay(node: Node) -> void:
+	if is_instance_valid(node) and node.get_parent() != null:
+		node.get_parent().remove_child(node)
