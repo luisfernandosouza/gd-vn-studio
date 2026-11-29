@@ -16,6 +16,7 @@
     "isolatedModules": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
+    "paths": { "@vnstudio/editor-sdk": ["../sdk/editor/src/index.ts"] },
     "noEmit": true
   },
   "include": ["src", "preview"]
