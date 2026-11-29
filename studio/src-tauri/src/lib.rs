@@ -65,7 +65,9 @@ fn preview_close_project(roots: tauri::State<'_, vnpreview::SharedRoots>) {
 }
 
 fn resource_dir(app: &tauri::AppHandle) -> PathBuf {
-    app.path().resource_dir().unwrap_or_else(|_| PathBuf::from("."))
+    app.path()
+        .resource_dir()
+        .unwrap_or_else(|_| PathBuf::from("."))
 }
 
 /// O Godot embutido e o `runtime-preview.pck` existem? Sem eles o botão "Abrir em janela" fica desligado (até o M6-14).

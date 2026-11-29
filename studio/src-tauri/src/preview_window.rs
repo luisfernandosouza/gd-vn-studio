@@ -40,7 +40,14 @@ pub struct OpenedWindow {
 }
 
 /// Argumentos do runtime nativo (PP §1.2, passo 2 e 6). Função pura, para testar sem abrir processo.
-pub fn runtime_args(pck: &Path, root: &Path, port: u16, token: &str, keep_saves: bool, debug_port: Option<u16>) -> Vec<String> {
+pub fn runtime_args(
+    pck: &Path,
+    root: &Path,
+    port: u16,
+    token: &str,
+    keep_saves: bool,
+    debug_port: Option<u16>,
+) -> Vec<String> {
     let mut args = vec![
         "--main-pack".to_string(),
         pck.to_string_lossy().into_owned(),
@@ -84,7 +91,12 @@ fn fill_random_fallback(bytes: &mut [u8]) -> std::io::Result<()> {
     use std::hash::{BuildHasher, Hasher};
     for chunk in bytes.chunks_mut(8) {
         let mut h = std::collections::hash_map::RandomState::new().build_hasher();
-        h.write_u64(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(0));
+        h.write_u64(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos() as u64)
+                .unwrap_or(0),
+        );
         let v = h.finish().to_le_bytes();
         chunk.copy_from_slice(&v[..chunk.len()]);
     }
@@ -93,17 +105,27 @@ fn fill_random_fallback(bytes: &mut [u8]) -> std::io::Result<()> {
 
 #[cfg(not(windows))]
 fn fill_random_fallback(_bytes: &mut [u8]) -> std::io::Result<()> {
-    Err(std::io::Error::other("sem gerador de números aleatórios do sistema"))
+    Err(std::io::Error::other(
+        "sem gerador de números aleatórios do sistema",
+    ))
 }
 
 /// O binário do Godot embutido (`VNSTUDIO_GODOT` em desenvolvimento) e o pacote do runtime para o Preview.
 pub fn locate(resource_dir: &Path) -> (PathBuf, PathBuf) {
-    let godot = env::var_os("VNSTUDIO_GODOT").map(PathBuf::from).unwrap_or_else(|| {
-        resource_dir.join("godot").join(if cfg!(windows) { "godot.exe" } else { "godot" })
-    });
+    let godot = env::var_os("VNSTUDIO_GODOT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            resource_dir
+                .join("godot")
+                .join(if cfg!(windows) { "godot.exe" } else { "godot" })
+        });
     let pck = env::var_os("VNSTUDIO_PREVIEW_PCK")
         .map(PathBuf::from)
-        .unwrap_or_else(|| resource_dir.join("runtime-preview").join("runtime-preview.pck"));
+        .unwrap_or_else(|| {
+            resource_dir
+                .join("runtime-preview")
+                .join("runtime-preview.pck")
+        });
     (godot, pck)
 }
 
@@ -119,7 +141,11 @@ pub fn kill(state: &WindowState) {
     }
 }
 
-pub fn open(state: &WindowState, resource_dir: &Path, o: &OpenOptions) -> Result<OpenedWindow, String> {
+pub fn open(
+    state: &WindowState,
+    resource_dir: &Path,
+    o: &OpenOptions,
+) -> Result<OpenedWindow, String> {
     let root = Path::new(&o.root);
     if !root.join("project.json").is_file() {
         return Err(format!("{} não é a pasta de um projeto", o.root));
@@ -131,7 +157,9 @@ pub fn open(state: &WindowState, resource_dir: &Path, o: &OpenOptions) -> Result
     kill(state);
     let port = free_port().map_err(|e| e.to_string())?;
     let token = new_token().map_err(|e| e.to_string())?;
-    let debug = o.remote_debug.then(|| o.debug_port.unwrap_or(DEFAULT_DEBUG_PORT));
+    let debug = o
+        .remote_debug
+        .then(|| o.debug_port.unwrap_or(DEFAULT_DEBUG_PORT));
     let child = Command::new(&godot)
         .args(runtime_args(&pck, root, port, &token, o.keep_saves, debug))
         .stdin(Stdio::null())
@@ -163,16 +191,48 @@ mod tests {
 
     #[test]
     fn args_da_janela_sem_depurador_nem_saves() {
-        let a = runtime_args(Path::new("/r/runtime-preview.pck"), Path::new("/p"), 4000, "ab", false, None);
-        assert_eq!(a, ["--main-pack", "/r/runtime-preview.pck", "--", "--vn-preview-port", "4000", "--vn-preview-token", "ab"]);
+        let a = runtime_args(
+            Path::new("/r/runtime-preview.pck"),
+            Path::new("/p"),
+            4000,
+            "ab",
+            false,
+            None,
+        );
+        assert_eq!(
+            a,
+            [
+                "--main-pack",
+                "/r/runtime-preview.pck",
+                "--",
+                "--vn-preview-port",
+                "4000",
+                "--vn-preview-token",
+                "ab"
+            ]
+        );
     }
 
     #[test]
     fn args_com_depurador_e_saves() {
-        let a = runtime_args(Path::new("r.pck"), Path::new("/p"), 4000, "ab", true, Some(6007));
-        assert!(a.windows(2).any(|w| w == ["--remote-debug", "tcp://127.0.0.1:6007"]));
-        let user = Path::new("/p").join(".vnstudio").join("preview").join("user");
-        assert!(a.windows(2).any(|w| w[0] == "--vn-user-dir" && Path::new(&w[1]) == user));
+        let a = runtime_args(
+            Path::new("r.pck"),
+            Path::new("/p"),
+            4000,
+            "ab",
+            true,
+            Some(6007),
+        );
+        assert!(a
+            .windows(2)
+            .any(|w| w == ["--remote-debug", "tcp://127.0.0.1:6007"]));
+        let user = Path::new("/p")
+            .join(".vnstudio")
+            .join("preview")
+            .join("user");
+        assert!(a
+            .windows(2)
+            .any(|w| w[0] == "--vn-user-dir" && Path::new(&w[1]) == user));
         // o depurador vem antes do `--`
         let dash = a.iter().position(|x| x == "--").unwrap();
         assert!(a.iter().position(|x| x == "--remote-debug").unwrap() < dash);
