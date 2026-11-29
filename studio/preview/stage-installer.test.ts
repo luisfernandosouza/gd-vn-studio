@@ -78,6 +78,7 @@ describe('stage-installer (M8-03)', () => {
     expect(existsSync(join(o, 'engine/sdk/runtime/tests'))).toBe(false);
     expect(existsSync(join(o, 'specs/schemas/common.schema.json'))).toBe(true);
     expect(existsSync(join(o, 'specs/presets/classic/theme.json'))).toBe(true);
+    expect(existsSync(join(o, 'engine/presets/classic/theme.json'))).toBe(true);
     expect(existsSync(join(o, 'specs/README.md'))).toBe(false);
     expect(statSync(join(o, 'node/node')).mode & 0o111).not.toBe(0);
   });

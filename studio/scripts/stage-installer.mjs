@@ -5,6 +5,7 @@
 //                                dependências de produção dela (resolvidas como o Node resolve)
 //   engine/runtime/              o template do runtime (sem tests/, .godot/ e .md)
 //   engine/sdk/runtime/          o addon do Runtime SDK que o staging copia para o jogo
+//   engine/presets/              os presets que a CLI acha subindo a partir do módulo (cópia dos de specs/presets)
 //   specs/schemas, specs/presets os schemas e os presets que o build COPIA de docs/specs/ (spec 09 §1.2)
 //   node/node[.exe]              o Node que roda a CLI
 //   export-templates/<versão>/   os templates de exportação do Godot (só release), instalados na pasta de dados do
@@ -31,7 +32,7 @@ export const TEMPLATES_VERSION_DIR = '4.7.2.stable';
 const FORBIDDEN = /(^|\/)(tests?|docs|spikes)(\/|$)|\.md$/i;
 const MEDIA = /\.(png|jpe?g|webp|gif|svg|bmp|tga|ogg|oga|wav|mp3|flac|mp4|webm|ogv|ttf|otf|woff2?)$/i;
 /** Mídia só nos presets do runtime (spec 09 §1.2). */
-const MEDIA_ALLOWED = ['runtime/vn_runtime/presets/', 'specs/presets/'];
+const MEDIA_ALLOWED = ['engine/runtime/vn_runtime/presets/', 'engine/presets/', 'specs/presets/'];
 
 /** Do template do runtime não vai: testes, caches do Godot, pastas geradas e `.md`. */
 function runtimeExcluded(rel) {
@@ -106,13 +107,13 @@ export function checkStaged(out, { engine = true } = {}) {
     for (const f of walk(join(out, root))) {
       const path = `${root}/${f}`;
       if (FORBIDDEN.test(path.replace(/^engine\/(cli\/)?node_modules\//, ''))) errors.push(`caminho que nunca entra num artefato: ${path}`);
-      else if (MEDIA.test(path) && !MEDIA_ALLOWED.some((p) => path.startsWith(p) || path.startsWith(`engine/${p}`))) {
+      else if (MEDIA.test(path) && !MEDIA_ALLOWED.some((p) => path.startsWith(p))) {
         errors.push(`mídia fora dos presets: ${path}`);
       }
     }
   }
   if (engine) {
-    for (const need of ['engine/cli/dist/bin/vnstudio.js', 'engine/runtime/project.godot', 'engine/sdk/runtime/addons', 'specs/schemas/common.schema.json']) {
+    for (const need of ['engine/cli/dist/bin/vnstudio.js', 'engine/runtime/project.godot', 'engine/sdk/runtime/addons', 'engine/presets/classic', 'specs/schemas/common.schema.json']) {
       if (!existsSync(join(out, need))) errors.push(`falta ${need}`);
     }
   }
@@ -154,6 +155,8 @@ export function stageInstaller({ cli, runtime, sdk, specs, node, templates, godo
   copyTree(sdk, join(engineDir, 'sdk', 'runtime'), (rel) => runtimeExcluded(rel));
   copyTree(join(specs, 'schemas'), join(out, 'specs', 'schemas'), () => false);
   copyTree(join(specs, 'presets'), join(out, 'specs', 'presets'), () => false);
+  // A CLI procura `presets/` subindo a partir do módulo (`defaultPresetsDir`): `engine/presets/` é essa cópia.
+  copyTree(join(specs, 'presets'), join(engineDir, 'presets'), () => false);
 
   const nodeName = platform === 'win32' ? 'node.exe' : 'node';
   mkdirSync(join(out, 'node'), { recursive: true });
