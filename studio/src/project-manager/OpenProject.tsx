@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { PreviewPanel } from '../../preview/PreviewPanel';
 import { closeDocumentSession, useDocumentSession } from '../document/session';
 import { AssetManager } from '../assets/AssetManager';
+import { HistoryPanel } from '../history/HistoryPanel';
 import { CharacterManager } from '../characters/CharacterManager';
 import { ChapterManager } from '../chapter-manager/ChapterManager';
 import { SceneEditor } from '../scene-editor/SceneEditor';
@@ -16,7 +17,7 @@ import { useProjectSession } from './session';
 /** Resumo do projeto aberto. Os editores (M6-02 em diante) ocupam este lugar. */
 export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: ProjectFs; pickFolder?: (title: string) => Promise<string | null>; pickFiles?: (title: string) => Promise<string[] | null> } = {}) {
   const t = useT();
-  const [view, setView] = useState<'summary' | 'settings' | 'scenes' | 'chapters' | 'assets' | 'characters' | 'translation'>('summary');
+  const [view, setView] = useState<'summary' | 'settings' | 'scenes' | 'chapters' | 'assets' | 'characters' | 'history' | 'translation'>('summary');
   const store = useDocumentSession((s) => s.store);
   const current = useProjectSession((s) => s.current);
   const setCurrent = useProjectSession((s) => s.setCurrent);
@@ -78,6 +79,16 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
           {t('studio/scene/back')}
         </button>
         <SceneEditor key={`${sceneTarget?.sceneId}/${sceneTarget?.nodeId}/${revealSeq}`} store={store} initialSceneId={sceneTarget?.sceneId} initialNodeId={sceneTarget?.nodeId} />
+      </>
+    );
+  }
+  if (view === 'history' && fs && store) {
+    return (
+      <>
+        <button type="button" onClick={() => setView('summary')}>
+          {t('studio/scene/back')}
+        </button>
+        <HistoryPanel fs={fs} root={current.root} store={store} />
       </>
     );
   }
@@ -152,6 +163,11 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
       {store && (
         <button type="button" onClick={() => setView('translation')}>
           Tradução por planilha
+        </button>
+      )}
+      {fs && store && (
+        <button type="button" onClick={() => setView('history')}>
+          {t('studio/history/open')}
         </button>
       )}
       {fs && store && (

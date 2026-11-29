@@ -4,6 +4,7 @@
 //! `vnpreview` (`vnpreview`, M6-10) e roda o build do assistente de exportação (`export_native`, M7-06).
 
 mod export_native;
+mod git;
 mod preview_window;
 mod project_fs;
 mod sheet_io;
@@ -98,6 +99,12 @@ fn preview_window_close(state: tauri::State<'_, preview_window::WindowState>) {
     preview_window::kill(&state);
 }
 
+/// Roda `git <args>` na pasta do projeto (`src/history/git.ts`, M7-07).
+#[tauri::command]
+fn git_run(cwd: String, args: Vec<String>) -> Result<git::GitOutput, String> {
+    git::run(Path::new(&cwd), &args)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     smoke::start_watchdog();
@@ -133,7 +140,8 @@ pub fn run() {
             project_fs::pm_remove_file,
             project_fs::pm_copy_file,
             sheet_io::sheet_read_bytes,
-            sheet_io::sheet_write_bytes
+            sheet_io::sheet_write_bytes,
+            git_run
         ])
         .build(tauri::generate_context!())
         .expect("erro ao iniciar o Visual Novel Studio")

@@ -65,6 +65,8 @@ export interface DiskState {
 export interface LoadedDocument {
   doc: LogicalDocument;
   disk: DiskState;
+  /** A abertura refez uma gravação que o travamento interrompeu (Req §8: recuperação). */
+  recovered: boolean;
 }
 
 const JOURNAL = `${EDITOR_DIR}/journal.json`;
@@ -121,7 +123,7 @@ export async function recoverPendingSave(fs: ProjectFs, root: string): Promise<b
 
 export async function loadLogicalDocument(fs: ProjectFs, opened: OpenedProject): Promise<LoadedDocument> {
   const { root } = opened;
-  await recoverPendingSave(fs, root);
+  const recovered = await recoverPendingSave(fs, root);
   const disk: DiskState = { entityFiles: new Map(), savedRefs: new Map(), savedTexts: new Map(), localeFiles: new Map(), localeFileList: new Map() };
   const doc: LogicalDocument = { project: {}, variables: {}, assets: {}, theme: {}, plugins: {}, ui: {}, sets: {}, characters: {}, chapters: {}, scenes: {}, locales: {} };
 
@@ -162,7 +164,7 @@ export async function loadLogicalDocument(fs: ProjectFs, opened: OpenedProject):
     disk.savedTexts.set(rel, await fs.readText(joinPath(root, rel)));
   }
   for (const [lang, strings] of Object.entries(doc.locales)) disk.savedRefs.set(`locales/${lang}`, strings);
-  return { doc, disk };
+  return { doc, disk, recovered };
 }
 
 const withSchema = (schema: string, body: Json): Json => ({ $schema: schemaUrl(schema), ...body });
