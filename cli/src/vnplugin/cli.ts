@@ -5,6 +5,8 @@ import { doctor, installPlugin, linkPlugin, packagePlugin, runValidatePlugin, te
 import { installGodot, installedGodot, PINNED_GODOT, resolveGodot, runProcess } from './godot.js';
 import { findPluginProject } from './project.js';
 import { createPlugin } from './scaffold.js';
+import { deviceFlowLogin, fetchGithub, resolveGithubToken, type GithubClient } from './github.js';
+import { publishPlugin, revokePlugin } from './publish.js';
 
 export const VNPLUGIN_USAGE = `uso: vnplugin <comando> [opções]
 
@@ -23,7 +25,16 @@ export const VNPLUGIN_USAGE = `uso: vnplugin <comando> [opções]
   install <fonte> [--project <pasta>] [--id <id>] [--version <faixa>]
                                   fonte: id do catálogo oficial, github:<owner>/<repo> (com --id),
                                   path:<pasta> ou um arquivo .vnplugin
+  publish [--tag-prefix <prefixo>] [--repo <owner/repo>] [--dry-run]
+                                  cria a Release do GitHub com o pacote (SDK §13.5, passos 1 a 3); exige árvore
+                                  limpa, tag <prefixo><versão> no HEAD (padrão v; no monorepo,
+                                  plugin-<namespace>-v), CHANGELOG, repository e testes verdes
+  revoke <versão> --reason <texto> [--id <id>] [--dry-run]
+                                  v1: só plugins oficiais; abre o pull request que marca a versão como revoked
+                                  em catalog/official.json
   --version
+
+Login no GitHub: GH_TOKEN, token do gh ou fluxo de dispositivo (VNSTUDIO_GITHUB_CLIENT_ID). Nada é gravado.
 
 Opções comuns: --dir <pasta> (projeto do plugin, padrão: a pasta atual), --godot <executável>, --sdk <addon>.
 Sai com 0 se tudo certo, 1 se algo falhou, 2 por uso errado.`;
@@ -33,7 +44,7 @@ interface Parsed {
   flags: Map<string, string | true>;
 }
 
-const WITH_VALUE = new Set(['--id', '--namespace', '--targets', '--author', '--license', '--dir', '--embedded', '--project', '--out', '--filter', '--godot', '--sdk']);
+const WITH_VALUE = new Set(['--id', '--namespace', '--targets', '--author', '--license', '--dir', '--embedded', '--project', '--out', '--filter', '--godot', '--sdk', '--tag-prefix', '--repo', '--reason']);
 
 function parse(args: string[], withVersion: boolean): Parsed {
   const pos: string[] = [];
@@ -158,6 +169,29 @@ export async function runVnplugin(argv: string[], out: (s: string) => void = con
         out(`${r.id} ${r.version} instalado em ${join(project, 'plugins.json')} (origem ${r.source}); plugin-lock.json atualizado.`);
         return 0;
       }
+      case 'publish': {
+        const proj = await findPluginProject(dir);
+        const prefix = str(p, '--tag-prefix');
+        const repo = str(p, '--repo');
+        await publishPlugin({
+          project: proj,
+          ...(prefix ? { tagPrefix: prefix } : {}),
+          ...(repo ? { repo } : {}),
+          ...(godot ? { godot } : {}),
+          dryRun: p.flags.has('--dry-run'),
+          client: () => githubClient(out),
+          out,
+        });
+        return 0;
+      }
+      case 'revoke': {
+        const version = p.pos[0];
+        const reason = str(p, '--reason');
+        if (!version || p.pos.length > 1 || reason === undefined) return usage(err);
+        const id = str(p, '--id') ?? (await findPluginProject(dir)).manifest.id;
+        await revokePlugin({ id, version, reason, dryRun: p.flags.has('--dry-run'), client: () => githubClient(out), out });
+        return 0;
+      }
       default:
         return usage(err);
     }
@@ -167,6 +201,16 @@ export async function runVnplugin(argv: string[], out: (s: string) => void = con
     } else err(`ERRO: ${(e as Error).message}`);
     return 1;
   }
+}
+
+async function githubClient(out: (s: string) => void): Promise<GithubClient> {
+  const clientId = process.env.VNSTUDIO_GITHUB_CLIENT_ID?.trim();
+  const token = await resolveGithubToken({
+    ...(clientId
+      ? { device: () => deviceFlowLogin({ clientId, prompt: (code, uri) => out(`Abra ${uri} e informe o código ${code} para autorizar a CLI.`) }) }
+      : {}),
+  });
+  return fetchGithub(token);
 }
 
 function usage(err: (s: string) => void): number {
