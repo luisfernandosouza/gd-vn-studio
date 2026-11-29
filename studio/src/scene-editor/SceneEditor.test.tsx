@@ -82,18 +82,18 @@ describe('SceneEditor', () => {
     expect((nodes(store)[1] as unknown as { options: unknown[] }).options).toHaveLength(2);
   });
 
-  it('JSON inválido não grava e avisa', () => {
+  it('JSON inválido não grava e avisa (campos sem editor próprio)', () => {
     const store = makeStore();
+    store.applyEdit([{ op: 'add', path: '/scenes/s1/nodes/-', value: { id: 'n9', type: 'emit', event: 'story.x' } }], { label: 'emit', autoTest: true });
     render(<SceneEditor store={store} />);
-    fireEvent.click(document.querySelector('[data-node="n2"] .se-row') as HTMLElement);
-    const item = document.querySelector('[data-item="o1"]') as HTMLElement;
-    const json = within(item).getByLabelText('Visible if');
+    fireEvent.click(document.querySelector('[data-node="n9"] .se-row') as HTMLElement);
+    const json = screen.getByLabelText('Payload');
     fireEvent.change(json, { target: { value: '{ nope' } });
     fireEvent.blur(json);
     expect(screen.getByRole('alert')).toBeInTheDocument();
-    fireEvent.change(json, { target: { value: '[{"variable":"global.x","operator":"equals","value":1}]' } });
+    fireEvent.change(json, { target: { value: '{"a":1}' } });
     fireEvent.blur(json);
-    expect((nodes(store)[1] as unknown as { options: { visible_if: unknown[] }[] }).options[0]?.visible_if).toHaveLength(1);
+    expect((nodes(store).find((n) => n.id === 'n9') as unknown as { payload: unknown }).payload).toEqual({ a: 1 });
   });
 
   it('cria uma cena nova e troca para a vista de grafo com um cartão por nó', () => {

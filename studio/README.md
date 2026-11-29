@@ -47,7 +47,7 @@ A seção de acessibilidade mostra o contraste de `theme.colors.text` sobre `the
 - **Roteiro**: a lista plana de nós na ordem do array, com a fala e o personagem editáveis na linha, e menus para inserir, mover e remover passos de qualquer um dos 14 tipos (`line`, `choice`, `effects`, `branch`, `jump`, `background`, `interact`, `show`, `hide`, `audio`, `wait`, `emit`, `plugin`, `end`).
 - **Grafo** (React Flow): um cartão por nó, uma alça de saída por desvio (`next`, opções, hotspots e `exit`, casos e `else`, `goto`, `on_fail`, `outcomes` e `on_error` de plugin). Arrastar grava a posição em `editor`; puxar de uma alça a outro nó liga o desvio; Backspace desfaz a ligação. O fluxo sequencial (nó seguinte do array) não grava `next`.
 
-Cada ação é um comando (`commands.ts`) que devolve JSON Patch; é um passo de undo (digitar numa fala junta as letras num passo só) e entra no salvamento contínuo. O inspetor (`inspector-spec.ts`) é declarativo: campos de cada tipo, listas e os campos comuns (`next`, `note`, `censor`). Referências são escolhidas por nome numa lista (personagem, asset, cenário, nó). Condições e efeitos aparecem como JSON até o Condition Editor (M6-06) trocá-los por frases.
+Cada ação é um comando (`commands.ts`) que devolve JSON Patch; é um passo de undo (digitar numa fala junta as letras num passo só) e entra no salvamento contínuo. O inspetor (`inspector-spec.ts`) é declarativo: campos de cada tipo, listas e os campos comuns (`next`, `note`, `censor`). Referências são escolhidas por nome numa lista (personagem, asset, cenário, nó). Condições e efeitos aparecem como frases (M6-06, abaixo); só `area`, `payload`, `params` e `on_result.outcomes` ainda são JSON.
 
 O teste `acceptance.test.ts` é o aceite do M6-05: apaga as cinco cenas da demo, recria cada uma só com os comandos do editor e confere que cada cena compilada e o `content_hash` do bundle são iguais aos originais.
 
@@ -83,3 +83,9 @@ Os ícones do app ficam fora do Git, porque o repositório não guarda imagens f
 ## CI
 
 A workflow [`studio.yml`](../.github/workflows/studio.yml) roda lint, typecheck e testes, e faz o build no Windows, no macOS e no Linux. Em cada sistema ela abre o app com `VNSTUDIO_SMOKE_TEST=1`: a janela abre, a interface monta e avisa o processo nativo (comando `app_ready`), e o app sai com 0. Se a interface não montar em 90 segundos, o app sai com erro (`src-tauri/src/smoke.rs`).
+
+## Condition Editor e efeitos em frases (M6-06)
+
+`LogicEditor.tsx` troca o JSON de `visible_if`, `enabled_if`, `conditions`, `effects` e `on_result.effects` por frases (Req §3.1; Data Model §5 e §6): variável (agrupada por escopo, com nomes curtos), comparação (texto por tipo) e valor (caixa de seleção, número com os limites da variável, lista do enum). Há grupos "Todas / Pelo menos uma / Não é verdade que", atalhos ("a cena X já aconteceu", "o capítulo X foi concluído", "um evento aconteceu desde a última seleção") e comparação com outra variável do mesmo tipo. Efeitos são frases ("Aumentar Dinheiro em 100"), com valores literais, variáveis, cálculos aninhados, condicionais e `{result}` (só em `on_result`). `logic.ts` é o modelo puro (catálogo de variáveis, operadores por tipo, transformações imutáveis); o que o editor grava continua sendo o JSON do schema, e cada alteração é um passo de undo. Variáveis desconhecidas (ex.: de plugin) aparecem como estão, sem perder a referência.
+
+O teste `logic.test.ts` é o aceite do M6-06: toda variável, operador, operação e expressão de condições e efeitos da demo é reconhecida pelo editor.
