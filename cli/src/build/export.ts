@@ -79,6 +79,8 @@ export interface PlatformExport {
   signed?: boolean;
   /** Avisos desta plataforma (B010, B016). */
   warnings: { code: string; message: string }[];
+  /** Duração do export desta plataforma, em milissegundos (Req §7.2). */
+  durationMs?: number;
 }
 
 export interface ExportOptions {
@@ -223,7 +225,9 @@ export async function exportPlatforms(o: ExportOptions): Promise<PlatformExport[
     await rm(outDir, { recursive: true, force: true });
     await mkdir(outDir, { recursive: true });
     const file = join(outDir, exportFileName(platform, info.executableName));
+    const started = Date.now();
     const base: PlatformExport = { platform, ok: false, log: '', outDir, warnings: [] };
+    const push = (r: PlatformExport): void => void results.push({ ...r, durationMs: Date.now() - started });
     const res = await run({
       command: godot,
       args: ['--headless', '--path', stagingDir, info.debug ? '--export-debug' : '--export-release', platform, file],
@@ -231,7 +235,7 @@ export async function exportPlatforms(o: ExportOptions): Promise<PlatformExport[
     base.log = res.output;
     if (res.code !== 0 || !existsSync(file)) {
       const missing = MISSING_REQUIREMENT.test(res.output);
-      results.push({
+      push({
         ...base,
         code: missing ? 'B001' : 'B007',
         message: missing
@@ -245,7 +249,7 @@ export async function exportPlatforms(o: ExportOptions): Promise<PlatformExport[
     try {
       await packageDelivery(platform, outDir, archive, info.executableName);
     } catch (e) {
-      results.push({ ...base, code: 'B007', message: `A entrega para ${platform} não pôde ser montada: ${(e as Error).message}` });
+      push({ ...base, code: 'B007', message: `A entrega para ${platform} não pôde ser montada: ${(e as Error).message}` });
       continue;
     }
     const bytes = (await stat(archive)).size;
@@ -262,7 +266,7 @@ export async function exportPlatforms(o: ExportOptions): Promise<PlatformExport[
         });
       }
     }
-    results.push({ ...base, ok: true, archive, archiveBytes: bytes, warnings, signed: Boolean(signing?.signed) });
+    push({ ...base, ok: true, archive, archiveBytes: bytes, warnings, signed: Boolean(signing?.signed) });
   }
   return results;
 }

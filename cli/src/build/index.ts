@@ -12,3 +12,4 @@ export * from './icons.js';
 export * from './signing.js';
 export * from './manifest.js';
 export * from './build.js';
+export * from './result.js';
