@@ -5,6 +5,7 @@
 # O Studio é um pacote do workspace npm da raiz (M0-06): o `npm ci` roda na raiz, e o Studio usa os tipos de
 # @vnstudio/plugin-schema (sdk/plugin-schema/), gerados de docs/specs/schemas/. Por isso um schema mudado também roda aqui.
 # O painel do Preview (M6-10) usa o compilador do bundle da CLI (cli/src/bundle/), os presets e os vetores de compilação.
+# O host de extensões (M7-04) usa o Editor SDK (sdk/editor/src/) e testa o aceite com o editor do fishing.
 # A validação contínua (M6-03) usa o validador da CLI (cli/src/validate/) sobre o documento em memória.
 name: Studio
 
@@ -12,6 +13,8 @@ on:
   pull_request:
     paths:
       - studio/**
+      - sdk/editor/**
+      - plugins/fishing/vn_plugins/fishing/editor/**
       - sdk/plugin-schema/**
       - docs/specs/schemas/**
       - docs/specs/presets/**
@@ -26,6 +29,8 @@ on:
     branches: [main]
     paths:
       - studio/**
+      - sdk/editor/**
+      - plugins/fishing/vn_plugins/fishing/editor/**
       - sdk/plugin-schema/**
       - docs/specs/schemas/**
       - docs/specs/presets/**

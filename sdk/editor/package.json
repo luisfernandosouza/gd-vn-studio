@@ -1,7 +1,6 @@
 {
   "name": "@vnstudio/editor-sdk",
   "version": "0.0.0",
-  "private": true,
   "description": "Editor SDK do Visual Novel Studio: API das Editor Extensions dos plugins (Plugin SDK §10)",
   "license": "MIT",
   "type": "module",
@@ -13,19 +12,43 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./bridge": {
+      "types": "./dist/bridge.d.ts",
+      "default": "./dist/bridge.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "default": "./dist/client.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    },
+    "./client.bundle": {
+      "default": "./dist/client.bundle.js"
     }
   },
   "files": [
     "dist/"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node scripts/bundle-client.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@vnstudio/plugin-schema": "0.0.0"
   },
   "devDependencies": {
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "rolldown": "1.2.19"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/luisfernandosouza/gd-vn-studio.git",
+    "directory": "sdk/editor"
   }
 }
