@@ -1,0 +1,132 @@
+# Export por plataforma (tarefa M5-09, Build System §7): `vnstudio stage --release` monta o staging de um projeto de teste,
+# `vnstudio export` exporta Windows, Linux, macOS e Web com o Godot 4.7.2 e monta as entregas (§7.2). O repositório da
+# demo é privado e o GITHUB_TOKEN do PR não o lê; o projeto `dialogue` das fixtures (M0-08) tem a mesma estrutura.
+name: Export por plataforma
+
+on:
+  pull_request:
+    paths:
+      - cli/**
+      - runtime/**
+      - sdk/runtime/**
+      - docs/specs/schemas/**
+      - docs/specs/presets/**
+      - docs/specs/tools/**
+      - package.json
+      - package-lock.json
+      - .github/workflows/cli-export.yml
+  push:
+    branches: [main]
+    paths:
+      - cli/**
+      - runtime/**
+      - sdk/runtime/**
+      - docs/specs/schemas/**
+      - docs/specs/presets/**
+      - docs/specs/tools/**
+      - package.json
+      - package-lock.json
+      - .github/workflows/cli-export.yml
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+
+concurrency:
+  group: cli-export-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  export:
+    name: Windows, Linux, macOS e Web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -q fonttools==4.60.1 'jsonschema>=4.18'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Gera as cópias de presets e licenças do runtime
+        run: python docs/specs/tools/sync_generated_copies.py runtime
+      - name: Projeto de teste com assets sintéticos (runtime/tests/fixtures, M0-08)
+        run: |
+          python - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, 'runtime/tests/fixtures')
+          import generate
+          generate.assemble('dialogue', Path('project'), {})
+          PY
+      - name: Testes do export
+        run: |
+          npm run build -w @vnstudio/cli
+          npx vitest run src/build
+        working-directory: cli
+      - name: Cache do Godot ${{ env.GODOT_VERSION }}
+        id: cache-godot
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/godot-bin
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
+      - name: Baixa o Godot ${{ env.GODOT_VERSION }}
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          url="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" "$url"
+          mkdir -p ~/.cache/godot-bin
+          unzip -q "$RUNNER_TEMP/godot.zip" -d ~/.cache/godot-bin
+      - name: Instala o Godot
+        run: |
+          set -euo pipefail
+          install -m 755 ~/.cache/godot-bin/"Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          godot --headless --version
+      - name: Cache dos templates de exportação
+        id: cache-templates
+        uses: actions/cache@v5
+        with:
+          path: ~/.local/share/godot/export_templates
+          key: godot-templates-${{ env.GODOT_VERSION }}
+      - name: Baixa os templates de exportação (BS §3.1, B004)
+        if: steps.cache-templates.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          url="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/templates.tpz" "$url"
+          mkdir -p ~/.local/share/godot/export_templates "$RUNNER_TEMP/tpl"
+          unzip -q "$RUNNER_TEMP/templates.tpz" -d "$RUNNER_TEMP/tpl"
+          rm "$RUNNER_TEMP/templates.tpz"
+          mv "$RUNNER_TEMP/tpl/templates" ~/.local/share/godot/export_templates/"${GODOT_VERSION/-/.}"
+      - name: Monta o staging de release
+        # Release: .vnb cifrado e a chave de saves do projeto (BS §8). Chave descartável só desta execução.
+        run: |
+          export VNSTUDIO_SAVE_KEY="$(head -c 32 /dev/urandom | base64)"
+          node cli/dist/bin/vnstudio.js stage project --release --out "$RUNNER_TEMP/b/staging"
+      - name: Exporta as quatro plataformas
+        run: node cli/dist/bin/vnstudio.js export "$RUNNER_TEMP/b/staging" --platform windows,linux,macos,web 2>&1 | tee "$RUNNER_TEMP/export.log"
+      - name: Confere as entregas (BS §7.2)
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/b/out/dist"
+          ls -l
+          name="Fixture dialogue-0.1.0"
+          unzip -l "$name-windows.zip" | grep -q "Fixture dialogue.exe"
+          tar tzvf "$name-linux.tar.gz" | grep -E '^-rwxr-xr-x .*Fixture dialogue.x86_64'
+          unzip -l "$name-macos.zip" | grep -q "Contents/MacOS/"
+          unzip -l "$name-macos.zip" | grep -q "Contents/Resources/.*\.pck"
+          unzip -l "$name-web.zip" | grep -E ' index\.html$'
+          unzip -l "$name-web.zip" | grep -E '\.wasm$'
+          unzip -l "$name-web.zip" | grep -E '\.pck$'
+      - name: O jogo exportado para Linux abre e confere o bundle
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/b/out/linux"
+          timeout 60 ./"Fixture dialogue.x86_64" --headless --quit-after 120 2>&1 | tee "$RUNNER_TEMP/run.log"
+          grep -q "vn-boot: bundle res://vn_content/ conferido" "$RUNNER_TEMP/run.log"
+          ! grep -q "G00[1-6]" "$RUNNER_TEMP/run.log"

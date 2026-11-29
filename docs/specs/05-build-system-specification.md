@@ -124,6 +124,7 @@ O Build System escreve o `project.godot` do zero a partir do template do runtime
 | `input/vn_*` | Ações padrão do runtime (SDK §5.7) |
 | `internationalization/locale/translations` | Vazio: o runtime traduz pelo bundle, não pelo sistema de traduções do Godot |
 | `rendering/textures/canvas_textures/default_texture_filter` | `linear` (fixo no v1) |
+| `rendering/textures/vram_compression/import_etc2_astc` | `true` (fixo no v1; exigido pelo export macOS universal, §7.1) |
 
 ### 4.4. `build_config.gd`
 
@@ -243,13 +244,18 @@ O `export_presets.cfg` é gerado no staging, um preset por plataforma de `build.
 | Opção | Valor |
 |---|---|
 | `export_filter` | `all_resources` |
+| `include_filter` | `*.vnb, *.json`. O `all_resources` só leva o que o Godot importa como recurso; o bundle (`.vnb`, ou `.json` em debug) e os JSON de preset do runtime são arquivos comuns e ficariam de fora (o jogo pararia em G001; conferido no 4.7.2) |
 | `exclude_filter` | `*.md, *.txt, tests/*, docs/*` (as licenças vão em `vn_content/licenses.vnb`, §4.5, e não precisam de exceção) |
-| `script_export_mode` | Tokens binários comprimidos (valor numérico a confirmar no Godot 4.7.2, §15) |
+| `script_export_mode` | `2` = tokens binários comprimidos (0 = texto, 1 = tokens; conferido no Godot 4.7.2, §15) |
 | `binary_format/embed_pck` | `true` onde a plataforma permite (§7.2) |
 | `encryption/*` | Ligados só com criptografia do PCK (§8.4) |
 | `application/file_version`, `product_version` | `version` (com `.0` final no Windows) |
 | `application/company_name` | `build.company` |
 | `application/product_name` | `title` no `default_locale` |
+
+O Godot 4.7.2 recusa o export macOS universal com o import ETC2/ASTC desligado; por isso o `project.godot` gerado liga `rendering/textures/vram_compression/import_etc2_astc` (§4.3). Como as imagens não usam VRAM compression (§6.2), isso só libera o preset.
+
+No macOS o Godot grava um `.zip` com o `.app` e as permissões certas (o `.app` solto só sai em Mac); a entrega é esse `.zip`. A Web sai como `index.html`, `.js`, `.wasm` e `.pck`. Ícones `.ico`/`.icns` e o `application/modify_resources` do Windows (versão, empresa e ícone no `.exe`) dependem de `rcedit` (Wine fora do Windows) e ficam desligados quando o hospedeiro não é Windows; o ícone vem de `application/config/icon` do `project.godot` (`build.icon`).
 
 ### 7.2. Por plataforma
 
@@ -471,6 +477,6 @@ As traduções dessas mensagens para os idiomas do produto vêm no preset (`pres
 ## 15. Pendências
 
 1. Medir o tempo de import e export do demo-project em cada plataforma, para calibrar o cache e a estimativa de espaço.
-2. Confirmar no Godot 4.7.2 os nomes e valores exatos das opções de preset citadas no §7 (inclusive o valor de `script_export_mode` e `variant/thread_support` no Web).
+2. ~~Confirmar no Godot 4.7.2 os nomes e valores exatos das opções de preset citadas no §7.~~ Feito na M5-09 exportando Windows, Linux, macOS e Web com os templates oficiais (`script_export_mode=2`, `variant/thread_support=false`, chaves de `.import` do §6.2). Falta só `script_encryption_key` do preset, que exige templates compilados com a chave (item 3).
 3. ~~Definir o guia de compilação dos templates com criptografia para Windows, macOS e Linux.~~ Feito em [`docs/guias/templates-com-criptografia.md`](../guias/templates-com-criptografia.md) (M5-10); falta conferir os comandos no Godot 4.7.2 (item 2).
 4. Medir o tempo de decifrar e descomprimir um `.vnb` de 10 MB no Web, para confirmar AES-CBC + Zstandard no boot.
