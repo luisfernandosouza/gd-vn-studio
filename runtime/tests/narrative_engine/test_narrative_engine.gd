@@ -46,7 +46,7 @@ func _init() -> void:
 		"efeito_rejeitado_vai_para_on_fail", "branch_e_jump", "emit_ordem_dos_eventos", "laco_instantaneo",
 		"plugin_resultado_e_outcome", "plugin_pulado_sem_efeitos", "plugin_falha_e_ausente",
 		"plugin_autosave_e_fase", "then_end_chapter_e_proximo", "then_end_game_com_final", "then_pedido_de_cena",
-		"novo_jogo_na_ordem", "entry_scene", "selecao_exit_chapter_e_end_game", "interact_once_e_exit",
+		"novo_jogo_na_ordem", "entry_scene", "preview_start_at_cena_e_no", "preview_start_at_capitulo", "selecao_exit_chapter_e_end_game", "interact_once_e_exit",
 		"modo_stream", "snapshot_e_can_save", "retomar_do_save", "retomar_no_no_inexistente",
 		"voltar_ao_titulo_na_atividade", "pausa_e_espera",
 	]:
@@ -385,6 +385,26 @@ func test_entry_scene() -> String:
 	if sched.count_calls(&"start_direct") != 1 or sched.count_calls(&"select") != 0:
 		return "entry_scene é direta, sem passar pela seleção"
 	return "" if m.engine.current_scene() == "s2" else "cena atual %s" % m.engine.current_scene()
+
+
+func test_preview_start_at_cena_e_no() -> String:
+	var m := _setup({"s1": [_line("a", "x")], "s2": [_line("a", "y"), _line("b", "z"), _end()]}, {}, {"entry_scene": "s1"})
+	(m.engine as VNRuntimeNarrativeEngine).preview_start_at("ch1", "s2", "b")
+	var sched := m.scheduler as FakeSceneScheduler
+	if sched.count_calls(&"start_direct") != 1 or sched.count_calls(&"select") != 0:
+		return "preview_start_at entra direto na cena, sem passar pela seleção"
+	if m.engine.current_chapter() != "ch1" or m.engine.current_scene() != "s2" or m.engine.current_node() != "b":
+		return "posição: %s/%s/%s" % [m.engine.current_chapter(), m.engine.current_scene(), m.engine.current_node()]
+	var names := _names(m)
+	if names.find("sys.game_started") > names.find("sys.chapter_started") or not "sys.scene_started" in names:
+		return "ordem dos eventos: %s" % [names]
+	return ""
+
+
+func test_preview_start_at_capitulo() -> String:
+	var m := _setup({"s1": [_line("a", "x")]}, {}, {"entry_scene": "s1"})
+	(m.engine as VNRuntimeNarrativeEngine).preview_start_at("ch1", "", "")
+	return "" if m.engine.current_scene() == "s1" else "cena atual %s" % m.engine.current_scene()
 
 
 func test_selecao_exit_chapter_e_end_game() -> String:
