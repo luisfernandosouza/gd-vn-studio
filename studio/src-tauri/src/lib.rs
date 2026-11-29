@@ -6,6 +6,7 @@
 mod git;
 mod preview_window;
 mod project_fs;
+mod sheet_io;
 mod smoke;
 mod vnpreview;
 
@@ -133,6 +134,8 @@ pub fn run() {
             project_fs::pm_read_dir,
             project_fs::pm_remove_file,
             project_fs::pm_copy_file,
+            sheet_io::sheet_read_bytes,
+            sheet_io::sheet_write_bytes,
             git_run
         ])
         .build(tauri::generate_context!())

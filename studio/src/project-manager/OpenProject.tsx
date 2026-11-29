@@ -9,6 +9,7 @@ import { SceneEditor } from '../scene-editor/SceneEditor';
 import { useT } from '../i18n';
 import { useReveal } from '../navigation/reveal';
 import { ProjectSettings } from '../settings/ProjectSettings';
+import { TranslationPanel } from '../translation/TranslationPanel';
 import { ProblemsPanel } from '../validation/ProblemsPanel';
 import type { ProjectFs } from './fs';
 import { useProjectSession } from './session';
@@ -16,7 +17,7 @@ import { useProjectSession } from './session';
 /** Resumo do projeto aberto. Os editores (M6-02 em diante) ocupam este lugar. */
 export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: ProjectFs; pickFolder?: (title: string) => Promise<string | null>; pickFiles?: (title: string) => Promise<string[] | null> } = {}) {
   const t = useT();
-  const [view, setView] = useState<'summary' | 'settings' | 'scenes' | 'chapters' | 'assets' | 'characters' | 'history'>('summary');
+  const [view, setView] = useState<'summary' | 'settings' | 'scenes' | 'chapters' | 'assets' | 'characters' | 'history' | 'translation'>('summary');
   const store = useDocumentSession((s) => s.store);
   const current = useProjectSession((s) => s.current);
   const setCurrent = useProjectSession((s) => s.setCurrent);
@@ -91,6 +92,16 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
       </>
     );
   }
+  if (view === 'translation' && store) {
+    return (
+      <>
+        <button type="button" onClick={() => setView('summary')}>
+          Voltar ao resumo
+        </button>
+        <TranslationPanel store={store} />
+      </>
+    );
+  }
   if (view === 'chapters' && store) {
     return (
       <>
@@ -147,6 +158,11 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
           }}
         >
           Personagens
+        </button>
+      )}
+      {store && (
+        <button type="button" onClick={() => setView('translation')}>
+          Tradução por planilha
         </button>
       )}
       {fs && store && (

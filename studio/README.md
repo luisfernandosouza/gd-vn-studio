@@ -4,7 +4,7 @@ Editor de visual novels: Tauri 2 + React + TypeScript (ADD §2.1, [spec 09 §1](
 
 | Pasta | Conteúdo |
 |---|---|
-| `src/` | Interface (React): Project Manager, configurações, documento (M6-02), editor de cenas (M6-05), gerenciador de capítulos e cenas (M6-04) |
+| `src/` | Interface (React): Project Manager, configurações, documento (M6-02), editor de cenas (M6-05), gerenciador de capítulos e cenas (M6-04), Menu Editor (M7-01), histórico (M7-07) |
 | `src-tauri/` | Processo nativo (Rust): arquivos, Godot embutido, Git (`git.rs`) |
 | `preview/` | Painel do Preview: protocolo `vnpreview`, cliente JSON-RPC, recarga incremental e barra com o modo stream ([Preview Protocol §1.1](../docs/specs/07-preview-protocol.md), M6-10) |
 | `scripts/` | Scripts do build (ícones gerados) |
@@ -99,3 +99,16 @@ A workflow [`studio.yml`](../.github/workflows/studio.yml) roda lint, typecheck 
 `LogicEditor.tsx` troca o JSON de `visible_if`, `enabled_if`, `conditions`, `effects` e `on_result.effects` por frases (Req §3.1; Data Model §5 e §6): variável (agrupada por escopo, com nomes curtos), comparação (texto por tipo) e valor (caixa de seleção, número com os limites da variável, lista do enum). Há grupos "Todas / Pelo menos uma / Não é verdade que", atalhos ("a cena X já aconteceu", "o capítulo X foi concluído", "um evento aconteceu desde a última seleção") e comparação com outra variável do mesmo tipo. Efeitos são frases ("Aumentar Dinheiro em 100"), com valores literais, variáveis, cálculos aninhados, condicionais e `{result}` (só em `on_result`). `logic.ts` é o modelo puro (catálogo de variáveis, operadores por tipo, transformações imutáveis); o que o editor grava continua sendo o JSON do schema, e cada alteração é um passo de undo. Variáveis desconhecidas (ex.: de plugin) aparecem como estão, sem perder a referência.
 
 O teste `logic.test.ts` é o aceite do M6-06: toda variável, operador, operação e expressão de condições e efeitos da demo é reconhecida pelo editor.
+
+## Menu Editor (M7-01)
+
+`src/menu-editor/` edita `ui/*.json`, `sets/*.json` e os estilos de `theme.json` sobre o documento do M6-02 (UI Spec §9, Req §11), sem JSON:
+
+- **Canvas** (`Canvas.tsx`, `layout.ts`) na resolução base, com prévia em 16:9, 16:10, 21:9, 4:3 e retrato, área segura, encaixe na grade e nos outros elementos (`snap.ts`), arraste e setas do teclado. Elementos `anchor: edge` mantêm a distância até a borda.
+- **Biblioteca de elementos** e **modelos de tela** (`templates.ts`: clássico, barra inferior, menu diegético). **Biblioteca de estilos** (`StyleLibrary.tsx`): aplica com um clique, cria a partir de outro e ajusta cores, forma e hover do estado escolhido (normal, hover, pressionado, desabilitado, foco).
+- **Construtor de ações em frases** (`actions.ts`, `ActionBuilder.tsx`): "Ao clicar: abrir a tela “settings”". Em hotspot de cenário só aparecem as ações cosméticas (U004).
+- **Cenários** (`SetEditor.tsx`): camadas, estados, parallax, animação e hotspots.
+- **Prévia ao vivo**: mouse, teclado e gamepad (D-pad, A, B), no idioma escolhido; Enter abre a tela de destino, Esc volta.
+- **Checagens** (`checks.ts`): contraste do texto do estilo (4,5:1), elemento fora da tela em alguma proporção (U007), sem texto nem dica (U008), foco inalcançável e fora da área segura.
+
+Cada ação é um comando de `model.ts` (JSON Patch, um passo de undo). O teste `acceptance.test.ts` é o aceite do M7-01: apaga `ui/title.json` e `sets/beach_title.json` da demo, recria os dois só com os comandos do editor e confere o mesmo `content_hash` do bundle.
