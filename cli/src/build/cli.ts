@@ -9,6 +9,8 @@ import { LOCK_FILE, prepareDependencies, readLocks, type PreparedPlugin } from '
 import { fetchGet } from '../plugins/http.js';
 import { packPluginFolder } from '../plugins/pack.js';
 import { validateProject } from '../validate/index.js';
+import { PINNED_GODOT } from './godot-project.js';
+import { AssetCache } from './assets.js';
 import { defaultTemplateDirs, stageBuild, StagingError } from './staging.js';
 import type { Edition } from '../bundle/input.js';
 
@@ -69,7 +71,9 @@ export async function runStage(args: string[]): Promise<number> {
     }
 
     const compiled = compileProject(loadProject(projectDir, { pluginDirs: prepared.flatMap((p) => (p.folder ? [p.folder] : [])) }), flags.edition ? { edition: flags.edition } : {});
-    const result = await stageBuild({ projectDir, compiled, plugins: prepared, stagingDir: flags.out, ...defaultTemplateDirs() });
+    const assetCache = AssetCache.forProject(String(compiled.bundle.project.id), PINNED_GODOT);
+    const result = await stageBuild({ projectDir, compiled, plugins: prepared, stagingDir: flags.out, assetCache, ...defaultTemplateDirs() });
+    for (const w of result.warnings) console.error(w);
     console.log(`staging ${result.buildId} em ${result.stagingDir}`);
     return 0;
   } catch (err) {

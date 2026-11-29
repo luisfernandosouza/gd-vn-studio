@@ -2,3 +2,4 @@
 export * from './build-config.js';
 export * from './godot-project.js';
 export * from './staging.js';
+export * from './assets.js';

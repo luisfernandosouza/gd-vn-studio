@@ -22,13 +22,14 @@ import type { CompiledBundle } from '../bundle/compile.js';
 import type { PreparedPlugin } from '../plugins/dependencies.js';
 import { readZip } from '../plugins/zip.js';
 import { satisfies } from '../validate/semver.js';
+import { ASSET_ROOT, AssetCache, ffmpegAvailable, planAssets, processAssets, pruneBundle, selectAssets } from './assets.js';
+import type { Converter } from './assets.js';
 import { generateBuildConfig } from './build-config.js';
 import { generateProjectGodot, PINNED_GODOT } from './godot-project.js';
 
 /** Versão do runtime que esta CLI monta (o runtime 1.0, BS §2.1). */
 export const RUNTIME_VERSION = '1.0.0';
 
-const ASSET_ROOT = 'res://vn_content/assets/';
 
 /** Erro de uma etapa do staging, com o código `B0xx` do BS §13. */
 export class StagingError extends Error {
@@ -59,6 +60,12 @@ export interface StageOptions {
   now?: Date;
   runtimeVersion?: string;
   godotVersion?: string;
+  /** Cache de conversões e de import (BS §6.3). Sem ele nada é guardado entre builds. */
+  assetCache?: AssetCache;
+  /** Conversor de WAV para OGG (padrão: `ffmpeg`). */
+  convert?: Converter;
+  /** Se o conversor está disponível (padrão: testa o `ffmpeg`). Sem ele os WAV ficam como estão. */
+  canConvert?: boolean;
 }
 
 export interface StageResult {
@@ -67,6 +74,10 @@ export interface StageResult {
   stagingDir: string;
   /** Hash do JSON canônico de cada arquivo do bundle, como em `CONTENT_HASHES`. */
   contentHashes: Record<string, string>;
+  /** Avisos do processamento de assets (B008, B009 e afins), no formato do BS §13. */
+  warnings: string[];
+  /** Assets registrados e sem uso, que ficaram de fora (B008). */
+  unusedAssets: string[];
 }
 
 /** `AAAAMMDD-HHMMSS` em UTC. */
@@ -164,9 +175,26 @@ export async function stageBuild(o: StageOptions): Promise<StageResult> {
   }
   const runtimeVersion = o.runtimeVersion ?? RUNTIME_VERSION;
   const godotVersion = o.godotVersion ?? PINNED_GODOT;
-  const { bundle, locales, plugins, licenses } = o.compiled;
-  const project = bundle.project as unknown as JsonObject;
+  const project = o.compiled.bundle.project as unknown as JsonObject;
   checkEngineConstraints(project, runtimeVersion, godotVersion);
+
+  // `build` (ícone, splash, texturas) não vai para o bundle: lê-se do project.json do projeto.
+  const build = obj(obj(JSON.parse(await readFile(join(o.projectDir, 'project.json'), 'utf8'))).build);
+
+  // Assets (BS §6.1, §6.2): só os usados, com WAV de música e voz convertido; o bundle que vai para o jogo é o podado.
+  const censored = obj(project.content_filter).edition === 'censored';
+  const selection = selectAssets(o.compiled.bundle as unknown as JsonObject, [build.icon, build.splash].filter((x): x is string => typeof x === 'string'));
+  const canConvert = o.canConvert ?? (await ffmpegAvailable());
+  const plans = planAssets(o.compiled.bundle as unknown as JsonObject, selection.keep, canConvert).filter(
+    (p) => !(censored && obj(obj((o.compiled.bundle.assets as unknown as JsonObject)[p.id]).censored).hide),
+  );
+  for (const p of plans) {
+    if (p.from.split('/').includes('..')) throw new StagingError('B018', `o pacote do jogo aponta para um arquivo fora dele (${ASSET_ROOT}${p.from})`);
+    const src = join(o.projectDir, 'assets', ...p.from.split('/'));
+    if (!existsSync(src)) throw new StagingError('B005', `o arquivo ${p.from} não pôde ser lido (não existe em ${src})`);
+  }
+  const compiled = pruneBundle(o.compiled, selection.keep, plans);
+  const { bundle, locales, plugins, licenses } = compiled;
 
   const contentHash = bundle.content_hash;
   const buildId = makeBuildId(o.now ?? new Date(), contentHash);
@@ -182,20 +210,6 @@ export async function stageBuild(o: StageOptions): Promise<StageResult> {
     [sdkSrc, 'addons/vn_runtime_sdk'],
   ] as const) {
     if (!existsSync(p)) throw new StagingError('template', `o template do runtime está incompleto: falta ${what} em ${p}`);
-  }
-
-  // Assets do jogo (BS §4.2: mesma árvore de assets/ do projeto). A seleção só dos usados é a M5-07.
-  const censored = obj(project.content_filter).edition === 'censored';
-  const assetFiles: { rel: string; src: string }[] = [];
-  for (const a of Object.values(bundle.assets) as unknown as JsonObject[]) {
-    const path = String(a.path ?? '');
-    if (!path.startsWith(ASSET_ROOT)) continue;
-    if (censored && obj(a.censored).hide) continue;
-    const rel = path.slice(ASSET_ROOT.length);
-    if (rel.split('/').includes('..')) throw new StagingError('B018', `o pacote do jogo aponta para um arquivo fora dele (${path})`);
-    const src = join(o.projectDir, 'assets', ...rel.split('/'));
-    if (!existsSync(src)) throw new StagingError('B005', `o arquivo ${rel} não pôde ser lido (não existe em ${src})`);
-    assetFiles.push({ rel, src });
   }
 
   await rm(staging, { recursive: true, force: true });
@@ -224,11 +238,17 @@ export async function stageBuild(o: StageOptions): Promise<StageResult> {
     contentHashes[`locales/${lang}.vnb`] = sri(sha256(new TextEncoder().encode(text)));
   }
   for (const [name, text] of Object.entries(files)) await writeFile(join(content, ...name.split('/')), text, 'utf8');
-  for (const { rel, src } of assetFiles) {
-    const dst = join(content, 'assets', ...rel.split('/'));
-    await mkdir(dirname(dst), { recursive: true });
-    await copyFile(src, dst);
-  }
+  const processed = await processAssets({
+    projectDir: o.projectDir,
+    stagingDir: staging,
+    outDir: join(content, 'assets'),
+    plans,
+    textures: build.textures === 'lossy' ? 'lossy' : 'lossless',
+    assets: bundle.assets as unknown as JsonObject,
+    ...(o.assetCache ? { cache: o.assetCache } : {}),
+    ...(o.convert ? { convert: o.convert } : {}),
+  });
+  await o.assetCache?.restore(staging);
   await writeFile(
     join(content, 'build.json'),
     canonicalize({
@@ -260,8 +280,6 @@ export async function stageBuild(o: StageOptions): Promise<StageResult> {
 
   const defaultLocale = String(project.default_locale);
   const strings = obj(obj(locales[defaultLocale]).strings);
-  // `build` (ícone, splash) não vai para o bundle: lê-se do project.json do projeto.
-  const build = obj(obj(JSON.parse(await readFile(join(o.projectDir, 'project.json'), 'utf8'))).build);
   const assetPath = (id: unknown): string | undefined => {
     const a = typeof id === 'string' ? obj((bundle.assets as unknown as JsonObject)[id]) : undefined;
     return a && typeof a.path === 'string' ? a.path : undefined;
@@ -277,5 +295,9 @@ export async function stageBuild(o: StageOptions): Promise<StageResult> {
   });
   await writeFile(join(staging, 'project.godot'), godotProject, 'utf8');
 
-  return { buildId, contentHash, stagingDir: staging, contentHashes };
+  const warnings = [
+    ...selection.unused.map((id) => `B008 asset ${id} não é usado e ficou de fora do jogo`),
+    ...processed.warnings,
+  ];
+  return { buildId, contentHash, stagingDir: staging, contentHashes, warnings, unusedAssets: selection.unused };
 }
