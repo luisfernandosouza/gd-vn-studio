@@ -129,7 +129,7 @@ describe('stageBuild com o exemplo das specs e o plugin fishing', () => {
       folder: fishing,
       package: await packPluginFolder(fishing),
     };
-    const r = await stageBuild({ projectDir: project, compiled, plugins: [plugin], stagingDir: dir, now: new Date('2026-11-24T10:00:00Z'), ...template, ...extra });
+    const r = await stageBuild({ projectDir: project, compiled, plugins: [plugin], stagingDir: dir, canConvert: false, now: new Date('2026-11-24T10:00:00Z'), ...template, ...extra });
     return { r, dir, compiled };
   }
 
@@ -154,15 +154,22 @@ describe('stageBuild com o exemplo das specs e o plugin fishing', () => {
     for (const f of ['vn_runtime/README.md', 'tests', 'vn_plugins/fishing/editor', 'vn_plugins/fishing/tests', 'vn_plugins/fishing/README.md', 'vn_plugins/fishing/CHANGELOG.md', 'export_presets.cfg'])
       expect(existsSync(join(dir, f)), f).toBe(false);
     const bundle = JSON.parse(readFileSync(join(dir, 'vn_content', 'bundle.json'), 'utf8'));
-    expect(bundle.content_hash).toBe(compiled.bundle.content_hash);
+    // O bundle do jogo é o podado (BS §6.1): o hash é refeito e o asset sem uso fica de fora.
+    expect(bundle.content_hash).toBe(r.contentHash);
+    expect(bundle.content_hash).not.toBe(compiled.bundle.content_hash);
+    expect(bundle.assets['bg/train_evening_safe']).toBeUndefined();
+    expect(r.unusedAssets).toContain('bg/train_evening_safe');
+    expect(r.warnings.some((w) => w.startsWith('B008 asset bg/train_evening_safe'))).toBe(true);
     expect(JSON.parse(readFileSync(join(dir, 'vn_content', 'build.json'), 'utf8')).build_id).toBe(r.buildId);
-    expect(readFileSync(join(dir, 'vn_runtime', 'build_config.gd'), 'utf8')).toContain(`CONTENT_HASH = "${compiled.bundle.content_hash}"`);
+    expect(readFileSync(join(dir, 'vn_runtime', 'build_config.gd'), 'utf8')).toContain(`CONTENT_HASH = "${r.contentHash}"`);
   });
 
   it('copia só os assets do jogo, na mesma árvore', async () => {
-    const { dir, compiled } = await stage();
-    for (const a of Object.values(compiled.bundle.assets) as { path: string }[])
+    const { dir } = await stage();
+    const bundle = JSON.parse(readFileSync(join(dir, 'vn_content', 'bundle.json'), 'utf8'));
+    for (const a of Object.values(bundle.assets) as { path: string }[])
       if (a.path.startsWith('res://vn_content/assets/')) expect(existsSync(join(dir, 'vn_content', 'assets', a.path.slice(24))), a.path).toBe(true);
+    expect(existsSync(join(dir, 'vn_content', 'assets', 'backgrounds', 'noraneko', 'train_evening_safe.png'))).toBe(false);
   });
 
   it('é determinístico e refaz a pasta do zero', async () => {
