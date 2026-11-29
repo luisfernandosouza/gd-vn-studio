@@ -4,6 +4,8 @@ extends Node
 ## Opções da linha de comando, depois de [code]--[/code]:
 ## [br]- [code]--vn-test <casos>[/code]: roda os vetores de conformidade e sai
 ## com o código do executor (RT §12, spec 08 §4);
+## [br]- [code]--vn-measure-vnb <big.vnb> <build_config.json>[/code]: mede decifrar e
+## descomprimir um .vnb (BS §15 item 4, só em debug com a pasta tests/);
 ## [br]- [code]--vn-selfcheck[/code]: a verificação do staging (BS §12, só em
 ## debug): confere o bundle, os caminhos de asset, os plugins e roda um novo jogo
 ## até o primeiro ponto de seleção. Sai com 0, ou com 1 se falhar (B006 ou B018);
@@ -22,6 +24,8 @@ extends Node
 
 const TEST_FLAG := "--vn-test"
 const SELFCHECK_FLAG := "--vn-selfcheck"
+const MEASURE_FLAG := "--vn-measure-vnb"
+const MEASURE_RUNNER := "res://tests/boot/vnb_measure.gd"
 const BUNDLE_FLAG := "--vn-bundle"
 const FAKES_FLAG := "--vn-fakes"
 const TEST_RUNNER := "res://tests/vn_test_runner.gd"
@@ -39,6 +43,9 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if TEST_FLAG in args:
 		get_tree().quit(_run_tests(args))
+		return
+	if MEASURE_FLAG in args:
+		get_tree().quit(_run_measure(args))
 		return
 	if SELFCHECK_FLAG in args:
 		_run_selfcheck(args)
@@ -116,6 +123,14 @@ func _run_tests(args: PackedStringArray) -> int:
 		printerr("--vn-test: o executor de testes só existe no runtime de debug com a pasta tests/.")
 		return 2
 	var runner: RefCounted = load(TEST_RUNNER).new()
+	return runner.run(args)
+
+
+func _run_measure(args: PackedStringArray) -> int:
+	if not OS.is_debug_build() or not ResourceLoader.exists(MEASURE_RUNNER):
+		printerr("--vn-measure-vnb: só existe no runtime de debug com a pasta tests/.")
+		return 2
+	var runner: RefCounted = load(MEASURE_RUNNER).new()
 	return runner.run(args)
 
 

@@ -9,7 +9,7 @@ extends SceneTree
 ##    VNBundleLoader e o build_config do release, e confere que o JSON decodificado é o de <pasta>/json/.
 ## 2. Grava em <pasta>/godot/ os .vnb do JSON de <pasta>/json/ com a mesma chave (o passo `check` do
 ##    TypeScript lê esses arquivos).
-## 3. Mede decifrar e descomprimir o maior .vnb (BS §15, item 4). No Web a medição é manual; aqui
+## 3. Mede decifrar e descomprimir o maior .vnb (BS §15, item 4). No Web a medição é a do job `web` do runtime.yml (vnb_measure.gd); aqui
 ##    fica o número do Godot nativo.
 ## Sai com 1 se algo falhar.
 
