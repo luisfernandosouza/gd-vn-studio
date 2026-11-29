@@ -65,7 +65,10 @@ fn cli_command() -> Command {
 }
 
 #[tauri::command]
-pub async fn export_run_build(app: tauri::AppHandle, request: BuildRequest) -> Result<CliRun, String> {
+pub async fn export_run_build(
+    app: tauri::AppHandle,
+    request: BuildRequest,
+) -> Result<CliRun, String> {
     let result = env::temp_dir().join(format!("vnstudio-build-{}.json", std::process::id()));
     let _ = std::fs::remove_file(&result);
     let args = build_args(&request, &result);
@@ -88,16 +91,30 @@ pub async fn export_run_build(app: tauri::AppHandle, request: BuildRequest) -> R
     .await
     .map_err(|e| e.to_string())??;
     if !result.is_file() {
-        return Err(format!("o vnstudio terminou (código {code}) sem gravar o resultado do build"));
+        return Err(format!(
+            "o vnstudio terminou (código {code}) sem gravar o resultado do build"
+        ));
     }
-    Ok(CliRun { code, result_path: result.to_string_lossy().into_owned() })
+    Ok(CliRun {
+        code,
+        result_path: result.to_string_lossy().into_owned(),
+    })
 }
 
 /// `<Documentos>/VN Studio Builds/<project_id>/<versão>/` (BS §9.1).
 #[tauri::command]
-pub fn export_default_out_dir(app: tauri::AppHandle, project_id: String, version: String) -> Result<String, String> {
+pub fn export_default_out_dir(
+    app: tauri::AppHandle,
+    project_id: String,
+    version: String,
+) -> Result<String, String> {
     let docs = app.path().document_dir().map_err(|e| e.to_string())?;
-    Ok(docs.join("VN Studio Builds").join(project_id).join(version).to_string_lossy().replace('\\', "/"))
+    Ok(docs
+        .join("VN Studio Builds")
+        .join(project_id)
+        .join(version)
+        .to_string_lossy()
+        .replace('\\', "/"))
 }
 
 #[tauri::command]
@@ -113,11 +130,15 @@ pub fn export_reveal(path: String) -> Result<(), String> {
         return Err(format!("{path}: arquivo não encontrado"));
     }
     #[cfg(target_os = "windows")]
-    let status = Command::new("explorer").arg(format!("/select,{}", target.display())).status();
+    let status = Command::new("explorer")
+        .arg(format!("/select,{}", target.display()))
+        .status();
     #[cfg(target_os = "macos")]
     let status = Command::new("open").arg("-R").arg(target).status();
     #[cfg(all(unix, not(target_os = "macos")))]
-    let status = Command::new("xdg-open").arg(target.parent().unwrap_or(target)).status();
+    let status = Command::new("xdg-open")
+        .arg(target.parent().unwrap_or(target))
+        .status();
     // O explorer devolve 1 mesmo quando abre; só falha ao iniciar conta como erro.
     status.map(|_| ()).map_err(|e| e.to_string())
 }
@@ -138,7 +159,19 @@ mod tests {
         let args = build_args(&req, Path::new("/tmp/r.json"));
         assert_eq!(
             args,
-            ["build", "/jogos/verao", "--platform", "windows,web", "--out", "/saida", "--edition", "censored", "--result-json", "/tmp/r.json", "--new-save-key"]
+            [
+                "build",
+                "/jogos/verao",
+                "--platform",
+                "windows,web",
+                "--out",
+                "/saida",
+                "--edition",
+                "censored",
+                "--result-json",
+                "/tmp/r.json",
+                "--new-save-key"
+            ]
         );
     }
 }
