@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      - name: Demo (repositório gd-vn-studio-demo, main): arte, música e sons ficam lá (spec 09 §1.1)
+      - name: "Demo (repositório gd-vn-studio-demo, main; arte, música e sons ficam lá, spec 09 §1.1)"
         uses: actions/checkout@v5
         with:
           repository: luisfernandosouza/gd-vn-studio-demo
