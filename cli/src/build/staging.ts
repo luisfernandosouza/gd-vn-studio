@@ -27,6 +27,7 @@ import { ASSET_ROOT, AssetCache, ffmpegAvailable, planAssets, processAssets, pru
 import type { Converter } from './assets.js';
 import { generateContentKey, writeVnbBundle } from '../bundle/vnb.js';
 import { generateBuildConfig } from './build-config.js';
+import { executableNameOf, generateExportPresets, normalizePlatforms, type Platform } from './export-presets.js';
 import { generateProjectGodot, PINNED_GODOT } from './godot-project.js';
 import { resolvePckEncryption, resolveSaveKey, type PckEncryption } from './protection.js';
 import { systemVault, type SecretVault } from './vault.js';
@@ -68,6 +69,10 @@ export interface StageOptions {
   newSaveKey?: boolean;
   /** Pasta dos templates de exportação compilados com a chave do PCK (BS §8.4), por máquina. */
   pckTemplatesDir?: string;
+  /** Plataformas do `export_presets.cfg` (BS §7). Padrão: `build.platforms`; ausente, as quatro do v1. */
+  platforms?: readonly Platform[];
+  /** Windows: gravar versão, empresa e ícone no `.exe` (precisa do `rcedit`/Wine fora do Windows). Padrão: só no Windows. */
+  modifyWindowsResources?: boolean;
   /** Para o `build_id` e testes reprodutíveis. */
   now?: Date;
   runtimeVersion?: string;
@@ -95,6 +100,8 @@ export interface StageResult {
   saveKeyId?: string;
   /** O `build.protection.save_key_id` do `project.json` precisa ser gravado ou atualizado (o Studio faz; a CLI avisa). */
   updateSaveKeyId?: boolean;
+  /** Plataformas com preset no `export_presets.cfg`. */
+  platforms: Platform[];
   /** Criptografia do PCK pedida e com os pré-requisitos em ordem (o preset a liga, BS §8.4). */
   pck?: PckEncryption;
 }
@@ -190,6 +197,16 @@ export function checkEngineConstraints(project: JsonObject, runtimeVersion: stri
 /** `build.protection.save_tamper` (BS §8.3); padrão `flag`. */
 function tamperPolicy(v: unknown): 'ignore' | 'flag' | 'reject' {
   return v === 'ignore' || v === 'reject' ? v : 'flag';
+}
+
+/** Nomes que o Godot espera de um template em `export_templates/<versão>/` (guia dos templates com criptografia, passo 2). */
+export function pckTemplatePaths(dir: string): Record<Platform, string> {
+  return {
+    windows: join(dir, 'windows_release_x86_64.exe'),
+    linux: join(dir, 'linux_release.x86_64'),
+    macos: join(dir, 'macos.zip'),
+    web: join(dir, 'web_nothreads_release.zip'),
+  };
 }
 
 export async function stageBuild(o: StageOptions): Promise<StageResult> {
@@ -349,6 +366,26 @@ export async function stageBuild(o: StageOptions): Promise<StageResult> {
     ...selection.unused.map((id) => `B008 asset ${id} não é usado e ficou de fora do jogo`),
     ...processed.warnings,
   ];
+
+  // export_presets.cfg (BS §7): um preset por plataforma; a criptografia do PCK só liga com os templates e a chave em ordem.
+  const title = typeof strings['project/title'] === 'string' ? (strings['project/title'] as string) : String(project.title);
+  const platforms = normalizePlatforms(o.platforms ?? (Array.isArray(build.platforms) ? build.platforms : undefined));
+  await writeFile(
+    join(staging, 'export_presets.cfg'),
+    generateExportPresets({
+      platforms,
+      executableName: executableNameOf(build, title),
+      title,
+      version: String(project.version),
+      projectId: String(project.id),
+      company: typeof build.company === 'string' ? build.company : undefined,
+      encryptionKey: pck?.key,
+      customTemplates: pck ? pckTemplatePaths(pck.templatesDir) : undefined,
+      modifyWindowsResources: o.modifyWindowsResources ?? process.platform === 'win32',
+    }),
+    'utf8',
+  );
+
   return {
     buildId,
     contentHash,
@@ -357,6 +394,7 @@ export async function stageBuild(o: StageOptions): Promise<StageResult> {
     warnings,
     unusedAssets: selection.unused,
     type,
+    platforms,
     ...(saveKey ? { saveKeyId: saveKey.keyId, updateSaveKeyId: saveKey.updateProjectKeyId } : {}),
     ...(pck ? { pck } : {}),
   };
