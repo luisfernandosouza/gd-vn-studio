@@ -4,7 +4,8 @@ import { uuidv7 } from '../project-manager/ids';
 import { addItem, removeItem, runCommand, setBackgroundSource, setField, type AddItemArgs } from './commands';
 import { useEditor } from './context';
 import { Field } from './fields';
-import { CENSORABLE, NODE_SPECS, type FieldSpec } from './inspector-spec';
+import { canCensor } from '../stream-mode/model';
+import { NODE_SPECS, type FieldSpec } from './inspector-spec';
 import { TERMINAL_TYPES, type Json, type NodeType, type SceneNode } from './nodes';
 
 const NEXT: FieldSpec = { path: '/next', kind: 'node', optional: true };
@@ -128,7 +129,8 @@ export function NodeInspector({ node }: { node: SceneNode }) {
       ))}
       {node.type === 'end' && <EndThen node={node} />}
       {!TERMINAL_TYPES.has(node.type) && <Field node={node} spec={NEXT} />}
-      {CENSORABLE.has(node.type) && <Field node={node} spec={CENSOR} />}
+      {canCensor(node) && <Field node={node} spec={CENSOR} />}
+      {node.type === 'hide' && <small className="se-hint">Para esconder a personagem só no modo stream, marque o passo que a mostra.</small>}
       <Field node={node} spec={NOTE} />
     </div>
   );

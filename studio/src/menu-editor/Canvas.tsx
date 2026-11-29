@@ -2,6 +2,8 @@ import { useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboa
 import type { LogicalDocument } from '../document';
 import { SAFE_AREA, aspectRatio, frameFor, layoutScreen, type AspectId, type Rect } from './layout';
 import { INTERACTIVE_TYPES, setsOf, type Json } from './model';
+import { viewAsset } from '../stream-mode/model';
+import { useStreamView } from '../stream-mode/view';
 import { snapValue } from './snap';
 import { styleCss, type ViewState } from './view-state';
 
@@ -27,6 +29,7 @@ function elementText(e: Json, text: CanvasProps['preview']): string {
 }
 
 export function Canvas({ doc, screen, aspect, selectedId, onSelect, onMove, viewState, snap, safeArea, preview }: CanvasProps) {
+  const stream = useStreamView((s) => s.on);
   const frame = frameFor(doc, aspect);
   const rects = layoutScreen(screen, frame);
   const ref = useRef<HTMLDivElement>(null);
@@ -115,7 +118,7 @@ export function Canvas({ doc, screen, aspect, selectedId, onSelect, onMove, view
     }
     return (
       <div {...common} role={interactive ? 'button' : undefined} tabIndex={interactive ? 0 : -1} aria-label={`${String(el.type)} ${id}`} aria-pressed={selectedId === id} onClick={() => preview && interactive && preview.onActivate(id)}>
-        {el.type === 'image' ? <span>{String(el.asset || 'imagem')}</span> : el.type === 'hotspot' ? <span>{label || id}</span> : el.type === 'button' && !label && el.icon ? <span>{String(el.icon)}</span> : <span>{label || (interactive ? id : '')}</span>}
+        {el.type === 'image' ? <ImageLabel doc={doc} el={el} stream={stream} /> : el.type === 'hotspot' ? <span>{label || id}</span> : el.type === 'button' && !label && el.icon ? <span>{String(el.icon)}</span> : <span>{label || (interactive ? id : '')}</span>}
       </div>
     );
   };
@@ -138,4 +141,12 @@ export function Canvas({ doc, screen, aspect, selectedId, onSelect, onMove, view
       </div>
     </div>
   );
+}
+
+/** Imagem da tela; com "Ver como modo stream" ligado, a substituta, ou o espaço neutro se o asset está escondido. */
+function ImageLabel({ doc, el, stream }: { doc: LogicalDocument; el: Json; stream: boolean }) {
+  const id = String(el.asset || '');
+  const v = viewAsset(doc, stream, id);
+  if (v.id === null) return <span data-stream-view="hidden">{String(doc.project.content_filter && (doc.project.content_filter as Json).placeholder ? (doc.project.content_filter as Json).placeholder : 'imagem escondida')}</span>;
+  return <span data-stream-view={v.changed ? 'replaced' : undefined}>{v.id || 'imagem'}</span>;
 }

@@ -5,6 +5,8 @@ import { useT } from '../i18n';
 import { connect, runCommand, setPosition } from './commands';
 import { useEditor } from './context';
 import { layoutNodes, nodeHandles, sceneEdges, type Handle as HandleId } from './graph';
+import '../stream-mode/stream-mode.css';
+import { canCensor } from '../stream-mode/model';
 import { summarizeNode, type SceneNode } from './nodes';
 
 type CardData = { node: SceneNode; summary: string; typeLabel: string };
@@ -15,6 +17,9 @@ function SceneNodeCard({ data, selected }: NodeProps<Node<CardData>>) {
     <div className={`se-card${selected ? ' selected' : ''}`} data-type={data.node.type}>
       <Handle type="target" position={Position.Left} />
       <strong>{data.typeLabel}</strong>
+      {canCensor(data.node) && (data.node.censor === 'only' || data.node.censor === 'skip') && (
+        <span className={`sm-band sm-band-${data.node.censor as string}`}>{data.node.censor === 'only' ? 'Só com censura' : 'Só sem censura'}</span>
+      )}
       <p>{data.summary}</p>
       <ul>
         {handles.map(({ handle, label }) => (
