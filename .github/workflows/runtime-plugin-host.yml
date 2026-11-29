@@ -1,4 +1,4 @@
-# Testes do Plugin Host (tarefas M3-01 e M3-04; Plugin SDK §4, §5.1; RT §3.0, §9).
+# Testes do Plugin Host (tarefas M3-01, M3-04 e M3-06; Plugin SDK §4, §5.1; RT §3.0, §9).
 # Os plugins de teste são gravados em user:// pelo próprio teste; alguns provocam erros de
 # script de propósito, então o log tem "SCRIPT ERROR" e o resultado é o código de saída.
 name: Runtime plugin host
@@ -74,3 +74,9 @@ jobs:
           godot --headless --path runtime --script res://tests/plugin_host/test_activity_flow.gd 2>&1 | tee "$RUNNER_TEMP/activity_flow.log"
           grep -q "testes de atividades passaram" "$RUNNER_TEMP/activity_flow.log"
           if grep -E '^FALHOU' "$RUNNER_TEMP/activity_flow.log"; then exit 1; fi
+      - name: Perfil e recordes por plugin (M3-06)
+        run: |
+          set -euo pipefail
+          godot --headless --path runtime --script res://tests/plugin_host/test_profile.gd 2>&1 | tee "$RUNNER_TEMP/profile.log"
+          grep -q "testes de perfil passaram" "$RUNNER_TEMP/profile.log"
+          if grep -E '^FALHOU' "$RUNNER_TEMP/profile.log"; then exit 1; fi

@@ -57,13 +57,14 @@ jobs:
           set -euo pipefail
           # O código de saída do executor vale: 0 sem falhas, 1 com falha, 2 com erro de uso.
           godot --headless --path runtime -- --vn-test docs/specs/conformance 2>&1 | tee "$RUNNER_TEMP/vn-test.log"
-      - name: Nenhum vetor de fluxo pulado (M1-12)
+      - name: Nenhum vetor pulado (M1-12, M3-06)
         run: |
-          # Os 21 casos de flow.json rodam no Narrative Engine real; só os recordes de plugin (M3-06) podem ser pulados.
-          if grep -E '^  pulados .*\[flow\.json' "$RUNNER_TEMP/vn-test.log"; then
-            echo "::error title=Vetores de fluxo pulados::flow.json deve rodar inteiro no runner nativo (M1-12)."
+          # Os 147 vetores rodam no runner nativo: flow.json no Narrative Engine real e records.json no VNRecordBoard.
+          if grep -E '^  pulados ' "$RUNNER_TEMP/vn-test.log"; then
+            echo "::error title=Vetores pulados::todos os vetores de conformidade devem rodar no runner nativo (147/147)."
             exit 1
           fi
+          grep -q '^147/147 (passaram/executados), 0 pulados' "$RUNNER_TEMP/vn-test.log"
       - name: Autoteste do executor (--vn-test)
         run: |
           set -euo pipefail

@@ -126,6 +126,10 @@ func emit_event(name: String, payload: Dictionary) -> VNResult: return _core.emi
 func subscribe(pattern: String, callback: Callable) -> int: return _core.subscribe(pattern, callback)
 func unsubscribe(subscription_id: int) -> void: _core.unsubscribe(subscription_id)
 func request_scene(scene_id: String) -> VNResult: return _core.request_scene(scene_id)
+func profile_get_data() -> Variant: return _core.profile_get_data()
+func profile_set_data(data: Variant) -> VNResult: return _core.profile_set_data(data)
+func profile_submit_record(board: StringName, score: float, meta: Dictionary) -> int: return _core.profile_submit_record(board, score, meta)
+func profile_get_records(board: StringName) -> Array[Dictionary]: return _core.profile_get_records(board)
 """
 
 
@@ -512,6 +516,11 @@ func start_activity(activity: StringName, params: Dictionary, mode: StringName =
 		return VNResult.failure(VNErrors.INVALID_STATE, "atividade sem free_play: %s" % full)
 	if not handle_factory.is_valid() and _sdk_script(&"VNActivityHandle") == null:
 		return VNResult.failure(VNErrors.INVALID_STATE, "Runtime SDK ausente: sem VNActivityHandle")
+	if mode == MODE_FREE_PLAY and decl.free_play is Dictionary and decl.free_play.get("params") is Dictionary:
+		# Modo livre: os params de free_play, sobrepostos pelos da ação (SDK §6.1).
+		var merged: Dictionary = decl.free_play.params.duplicate(true)
+		merged.merge(params, true)
+		params = merged
 	_activity_token += 1
 	_activity = {
 		"activity": activity, "mode": mode, "params": params,
@@ -929,6 +938,7 @@ func _instantiate(rec: Dictionary) -> void:
 	var ctx := _make_context(rec)
 	rec.context = ctx
 	rec.status = &"loaded"  # _invoke só chama plugins carregados
+	_prepare_profile(rec)
 	_init_ns = StringName(ns)
 	_init_failed = false
 	_invoke(StringName(ns), &"_vn_init", [ctx])
@@ -1145,6 +1155,44 @@ func _activity_decl(ns: StringName, act: String) -> Dictionary:
 		if a is Dictionary and a.get("id", "") == act:
 			return a
 	return {}
+
+
+## Perfil do plugin (SDK §9.1), antes de [code]_vn_init[/code] para que o primeiro
+## [code]get_data()[/code] já veja o dado migrado: declara os quadros do manifesto e migra
+## em cadeia ([code]_vn_migrate_profile_data[/code]) os dados gravados numa versão anterior.
+func _prepare_profile(rec: Dictionary) -> void:
+	var ns := StringName(rec.namespace)
+	var m := modules()
+	if m == null or m.saves == null or not has_capability(ns, &"profile.data"):
+		return
+	var current: int = int(rec.manifest.get("profile", {}).get("data_version", 1))
+	var boards: Array = []
+	for b in rec.manifest.get("records", []):
+		boards.append({"id": b.get("id", ""), "order": b.get("order", "desc"), "keep": b.get("keep", 10), "format": b.get("format", "integer")})
+	var saved: int = m.saves.plugin_profile_data_version(ns)
+	var data: Variant = m.saves.get_plugin_profile_data(ns)
+	m.saves.declare_plugin_profile(ns, String(rec.version), saved, boards)
+	if data == null:
+		m.saves.declare_plugin_profile(ns, String(rec.version), current, boards)
+		return
+	var from: int = saved
+	if from > current:
+		push_warning("[vn_plugin %s] data_version %d do perfil é maior que a do plugin (%d)" % [ns, from, current])
+		return
+	var migrated: Variant = data
+	while from < current:
+		if not _has_method(rec, &"_vn_migrate_profile_data"):
+			push_warning("[vn_plugin %s] sem _vn_migrate_profile_data: dados de perfil v%d usados como estão" % [ns, from])
+			break
+		migrated = _invoke(ns, &"_vn_migrate_profile_data", [migrated, from])
+		from += 1
+		if rec.faulted or not _is_json_value(migrated):
+			if not rec.faulted:
+				report_error(ns, "_vn_migrate_profile_data (v%d) devolveu um valor que não é JSON; perfil mantido" % (from - 1))
+			return  # o dado original continua no perfil
+	m.saves.declare_plugin_profile(ns, String(rec.version), current, boards)
+	if from != saved or migrated != data:
+		m.saves.set_plugin_profile_data(ns, migrated)
 
 
 func _data_version(rec: Dictionary) -> int:
