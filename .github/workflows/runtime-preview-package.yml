@@ -1,0 +1,91 @@
+# Pacotes do runtime do Preview (tarefa M4-09; spec 09 §1, §1.2; Preview Protocol §1.1, §1.2).
+# A release do runtime gera o export Web sem threads (painel) e o `runtime-preview.pck` (janela) com os
+# presets "Web" e "Preview (pck)", que usam `exclude_filter` = `tests/*, */tests/*, docs/*, *.md` e incluem
+# `vn_runtime/licenses/`. Antes de publicar, a CI lista o conteúdo dos dois `.pck` e falha se aparecer um
+# caminho que nunca entra num artefato, mídia fora dos presets, ou se faltarem as licenças e o código do Preview.
+# Na tag `runtime-v*` os pacotes ficam como artefato do job, de onde a release os embute no Studio.
+name: Runtime preview package
+
+on:
+  pull_request:
+    paths: [runtime/**, docs/specs/presets/**, docs/specs/tools/sync_generated_copies.py, docs/specs/tools/generated_sources.json, .github/workflows/runtime-preview-package.yml]
+  push:
+    branches: [main]
+    tags: ['runtime-v*']
+    paths: [runtime/**, docs/specs/presets/**, docs/specs/tools/sync_generated_copies.py, docs/specs/tools/generated_sources.json, .github/workflows/runtime-preview-package.yml]
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Cache do Godot ${{ env.GODOT_VERSION }} e dos templates Web
+        id: cache-godot
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cache/godot-bin
+            ~/.local/share/godot/export_templates
+          key: godot-web-${{ env.GODOT_VERSION }}-linux-x86_64
+      - name: Baixa o Godot ${{ env.GODOT_VERSION }} e os templates Web sem threads
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          url="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" "$url"
+          mkdir -p ~/.cache/godot-bin
+          unzip -q "$RUNNER_TEMP/godot.zip" -d ~/.cache/godot-bin
+          python3 runtime/tests/web/fetch_web_templates.py "$GODOT_VERSION"
+      - name: Instala o Godot
+        run: |
+          set -euo pipefail
+          install -m 755 ~/.cache/godot-bin/"Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          godot --headless --version
+      - name: fontTools na versão fixada
+        run: python -m pip install -q "fonttools==$(python -c 'import json;print(json.load(open("docs/specs/tools/generated_sources.json"))["fonttools"])')"
+      - name: Autoteste do verificador de pacotes
+        run: python runtime/tests/package/test_check_preview_packages.py
+      - name: Cópias geradas (presets, fontes e licenças entram nos pacotes)
+        run: python docs/specs/tools/sync_generated_copies.py runtime
+      - name: Importa o projeto
+        run: godot --headless --path runtime --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+      - name: Exporta o runtime do Preview (Web e runtime-preview.pck)
+        run: |
+          set -euo pipefail
+          mkdir -p build/runtime-web build/runtime-preview
+          godot --headless --path runtime --export-release "Web" ../build/runtime-web/index.html 2>&1 | tee "$RUNNER_TEMP/export-web.log"
+          godot --headless --path runtime --export-pack "Preview (pck)" ../build/runtime-preview/runtime-preview.pck 2>&1 | tee "$RUNNER_TEMP/export-pck.log"
+          test -s build/runtime-web/index.wasm
+          test -s build/runtime-preview/runtime-preview.pck
+      - name: Confere o conteúdo dos pacotes
+        run: |
+          python runtime/tests/package/check_preview_packages.py \
+            --pck build/runtime-preview/runtime-preview.pck --web build/runtime-web --out build/preview-packages.txt
+      - name: O runtime-preview.pck abre com --main-pack
+        run: |
+          set -euo pipefail
+          # Sem bundle o runtime mostra G001 e sai; o que importa é o pacote carregar e o boot rodar sem erro de script.
+          godot --headless --main-pack build/runtime-preview/runtime-preview.pck --quit 2>&1 | tee "$RUNNER_TEMP/main-pack.log"
+          grep -q 'G001' "$RUNNER_TEMP/main-pack.log"
+      - name: Sem erros no log do Godot
+        run: |
+          if grep -hE '(^|[^A-Z_])(ERROR|SCRIPT ERROR):' "$RUNNER_TEMP"/{import,export-web,export-pck,main-pack}.log | grep -vE 'resources still in use|ObjectDB'; then
+            echo "::error title=Godot registrou erros::Importar, exportar e abrir os pacotes do Preview deve ocorrer sem erros."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v5
+        with:
+          name: runtime-preview-${{ github.sha }}
+          path: |
+            build/runtime-web
+            build/runtime-preview/runtime-preview.pck
+            build/preview-packages.txt
+          retention-days: 30
