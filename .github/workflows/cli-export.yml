@@ -128,7 +128,8 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/b/out/linux"
           timeout 60 ./"Fixture dialogue.x86_64" --headless --quit-after 120 2>&1 | tee "$RUNNER_TEMP/run.log"
-          grep -q "vn-boot: bundle res://vn_content/ conferido" "$RUNNER_TEMP/run.log"
+          # Com os módulos reais (M2-16) o boot chega ao título.
+          grep -q "vn-boot: título aberto" "$RUNNER_TEMP/run.log"
           ! grep -q "G00[1-6]" "$RUNNER_TEMP/run.log"
       - name: vnstudio build, release (M5-11)
         # O comando inteiro: validação, staging, import, export, entrega, manifesto (BS §9.2) e relatório.

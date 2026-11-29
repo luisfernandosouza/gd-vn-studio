@@ -1,4 +1,4 @@
-# Integração da demo jogável (tarefa M2-16; RT §2.1 e §3): compila a demo de exemplo com o plugin de pesca
+# Integração da demo jogável (tarefa M2-16; RT §2.1 e §3): compila a demo (repositório gd-vn-studio-demo) com o plugin de pesca
 # para dentro do runtime e roda o jogo inteiro (título, cenas, escolhas, pescaria, save, créditos), com e
 # sem o modo stream, sobre os módulos reais. O resultado é a linha de resumo e as linhas FALHOU do teste.
 name: Runtime demo integration
@@ -20,6 +20,13 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+      - name: Demo (repositório gd-vn-studio-demo, main): arte, música e sons ficam lá (spec 09 §1.1)
+        uses: actions/checkout@v5
+        with:
+          repository: luisfernandosouza/gd-vn-studio-demo
+          ref: main
+          path: demo
+          lfs: false
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
@@ -47,7 +54,7 @@ jobs:
           python -m pip install -q "jsonschema>=4.18" "fonttools==$(python -c 'import json;print(json.load(open("docs/specs/tools/generated_sources.json"))["fonttools"])')"
           python docs/specs/tools/sync_generated_copies.py runtime
       - name: Compila a demo para dentro do runtime (RT §2.1)
-        run: python docs/specs/tools/compile_bundle.py docs/specs/examples/demo-project --godot runtime docs/specs/examples/fishing-plugin
+        run: python docs/specs/tools/compile_bundle.py "$GITHUB_WORKSPACE/demo" --godot runtime docs/specs/examples/fishing-plugin
       - name: Importa o projeto
         run: |
           godot --headless --path runtime --import 2>&1 | tee "$RUNNER_TEMP/import.log"
