@@ -3,6 +3,8 @@
   "locale": "zh-Hans",
   "strings": {
     "runtime/confirm/no": "否",
+    "runtime/confirm/ok": "确定",
+    "runtime/confirm/open_url": "要在浏览器中打开此链接吗？",
     "runtime/confirm/overwrite_save": "覆盖此存档吗？",
     "runtime/confirm/quit": "退出游戏吗？",
     "runtime/confirm/quit_activity": "退出小游戏？",
@@ -20,6 +22,7 @@
     "runtime/message/g004": "此存档来自不兼容的游戏版本。",
     "runtime/message/g005": "无法保存游戏。请检查磁盘空间。",
     "runtime/message/g006": "游戏数据已被修改，无法使用。已创建新的档案：结局、画廊和纪录已重置。",
+    "runtime/message/ok": "确定",
     "runtime/records/empty": "暂无纪录",
     "runtime/records/new_record": "新纪录！",
     "runtime/settings/display_mode/borderless": "无边框",

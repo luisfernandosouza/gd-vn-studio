@@ -59,6 +59,8 @@ export interface ValidateOptions {
   export?: boolean;
   /** Pasta com `schemas/` e `presets/`; o padrão é achar `docs/specs/` ou as cópias do pacote. */
   specsDir?: string;
+  /** Idioma das mensagens em linguagem simples (Req §9.1); o padrão é `pt-BR`, e idioma fora da lista cai no inglês. */
+  locale?: string;
 }
 
 /** De onde o validador lê: os arquivos, os schemas já compilados e a pasta dos presets (`presets/<nome>/...`). */
@@ -212,18 +214,18 @@ const union = <T>(...sets: Iterable<T>[]): Set<T> => {
 };
 
 /** Roda o validador num projeto (e nos plugins passados) e devolve erros e avisos. */
-export function validateWithEnv(env: ValidatorEnv, root: string, pluginDirsIn: string[] = [], opts: Pick<ValidateOptions, 'export'> = {}): ValidationResult {
+export function validateWithEnv(env: ValidatorEnv, root: string, pluginDirsIn: string[] = [], opts: Pick<ValidateOptions, 'export' | 'locale'> = {}): ValidationResult {
   return withBackend(env.fs, () => run(env, root, pluginDirsIn, opts));
 }
 
-function run(env: ValidatorEnv, root: string, pluginDirsIn: string[], opts: Pick<ValidateOptions, 'export'>): ValidationResult {
+function run(env: ValidatorEnv, root: string, pluginDirsIn: string[], opts: Pick<ValidateOptions, 'export' | 'locale'>): ValidationResult {
   const EXPORT = !!opts.export;
   const schemas = env.schemas;
   const PRESETS = env.presets;
   const errors: Diagnostic[] = [];
   const warnings: Diagnostic[] = [];
   const mk = (code: string, severity: Severity, where: string, detail: string, params?: Params): Diagnostic => ({
-    code, severity, where, detail, message: plainMessage(code, where, detail, params),
+    code, severity, where, detail, message: plainMessage(code, where, detail, params, opts.locale),
   });
   const err = (code: string, where: string, msg: string, params?: Params) => void errors.push(mk(code, 'error', where, msg, params));
   const warn = (code: string, where: string, msg: string, params?: Params) => void warnings.push(mk(code, 'warning', where, msg, params));

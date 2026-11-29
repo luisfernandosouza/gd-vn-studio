@@ -859,8 +859,9 @@ func _do(a: Dictionary, run: Dictionary) -> Variant:
 			if platform == WEB or not allow:
 				return refuse.call("links desligados")
 			var url := String(a.url)
-			var fallback := "Open this link in your browser?\n%s" % url
-			return _ask(run, text("runtime/confirm/open_url", fallback), func() -> VNResult:
+			## O texto do preset não leva a URL (chaves viram variáveis, RT §12.1): ela vai numa linha à parte.
+			var question := text("runtime/confirm/open_url", "Open this link in your browser?") + "\n" + url
+			return _ask(run, question, func() -> VNResult:
 				if url_opener.is_valid():
 					url_opener.call(url)
 				else:

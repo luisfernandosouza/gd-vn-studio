@@ -3,6 +3,8 @@
   "locale": "ja",
   "strings": {
     "runtime/confirm/no": "いいえ",
+    "runtime/confirm/ok": "OK",
+    "runtime/confirm/open_url": "このリンクをブラウザで開きますか？",
     "runtime/confirm/overwrite_save": "このデータに上書きしますか？",
     "runtime/confirm/quit": "ゲームを終了しますか？",
     "runtime/confirm/quit_activity": "ミニゲームを終了しますか？",
@@ -20,6 +22,7 @@
     "runtime/message/g004": "このセーブデータは互換性のないバージョンのものです。",
     "runtime/message/g005": "セーブできませんでした。ディスクの空き容量を確認してください。",
     "runtime/message/g006": "ゲームデータが改変されていたため使用できませんでした。新しいプロフィールを作成しました。エンディング、ギャラリー、記録はリセットされました。",
+    "runtime/message/ok": "OK",
     "runtime/records/empty": "記録はまだありません",
     "runtime/records/new_record": "新記録！",
     "runtime/settings/display_mode/borderless": "ボーダーレス",

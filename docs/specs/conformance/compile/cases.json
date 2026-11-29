@@ -13,8 +13,8 @@
       "expect": {
         "content_hash": "sha256-S3bocb0yIA2Veo6e0HSGilZI1Ux/Z4qXfKC4/lfasII=",
         "locales": {
-          "en": "sha256-otgOzXZzwg+IVuq9V3UPIMndhkHLtmqXxYmrCVSwNzY=",
-          "pt-BR": "sha256-mQtr2QofTJ8jrVidvC32MXGIcuzj7KxFkcYbLbYkAog="
+          "en": "sha256-YxuQQXOHnU1AYrITZef+5berTqy8p/Et+3JqjCw7GL8=",
+          "pt-BR": "sha256-pWK8Yad9s8RSEHgsrv51Zu/iZv8vZ9JmcG6Ej1+0PSc="
         },
         "plugins": "sha256-6bbziWicmrjC0stBozX38VsinQV7SUpvd0Z0yFqiQvc=",
         "present": [
@@ -32,8 +32,8 @@
       "expect": {
         "content_hash": "sha256-LP+z6D9A4L6wwcyNpDuQoceOL7CsNwoJm1JWFY54V+A=",
         "locales": {
-          "en": "sha256-TZkDrNpykij3Cz9s98ZJ0Jj/rTYYNpGp2+JYctCy7BA=",
-          "pt-BR": "sha256-mQtr2QofTJ8jrVidvC32MXGIcuzj7KxFkcYbLbYkAog="
+          "en": "sha256-QQo5nrbXeXEf3ooofgBo5EiCIi1/7Cc0b+cU4hahpNM=",
+          "pt-BR": "sha256-pWK8Yad9s8RSEHgsrv51Zu/iZv8vZ9JmcG6Ej1+0PSc="
         },
         "plugins": "sha256-6bbziWicmrjC0stBozX38VsinQV7SUpvd0Z0yFqiQvc=",
         "present": [
@@ -54,8 +54,8 @@
       "expect": {
         "content_hash": "sha256-MUX7PI+431WAsK9xppzPw4AXqidXAVDfdJIqoxFJSn8=",
         "locales": {
-          "en": "sha256-otgOzXZzwg+IVuq9V3UPIMndhkHLtmqXxYmrCVSwNzY=",
-          "pt-BR": "sha256-mQtr2QofTJ8jrVidvC32MXGIcuzj7KxFkcYbLbYkAog="
+          "en": "sha256-YxuQQXOHnU1AYrITZef+5berTqy8p/Et+3JqjCw7GL8=",
+          "pt-BR": "sha256-pWK8Yad9s8RSEHgsrv51Zu/iZv8vZ9JmcG6Ej1+0PSc="
         },
         "plugins": "sha256-6bbziWicmrjC0stBozX38VsinQV7SUpvd0Z0yFqiQvc=",
         "absent": [
@@ -82,8 +82,8 @@
       "expect": {
         "content_hash": "sha256-F0xKzq8nkOfP+sXKfJfns2nIU4zX9eitwQDedDeXtf8=",
         "locales": {
-          "en": "sha256-otgOzXZzwg+IVuq9V3UPIMndhkHLtmqXxYmrCVSwNzY=",
-          "pt-BR": "sha256-mQtr2QofTJ8jrVidvC32MXGIcuzj7KxFkcYbLbYkAog="
+          "en": "sha256-YxuQQXOHnU1AYrITZef+5berTqy8p/Et+3JqjCw7GL8=",
+          "pt-BR": "sha256-pWK8Yad9s8RSEHgsrv51Zu/iZv8vZ9JmcG6Ej1+0PSc="
         },
         "plugins": "sha256-6bbziWicmrjC0stBozX38VsinQV7SUpvd0Z0yFqiQvc=",
         "present": [
@@ -112,8 +112,8 @@
       "expect": {
         "content_hash": "sha256-ePS3ZhTjIzwv66Uqj5hqbQuyDNZSKrGFvPCoIi8Nmk4=",
         "locales": {
-          "en": "sha256-otgOzXZzwg+IVuq9V3UPIMndhkHLtmqXxYmrCVSwNzY=",
-          "pt-BR": "sha256-mQtr2QofTJ8jrVidvC32MXGIcuzj7KxFkcYbLbYkAog="
+          "en": "sha256-YxuQQXOHnU1AYrITZef+5berTqy8p/Et+3JqjCw7GL8=",
+          "pt-BR": "sha256-pWK8Yad9s8RSEHgsrv51Zu/iZv8vZ9JmcG6Ej1+0PSc="
         },
         "plugins": "sha256-6bbziWicmrjC0stBozX38VsinQV7SUpvd0Z0yFqiQvc=",
         "present": [
@@ -135,9 +135,9 @@
       "expect": {
         "content_hash": "sha256-IzEybCD0H+89ugsu17Gmg0ewxNF3Uzm+PsntokA+Kjw=",
         "locales": {
-          "en": "sha256-otgOzXZzwg+IVuq9V3UPIMndhkHLtmqXxYmrCVSwNzY=",
-          "ko": "sha256-MF+bSQ21nYRxdoSDM368JEDHvrZJcsP9w3Ix6RdkSHY=",
-          "pt-BR": "sha256-mQtr2QofTJ8jrVidvC32MXGIcuzj7KxFkcYbLbYkAog="
+          "en": "sha256-YxuQQXOHnU1AYrITZef+5berTqy8p/Et+3JqjCw7GL8=",
+          "ko": "sha256-v4k72KytCKdP4mWFBll4wPfJmEm+0+ojKUel7yImkRs=",
+          "pt-BR": "sha256-pWK8Yad9s8RSEHgsrv51Zu/iZv8vZ9JmcG6Ej1+0PSc="
         },
         "plugins": "sha256-6bbziWicmrjC0stBozX38VsinQV7SUpvd0Z0yFqiQvc=",
         "licenses": "sha256-gm2T+eJ+EW1XSh4Plt44mWXwHkLiLh2mIoAtlFVCEfY="
@@ -164,8 +164,8 @@
       "expect": {
         "content_hash": "sha256-4kCR+hK8KeKw6Um1EFUriAfjADhPh4yS4R6kk7zy270=",
         "locales": {
-          "en": "sha256-TZkDrNpykij3Cz9s98ZJ0Jj/rTYYNpGp2+JYctCy7BA=",
-          "pt-BR": "sha256-mQtr2QofTJ8jrVidvC32MXGIcuzj7KxFkcYbLbYkAog="
+          "en": "sha256-QQo5nrbXeXEf3ooofgBo5EiCIi1/7Cc0b+cU4hahpNM=",
+          "pt-BR": "sha256-pWK8Yad9s8RSEHgsrv51Zu/iZv8vZ9JmcG6Ej1+0PSc="
         },
         "plugins": "sha256-6bbziWicmrjC0stBozX38VsinQV7SUpvd0Z0yFqiQvc=",
         "present": [
@@ -210,8 +210,8 @@
       "expect": {
         "content_hash": "sha256-S3bocb0yIA2Veo6e0HSGilZI1Ux/Z4qXfKC4/lfasII=",
         "locales": {
-          "en": "sha256-otgOzXZzwg+IVuq9V3UPIMndhkHLtmqXxYmrCVSwNzY=",
-          "pt-BR": "sha256-mQtr2QofTJ8jrVidvC32MXGIcuzj7KxFkcYbLbYkAog="
+          "en": "sha256-YxuQQXOHnU1AYrITZef+5berTqy8p/Et+3JqjCw7GL8=",
+          "pt-BR": "sha256-pWK8Yad9s8RSEHgsrv51Zu/iZv8vZ9JmcG6Ej1+0PSc="
         },
         "plugins": "sha256-6bbziWicmrjC0stBozX38VsinQV7SUpvd0Z0yFqiQvc=",
         "absent": [

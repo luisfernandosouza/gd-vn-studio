@@ -3,6 +3,8 @@
   "locale": "zh-Hant",
   "strings": {
     "runtime/confirm/no": "否",
+    "runtime/confirm/ok": "確定",
+    "runtime/confirm/open_url": "要在瀏覽器中開啟此連結嗎？",
     "runtime/confirm/overwrite_save": "要覆蓋這個存檔嗎？",
     "runtime/confirm/quit": "要離開遊戲嗎？",
     "runtime/confirm/quit_activity": "退出小遊戲？",
@@ -20,6 +22,7 @@
     "runtime/message/g004": "此存檔來自不相容的遊戲版本。",
     "runtime/message/g005": "無法儲存遊戲。請檢查磁碟空間。",
     "runtime/message/g006": "遊戲資料已被修改，無法使用。已建立新的檔案：結局、畫廊和紀錄已重設。",
+    "runtime/message/ok": "確定",
     "runtime/records/empty": "尚無紀錄",
     "runtime/records/new_record": "新紀錄！",
     "runtime/settings/display_mode/borderless": "無邊框",
