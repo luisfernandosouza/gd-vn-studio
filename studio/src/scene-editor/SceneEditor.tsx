@@ -4,6 +4,7 @@ import { useStore } from 'zustand';
 import { VNError, type DocumentStore } from '../document';
 import { useT } from '../i18n';
 import { uuidv7 } from '../project-manager/ids';
+import { ImportScript } from '../script-import/ImportScript';
 import { createScene, runCommand, setSceneField } from './commands';
 import { EditorCtx, type EditorContext } from './context';
 import { buildCatalog, entitySysVars } from './logic';
@@ -30,6 +31,7 @@ export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: D
   const [selected, setSelected] = useState<string | null>(initialNodeId ?? null);
   const [error, setError] = useState<string | null>(null);
   const [showAvailability, setShowAvailability] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   const sceneId = chosen && doc.scenes[chosen] ? chosen : scenes[0]?.id;
   const scene = sceneId ? doc.scenes[sceneId] : undefined;
   const nodes = useMemo(() => (scene?.nodes ?? []) as SceneNode[], [scene]);
@@ -100,8 +102,22 @@ export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: D
         <button type="button" onClick={newScene}>
           {t('studio/scene/new')}
         </button>
+        <button type="button" aria-pressed={showImport} onClick={() => setShowImport((v) => !v)}>
+          {t('studio/import/open')}
+        </button>
       </aside>
       <div className="se-main">
+        {showImport && (
+          <ImportScript
+            store={store}
+            onClose={() => setShowImport(false)}
+            onImported={(ids) => {
+              setChosen(ids[0]);
+              setSelected(null);
+              setShowImport(false);
+            }}
+          />
+        )}
         {ctx && sceneId && scene ? (
           <EditorCtx.Provider value={ctx}>
             <header className="se-toolbar">

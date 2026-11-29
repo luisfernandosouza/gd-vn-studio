@@ -342,6 +342,26 @@
     "studio/avail/head/not_candidate": "“{scene}”此时不是候选",
     "studio/avail/head/no_candidates": "“{scene}”此时未参与比较",
     "studio/avail/refused/content": "故事请求了它,但调度器拒绝了请求",
-    "studio/avail/refused/plugin": "插件请求了它,但调度器拒绝了请求"
+    "studio/avail/refused/plugin": "插件请求了它,但调度器拒绝了请求",
+    "studio/import/open": "导入剧本",
+    "studio/import/title": "导入剧本",
+    "studio/import/hint": "粘贴文本或打开 .txt、.docx 文件。“# 标题”开始一个场景，“名字: 台词”是对白，[cenário: …] [música: …] [mostrar: …] [esconder: …] 用来布置舞台，以“?”开头的行会变成选项。",
+    "studio/import/file": "打开 .txt 或 .docx 文件",
+    "studio/import/text": "剧本文本",
+    "studio/import/chapter": "新场景所属章节",
+    "studio/import/no_chapter": "无章节",
+    "studio/import/analyze": "预览",
+    "studio/import/summary": "可导入 {scenes} 个场景，共 {steps} 个步骤。",
+    "studio/import/empty": "没有可导入的内容：没有任何场景包含步骤。",
+    "studio/import/new_characters": "要创建的新角色（取消勾选则其台词保持未完成）",
+    "studio/import/unresolved": "未完成的步骤：{count}（警告 W013；解决之前会阻止导出）",
+    "studio/import/warnings": "已跳过的行",
+    "studio/import/row": "第 {row} 行",
+    "studio/import/confirm": "导入",
+    "studio/import/cancel": "关闭",
+    "studio/import/error_read": "无法读取此文件。",
+    "studio/import/warn/unknown_tag": "未知标记",
+    "studio/import/warn/empty_speech": "只有名字没有台词",
+    "studio/import/warn/empty_scene": "场景没有步骤"
   }
 }
