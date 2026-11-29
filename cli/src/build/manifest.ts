@@ -4,7 +4,7 @@
  */
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { Schemas, findSpecs } from '../validate/schemas.js';
+import { findSpecs, schemasFor } from '../validate/specs-node.js';
 import type { PreparedPlugin } from '../plugins/dependencies.js';
 import { sriSha256 } from '../plugins/integrity.js';
 import type { Platform } from './export-presets.js';
@@ -84,7 +84,7 @@ export async function buildManifest(i: ManifestInput): Promise<BuildManifest> {
 
 /** Erros do manifesto contra o schema; vazio quando é válido. */
 export function manifestIssues(manifest: BuildManifest): string[] {
-  const schemas = new Schemas(findSpecs());
+  const schemas = schemasFor(findSpecs());
   return schemas.check('build-manifest.schema.json', manifest as never).map((x) => `${x.path || '/'}: ${x.message}`);
 }
 
