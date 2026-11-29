@@ -64,6 +64,18 @@
     "studio/preview/status/error": "Preview error",
     "studio/preview/double": "test runtime (double)",
     "studio/preview/last_incremental": "last reload: incremental, {ms} ms",
-    "studio/preview/last_full": "last reload: full, {ms} ms"
+    "studio/preview/last_full": "last reload: full, {ms} ms",
+    "studio/validation/title": "Problems",
+    "studio/validation/running": "Checking the project…",
+    "studio/validation/none": "No problems found.",
+    "studio/validation/summary": "{errors} error(s), {warnings} warning(s)",
+    "studio/validation/failed": "The check could not run: {reason}",
+    "studio/validation/error": "Error",
+    "studio/validation/warning": "Warning",
+    "studio/validation/where": "Where: {place}",
+    "studio/validation/go": "Go there",
+    "studio/validation/details": "Details",
+    "studio/validation/reveal": "Selected: {place}",
+    "studio/validation/clear": "Clear"
   }
 }

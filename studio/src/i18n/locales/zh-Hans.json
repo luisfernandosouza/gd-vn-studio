@@ -64,6 +64,18 @@
     "studio/preview/status/error": "预览出错",
     "studio/preview/double": "测试运行时(替身)",
     "studio/preview/last_incremental": "上次重新加载:增量,{ms} 毫秒",
-    "studio/preview/last_full": "上次重新加载:完整,{ms} 毫秒"
+    "studio/preview/last_full": "上次重新加载:完整,{ms} 毫秒",
+    "studio/validation/title": "问题",
+    "studio/validation/running": "正在检查项目…",
+    "studio/validation/none": "未发现问题。",
+    "studio/validation/summary": "{errors} 个错误，{warnings} 个警告",
+    "studio/validation/failed": "无法检查项目：{reason}",
+    "studio/validation/error": "错误",
+    "studio/validation/warning": "警告",
+    "studio/validation/where": "位置：{place}",
+    "studio/validation/go": "前往",
+    "studio/validation/details": "详情",
+    "studio/validation/reveal": "已选择：{place}",
+    "studio/validation/clear": "清除"
   }
 }

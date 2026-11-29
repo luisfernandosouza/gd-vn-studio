@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { PreviewPanel } from '../../preview/PreviewPanel';
 import { closeDocumentSession } from '../document/session';
 import { useT } from '../i18n';
+import { useReveal } from '../navigation/reveal';
 import { ProjectSettings } from '../settings/ProjectSettings';
+import { ProblemsPanel } from '../validation/ProblemsPanel';
 import type { ProjectFs } from './fs';
 import { useProjectSession } from './session';
 
@@ -12,6 +14,14 @@ export function OpenProjectSummary({ fs }: { fs?: ProjectFs } = {}) {
   const [view, setView] = useState<'summary' | 'settings'>('summary');
   const current = useProjectSession((s) => s.current);
   const setCurrent = useProjectSession((s) => s.setCurrent);
+  const revealSeq = useReveal((s) => s.seq);
+  const [seenReveal, setSeenReveal] = useState(revealSeq);
+  // "Ir até lá": o que já tem editor abre nele; os demais editores (M6-04 em diante) observam `useReveal`
+  if (seenReveal !== revealSeq) {
+    setSeenReveal(revealSeq);
+    const target = useReveal.getState().target;
+    if (target && (target.kind === 'project' || target.kind === 'theme')) setView('settings');
+  }
   if (!current) return null;
   const { project, entities, newerMinor } = current;
   if (view === 'settings' && fs) {
@@ -45,6 +55,7 @@ export function OpenProjectSummary({ fs }: { fs?: ProjectFs } = {}) {
           Configurações do projeto
         </button>
       )}
+      <ProblemsPanel />
       {fs && <PreviewPanel fs={fs} root={current.root} />}
       <button
         type="button"

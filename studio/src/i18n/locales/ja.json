@@ -64,6 +64,18 @@
     "studio/preview/status/error": "プレビューのエラー",
     "studio/preview/double": "テスト用ランタイム(ダブル)",
     "studio/preview/last_incremental": "前回の再読み込み: 差分、{ms} ms",
-    "studio/preview/last_full": "前回の再読み込み: 全体、{ms} ms"
+    "studio/preview/last_full": "前回の再読み込み: 全体、{ms} ms",
+    "studio/validation/title": "問題",
+    "studio/validation/running": "プロジェクトを確認中…",
+    "studio/validation/none": "問題は見つかりませんでした。",
+    "studio/validation/summary": "エラー {errors} 件、警告 {warnings} 件",
+    "studio/validation/failed": "確認を実行できませんでした: {reason}",
+    "studio/validation/error": "エラー",
+    "studio/validation/warning": "警告",
+    "studio/validation/where": "場所: {place}",
+    "studio/validation/go": "そこへ移動",
+    "studio/validation/details": "詳細",
+    "studio/validation/reveal": "選択中: {place}",
+    "studio/validation/clear": "解除"
   }
 }

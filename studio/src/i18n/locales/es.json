@@ -64,6 +64,18 @@
     "studio/preview/status/error": "Error en la vista previa",
     "studio/preview/double": "runtime de prueba (doble)",
     "studio/preview/last_incremental": "última recarga: incremental, {ms} ms",
-    "studio/preview/last_full": "última recarga: completa, {ms} ms"
+    "studio/preview/last_full": "última recarga: completa, {ms} ms",
+    "studio/validation/title": "Problemas",
+    "studio/validation/running": "Revisando el proyecto…",
+    "studio/validation/none": "No se encontraron problemas.",
+    "studio/validation/summary": "{errors} error(es), {warnings} aviso(s)",
+    "studio/validation/failed": "No se pudo revisar el proyecto: {reason}",
+    "studio/validation/error": "Error",
+    "studio/validation/warning": "Aviso",
+    "studio/validation/where": "Dónde: {place}",
+    "studio/validation/go": "Ir allí",
+    "studio/validation/details": "Detalles",
+    "studio/validation/reveal": "Seleccionado: {place}",
+    "studio/validation/clear": "Borrar"
   }
 }

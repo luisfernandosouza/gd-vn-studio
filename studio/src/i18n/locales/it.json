@@ -64,6 +64,18 @@
     "studio/preview/status/error": "Errore dell'anteprima",
     "studio/preview/double": "runtime di prova (controfigura)",
     "studio/preview/last_incremental": "ultima ricarica: incrementale, {ms} ms",
-    "studio/preview/last_full": "ultima ricarica: completa, {ms} ms"
+    "studio/preview/last_full": "ultima ricarica: completa, {ms} ms",
+    "studio/validation/title": "Problemi",
+    "studio/validation/running": "Controllo del progetto…",
+    "studio/validation/none": "Nessun problema trovato.",
+    "studio/validation/summary": "{errors} errore/i, {warnings} avviso/i",
+    "studio/validation/failed": "Impossibile controllare il progetto: {reason}",
+    "studio/validation/error": "Errore",
+    "studio/validation/warning": "Avviso",
+    "studio/validation/where": "Dove: {place}",
+    "studio/validation/go": "Vai",
+    "studio/validation/details": "Dettagli",
+    "studio/validation/reveal": "Selezionato: {place}",
+    "studio/validation/clear": "Cancella"
   }
 }

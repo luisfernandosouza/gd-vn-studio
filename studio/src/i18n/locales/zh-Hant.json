@@ -64,6 +64,18 @@
     "studio/preview/status/error": "預覽發生錯誤",
     "studio/preview/double": "測試執行環境(替身)",
     "studio/preview/last_incremental": "上次重新載入:增量,{ms} 毫秒",
-    "studio/preview/last_full": "上次重新載入:完整,{ms} 毫秒"
+    "studio/preview/last_full": "上次重新載入:完整,{ms} 毫秒",
+    "studio/validation/title": "問題",
+    "studio/validation/running": "正在檢查專案…",
+    "studio/validation/none": "未發現問題。",
+    "studio/validation/summary": "{errors} 個錯誤，{warnings} 個警告",
+    "studio/validation/failed": "無法檢查專案：{reason}",
+    "studio/validation/error": "錯誤",
+    "studio/validation/warning": "警告",
+    "studio/validation/where": "位置：{place}",
+    "studio/validation/go": "前往",
+    "studio/validation/details": "詳細資料",
+    "studio/validation/reveal": "已選取：{place}",
+    "studio/validation/clear": "清除"
   }
 }

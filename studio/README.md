@@ -32,6 +32,14 @@ O disco é acessado só pela interface `ProjectFs`: no app, os comandos `pm_*` d
 
 A seção de acessibilidade mostra o contraste de `theme.colors.text` sobre `theme.colors.panel` e avisa abaixo de 4,5:1 (Req §12). O painel costuma ser translúcido, então a conta usa o pior caso entre cena toda preta e toda branca atrás dele.
 
+## Validação contínua (M6-03)
+
+`src/validation/` roda o Content Validator em TypeScript (o de `cli/src/validate/`, o mesmo do `vnstudio validate`, com paridade com `validate.py`) sobre o **documento em memória**, sem esperar a gravação: o plano de gravação do autosave gera os arquivos numa pasta virtual (`files.ts`), mais o que o documento não guarda (`plugin-lock.json` e as pastas de plugins `path:`, `external.ts`), os schemas e os presets do Studio (`specs.ts`). Cada edição agenda uma nova rodada (300 ms depois da última; digitar vira uma só) e o painel **Problemas** (`ProblemsPanel`) se atualiza sozinho.
+
+- **Mensagem** (Req §6): a frase do validador com o "onde" trocado por títulos e nomes ("o passo 3 da cena “Praia”"); o texto técnico fica em "Detalhes". As frases estão só em português (`cli/src/validate/messages.ts`); a interface do painel segue o idioma do Studio.
+- **Ir até lá** (`locate.ts`): o "onde" do validador vira um `RevealTarget` (`src/navigation/reveal.ts`: cena e passo, capítulo, personagem, tela e elemento, cenário e objeto, variável, asset, plugin, tradução, tema, projeto). Cada editor observa `useReveal` e abre o alvo que é dele; `reveal` e `clear` são o contrato. Hoje o alvo `project`/`theme` abre as Configurações; os demais editores entram nas tarefas M6-04 a M6-09.
+- **Plugins** (SDK §10.4.1): o `guard` do documento recusa a edição de um plugin que cria erro novo (`VNError VALIDATION_FAILED`); edições do Studio nunca são recusadas.
+
 ## Desenvolvimento
 
 Precisa de Node 22 e Rust estável, mais as [dependências do Tauri](https://v2.tauri.app/start/prerequisites/) do sistema (no Linux, WebKitGTK 4.1).

@@ -64,6 +64,18 @@
     "studio/preview/status/error": "Erreur de l'aperçu",
     "studio/preview/double": "runtime de test (doublure)",
     "studio/preview/last_incremental": "dernier rechargement : incrémental, {ms} ms",
-    "studio/preview/last_full": "dernier rechargement : complet, {ms} ms"
+    "studio/preview/last_full": "dernier rechargement : complet, {ms} ms",
+    "studio/validation/title": "Problèmes",
+    "studio/validation/running": "Vérification du projet…",
+    "studio/validation/none": "Aucun problème trouvé.",
+    "studio/validation/summary": "{errors} erreur(s), {warnings} avertissement(s)",
+    "studio/validation/failed": "La vérification n'a pas pu s'exécuter : {reason}",
+    "studio/validation/error": "Erreur",
+    "studio/validation/warning": "Avertissement",
+    "studio/validation/where": "Où : {place}",
+    "studio/validation/go": "Y aller",
+    "studio/validation/details": "Détails",
+    "studio/validation/reveal": "Sélectionné : {place}",
+    "studio/validation/clear": "Effacer"
   }
 }
