@@ -133,5 +133,55 @@ class Catalog(unittest.TestCase):
         self.assertEqual(doc["catalog_version"], 1)
 
 
+class Lock(unittest.TestCase):
+    URL = "https://x/vnstudio.fishing-1.0.0.vnplugin"
+
+    def lock(self, integ=None):
+        return {"lock_version": 1, "plugins": {"vnstudio.fishing": {"version": "1.0.0", "resolved": self.URL, "integrity": integ or rt.PROVISIONAL_INTEGRITY}}}
+
+    def cat(self, integ=INTEG, **extra):
+        v = {"version": "1.0.0", "url": self.URL, "integrity": integ, "state": "published", "trust": "official", **extra}
+        return {"catalog_version": 1, "plugins": [{"id": "vnstudio.fishing", "namespace": "fishing", "versions": [v]}]}
+
+    def test_provisional_is_empty_file_hash(self):
+        self.assertEqual(rt.PROVISIONAL_INTEGRITY, "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=")
+
+    def test_sets_provisional_and_is_idempotent(self):
+        d = self.lock()
+        self.assertTrue(rt.lock_set_integrity(d, plugin_id="vnstudio.fishing", integrity=INTEG))
+        self.assertFalse(rt.lock_set_integrity(d, plugin_id="vnstudio.fishing", integrity=INTEG))
+        self.assertEqual(d["plugins"]["vnstudio.fishing"]["integrity"], INTEG)
+
+    def test_real_integrity_needs_replace(self):
+        d = self.lock(INTEG)
+        with self.assertRaises(rt.Fail):
+            rt.lock_set_integrity(d, plugin_id="vnstudio.fishing", integrity=INTEG2)
+        self.assertTrue(rt.lock_set_integrity(d, plugin_id="vnstudio.fishing", integrity=INTEG2, replace=True))
+
+    def test_lock_rejects_bad_input(self):
+        with self.assertRaises(rt.Fail):
+            rt.lock_set_integrity(self.lock(), plugin_id="vnstudio.fishing", integrity="sha256-curto")
+        with self.assertRaises(rt.Fail):
+            rt.lock_set_integrity(self.lock(), plugin_id="vnstudio.other", integrity=INTEG)
+
+    def test_verify_ok(self):
+        self.assertEqual(rt.lock_verify(self.lock(INTEG), self.cat(), plugin_id="vnstudio.fishing"), INTEG)
+
+    def test_verify_failures(self):
+        for lock, cat in [
+            (self.lock(), self.cat()),                                  # integrity provisório
+            (self.lock(INTEG2), self.cat()),                            # hashes diferentes
+            (self.lock(INTEG), self.cat(revoked={"reason": "x"})),      # revogada
+            (self.lock(INTEG), self.cat(state="review")),
+            (self.lock(INTEG), {"catalog_version": 1, "plugins": []}),  # fora do índice
+        ]:
+            with self.assertRaises(rt.Fail):
+                rt.lock_verify(lock, cat, plugin_id="vnstudio.fishing")
+        bad = self.lock(INTEG)
+        bad["plugins"]["vnstudio.fishing"]["resolved"] = "https://outro"
+        with self.assertRaises(rt.Fail):
+            rt.lock_verify(bad, self.cat(), plugin_id="vnstudio.fishing")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

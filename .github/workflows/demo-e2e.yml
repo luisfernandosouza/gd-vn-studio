@@ -1,0 +1,225 @@
+# Demo de ponta a ponta (tarefa M8-05; Repo §1.1 e §3.1, Plugin SDK §13.2): clona o gd-vn-studio-demo numa versão fixa
+# (.github/demo-e2e/DEMO_REF), instala o fishing pelo lock com o `integrity` do pacote, exporta a demo com
+# `vnstudio build` e joga o jogo do título aos créditos. Leia .github/demo-e2e/README.md.
+#   Ensaio (padrão): a Release ainda não existe; o pacote é gerado aqui e vai para o cache, e o `integrity` provisório
+#     do lock da cópia da demo é trocado pelo hash dele. `vnstudio build --offline` confere o cache pelo hash.
+#   Publicado (workflow_dispatch, published=true): sem cache e sem token, baixa o índice oficial e a Release do fishing,
+#     confere o lock da demo contra o índice e deixa o `vnstudio build` instalar por `catalog:official`.
+# O repositório da demo é privado: o checkout usa DEMO_REPO_TOKEN e, sem ele, a workflow avisa e não roda.
+# Não cria tag nem Release.
+name: Demo de ponta a ponta
+
+on:
+  pull_request:
+    paths:
+      - cli/**
+      - runtime/**
+      - sdk/runtime/**
+      - plugins/fishing/**
+      - catalog/**
+      - docs/specs/schemas/**
+      - docs/specs/presets/**
+      - docs/specs/tools/**
+      - .github/release/**
+      - .github/demo-e2e/**
+      - .github/workflows/demo-e2e.yml
+  push:
+    branches: [main]
+    paths:
+      - cli/**
+      - runtime/**
+      - sdk/runtime/**
+      - plugins/fishing/**
+      - catalog/**
+      - .github/release/**
+      - .github/demo-e2e/**
+      - .github/workflows/demo-e2e.yml
+  workflow_dispatch:
+    inputs:
+      published:
+        description: 'Modo publicado: instala o fishing do índice oficial e da Release, sem token e sem cache (depois da primeira Release).'
+        type: boolean
+        default: false
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+  PLUGIN_ID: vnstudio.fishing
+  PLUGIN_NS: fishing
+
+concurrency:
+  group: demo-e2e-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: ${{ inputs.published && 'Demo com o fishing publicado' || 'Demo com o fishing do pull request (ensaio)' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      PUBLISHED: ${{ inputs.published && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Acesso ao repositório da demo
+        id: access
+        env:
+          DEMO_REPO_TOKEN: ${{ secrets.DEMO_REPO_TOKEN }}
+        run: |
+          if [ -n "$DEMO_REPO_TOKEN" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+            echo "ref=$(tr -d '[:space:]' < .github/demo-e2e/DEMO_REF)" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Demo não rodou::O secret DEMO_REPO_TOKEN não está configurado. A demo não foi exportada."
+          fi
+      - if: steps.access.outputs.ok == 'true'
+        name: "Demo (gd-vn-studio-demo na versão fixa de DEMO_REF)"
+        uses: actions/checkout@v5
+        with:
+          token: ${{ secrets.DEMO_REPO_TOKEN }}
+          repository: luisfernandosouza/gd-vn-studio-demo
+          ref: ${{ steps.access.outputs.ref }}
+          path: demo
+          lfs: false
+      - if: steps.access.outputs.ok == 'true'
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - if: steps.access.outputs.ok == 'true'
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.access.outputs.ok == 'true'
+        name: Dependências, cópias geradas e CLI
+        run: |
+          set -euo pipefail
+          python -m pip install -q fonttools==4.60.1 'jsonschema>=4.18'
+          npm ci
+          python docs/specs/tools/sync_generated_copies.py cli
+          python docs/specs/tools/sync_generated_copies.py runtime
+          npm run build -w @vnstudio/cli
+      - if: steps.access.outputs.ok == 'true'
+        name: Cache do Godot ${{ env.GODOT_VERSION }}
+        id: cache-godot
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/godot-bin
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
+      - if: steps.access.outputs.ok == 'true' && steps.cache-godot.outputs.cache-hit != 'true'
+        name: Baixa o Godot ${{ env.GODOT_VERSION }}
+        run: |
+          set -euo pipefail
+          url="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" "$url"
+          mkdir -p ~/.cache/godot-bin
+          unzip -q "$RUNNER_TEMP/godot.zip" -d ~/.cache/godot-bin
+      - if: steps.access.outputs.ok == 'true'
+        name: Instala o Godot
+        run: |
+          install -m 755 ~/.cache/godot-bin/"Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          godot --headless --version
+      - if: steps.access.outputs.ok == 'true'
+        name: Cache dos templates de exportação
+        id: cache-templates
+        uses: actions/cache@v5
+        with:
+          path: ~/.local/share/godot/export_templates
+          key: godot-templates-${{ env.GODOT_VERSION }}
+      - if: steps.access.outputs.ok == 'true' && steps.cache-templates.outputs.cache-hit != 'true'
+        name: Baixa os templates de exportação (BS §3.1, B004)
+        run: |
+          set -euo pipefail
+          url="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/templates.tpz" "$url"
+          mkdir -p ~/.local/share/godot/export_templates "$RUNNER_TEMP/tpl"
+          unzip -q "$RUNNER_TEMP/templates.tpz" -d "$RUNNER_TEMP/tpl"
+          rm "$RUNNER_TEMP/templates.tpz"
+          mv "$RUNNER_TEMP/tpl/templates" ~/.local/share/godot/export_templates/"${GODOT_VERSION/-/.}"
+
+      # ---------------- ensaio: o pacote do pull request entra no lock e no cache
+      - if: steps.access.outputs.ok == 'true' && env.PUBLISHED != 'true'
+        name: Pacote do fishing (reprodutível) e integrity real no lock da demo
+        run: |
+          set -euo pipefail
+          version=$(python -c "import json;print(json.load(open('plugins/$PLUGIN_NS/vn_plugins/$PLUGIN_NS/plugin.json'))['version'])")
+          mkdir -p "$RUNNER_TEMP/pkg"
+          (cd "plugins/$PLUGIN_NS/vn_plugins/$PLUGIN_NS" && node "$GITHUB_WORKSPACE/cli/dist/bin/vnplugin.js" package --out "$RUNNER_TEMP/pkg")
+          pkg=$(ls "$RUNNER_TEMP"/pkg/*.vnplugin)
+          integrity=$(python .github/release/release_tools.py integrity "$pkg")
+          echo "integrity do pacote: $integrity"
+          # O lock da demo guarda o hash provisório (spec 09 §3.1); a CI põe o do pacote e o cache o serve.
+          python .github/release/release_tools.py lock --file demo/plugin-lock.json --id "$PLUGIN_ID" --integrity "$integrity"
+          mkdir -p ~/.vnstudio/cache/plugins/"$PLUGIN_ID"/"$version"
+          cp "$pkg" ~/.vnstudio/cache/plugins/"$PLUGIN_ID"/"$version"/"$PLUGIN_ID-$version.vnplugin"
+          echo "OFFLINE=--offline" >> "$GITHUB_ENV"
+
+      # ---------------- publicado: índice e Release baixáveis sem token
+      - if: steps.access.outputs.ok == 'true' && env.PUBLISHED == 'true'
+        name: Índice oficial e Release do fishing, sem token (SDK §13.2)
+        run: |
+          set -euo pipefail
+          # Sem Authorization de propósito: a pré-condição da v1.0.0 é baixar o índice e a Release sem token.
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/official.json" \
+            https://raw.githubusercontent.com/luisfernandosouza/gd-vn-studio/main/catalog/official.json
+          python .github/release/release_tools.py verify-lock --lock demo/plugin-lock.json --catalog "$RUNNER_TEMP/official.json" --id "$PLUGIN_ID" | tee "$RUNNER_TEMP/verify.txt"
+          url=$(jq -r --arg id "$PLUGIN_ID" '.plugins[]|select(.id==$id).versions|map(select(.state=="published" and (.revoked|not)))|last.url' "$RUNNER_TEMP/official.json")
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/released.vnplugin" "$url"
+          got=$(python .github/release/release_tools.py integrity "$RUNNER_TEMP/released.vnplugin")
+          want=$(sed -n 's/^integrity=//p' "$RUNNER_TEMP/verify.txt")
+          [ "$got" = "$want" ] || { echo "::error title=integrity::a Release tem $got, o lock e o índice têm $want"; exit 1; }
+          # Cache vazio: o `vnstudio build` tem de baixar o pacote por conta própria.
+          rm -rf ~/.vnstudio/cache/plugins
+          echo "OFFLINE=" >> "$GITHUB_ENV"
+
+      # ---------------- export e jogo
+      - if: steps.access.outputs.ok == 'true'
+        name: vnstudio build da demo (release, Linux e Web)
+        run: |
+          set -euo pipefail
+          export VNSTUDIO_SAVE_KEY="$(head -c 32 /dev/urandom | base64)"
+          node cli/dist/bin/vnstudio.js build demo $OFFLINE --platform linux,web --out "$RUNNER_TEMP/build" --json > "$RUNNER_TEMP/manifest.json"
+          test "$(jq '.outputs | length' "$RUNNER_TEMP/manifest.json")" = 2
+          test "$(jq -r .type "$RUNNER_TEMP/manifest.json")" = release
+          jq -r '.outputs[].file' "$RUNNER_TEMP/manifest.json" | while IFS= read -r f; do test -s "$RUNNER_TEMP/build/$f"; done
+          sha256sum -c <(jq -r '.outputs[] | "\(.sha256)  '"$RUNNER_TEMP"'/build/\(.file)"' "$RUNNER_TEMP/manifest.json")
+      - if: steps.access.outputs.ok == 'true'
+        name: O pacote usado pelo build tem o integrity do lock
+        run: |
+          set -euo pipefail
+          want=$(jq -r --arg id "$PLUGIN_ID" '.plugins[$id].integrity' demo/plugin-lock.json)
+          pkg=$(ls ~/.vnstudio/cache/plugins/"$PLUGIN_ID"/*/*.vnplugin)
+          got=$(python .github/release/release_tools.py integrity "$pkg")
+          echo "lock:  $want"; echo "cache: $got"
+          [ "$got" = "$want" ]
+          # E o manifesto do build (BS §9.2) registra o mesmo hash.
+          test "$(jq -r --arg id "$PLUGIN_ID" '.plugins[] | select(.id==$id) | .integrity' "$RUNNER_TEMP/manifest.json")" = "$want"
+      - if: steps.access.outputs.ok == 'true'
+        name: O jogo exportado para Linux abre
+        run: |
+          set -euo pipefail
+          ls -R "$RUNNER_TEMP/build" | head -40
+          exe=$(find "$RUNNER_TEMP/build" -type f -name '*.x86_64' | head -1)
+          [ -n "$exe" ] || { mkdir -p "$RUNNER_TEMP/linux"; tar xzf "$(find "$RUNNER_TEMP/build" -name '*linux*.tar.gz' | head -1)" -C "$RUNNER_TEMP/linux"; exe=$(find "$RUNNER_TEMP/linux" -type f -name '*.x86_64' | head -1); }
+          chmod +x "$exe"
+          (cd "$(dirname "$exe")" && timeout 90 "./$(basename "$exe")" --headless --quit-after 120 2>&1 | tee "$RUNNER_TEMP/run.log")
+          grep -q "vn-boot: título aberto" "$RUNNER_TEMP/run.log"
+          ! grep -q "G00[1-6]" "$RUNNER_TEMP/run.log"
+      - if: steps.access.outputs.ok == 'true'
+        name: A demo do título aos créditos, com o pacote do lock
+        run: |
+          set -euo pipefail
+          pkg=$(ls ~/.vnstudio/cache/plugins/"$PLUGIN_ID"/*/*.vnplugin)
+          mkdir -p "$RUNNER_TEMP/plugin-src"
+          unzip -q "$pkg" -d "$RUNNER_TEMP/plugin-src"
+          python docs/specs/tools/compile_bundle.py "$GITHUB_WORKSPACE/demo" --godot runtime "$RUNNER_TEMP/plugin-src"
+          godot --headless --path runtime --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -hE '(^|[^A-Z_])(ERROR|SCRIPT ERROR):' "$RUNNER_TEMP/import.log"; then
+            echo "::error title=Godot registrou erros::O runtime com a demo deve importar sem erros."
+            exit 1
+          fi
+          godot --headless --path runtime --script res://tests/integration/test_demo_playthrough.gd 2>&1 | tee "$RUNNER_TEMP/playthrough.log"
+          grep -q "testes de integração da demo passaram" "$RUNNER_TEMP/playthrough.log"
+          if grep -E '^FALHOU' "$RUNNER_TEMP/playthrough.log"; then exit 1; fi
