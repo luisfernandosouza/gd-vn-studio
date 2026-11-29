@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { PreviewPanel } from '../../preview/PreviewPanel';
-import { closeDocumentSession } from '../document/session';
+import { closeDocumentSession, useDocumentSession } from '../document/session';
+import { SceneEditor } from '../scene-editor/SceneEditor';
 import { useT } from '../i18n';
 import { useReveal } from '../navigation/reveal';
 import { ProjectSettings } from '../settings/ProjectSettings';
@@ -11,16 +12,22 @@ import { useProjectSession } from './session';
 /** Resumo do projeto aberto. Os editores (M6-02 em diante) ocupam este lugar. */
 export function OpenProjectSummary({ fs }: { fs?: ProjectFs } = {}) {
   const t = useT();
-  const [view, setView] = useState<'summary' | 'settings'>('summary');
+  const [view, setView] = useState<'summary' | 'settings' | 'scenes'>('summary');
+  const store = useDocumentSession((s) => s.store);
   const current = useProjectSession((s) => s.current);
   const setCurrent = useProjectSession((s) => s.setCurrent);
   const revealSeq = useReveal((s) => s.seq);
   const [seenReveal, setSeenReveal] = useState(revealSeq);
+  const [sceneTarget, setSceneTarget] = useState<{ sceneId: string; nodeId?: string } | null>(null);
   // "Ir até lá": o que já tem editor abre nele; os demais editores (M6-04 em diante) observam `useReveal`
   if (seenReveal !== revealSeq) {
     setSeenReveal(revealSeq);
     const target = useReveal.getState().target;
     if (target && (target.kind === 'project' || target.kind === 'theme')) setView('settings');
+    if (target?.kind === 'scene' && store?.getState().doc.scenes[target.sceneId]) {
+      setSceneTarget({ sceneId: target.sceneId, nodeId: target.nodeId });
+      setView('scenes');
+    }
   }
   if (!current) return null;
   const { project, entities, newerMinor } = current;
@@ -31,6 +38,16 @@ export function OpenProjectSummary({ fs }: { fs?: ProjectFs } = {}) {
           Voltar ao resumo
         </button>
         <ProjectSettings fs={fs} />
+      </>
+    );
+  }
+  if (view === 'scenes' && store) {
+    return (
+      <>
+        <button type="button" onClick={() => setView('summary')}>
+          {t('studio/scene/back')}
+        </button>
+        <SceneEditor key={`${sceneTarget?.sceneId}/${sceneTarget?.nodeId}/${revealSeq}`} store={store} initialSceneId={sceneTarget?.sceneId} initialNodeId={sceneTarget?.nodeId} />
       </>
     );
   }
@@ -53,6 +70,17 @@ export function OpenProjectSummary({ fs }: { fs?: ProjectFs } = {}) {
       {fs && (
         <button type="button" onClick={() => setView('settings')}>
           Configurações do projeto
+        </button>
+      )}
+      {store && (
+        <button
+          type="button"
+          onClick={() => {
+            setSceneTarget(null);
+            setView('scenes');
+          }}
+        >
+          {t('studio/scene/open')}
         </button>
       )}
       <ProblemsPanel />

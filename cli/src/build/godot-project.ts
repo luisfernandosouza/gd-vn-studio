@@ -113,6 +113,9 @@ export function generateProjectGodot(i: GodotProjectInput): string {
     '',
     rendering,
     'textures/canvas_textures/default_texture_filter=1',
+    // O macOS universal só exporta com o import ETC2/ASTC ligado (erro do Godot 4.7.2). Com `compress/mode` lossless/lossy
+    // (BS §6.2) nenhuma imagem usa VRAM compression, então isto só libera o preset (BS §7.2, §15 item 2).
+    'textures/vram_compression/import_etc2_astc=true',
     '',
   ];
   return parts.join('\n');

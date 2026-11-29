@@ -13,11 +13,14 @@ import { PINNED_GODOT } from './godot-project.js';
 import { AssetCache } from './assets.js';
 import { ProtectionError } from './protection.js';
 import { defaultTemplateDirs, stageBuild, StagingError } from './staging.js';
+import { ExportError, exportPlatforms } from './export.js';
+import { normalizePlatforms, type Platform } from './export-presets.js';
 import type { Edition } from '../bundle/input.js';
 
-export const STAGE_USAGE = `uso: vnstudio stage <pasta-do-projeto> --out <pasta-de-staging> [--offline] [--edition standard|censored] [--plugin <pasta>...]
+export const STAGE_USAGE = `uso: vnstudio stage <pasta-do-projeto> --out <pasta-de-staging> [--offline] [--edition standard|censored] [--platform windows,linux,macos,web] [--plugin <pasta>...]
 
   --plugin <pasta>   usa a pasta vn_plugins/<namespace>/ do plugin no lugar do lock (desenvolvimento e testes)
+  --platform <lista> plataformas do export_presets.cfg (BS §7); o padrão é build.platforms
   --offline          não consulta o catálogo nem baixa nada; falta no cache é erro
   --release          build de release: .vnb cifrado e chave de saves do projeto (BS §8); o padrão é debug
   --new-save-key     gera chave de saves nova mesmo com save_key_id (todos os saves dos jogadores aparecerão como modificados)
@@ -28,7 +31,7 @@ A chave de saves vem do cofre do sistema (vnstudio/<project_id>/save-key) ou de 
 Sai com 0 ao montar o staging, 1 com erro de validação, 2 com dependência ausente, template incompleto ou chave ausente (B012, B017).`;
 
 export async function runStage(args: string[]): Promise<number> {
-  const flags = { out: undefined as string | undefined, offline: false, edition: undefined as Edition | undefined, plugins: [] as string[], release: false, newSaveKey: false, pckTemplates: undefined as string | undefined };
+  const flags = { out: undefined as string | undefined, offline: false, edition: undefined as Edition | undefined, plugins: [] as string[], platforms: undefined as Platform[] | undefined, release: false, newSaveKey: false, pckTemplates: undefined as string | undefined };
   const rest: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
@@ -38,7 +41,14 @@ export async function runStage(args: string[]): Promise<number> {
     else if (a === '--pck-templates' && args[i + 1]) flags.pckTemplates = resolve(args[++i]!);
     else if (a === '--out' && args[i + 1]) flags.out = resolve(args[++i]!);
     else if (a === '--edition' && (args[i + 1] === 'standard' || args[i + 1] === 'censored')) flags.edition = args[++i] as Edition;
-    else if (a === '--plugin' && args[i + 1]) flags.plugins.push(resolve(args[++i]!));
+    else if (a === '--platform' && args[i + 1]) {
+      try {
+        flags.platforms = normalizePlatforms(args[++i]!.split(',').map((p) => p.trim()));
+      } catch (e) {
+        console.error((e as Error).message);
+        return 2;
+      }
+    } else if (a === '--plugin' && args[i + 1]) flags.plugins.push(resolve(args[++i]!));
     else rest.push(a);
   }
   if (flags.newSaveKey && !flags.release) {
@@ -89,6 +99,7 @@ export async function runStage(args: string[]): Promise<number> {
       ...defaultTemplateDirs(),
       type: flags.release ? 'release' : 'debug',
       newSaveKey: flags.newSaveKey,
+      ...(flags.platforms ? { platforms: flags.platforms } : {}),
       ...(flags.pckTemplates ? { pckTemplatesDir: flags.pckTemplates } : {}),
     });
     for (const w of result.warnings) console.error(w);
@@ -108,6 +119,70 @@ export async function runStage(args: string[]): Promise<number> {
     if (err instanceof StagingError) {
       console.error(err.message);
       return 2;
+    }
+    throw err;
+  }
+}
+
+export const EXPORT_USAGE = `uso: vnstudio export <pasta-do-staging> [--platform windows,linux,macos,web] [--out <pasta>] [--delivery <pasta>] [--godot <executável>] [--debug]
+
+Roda godot --headless --export-release uma vez por plataforma sobre o staging (vnstudio stage) e monta a entrega (BS §7.2):
+<nome>-<versão>-windows.zip, -linux.tar.gz, -macos.zip e -web.zip.
+
+  --platform <lista> plataformas a exportar; o padrão é todas as do export_presets.cfg do staging
+  --out <pasta>      saída do export, uma pasta por plataforma; o padrão é out/ ao lado do staging (BS §4.1)
+  --delivery <pasta> onde ficam as entregas; o padrão é <out>/dist
+  --godot <caminho>  executável do Godot 4.7.2; o padrão é godot no PATH
+
+O tipo do staging decide o export: staging de debug usa --export-debug e a entrega leva o sufixo -debug (BS §11.1); o de release (vnstudio stage --release), --export-release.
+
+Falha em uma plataforma (B001, B007) não impede as outras. Sai com 0 se todas foram geradas, 3 se alguma falhou, 2 por uso errado.`;
+
+export async function runExport(args: string[]): Promise<number> {
+  const flags = { platforms: undefined as Platform[] | undefined, out: undefined as string | undefined, delivery: undefined as string | undefined, godot: undefined as string | undefined };
+  const rest: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!;
+    if (a === '--out' && args[i + 1]) flags.out = resolve(args[++i]!);
+    else if (a === '--delivery' && args[i + 1]) flags.delivery = resolve(args[++i]!);
+    else if (a === '--godot' && args[i + 1]) flags.godot = args[++i]!;
+    else if (a === '--platform' && args[i + 1]) {
+      try {
+        flags.platforms = normalizePlatforms(args[++i]!.split(',').map((p) => p.trim()));
+      } catch (e) {
+        console.error((e as Error).message);
+        return 2;
+      }
+    } else rest.push(a);
+  }
+  if (rest.length !== 1) {
+    console.error(EXPORT_USAGE);
+    return 2;
+  }
+  try {
+    const results = await exportPlatforms({
+      stagingDir: resolve(rest[0]!),
+      ...(flags.platforms ? { platforms: flags.platforms } : {}),
+      ...(flags.out ? { outDir: flags.out } : {}),
+      ...(flags.delivery ? { deliveryDir: flags.delivery } : {}),
+      ...(flags.godot ? { godot: flags.godot } : {}),
+    });
+    let failed = false;
+    for (const r of results) {
+      if (r.ok) {
+        console.log(`${r.platform}: ${r.archive} (${(r.archiveBytes! / 1048576).toFixed(1)} MB)`);
+        for (const w of r.warnings) console.warn(`aviso ${w.code}: ${w.message}`);
+      } else {
+        failed = true;
+        console.error(`${r.platform}: ${r.code} ${r.message}`);
+        console.error(r.log.split('\n').slice(-20).join('\n'));
+      }
+    }
+    return failed ? 3 : 0;
+  } catch (err) {
+    if (err instanceof ExportError) {
+      console.error(err.message);
+      return err.stage === 'import' ? 3 : 2;
     }
     throw err;
   }

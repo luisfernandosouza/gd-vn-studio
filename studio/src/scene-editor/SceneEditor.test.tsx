@@ -1,0 +1,108 @@
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { createDocumentStore, type DocumentStore, type LogicalDocument } from '../document';
+import { MemoryFs } from '../project-manager/memory-fs';
+import { SceneEditor } from './SceneEditor';
+
+beforeAll(() => {
+  // o React Flow mede o contêiner; o jsdom não tem essas APIs
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  globalThis.DOMMatrixReadOnly ??= class {
+    m22 = 1;
+  } as never;
+});
+afterEach(cleanup);
+
+function makeStore(): DocumentStore {
+  const doc = {
+    project: {}, variables: {}, theme: {}, plugins: {}, ui: {}, locales: {},
+    assets: { 'bg/beach': {} }, sets: {}, chapters: { c1: { id: 'c1', title: 'C' } },
+    characters: { alice: { id: 'alice', name: 'Alice' } },
+    scenes: {
+      s1: {
+        id: 's1', chapter: 'c1', title: 'Praia',
+        nodes: [
+          { id: 'n1', type: 'line', speaker: 'alice', text: 'Oi!' },
+          { id: 'n2', type: 'choice', prompt: 'E agora?', options: [{ id: 'o1', text: 'Pescar', goto: 'n3' }] },
+          { id: 'n3', type: 'end' },
+        ],
+      },
+    },
+  } as unknown as LogicalDocument;
+  const disk = { entityFiles: new Map(), savedRefs: new Map(), savedTexts: new Map(), localeFiles: new Map(), localeFileList: new Map() };
+  return createDocumentStore({ fs: new MemoryFs(), root: '/p', doc, disk, saveDelayMs: 1e9 });
+}
+const nodes = (s: DocumentStore) => (s.getState().doc.scenes.s1!.nodes as { id: string; type: string; text?: string }[]);
+
+describe('SceneEditor', () => {
+  it('abre na cena e no passo pedidos por "Ir até lá" (M6-03)', () => {
+    const store = makeStore();
+    render(<SceneEditor store={store} initialSceneId="s1" initialNodeId="n2" />);
+    expect(screen.queryByText(/Select a step|Selecione um passo/i)).toBeNull();
+    expect(document.querySelector('.se-side')).not.toBeEmptyDOMElement();
+    expect(document.querySelector('[data-node="n2"]')).not.toBeNull();
+  });
+
+  it('mostra o roteiro, edita a fala na linha e desfaz', () => {
+    const store = makeStore();
+    render(<SceneEditor store={store} />);
+    const row = document.querySelector('[data-node="n1"]') as HTMLElement;
+    fireEvent.change(within(row).getByLabelText('Text'), { target: { value: 'Olá!' } });
+    expect(nodes(store)[0]?.text).toBe('Olá!');
+    fireEvent.click(screen.getByRole('button', { name: /Undo|Desfazer/ }));
+    expect(nodes(store)[0]?.text).toBe('Oi!');
+  });
+
+  it('adiciona um passo de qualquer tipo, remove e move', () => {
+    const store = makeStore();
+    render(<SceneEditor store={store} />);
+    const row = document.querySelector('[data-node="n1"]') as HTMLElement;
+    fireEvent.change(within(row).getByRole('combobox', { name: /Insert step here/ }), { target: { value: 'audio' } });
+    expect(nodes(store).map((n) => n.type)).toEqual(['line', 'audio', 'choice', 'end']);
+    fireEvent.click(within(document.querySelector('[data-node="n3"]') as HTMLElement).getByRole('button', { name: 'Move up' }));
+    expect(nodes(store).map((n) => n.id).slice(-2)).toEqual(['n3', 'n2']);
+    fireEvent.click(within(document.querySelector('[data-node="n3"]') as HTMLElement).getByRole('button', { name: 'Remove' }));
+    expect(nodes(store)).toHaveLength(3);
+  });
+
+  it('edita opções de escolha no inspetor, com o destino escolhido pelo nome', () => {
+    const store = makeStore();
+    render(<SceneEditor store={store} />);
+    fireEvent.click(document.querySelector('[data-node="n2"] .se-row') as HTMLElement);
+    const item = document.querySelector('[data-item="o1"]') as HTMLElement;
+    fireEvent.change(within(item).getByLabelText('Text'), { target: { value: 'Nadar' } });
+    fireEvent.change(within(item).getByLabelText('Go to'), { target: { value: 'n1' } });
+    const opt = (nodes(store)[1] as unknown as { options: { text: string; goto: string }[] }).options[0];
+    expect(opt).toMatchObject({ text: 'Nadar', goto: 'n1' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add option' }));
+    expect((nodes(store)[1] as unknown as { options: unknown[] }).options).toHaveLength(2);
+  });
+
+  it('JSON inválido não grava e avisa', () => {
+    const store = makeStore();
+    render(<SceneEditor store={store} />);
+    fireEvent.click(document.querySelector('[data-node="n2"] .se-row') as HTMLElement);
+    const item = document.querySelector('[data-item="o1"]') as HTMLElement;
+    const json = within(item).getByLabelText('Visible if');
+    fireEvent.change(json, { target: { value: '{ nope' } });
+    fireEvent.blur(json);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    fireEvent.change(json, { target: { value: '[{"variable":"global.x","operator":"equals","value":1}]' } });
+    fireEvent.blur(json);
+    expect((nodes(store)[1] as unknown as { options: { visible_if: unknown[] }[] }).options[0]?.visible_if).toHaveLength(1);
+  });
+
+  it('cria uma cena nova e troca para a vista de grafo com um cartão por nó', () => {
+    const store = makeStore();
+    render(<SceneEditor store={store} />);
+    fireEvent.click(screen.getByRole('button', { name: 'New scene' }));
+    expect(Object.keys(store.getState().doc.scenes)).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Praia' }));
+    act(() => fireEvent.click(screen.getByRole('tab', { name: 'Graph' })));
+    expect(document.querySelectorAll('.se-card')).toHaveLength(3);
+  });
+});

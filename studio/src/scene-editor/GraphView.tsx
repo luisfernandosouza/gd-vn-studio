@@ -1,0 +1,84 @@
+import { Background, Controls, Handle, Position, ReactFlow, ReactFlowProvider, type Connection, type Edge, type Node, type NodeProps } from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
+import { useMemo } from 'react';
+import { useT } from '../i18n';
+import { connect, runCommand, setPosition } from './commands';
+import { useEditor } from './context';
+import { layoutNodes, nodeHandles, sceneEdges, type Handle as HandleId } from './graph';
+import { summarizeNode, type SceneNode } from './nodes';
+
+type CardData = { node: SceneNode; summary: string; typeLabel: string };
+
+function SceneNodeCard({ data, selected }: NodeProps<Node<CardData>>) {
+  const handles = nodeHandles(data.node);
+  return (
+    <div className={`se-card${selected ? ' selected' : ''}`} data-type={data.node.type}>
+      <Handle type="target" position={Position.Left} />
+      <strong>{data.typeLabel}</strong>
+      <p>{data.summary}</p>
+      <ul>
+        {handles.map(({ handle, label }) => (
+          <li key={handle}>
+            <span>{label}</span>
+            <Handle type="source" id={handle} position={Position.Right} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const nodeTypes = { scene: SceneNodeCard };
+
+/** Vista de grafo (React Flow): arrastar move o cartão, puxar de uma alça a outro nó liga o desvio, Backspace desfaz a ligação. */
+export function GraphView({ nodes, start, selected, onSelect, onError }: { nodes: SceneNode[]; start?: string; selected: string | null; onSelect: (id: string | null) => void; onError: (e: unknown) => void }) {
+  const t = useT();
+  const ctx = useEditor();
+  const name = (id: string): string => ctx.characters.find((c) => c.id === id)?.name ?? id;
+  const flowNodes = useMemo<Node<CardData>[]>(() => {
+    const pos = layoutNodes(nodes, start);
+    return nodes.map((node) => ({
+      id: node.id,
+      type: 'scene',
+      position: pos.get(node.id) ?? { x: 0, y: 0 },
+      selected: node.id === selected,
+      data: { node, summary: summarizeNode(node, name), typeLabel: t(`studio/scene/node/${node.type}`) },
+    }));
+    // `name` e `t` mudam de identidade a cada render sem mudar o resultado
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nodes, start, selected, ctx.characters]);
+  const flowEdges = useMemo<Edge[]>(
+    () => sceneEdges(nodes).map((e) => ({ id: e.id, source: e.source, target: e.target, sourceHandle: e.handle, deletable: !e.implicit, animated: !e.implicit, data: { handle: e.handle } })),
+    [nodes],
+  );
+  const run = (fn: () => void): void => {
+    try {
+      fn();
+    } catch (e) {
+      onError(e);
+    }
+  };
+  return (
+    <div className="se-graph" aria-label={t('studio/scene/view_graph')}>
+      <ReactFlowProvider>
+        <ReactFlow
+          nodes={flowNodes}
+          edges={flowEdges}
+          nodeTypes={nodeTypes}
+          fitView
+          deleteKeyCode="Backspace"
+          nodesConnectable
+          onNodeClick={(_, n) => onSelect(n.id)}
+          onPaneClick={() => onSelect(null)}
+          onNodeDragStop={(_, n) => run(() => runCommand(ctx.store, setPosition, { sceneId: ctx.sceneId, nodeId: n.id, x: n.position.x, y: n.position.y }))}
+          onConnect={(c: Connection) => run(() => runCommand(ctx.store, connect, { sceneId: ctx.sceneId, nodeId: c.source, handle: (c.sourceHandle ?? 'next') as HandleId, target: c.target }))}
+          onBeforeDelete={async ({ edges }) => ({ nodes: [], edges })}
+          onEdgesDelete={(edges) => run(() => edges.forEach((e) => runCommand(ctx.store, connect, { sceneId: ctx.sceneId, nodeId: e.source, handle: (e.data?.handle ?? 'next') as HandleId, target: null })))}
+        >
+          <Background />
+          <Controls showInteractive={false} />
+        </ReactFlow>
+      </ReactFlowProvider>
+    </div>
+  );
+}

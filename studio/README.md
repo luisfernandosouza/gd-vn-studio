@@ -4,7 +4,7 @@ Editor de visual novels: Tauri 2 + React + TypeScript (ADD §2.1, [spec 09 §1](
 
 | Pasta | Conteúdo |
 |---|---|
-| `src/` | Interface (React) |
+| `src/` | Interface (React): Project Manager, configurações, documento (M6-02), editor de cenas (M6-05) |
 | `src-tauri/` | Processo nativo (Rust): arquivos, Godot embutido, Git |
 | `preview/` | Painel do Preview: protocolo `vnpreview`, cliente JSON-RPC, recarga incremental e barra com o modo stream ([Preview Protocol §1.1](../docs/specs/07-preview-protocol.md), M6-10) |
 | `scripts/` | Scripts do build (ícones gerados) |
@@ -37,8 +37,19 @@ A seção de acessibilidade mostra o contraste de `theme.colors.text` sobre `the
 `src/validation/` roda o Content Validator em TypeScript (o de `cli/src/validate/`, o mesmo do `vnstudio validate`, com paridade com `validate.py`) sobre o **documento em memória**, sem esperar a gravação: o plano de gravação do autosave gera os arquivos numa pasta virtual (`files.ts`), mais o que o documento não guarda (`plugin-lock.json` e as pastas de plugins `path:`, `external.ts`), os schemas e os presets do Studio (`specs.ts`). Cada edição agenda uma nova rodada (300 ms depois da última; digitar vira uma só) e o painel **Problemas** (`ProblemsPanel`) se atualiza sozinho.
 
 - **Mensagem** (Req §6): a frase do validador com o "onde" trocado por títulos e nomes ("o passo 3 da cena “Praia”"); o texto técnico fica em "Detalhes". As frases estão só em português (`cli/src/validate/messages.ts`); a interface do painel segue o idioma do Studio.
-- **Ir até lá** (`locate.ts`): o "onde" do validador vira um `RevealTarget` (`src/navigation/reveal.ts`: cena e passo, capítulo, personagem, tela e elemento, cenário e objeto, variável, asset, plugin, tradução, tema, projeto). Cada editor observa `useReveal` e abre o alvo que é dele; `reveal` e `clear` são o contrato. Hoje o alvo `project`/`theme` abre as Configurações; os demais editores entram nas tarefas M6-04 a M6-09.
+- **Ir até lá** (`locate.ts`): o "onde" do validador vira um `RevealTarget` (`src/navigation/reveal.ts`: cena e passo, capítulo, personagem, tela e elemento, cenário e objeto, variável, asset, plugin, tradução, tema, projeto). Cada editor observa `useReveal` e abre o alvo que é dele; `reveal` e `clear` são o contrato. Hoje `project`/`theme` abrem as Configurações e `scene` abre o editor de cenas (M6-05) na cena e no passo; os demais editores entram nas tarefas M6-04, M6-06 a M6-09.
 - **Plugins** (SDK §10.4.1): o `guard` do documento recusa a edição de um plugin que cria erro novo (`VNError VALIDATION_FAILED`); edições do Studio nunca são recusadas.
+
+## Editor de cenas (M6-05)
+
+`src/scene-editor/` edita o corpo das cenas (Data Model §8.2) sobre o documento do M6-02, em duas vistas do mesmo dado:
+
+- **Roteiro**: a lista plana de nós na ordem do array, com a fala e o personagem editáveis na linha, e menus para inserir, mover e remover passos de qualquer um dos 14 tipos (`line`, `choice`, `effects`, `branch`, `jump`, `background`, `interact`, `show`, `hide`, `audio`, `wait`, `emit`, `plugin`, `end`).
+- **Grafo** (React Flow): um cartão por nó, uma alça de saída por desvio (`next`, opções, hotspots e `exit`, casos e `else`, `goto`, `on_fail`, `outcomes` e `on_error` de plugin). Arrastar grava a posição em `editor`; puxar de uma alça a outro nó liga o desvio; Backspace desfaz a ligação. O fluxo sequencial (nó seguinte do array) não grava `next`.
+
+Cada ação é um comando (`commands.ts`) que devolve JSON Patch; é um passo de undo (digitar numa fala junta as letras num passo só) e entra no salvamento contínuo. O inspetor (`inspector-spec.ts`) é declarativo: campos de cada tipo, listas e os campos comuns (`next`, `note`, `censor`). Referências são escolhidas por nome numa lista (personagem, asset, cenário, nó). Condições e efeitos aparecem como JSON até o Condition Editor (M6-06) trocá-los por frases.
+
+O teste `acceptance.test.ts` é o aceite do M6-05: apaga as cinco cenas da demo, recria cada uma só com os comandos do editor e confere que cada cena compilada e o `content_hash` do bundle são iguais aos originais.
 
 ## Desenvolvimento
 
