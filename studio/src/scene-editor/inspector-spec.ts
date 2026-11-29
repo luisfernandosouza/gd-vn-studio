@@ -2,10 +2,10 @@ import type { NodeType } from './nodes';
 
 /**
  * O que o inspetor mostra de cada tipo de nó (Data Model §8.2). Declarativo: o inspetor lê esta tabela,
- * então um campo novo do schema entra aqui e não em código de interface. Condições e efeitos aparecem
- * como JSON até o Condition Editor (M6-06) trocá-los por frases.
+ * então um campo novo do schema entra aqui e não em código de interface. Condições e efeitos viram
+ * frases (Condition Editor, M6-06); só o que não tem editor próprio ainda aparece como JSON.
  */
-export type FieldKind = 'text' | 'textarea' | 'number' | 'bool' | 'enum' | 'character' | 'asset' | 'set' | 'node' | 'json';
+export type FieldKind = 'text' | 'textarea' | 'number' | 'bool' | 'enum' | 'character' | 'asset' | 'set' | 'node' | 'json' | 'conditions' | 'effects' | 'onresult';
 
 export interface FieldSpec {
   /** Caminho dentro do nó (ou do item da lista), ex.: `/text`, `/transition/kind`. */
@@ -57,16 +57,16 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
         { path: '/text', kind: 'text' },
         { path: '/value', kind: 'text', optional: true },
         { path: '/goto', kind: 'node', optional: true },
-        { path: '/visible_if', kind: 'json', optional: true },
-        { path: '/enabled_if', kind: 'json', optional: true },
-        { path: '/effects', kind: 'json', optional: true },
+        { path: '/visible_if', kind: 'conditions', optional: true },
+        { path: '/enabled_if', kind: 'conditions', optional: true },
+        { path: '/effects', kind: 'effects', optional: true },
       ],
     },
   },
-  effects: { fields: [{ path: '/effects', kind: 'json' }, { path: '/on_fail', kind: 'node', optional: true }] },
+  effects: { fields: [{ path: '/effects', kind: 'effects' }, { path: '/on_fail', kind: 'node', optional: true }] },
   branch: {
     fields: [],
-    list: { key: 'cases', fields: [{ path: '/conditions', kind: 'json' }, { path: '/goto', kind: 'node' }] },
+    list: { key: 'cases', fields: [{ path: '/conditions', kind: 'conditions' }, { path: '/goto', kind: 'node' }] },
     after: [{ path: '/else', kind: 'node', optional: true }],
   },
   jump: { fields: [{ path: '/goto', kind: 'node' }] },
@@ -85,9 +85,9 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
         { path: '/cursor', kind: 'text', optional: true },
         { path: '/once', kind: 'bool', optional: true },
         { path: '/goto', kind: 'node', optional: true },
-        { path: '/visible_if', kind: 'json', optional: true },
-        { path: '/enabled_if', kind: 'json', optional: true },
-        { path: '/effects', kind: 'json', optional: true },
+        { path: '/visible_if', kind: 'conditions', optional: true },
+        { path: '/enabled_if', kind: 'conditions', optional: true },
+        { path: '/effects', kind: 'effects', optional: true },
       ],
     },
     after: [
@@ -121,7 +121,7 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
     fields: [
       { path: '/activity', kind: 'text' },
       { path: '/params', kind: 'json', optional: true },
-      { path: '/on_result', kind: 'json', optional: true },
+      { path: '/on_result', kind: 'onresult', optional: true },
       { path: '/on_error', kind: 'node', optional: true },
     ],
   },

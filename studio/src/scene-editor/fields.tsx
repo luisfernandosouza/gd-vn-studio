@@ -3,6 +3,7 @@ import { getValue } from '../document';
 import { useT } from '../i18n';
 import { runCommand, setField } from './commands';
 import { useEditor } from './context';
+import { ConditionsEditor, EffectsEditor } from './LogicEditor';
 import type { FieldSpec } from './inspector-spec';
 import type { Json, SceneNode } from './nodes';
 
@@ -144,7 +145,47 @@ export function Field({ node, spec, base = '' }: { node: SceneNode; spec: FieldS
     case 'json':
       control = <JsonField label={label} value={value} onCommit={(v) => write(v)} />;
       break;
+    case 'conditions':
+      control = <ConditionsEditor value={value} onChange={(v, typing) => write(Array.isArray(v) && v.length === 0 && spec.optional ? undefined : v, typing)} />;
+      break;
+    case 'effects':
+      control = <EffectsEditor value={value} onChange={(v, typing) => write(v.length === 0 && spec.optional ? undefined : v, typing)} />;
+      break;
+    case 'onresult': {
+      const obj = (value ?? {}) as Record<string, unknown>;
+      const save = (next: Record<string, unknown>, typing?: boolean): void => write(Object.keys(next).length === 0 ? undefined : next, typing);
+      control = (
+        <>
+          <EffectsEditor
+            allowResult
+            value={obj.effects}
+            onChange={(list, typing) => {
+              const { effects: _drop, ...rest } = obj;
+              void _drop;
+              save(list.length ? { ...rest, effects: list } : rest, typing);
+            }}
+          />
+          <JsonField
+            label={t('studio/scene/f/outcomes')}
+            value={obj.outcomes}
+            onCommit={(v) => {
+              const { outcomes: _drop, ...rest } = obj;
+              void _drop;
+              save(v === undefined ? rest : { ...rest, outcomes: v });
+            }}
+          />
+        </>
+      );
+      break;
+    }
   }
+  if (spec.kind === 'conditions' || spec.kind === 'effects' || spec.kind === 'onresult')
+    return (
+      <div className="se-field se-logic" role="group" aria-label={label}>
+        <span>{label}</span>
+        {control}
+      </div>
+    );
   return (
     <label className="se-field">
       <span>{label}</span>

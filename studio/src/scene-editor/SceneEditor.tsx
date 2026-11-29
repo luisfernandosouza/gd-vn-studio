@@ -5,6 +5,7 @@ import { useT } from '../i18n';
 import { uuidv7 } from '../project-manager/ids';
 import { createScene, runCommand, setSceneField } from './commands';
 import { EditorCtx, type EditorContext } from './context';
+import { buildCatalog, entitySysVars } from './logic';
 import { GraphView } from './GraphView';
 import { NodeInspector } from './NodeInspector';
 import { AddNodeMenu, ScriptView } from './ScriptView';
@@ -39,8 +40,17 @@ export function SceneEditor({ store, initialSceneId }: { store: DocumentStore; i
       const s = summarizeNode(n, name);
       labels[n.id] = `${i + 1}. ${t(`studio/scene/node/${n.type}`)}${s ? ` — ${s.slice(0, 40)}` : ''}`;
     });
-    return { store, sceneId, nodeIds: nodes.map((n) => n.id), nodeLabels: labels, characters, assets: Object.keys(doc.assets), sets: Object.keys(doc.sets), scenes };
-  }, [store, sceneId, nodes, characters, doc.assets, doc.sets, scenes, t]);
+    const chapters = entries(doc.chapters).map((c) => ({ id: String(c.id), title: String(c.title ?? c.id) }));
+    const variables = [
+      ...buildCatalog(doc, sceneId, (id) => id.replace(/^sys\./, '')),
+      ...entitySysVars(doc, {
+        scenePlays: (title) => t('studio/logic/sys/scene_plays', { title }),
+        chapterDone: (title) => t('studio/logic/sys/chapter_done', { title }),
+        ending: (name) => t('studio/logic/sys/ending', { name }),
+      }),
+    ];
+    return { store, sceneId, nodeIds: nodes.map((n) => n.id), nodeLabels: labels, characters, assets: Object.keys(doc.assets), sets: Object.keys(doc.sets), scenes, chapters, variables };
+  }, [store, sceneId, nodes, characters, doc, scenes, t]);
 
   const fail = (e: unknown): void => setError(e instanceof VNError || e instanceof Error ? e.message : String(e));
   const safe = (fn: () => void): void => {
