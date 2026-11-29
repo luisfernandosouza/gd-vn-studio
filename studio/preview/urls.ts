@@ -33,6 +33,8 @@ export interface PreviewUrls {
   assetsBase: string;
   /** `bundle_url` de `preview.load` e `preview.reload`. */
   bundleUrl: string;
+  /** Só na janela (PP §1.2, §1.3): `bundle_path`, pasta absoluta do bundle. Com ele, o `load` usa `bundle_path` no lugar de `bundle_url`. */
+  bundlePath?: string;
 }
 
 export function previewUrls(platform: PreviewPlatform): PreviewUrls {
@@ -49,3 +51,19 @@ export function previewUrls(platform: PreviewPlatform): PreviewUrls {
 export const PREVIEW_DIR = '.vnstudio/preview';
 export const PREVIEW_BUNDLE_DIR = `${PREVIEW_DIR}/narrative`;
 export const PREVIEW_USER_DIR = `${PREVIEW_DIR}/user`;
+
+/**
+ * Caminhos da janela (PP §1.3): o runtime nativo abre os arquivos pelo caminho absoluto, sem `vnpreview://`
+ * (o Godot não abre URLs `file://`). `root` é a pasta do projeto, no formato do sistema.
+ */
+export function windowUrls(root: string): PreviewUrls {
+  const sep = root.includes('\\') ? '\\' : '/';
+  const join = (...parts: string[]) => [root.replace(/[\\/]+$/, ''), ...parts].join(sep);
+  return {
+    origin: '',
+    runtimePage: '',
+    assetsBase: join('assets'),
+    bundleUrl: '',
+    bundlePath: join('.vnstudio', 'preview', 'narrative'),
+  };
+}

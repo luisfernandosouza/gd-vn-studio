@@ -6,6 +6,7 @@ import { compileProject, loadProject } from '../bundle/index.js';
 import { PluginCache } from '../plugins/cache.js';
 import { githubTokenProvider } from '../plugins/credentials.js';
 import { LOCK_FILE, prepareDependencies, readLocks, type PreparedPlugin } from '../plugins/dependencies.js';
+import type { DependencyIssue } from '../plugins/errors.js';
 import { fetchGet } from '../plugins/http.js';
 import { packPluginFolder } from '../plugins/pack.js';
 import { validateProject } from '../validate/index.js';
@@ -14,6 +15,7 @@ import { AssetCache } from './assets.js';
 import { ProtectionError } from './protection.js';
 import { defaultTemplateDirs, stageBuild, StagingError } from './staging.js';
 import { ExportError, exportPlatforms } from './export.js';
+import { runBuildPipeline } from './build.js';
 import { normalizePlatforms, type Platform } from './export-presets.js';
 import type { Edition } from '../bundle/input.js';
 
@@ -29,6 +31,33 @@ export const STAGE_USAGE = `uso: vnstudio stage <pasta-do-projeto> --out <pasta-
 
 A chave de saves vem do cofre do sistema (vnstudio/<project_id>/save-key) ou de VNSTUDIO_SAVE_KEY (base64); a do PCK, de VNSTUDIO_PCK_KEY (hex).
 Sai com 0 ao montar o staging, 1 com erro de validação, 2 com dependência ausente, template incompleto ou chave ausente (B012, B017).`;
+
+/** Plugins do build (BS §3.2): as pastas `--plugin` (desenvolvimento) ou o lock, conferido contra o cache. */
+export async function resolvePlugins(projectDir: string, pluginDirs: string[], offline: boolean): Promise<{ plugins: PreparedPlugin[]; issues: DependencyIssue[] }> {
+  if (pluginDirs.length) {
+    const plugins: PreparedPlugin[] = [];
+    for (const dir of pluginDirs) {
+      const manifest = JSON.parse(readFileSync(join(dir, 'plugin.json'), 'utf8')) as { id: string; version: string; namespace: string };
+      plugins.push({ id: manifest.id, version: manifest.version, namespace: manifest.namespace, trust: 'local', from: 'embedded', folder: dir, package: await packPluginFolder(dir) });
+    }
+    return { plugins, issues: [] };
+  }
+  // Projeto sem plugins pode não ter plugin-lock.json: lock vazio.
+  const { lock, localLock } = existsSync(join(projectDir, LOCK_FILE))
+    ? await readLocks(projectDir)
+    : { lock: { lock_version: 1, plugins: {} } as PluginLock, localLock: undefined };
+  const report = await prepareDependencies({
+    projectDir,
+    lock,
+    ...(localLock ? { localLock } : {}),
+    export: true,
+    offline,
+    cache: new PluginCache(),
+    http: fetchGet,
+    githubToken: githubTokenProvider(),
+  });
+  return { plugins: report.plugins, issues: report.issues };
+}
 
 export async function runStage(args: string[]): Promise<number> {
   const flags = { out: undefined as string | undefined, offline: false, edition: undefined as Edition | undefined, plugins: [] as string[], platforms: undefined as Platform[] | undefined, release: false, newSaveKey: false, pckTemplates: undefined as string | undefined };
@@ -67,31 +96,10 @@ export async function runStage(args: string[]): Promise<number> {
       return 1;
     }
 
-    let prepared: PreparedPlugin[] = [];
-    if (flags.plugins.length) {
-      for (const dir of flags.plugins) {
-        const manifest = JSON.parse(readFileSync(join(dir, 'plugin.json'), 'utf8')) as { id: string; version: string; namespace: string };
-        prepared.push({ id: manifest.id, version: manifest.version, namespace: manifest.namespace, trust: 'local', from: 'embedded', folder: dir, package: await packPluginFolder(dir) });
-      }
-    } else {
-      // Projeto sem plugins pode não ter plugin-lock.json: lock vazio.
-      const { lock, localLock } = existsSync(join(projectDir, LOCK_FILE))
-        ? await readLocks(projectDir)
-        : { lock: { lock_version: 1, plugins: {} } as PluginLock, localLock: undefined };
-      const report = await prepareDependencies({
-        projectDir,
-        lock,
-        ...(localLock ? { localLock } : {}),
-        export: true,
-        offline: flags.offline,
-        cache: new PluginCache(),
-        http: fetchGet,
-        githubToken: githubTokenProvider(),
-      });
-      for (const i of report.issues) console.error(`${i.code ?? ''} ${i.message}`.trim());
-      if (report.issues.some((i) => i.code !== 'B015')) return 2;
-      prepared = report.plugins;
-    }
+    const deps = await resolvePlugins(projectDir, flags.plugins, flags.offline);
+    for (const i of deps.issues) console.error(`${i.code ?? ''} ${i.message}`.trim());
+    if (deps.issues.some((i) => i.code !== 'B015')) return 2;
+    const prepared = deps.plugins;
 
     const compiled = compileProject(loadProject(projectDir, { pluginDirs: prepared.flatMap((p) => (p.folder ? [p.folder] : [])) }), flags.edition ? { edition: flags.edition } : {});
     const assetCache = AssetCache.forProject(String(compiled.bundle.project.id), PINNED_GODOT);
@@ -186,4 +194,77 @@ export async function runExport(args: string[]): Promise<number> {
     }
     throw err;
   }
+}
+
+export const BUILD_USAGE = `uso: vnstudio build <pasta-do-projeto> [--platform windows,linux,macos,web] [--out <pasta>] [--debug] [--keep-staging] [--offline] [--json] [--new-save-key] [--edition standard|censored] [--godot <executável>] [--pck-templates <pasta>]
+
+Gera o jogo de um projeto: valida, confere os plugins do lock, compila o bundle, monta o staging, verifica, exporta cada plataforma,
+assina (se houver perfil) e grava build-manifest.json e build-report.txt ao lado das entregas (BS §3, §9, §11).
+
+  --platform <lista>   padrão: build.platforms do project.json
+  --out <pasta>        padrão: <Documentos>/VN Studio Builds/<project_id>/<versão>/ (BS §9.1)
+  --debug              build de debug (BS §11.1): .vnb sem cifra, chave de saves de debug, roda --vn-selfcheck; entrega com sufixo -debug
+  --keep-staging       não apaga staging/ e out/ (em ~/.vnstudio/builds/<project_id>/<build_id>/) ao terminar
+  --offline            não consulta catálogo nem baixa nada; falta no cache é erro
+  --json               imprime o manifesto em stdout ao terminar (o resto vai para stderr)
+  --new-save-key       gera chave de saves nova mesmo com save_key_id (BS §8.1)
+  --edition <e>        padrão: o do projeto (BS §5.4)
+  --godot <caminho>    executável do Godot 4.7.2; o padrão é godot no PATH
+  --pck-templates <p>  templates compilados com a chave, para build.protection.encrypt_pck (BS §8.4)
+
+Assinatura: VNSTUDIO_SIGN_WINDOWS_CERT/_PASSWORD/_TIMESTAMP_URL (osslsigncode) e VNSTUDIO_SIGN_MACOS_IDENTITY (codesign, só no Mac). Sem perfil, B010.
+Chave de saves: cofre do sistema ou VNSTUDIO_SAVE_KEY (base64); chave do PCK: VNSTUDIO_PCK_KEY (hex).
+
+Códigos de saída: 0 todas as plataformas geradas (pode haver avisos); 1 erro de validação ou asset ilegível (B005); 2 pré-requisito ou dependência
+ausente ou recusada (B001, B002, B003, B004, B012, B013, B014, B017) ou uso errado; 3 falha de import, verificação ou export (B006, B007); 4 erro interno.`;
+
+export async function runBuild(args: string[]): Promise<number> {
+  const flags = { platforms: undefined as Platform[] | undefined, out: undefined as string | undefined, debug: false, keepStaging: false, offline: false, json: false, newSaveKey: false, edition: undefined as Edition | undefined, godot: undefined as string | undefined, pck: undefined as string | undefined };
+  const rest: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!;
+    if (a === '--debug') flags.debug = true;
+    else if (a === '--keep-staging') flags.keepStaging = true;
+    else if (a === '--offline') flags.offline = true;
+    else if (a === '--json') flags.json = true;
+    else if (a === '--new-save-key') flags.newSaveKey = true;
+    else if (a === '--out' && args[i + 1]) flags.out = resolve(args[++i]!);
+    else if (a === '--godot' && args[i + 1]) flags.godot = args[++i]!;
+    else if (a === '--pck-templates' && args[i + 1]) flags.pck = resolve(args[++i]!);
+    else if (a === '--edition' && (args[i + 1] === 'standard' || args[i + 1] === 'censored')) flags.edition = args[++i] as Edition;
+    else if (a === '--platform' && args[i + 1]) {
+      try {
+        flags.platforms = normalizePlatforms(args[++i]!.split(',').map((p) => p.trim()));
+      } catch (e) {
+        console.error((e as Error).message);
+        return 2;
+      }
+    } else if (a.startsWith('--')) {
+      console.error(`opção desconhecida ou sem valor: ${a}`);
+      return 2;
+    } else rest.push(a);
+  }
+  if (rest.length !== 1) {
+    console.error(BUILD_USAGE);
+    return 2;
+  }
+  const r = await runBuildPipeline({
+    projectDir: rest[0]!,
+    debug: flags.debug,
+    keepStaging: flags.keepStaging,
+    offline: flags.offline,
+    newSaveKey: flags.newSaveKey,
+    ...(flags.platforms ? { platforms: flags.platforms } : {}),
+    ...(flags.out ? { outDir: flags.out } : {}),
+    ...(flags.edition ? { edition: flags.edition } : {}),
+    ...(flags.godot ? { godot: flags.godot } : {}),
+    ...(flags.pck ? { pckTemplatesDir: flags.pck } : {}),
+    log: (l) => console.error(l),
+  });
+  console.error(r.report.trimEnd());
+  if (r.manifest) {
+    console.error(`manifesto: ${r.manifestPath}`);
+    if (flags.json) console.log(JSON.stringify(r.manifest, null, 2));
+  }
+  return r.exitCode;
 }

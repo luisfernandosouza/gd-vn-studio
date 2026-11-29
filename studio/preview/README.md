@@ -49,3 +49,16 @@ const win = new FakePreviewRuntime({ story: demoStory(), transport: 'window', to
 **Recarga a cada edição.** `session.update(input)` recompila entidade por entidade (`planReload`, M5-02) e manda em `preview.reload` só as trocas que mudaram (`patch`). Vão por recarga completa (`bundle_url` + `changed`): mudança em `/project`, `/variables`, `/aliases`, nos idiomas ou em `plugins.json`; patch recusado com `BUNDLE_INVALID`; e uma a cada 50 incrementais, para conferir memória e disco (PP §3). Edições que chegam juntas se enfileiram e só a última vale.
 
 **Protocolo `vnpreview` (lado nativo).** `src-tauri/src/vnpreview.rs` serve só o projeto aberto, pelo mapa fixo de três prefixos; qualquer outro caminho dá 404, e segmentos com `..`, separadores, `:` ou NUL, ou links que saem da pasta, são recusados. `.wasm` sai com `application/wasm`. O Studio troca o mapa ao abrir e fechar o projeto (`preview_open_project`, `preview_close_project`).
+
+## Preview em janela e modo desenvolvedor (M6-11)
+
+O mesmo `PreviewSession` fala com o runtime nativo ([PP §1.2](../../docs/specs/07-preview-protocol.md), [Plugin SDK §12.3](../../docs/specs/03-plugin-sdk-specification.md)). A diferença está no transporte e nos caminhos.
+
+| Arquivo | Conteúdo |
+|---|---|
+| `src-tauri/src/preview_window.rs` | Escolhe uma porta livre em `127.0.0.1`, gera o token (32 bytes, hex) e abre o Godot embutido com `--main-pack runtime-preview.pck -- --vn-preview-port --vn-preview-token`, mais `--vn-user-dir <projeto>/.vnstudio/preview/user` com "Manter saves do Preview" e `--remote-debug tcp://127.0.0.1:<porta>` no modo desenvolvedor (padrão 6007, antes do `--`). Um processo por vez; fechar o Preview ou o Studio o encerra. Em desenvolvimento, `VNSTUDIO_GODOT` e `VNSTUDIO_PREVIEW_PCK` apontam o binário e o pacote |
+| `window-transport.ts` | WebSocket em `127.0.0.1:<porta>`, um quadro por mensagem; tenta de novo enquanto o runtime sobe (até 15 s, para se o processo morreu); entrega o fechamento (`4401` token, `4409` outra conexão) em `onclose` |
+| `preferences.ts` | Modo desenvolvedor, porta do depurador e "Manter saves do Preview" (`localStorage`) |
+| `urls.ts` (`windowUrls`) | `bundle_path` e `assets_base` como caminhos absolutos do sistema, sem `vnpreview://` |
+
+Na janela, o `hello` leva o `token`, o `load` usa `bundle_path` (não `bundle_url`) e os saves vão direto para `--vn-user-dir`, então não há `user_files` nem `storage.*`. Com o modo desenvolvedor ligado, "Abrir Preview" abre a janela, e o status mostra a porta do depurador; sem Godot embutido (até o M6-14) o botão fica desligado e o painel continua no dublê.

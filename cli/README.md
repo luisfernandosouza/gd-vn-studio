@@ -78,3 +78,20 @@ node cli/dist/bin/vnstudio.js validate docs/specs/examples/demo-project docs/spe
 Pendência fora desta pasta: o pacote npm precisa de `cli/presets/` (W021 e W024 leem os presets); hoje `sync_generated_copies.py cli` só gera `cli/schemas/`. No monorepo o validador lê `docs/specs/presets/`.
 
 `vnstudio export <staging> [--platform windows,linux,macos,web] [--out <pasta>] [--delivery <pasta>] [--godot <caminho>]` ([Build System §7](../docs/specs/05-build-system-specification.md)) roda o import do Godot (guardando o cache de import, §6.3) e `godot --headless --export-release` por plataforma, e monta as entregas `<nome>-<versão>-windows.zip`, `-linux.tar.gz`, `-macos.zip` e `-web.zip` (sufixo `-debug` em staging de debug). Precisa do Godot 4.7.2 e dos templates de exportação oficiais instalados. Falha em uma plataforma (B001, B007) não impede as outras; sai com 0, 3 se alguma falhou ou o import falhou, 2 por uso errado. O workflow `cli-export.yml` exporta as quatro plataformas de um projeto de teste.
+
+## `vnstudio build` (`src/build/build.ts`, `manifest.ts`, `signing.ts`, `icons.ts`, M5-11)
+
+O comando inteiro do [Build System §3](../docs/specs/05-build-system-specification.md): valida (`--export`), confere o espaço em disco (B013), resolve os plugins do lock (B002, B003, B015), compila o bundle, monta o staging, roda o `--vn-selfcheck` (só em `--debug`, BS §12), exporta cada plataforma, assina e entrega, e grava `build-manifest.json` (validado contra `build-manifest.schema.json` antes de gravar) e `build-report.txt` na pasta de saída (`<Documentos>/VN Studio Builds/<project_id>/<versão>/`, ou `--out`).
+
+```bash
+vnstudio build ../gd-vn-studio-demo --platform linux,web [--out <pasta>] [--debug] [--keep-staging] [--offline] [--json] [--new-save-key] [--edition standard|censored] [--godot <exe>]
+```
+
+`--json` imprime o manifesto em stdout e manda o resto para stderr. Códigos de saída (BS §11): `0` tudo gerado; `1` validação ou asset ilegível (B005); `2` pré-requisito ou dependência ausente (B001, B002, B003, B004, B012, B013, B014, B017) ou uso errado; `3` falha de import, verificação ou export (B006, B007); `4` erro interno. Falha de uma plataforma não impede as outras: o manifesto lista só as entregas geradas e os avisos trazem o que faltou.
+
+Escolhas onde a spec é omissa:
+
+- **Ícones.** Do PNG de `build.icon` o staging gera `export_icons/icon.ico` (16 a 256 px, PNG dentro do `.ico`) e `icon.icns` (`ic07` a `ic10`, até o tamanho da origem) sem dependências, e o preset de Windows e macOS aponta para eles. Assim o Windows não depende do `rcedit` para o ícone. PNG de 8 bits sem entrelaçamento; outro formato vira aviso e o Godot usa o ícone do `project.godot`.
+- **Assinatura.** Perfis em variáveis de ambiente (BS §11): `VNSTUDIO_SIGN_WINDOWS_CERT` (`.pfx`), `_PASSWORD` e `_TIMESTAMP_URL` (usa `osslsigncode`); `VNSTUDIO_SIGN_MACOS_IDENTITY` (usa `codesign` e `ditto`, só em um Mac). Sem perfil ou sem a ferramenta, a plataforma sai sem assinatura, com o aviso **B010** e `signed: false`. O cofre do sistema é do Studio. Linux e Web não têm assinatura de código no v1.
+- **Selfcheck em release.** O runtime de release não inclui o `--vn-selfcheck`; o build de release registra um aviso e o de `--debug` roda a verificação (falha: B006, código 3).
+- **Pasta de saída.** Gerar de novo a mesma versão sobrescreve só as entregas e o manifesto da pasta; a confirmação do §9.1 é do assistente do Studio, a CLI não pergunta.

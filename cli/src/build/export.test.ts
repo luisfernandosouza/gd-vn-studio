@@ -29,7 +29,7 @@ describe('export_presets.cfg (BS §7.1, §7.2, §7.3)', () => {
   });
   it('opções comuns: all_resources, filtros, tokens binários comprimidos, sem criptografia', () => {
     expect(cfg.match(/^export_filter="all_resources"$/gm)).toHaveLength(4);
-    expect(cfg.match(/^exclude_filter="\*\.md, \*\.txt, tests\/\*, docs\/\*"$/gm)).toHaveLength(4);
+    expect(cfg.match(/^exclude_filter="\*\.md, \*\.txt, tests\/\*, docs\/\*, export_icons\/\*"$/gm)).toHaveLength(4);
     expect(cfg.match(/^include_filter="\*\.vnb, \*\.json"$/gm)).toHaveLength(4);
     expect(cfg.match(/^script_export_mode=2$/gm)).toHaveLength(4);
     expect(cfg.match(/^encrypt_pck=false$/gm)).toHaveLength(4);

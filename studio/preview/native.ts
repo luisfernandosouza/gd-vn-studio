@@ -15,3 +15,36 @@ export async function openPreviewProject(root: string): Promise<void> {
 export async function closePreviewProject(): Promise<void> {
   if (isTauri()) await invoke('preview_close_project');
 }
+
+/** Preview em janela (PP §1.2, M6-11). */
+export interface OpenedPreviewWindow {
+  port: number;
+  token: string;
+  pid: number;
+}
+
+export interface PreviewWindowOptions {
+  root: string;
+  keepSaves: boolean;
+  /** Modo desenvolvedor: `--remote-debug tcp://127.0.0.1:<debugPort>` (Plugin SDK §12.3). */
+  remoteDebug: boolean;
+  debugPort?: number;
+}
+
+/** O Godot embutido e o `runtime-preview.pck` estão no Studio? */
+export async function windowAvailable(): Promise<boolean> {
+  return isTauri() && (await invoke<boolean>('preview_window_available'));
+}
+
+/** O Studio escolhe a porta e o token e abre o runtime nativo; devolve onde conectar. */
+export async function openPreviewWindow(options: PreviewWindowOptions): Promise<OpenedPreviewWindow> {
+  return invoke<OpenedPreviewWindow>('preview_window_open', { options });
+}
+
+export async function previewWindowRunning(): Promise<boolean> {
+  return isTauri() && (await invoke<boolean>('preview_window_running'));
+}
+
+export async function closePreviewWindow(): Promise<void> {
+  if (isTauri()) await invoke('preview_window_close');
+}

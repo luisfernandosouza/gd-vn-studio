@@ -30,6 +30,7 @@ import { generateBuildConfig } from './build-config.js';
 import { executableNameOf, generateExportPresets, normalizePlatforms, type Platform } from './export-presets.js';
 import { generateProjectGodot, PINNED_GODOT } from './godot-project.js';
 import { resolvePckEncryption, resolveSaveKey, type PckEncryption } from './protection.js';
+import { decodePng, makeIco, makeIcns } from './icons.js';
 import { systemVault, type SecretVault } from './vault.js';
 
 /** Versão do runtime que esta CLI monta (o runtime 1.0, BS §2.1). */
@@ -73,6 +74,8 @@ export interface StageOptions {
   platforms?: readonly Platform[];
   /** Windows: gravar versão, empresa e ícone no `.exe` (precisa do `rcedit`/Wine fora do Windows). Padrão: só no Windows. */
   modifyWindowsResources?: boolean;
+  /** Gerar `.ico` e `.icns` do `build.icon` para o Windows e o macOS (BS §7.1). Padrão: sim. */
+  generateIcons?: boolean;
   /** Para o `build_id` e testes reprodutíveis. */
   now?: Date;
   runtimeVersion?: string;
@@ -370,6 +373,26 @@ export async function stageBuild(o: StageOptions): Promise<StageResult> {
   // export_presets.cfg (BS §7): um preset por plataforma; a criptografia do PCK só liga com os templates e a chave em ordem.
   const title = typeof strings['project/title'] === 'string' ? (strings['project/title'] as string) : String(project.title);
   const platforms = normalizePlatforms(o.platforms ?? (Array.isArray(build.platforms) ? build.platforms : undefined));
+  const icons: { windows?: string; macos?: string } = {};
+  const iconAsset = assetPath(build.icon);
+  if (iconAsset && o.generateIcons !== false && (platforms.includes('windows') || platforms.includes('macos'))) {
+    const rel = iconAsset.startsWith(ASSET_ROOT) ? iconAsset.slice(ASSET_ROOT.length) : undefined;
+    const file = rel ? join(o.projectDir, 'assets', ...rel.split('/')) : undefined;
+    const img = file && file.toLowerCase().endsWith('.png') && existsSync(file) ? decodePng(await readFile(file)) : undefined;
+    if (img) {
+      await mkdir(join(staging, 'export_icons'), { recursive: true });
+      if (platforms.includes('windows')) {
+        await writeFile(join(staging, 'export_icons', 'icon.ico'), makeIco(img));
+        icons.windows = 'res://export_icons/icon.ico';
+      }
+      if (platforms.includes('macos')) {
+        await writeFile(join(staging, 'export_icons', 'icon.icns'), makeIcns(img));
+        icons.macos = 'res://export_icons/icon.icns';
+      }
+    } else {
+      warnings.push(`o ícone ${iconAsset} não é um PNG de 8 bits: o .ico e o .icns não foram gerados e o Godot usa o ícone do project.godot`);
+    }
+  }
   await writeFile(
     join(staging, 'export_presets.cfg'),
     generateExportPresets({
@@ -381,6 +404,7 @@ export async function stageBuild(o: StageOptions): Promise<StageResult> {
       company: typeof build.company === 'string' ? build.company : undefined,
       encryptionKey: pck?.key,
       customTemplates: pck ? pckTemplatePaths(pck.templatesDir) : undefined,
+      icons,
       modifyWindowsResources: o.modifyWindowsResources ?? process.platform === 'win32',
     }),
     'utf8',
