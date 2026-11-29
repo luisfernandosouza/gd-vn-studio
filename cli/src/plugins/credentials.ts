@@ -31,7 +31,7 @@ export const systemKeychainToken: TokenProvider = async () => {
       return stdout.trim() || undefined;
     }
     if (process.platform === 'win32') {
-      const { stdout } = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WINDOWS_CRED_READ], {
+      const { stdout } = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', windowsCredRead(`${KEYCHAIN_SERVICE}:${KEYCHAIN_ACCOUNT}`)], {
         windowsHide: true,
       });
       return stdout.trim() || undefined;
@@ -44,7 +44,7 @@ export const systemKeychainToken: TokenProvider = async () => {
 };
 
 /** CredRead do advapi32 pelo PowerShell: o Windows não tem comando pronto que leia a senha. */
-const WINDOWS_CRED_READ = `
+export const windowsCredRead = (target: string): string => `
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
 using System; using System.Runtime.InteropServices;
@@ -63,7 +63,7 @@ public static class VnCred {
   }
 }
 '@
-[VnCred]::Read('${KEYCHAIN_SERVICE}:${KEYCHAIN_ACCOUNT}')
+[VnCred]::Read('${target.replace(/'/g, "''")}')
 `;
 
 /**

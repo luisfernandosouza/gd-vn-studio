@@ -311,7 +311,7 @@ Ao carregar cada `.vnb`, o runtime descomprime, calcula o SHA-256 do JSON e comp
 O Godot cifra o PCK com AES-256, mas só com **templates de exportação compilados com a chave** (`SCRIPT_AES256_ENCRYPTION_KEY`). Não é possível distribuir templates prontos, porque a chave estaria neles. Por isso, no v1:
 
 1. A opção fica em "Avançado" no assistente, desligada por padrão: `build.protection.encrypt_pck: true`.
-2. O autor (ou alguém da equipe) compila os templates da versão exata do Godot com a chave, seguindo um guia do Studio, e aponta a pasta dos templates nas preferências do Studio (por máquina, não no projeto). A chave fica no cofre do sistema operacional.
+2. O autor (ou alguém da equipe) compila os templates da versão exata do Godot com a chave, seguindo o [guia](../guias/templates-com-criptografia.md), e aponta a pasta dos templates nas preferências do Studio (por máquina, não no projeto). A chave fica no cofre do sistema operacional.
 3. O Build System confere a versão dos templates personalizados contra a versão fixada (B012) e liga `encryption/encrypt_pck` e `encryption/encrypt_directory` no preset.
 4. Sem templates configurados, o build falha com B012 e a mensagem explica o que fazer ou como desligar a opção.
 
@@ -472,5 +472,5 @@ As traduções dessas mensagens para os idiomas do produto vêm no preset (`pres
 
 1. Medir o tempo de import e export do demo-project em cada plataforma, para calibrar o cache e a estimativa de espaço.
 2. Confirmar no Godot 4.7.2 os nomes e valores exatos das opções de preset citadas no §7 (inclusive o valor de `script_export_mode` e `variant/thread_support` no Web).
-3. Definir o guia de compilação dos templates com criptografia para Windows, macOS e Linux.
+3. ~~Definir o guia de compilação dos templates com criptografia para Windows, macOS e Linux.~~ Feito em [`docs/guias/templates-com-criptografia.md`](../guias/templates-com-criptografia.md) (M5-10); falta conferir os comandos no Godot 4.7.2 (item 2).
 4. Medir o tempo de decifrar e descomprimir um `.vnb` de 10 MB no Web, para confirmar AES-CBC + Zstandard no boot.

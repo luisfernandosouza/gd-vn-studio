@@ -5,9 +5,10 @@
  *
  * Escolhas onde a spec é omissa (BS §4.2 não diz como o bundle fica antes do M5-03):
  * - o bundle entra na forma canônica em JSON (`bundle.json`, `locales/<idioma>.json`, `plugins.json`,
- *   `licenses.json`), que o runtime de debug lê (RT §2.1); o `.vnb` (Zstandard + AES) é a tarefa M5-03,
- *   então o tipo `release` é recusado aqui até lá. `CONTENT_HASHES` já traz o hash do JSON canônico de
- *   cada `.vnb`, como o §8.2 pede;
+ *   `licenses.json`), que o runtime de debug lê (RT §2.1). O build de `release` grava só os `.vnb`
+ *   (Zstandard + AES, M5-03) cifrados com uma `CONTENT_KEY` nova e leva a `SAVE_KEY` do projeto (BS §8.1,
+ *   M5-10); o de debug nunca leva a `SAVE_KEY` real (BS §11.1). `CONTENT_HASHES` traz o hash do JSON
+ *   canônico de cada `.vnb`, como o §8.2 pede;
  * - sem `autoload/*`: o runtime monta os módulos pela cena `boot.tscn` e não tem scripts de autoload.
  */
 import { copyFile, cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
@@ -22,8 +23,11 @@ import type { CompiledBundle } from '../bundle/compile.js';
 import type { PreparedPlugin } from '../plugins/dependencies.js';
 import { readZip } from '../plugins/zip.js';
 import { satisfies } from '../validate/semver.js';
+import { generateContentKey, writeVnbBundle } from '../bundle/vnb.js';
 import { generateBuildConfig } from './build-config.js';
 import { generateProjectGodot, PINNED_GODOT } from './godot-project.js';
+import { resolvePckEncryption, resolveSaveKey, type PckEncryption } from './protection.js';
+import { systemVault, type SecretVault } from './vault.js';
 
 /** Versão do runtime que esta CLI monta (o runtime 1.0, BS §2.1). */
 export const RUNTIME_VERSION = '1.0.0';
@@ -53,8 +57,16 @@ export interface StageOptions {
   sdkDir: string;
   /** Pasta do staging. Padrão: `~/.vnstudio/builds/<project_id>/<build_id>/staging` (BS §4.1). */
   stagingDir?: string;
-  /** `debug` (padrão) ou `release`; `release` depende do `.vnb` (M5-03). */
+  /** `debug` (padrão) ou `release` (`.vnb` cifrado, `SAVE_KEY` do projeto, BS §8). */
   type?: 'debug' | 'release';
+  /** Cofre das chaves (release). Padrão: o do sistema operacional. */
+  vault?: SecretVault;
+  /** Ambiente com `VNSTUDIO_SAVE_KEY` e `VNSTUDIO_PCK_KEY`. Padrão: `process.env`. */
+  env?: NodeJS.ProcessEnv;
+  /** `--new-save-key` (BS §8.1): gera chave de saves nova mesmo com `save_key_id`. */
+  newSaveKey?: boolean;
+  /** Pasta dos templates de exportação compilados com a chave do PCK (BS §8.4), por máquina. */
+  pckTemplatesDir?: string;
   /** Para o `build_id` e testes reprodutíveis. */
   now?: Date;
   runtimeVersion?: string;
@@ -67,6 +79,13 @@ export interface StageResult {
   stagingDir: string;
   /** Hash do JSON canônico de cada arquivo do bundle, como em `CONTENT_HASHES`. */
   contentHashes: Record<string, string>;
+  type: 'debug' | 'release';
+  /** Impressão digital da chave de saves usada (só em release; vai para o manifesto, BS §9.2). */
+  saveKeyId?: string;
+  /** O `build.protection.save_key_id` do `project.json` precisa ser gravado ou atualizado (o Studio faz; a CLI avisa). */
+  updateSaveKeyId?: boolean;
+  /** Criptografia do PCK pedida e com os pré-requisitos em ordem (o preset a liga, BS §8.4). */
+  pck?: PckEncryption;
 }
 
 /** `AAAAMMDD-HHMMSS` em UTC. */
@@ -157,16 +176,39 @@ export function checkEngineConstraints(project: JsonObject, runtimeVersion: stri
   }
 }
 
+/** `build.protection.save_tamper` (BS §8.3); padrão `flag`. */
+function tamperPolicy(v: unknown): 'ignore' | 'flag' | 'reject' {
+  return v === 'ignore' || v === 'reject' ? v : 'flag';
+}
+
 export async function stageBuild(o: StageOptions): Promise<StageResult> {
   const type = o.type ?? 'debug';
-  if (type === 'release') {
-    throw new StagingError('unsupported', 'o build de release precisa do formato .vnb (tarefa M5-03); use o tipo debug por enquanto');
-  }
   const runtimeVersion = o.runtimeVersion ?? RUNTIME_VERSION;
   const godotVersion = o.godotVersion ?? PINNED_GODOT;
   const { bundle, locales, plugins, licenses } = o.compiled;
   const project = bundle.project as unknown as JsonObject;
   checkEngineConstraints(project, runtimeVersion, godotVersion);
+
+  // `build` (ícone, splash, proteção) não vai para o bundle: lê-se do project.json do projeto.
+  const build = obj(obj(JSON.parse(await readFile(join(o.projectDir, 'project.json'), 'utf8'))).build);
+  const protection = obj(build.protection);
+
+  // Preparação (BS §3.1 passo 4): a chave de saves é resolvida antes de tocar no disco; B017 para o build.
+  const vault = o.vault ?? systemVault;
+  let saveKey: Awaited<ReturnType<typeof resolveSaveKey>> | undefined;
+  let pck: PckEncryption | undefined;
+  if (type === 'release') {
+    saveKey = await resolveSaveKey({
+      projectId: String(project.id),
+      saveKeyId: typeof protection.save_key_id === 'string' ? protection.save_key_id : undefined,
+      newSaveKey: o.newSaveKey ?? false,
+      vault,
+      ...(o.env ? { env: o.env } : {}),
+    });
+    if (protection.encrypt_pck === true) {
+      pck = await resolvePckEncryption({ projectId: String(project.id), templatesDir: o.pckTemplatesDir, vault, ...(o.env ? { env: o.env } : {}) });
+    }
+  }
 
   const contentHash = bundle.content_hash;
   const buildId = makeBuildId(o.now ?? new Date(), contentHash);
@@ -208,6 +250,8 @@ export async function stageBuild(o: StageOptions): Promise<StageResult> {
   const content = join(staging, 'vn_content');
   await mkdir(join(content, 'locales'), { recursive: true });
   const bundleText = canonicalize(bundle);
+  const release = type === 'release';
+  const contentKey = release ? generateContentKey() : null;
   const files: Record<string, string> = {
     'bundle.json': bundleText,
     'plugins.json': canonicalize(plugins),
@@ -223,7 +267,12 @@ export async function stageBuild(o: StageOptions): Promise<StageResult> {
     files[`locales/${lang}.json`] = text;
     contentHashes[`locales/${lang}.vnb`] = sri(sha256(new TextEncoder().encode(text)));
   }
-  for (const [name, text] of Object.entries(files)) await writeFile(join(content, ...name.split('/')), text, 'utf8');
+  if (release) {
+    // Só `.vnb` em release: o JSON canônico não fica no pacote (BS §5.2).
+    Object.assign(contentHashes, writeVnbBundle(content, o.compiled, { key: contentKey }));
+  } else {
+    for (const [name, text] of Object.entries(files)) await writeFile(join(content, ...name.split('/')), text, 'utf8');
+  }
   for (const { rel, src } of assetFiles) {
     const dst = join(content, 'assets', ...rel.split('/'));
     await mkdir(dirname(dst), { recursive: true });
@@ -252,16 +301,18 @@ export async function stageBuild(o: StageOptions): Promise<StageResult> {
       contentHash,
       contentHashes,
       runtimeVersion,
-      debug: true,
-      saveTamperPolicy: 'flag', // debug força flag (BS §11.1); a política do projeto e as chaves entram com a M5-10
+      debug: !release,
+      // Debug não leva a chave real (BS §11.1): o runtime usa a chave fixa de debug.
+      ...(release && contentKey && saveKey
+        ? { contentKey: Buffer.from(contentKey).toString('base64'), saveKey: Buffer.from(saveKey.key).toString('base64') }
+        : {}),
+      saveTamperPolicy: release ? tamperPolicy(protection.save_tamper) : 'flag', // debug força flag (BS §11.1)
     }),
     'utf8',
   );
 
   const defaultLocale = String(project.default_locale);
   const strings = obj(obj(locales[defaultLocale]).strings);
-  // `build` (ícone, splash) não vai para o bundle: lê-se do project.json do projeto.
-  const build = obj(obj(JSON.parse(await readFile(join(o.projectDir, 'project.json'), 'utf8'))).build);
   const assetPath = (id: unknown): string | undefined => {
     const a = typeof id === 'string' ? obj((bundle.assets as unknown as JsonObject)[id]) : undefined;
     return a && typeof a.path === 'string' ? a.path : undefined;
@@ -277,5 +328,13 @@ export async function stageBuild(o: StageOptions): Promise<StageResult> {
   });
   await writeFile(join(staging, 'project.godot'), godotProject, 'utf8');
 
-  return { buildId, contentHash, stagingDir: staging, contentHashes };
+  return {
+    buildId,
+    contentHash,
+    stagingDir: staging,
+    contentHashes,
+    type,
+    ...(saveKey ? { saveKeyId: saveKey.keyId, updateSaveKeyId: saveKey.updateProjectKeyId } : {}),
+    ...(pck ? { pck } : {}),
+  };
 }
