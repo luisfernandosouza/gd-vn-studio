@@ -139,7 +139,7 @@ jobs:
           test "$(jq '.outputs | length' "$RUNNER_TEMP/manifest.json")" = 2
           test "$(jq -r .type "$RUNNER_TEMP/manifest.json")" = release
           cmp "$RUNNER_TEMP/manifest.json" "$RUNNER_TEMP/build-release/build-manifest.json" || diff <(jq -S . "$RUNNER_TEMP/manifest.json") <(jq -S . "$RUNNER_TEMP/build-release/build-manifest.json")
-          for f in $(jq -r '.outputs[].file' "$RUNNER_TEMP/manifest.json"); do test -s "$RUNNER_TEMP/build-release/$f"; done
+          jq -r '.outputs[].file' "$RUNNER_TEMP/manifest.json" | while IFS= read -r f; do test -s "$RUNNER_TEMP/build-release/$f"; done
           sha256sum -c <(jq -r '.outputs[] | "\(.sha256)  '"$RUNNER_TEMP"'/build-release/\(.file)"' "$RUNNER_TEMP/manifest.json")
       - name: vnstudio build --debug roda o selfcheck (BS §11.1, §12)
         run: |
