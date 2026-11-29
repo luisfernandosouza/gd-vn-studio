@@ -15,6 +15,8 @@ export interface ProjectManagerProps {
   fs: ProjectFs;
   /** Abre o seletor de pasta do sistema; `null` se o autor cancelar. */
   pickFolder: (title: string) => Promise<string | null>;
+  /** Seletor de arquivos (Asset Manager, M6-09); ausente fora do app. */
+  pickFiles?: (title: string) => Promise<string[] | null>;
 }
 
 const LOCALE_NAMES: Record<string, string> = Object.fromEntries(UI_LOCALES.map((l) => [l.code, l.name]));
