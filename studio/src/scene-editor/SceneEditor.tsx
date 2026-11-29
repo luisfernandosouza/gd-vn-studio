@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { ConnectedAvailabilityPanel } from '../availability/AvailabilityPanel';
 import { useStore } from 'zustand';
 import { VNError, type DocumentStore } from '../document';
 import { useT } from '../i18n';
@@ -28,6 +29,7 @@ export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: D
   const [view, setView] = useState<'script' | 'graph'>('script');
   const [selected, setSelected] = useState<string | null>(initialNodeId ?? null);
   const [error, setError] = useState<string | null>(null);
+  const [showAvailability, setShowAvailability] = useState(false);
   const sceneId = chosen && doc.scenes[chosen] ? chosen : scenes[0]?.id;
   const scene = sceneId ? doc.scenes[sceneId] : undefined;
   const nodes = useMemo(() => (scene?.nodes ?? []) as SceneNode[], [scene]);
@@ -121,6 +123,9 @@ export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: D
                   </button>
                 ))}
               </div>
+              <button type="button" aria-pressed={showAvailability} onClick={() => setShowAvailability((v) => !v)}>
+                {t('studio/avail/title')}
+              </button>
               <AddNodeMenu />
             </header>
             {error && <p role="alert">{error}</p>}
@@ -132,7 +137,11 @@ export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: D
                   <GraphView nodes={nodes} start={scene.start as string | undefined} selected={selected} onSelect={setSelected} onError={fail} />
                 )}
               </div>
-              <div className="se-side">{selectedNode ? <NodeInspector key={selectedNode.id} node={selectedNode} /> : <p>{t('studio/scene/select_hint')}</p>}</div>
+              <div className="se-side">{selectedNode ? <NodeInspector key={selectedNode.id} node={selectedNode} /> : <p>{t('studio/scene/select_hint')}</p>}
+                <div hidden={!showAvailability}>
+                  <ConnectedAvailabilityPanel store={store} sceneId={sceneId} onOpenScene={(id) => { setChosen(id); setSelected(null); }} />
+                </div>
+              </div>
             </div>
           </EditorCtx.Provider>
         ) : (
