@@ -5,6 +5,7 @@
 
 mod preview_window;
 mod project_fs;
+mod sheet_io;
 mod smoke;
 mod vnpreview;
 
@@ -125,7 +126,9 @@ pub fn run() {
             project_fs::pm_create_dir,
             project_fs::pm_read_dir,
             project_fs::pm_remove_file,
-            project_fs::pm_copy_file
+            project_fs::pm_copy_file,
+            sheet_io::sheet_read_bytes,
+            sheet_io::sheet_write_bytes
         ])
         .build(tauri::generate_context!())
         .expect("erro ao iniciar o Visual Novel Studio")
