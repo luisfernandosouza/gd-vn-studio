@@ -342,6 +342,26 @@
     "studio/avail/head/not_candidate": "「{scene}」はこの時点で候補ではありませんでした",
     "studio/avail/head/no_candidates": "「{scene}」はこの時点で比較されませんでした",
     "studio/avail/refused/content": "ストーリーが要求しましたが、スケジューラーが拒否しました",
-    "studio/avail/refused/plugin": "プラグインが要求しましたが、スケジューラーが拒否しました"
+    "studio/avail/refused/plugin": "プラグインが要求しましたが、スケジューラーが拒否しました",
+    "studio/import/open": "脚本をインポート",
+    "studio/import/title": "脚本をインポート",
+    "studio/import/hint": "テキストを貼り付けるか、.txt または .docx ファイルを開きます。「# タイトル」でシーンが始まり、「名前: セリフ」は会話、[cenário: …] [música: …] [mostrar: …] [esconder: …] は舞台の設定、「?」で始まる行は選択肢になります。",
+    "studio/import/file": ".txt または .docx ファイルを開く",
+    "studio/import/text": "脚本のテキスト",
+    "studio/import/chapter": "新しいシーンの章",
+    "studio/import/no_chapter": "章なし",
+    "studio/import/analyze": "プレビュー",
+    "studio/import/summary": "{scenes} シーン、{steps} ステップをインポートできます。",
+    "studio/import/empty": "インポートするものがありません。ステップのあるシーンがありません。",
+    "studio/import/new_characters": "作成する新しいキャラクター（チェックを外すとセリフは未完了のままになります）",
+    "studio/import/unresolved": "未完了のステップ: {count}（警告 W013。解決するまでエクスポートできません）",
+    "studio/import/warnings": "スキップした行",
+    "studio/import/row": "{row} 行目",
+    "studio/import/confirm": "インポート",
+    "studio/import/cancel": "閉じる",
+    "studio/import/error_read": "このファイルを読み込めませんでした。",
+    "studio/import/warn/unknown_tag": "不明なタグ",
+    "studio/import/warn/empty_speech": "セリフのない名前",
+    "studio/import/warn/empty_scene": "ステップのないシーン"
   }
 }

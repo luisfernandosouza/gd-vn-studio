@@ -342,6 +342,26 @@
     "studio/avail/head/not_candidate": "«{scene}» no era candidata en este punto",
     "studio/avail/head/no_candidates": "«{scene}» no se comparó en este punto",
     "studio/avail/refused/content": "La historia la pidió, pero el planificador rechazó el pedido",
-    "studio/avail/refused/plugin": "Un plugin la pidió, pero el planificador rechazó el pedido"
+    "studio/avail/refused/plugin": "Un plugin la pidió, pero el planificador rechazó el pedido",
+    "studio/import/open": "Importar guion",
+    "studio/import/title": "Importar guion",
+    "studio/import/hint": "Pega el texto o abre un archivo .txt o .docx. “# Título” inicia una escena, “Nombre: frase” es diálogo, [cenário: …] [música: …] [mostrar: …] [esconder: …] preparan el escenario y las líneas con “?” forman una elección.",
+    "studio/import/file": "Abrir un archivo .txt o .docx",
+    "studio/import/text": "Texto del guion",
+    "studio/import/chapter": "Capítulo de las escenas nuevas",
+    "studio/import/no_chapter": "Sin capítulo",
+    "studio/import/analyze": "Vista previa",
+    "studio/import/summary": "{scenes} escena(s) con {steps} paso(s) listas para importar.",
+    "studio/import/empty": "Nada que importar: ninguna escena tiene pasos.",
+    "studio/import/new_characters": "Personajes nuevos por crear (desmarca para dejar sus líneas incompletas)",
+    "studio/import/unresolved": "Pasos incompletos: {count} (aviso W013; bloquean la exportación hasta resolverlos)",
+    "studio/import/warnings": "Líneas omitidas",
+    "studio/import/row": "línea {row}",
+    "studio/import/confirm": "Importar",
+    "studio/import/cancel": "Cerrar",
+    "studio/import/error_read": "No se pudo leer este archivo.",
+    "studio/import/warn/unknown_tag": "etiqueta desconocida",
+    "studio/import/warn/empty_speech": "un nombre sin frase",
+    "studio/import/warn/empty_scene": "escena sin pasos"
   }
 }
