@@ -156,6 +156,22 @@ func new_game() -> void:
 	_enter_chapter(String(_project.get("start_chapter", "")))  # 6
 
 
+## Início de partida para o Preview (Preview Protocol §3, [code]preview.start[/code]): como [method new_game],
+## mas entra em [param chapter] e, se [param scene] vier, começa nessa cena, no nó [param node]
+## (vazio = início da cena). Capítulo vazio usa o [code]start_chapter[/code] do projeto.
+func preview_start_at(chapter: String, scene: String, node: String = "") -> void:
+	var m := modules()
+	_reset_run()
+	_set_phase(VNPhase.NEW_GAME)
+	m.variables.reset_game()
+	m.variables.apply_profile(m.saves.profile().get("variables", {}))
+	m.scheduler.reset_history()
+	m.plugins.notify_game_started(true)
+	_emit_sys("sys.game_started", {"new_game": true})
+	var chapter_id := chapter if not chapter.is_empty() else String(_project.get("start_chapter", ""))
+	_enter_chapter(chapter_id, scene, node)
+
+
 func resume_from_save(state: Dictionary) -> void:
 	var m := modules()
 	_reset_run()
@@ -244,7 +260,9 @@ func _teardown_scene_state() -> void:
 
 # --- Capítulos (RT §3.2–§3.3) -------------------------------------------------------------------
 
-func _enter_chapter(chapter_id: String) -> void:
+## [param force_scene] (só do Preview) começa nessa cena em vez da [code]entry_scene[/code] do capítulo,
+## a partir de [param force_node].
+func _enter_chapter(chapter_id: String, force_scene: String = "", force_node: String = "") -> void:
 	var m := modules()
 	if not _bundle.get("chapters", {}).has(chapter_id):
 		_content_error(&"CHAPTER_NOT_FOUND", "capítulo inexistente: %s" % chapter_id)
@@ -256,8 +274,11 @@ func _enter_chapter(chapter_id: String) -> void:
 	m.variables.enter_chapter(chapter_id)                      # 1
 	var entries := m.scheduler.enter_chapter(chapter_id)       # 2 e 3 (sys.chapter.id vem do Variable Manager)
 	_emit_sys("sys.chapter_started", {"chapter": chapter_id, "entries": entries})   # 4
-	var entry: Variant = _bundle.chapters[chapter_id].get("entry_scene")
-	if entry != null and not String(entry).is_empty():          # 5
+	var entry: Variant = force_scene if not force_scene.is_empty() else _bundle.chapters[chapter_id].get("entry_scene")
+	if not force_scene.is_empty():
+		m.scheduler.start_direct(force_scene)
+		_start_scene(force_scene, force_node)
+	elif entry != null and not String(entry).is_empty():          # 5
 		m.scheduler.start_direct(String(entry))
 		_start_scene(String(entry))
 	else:
@@ -323,7 +344,7 @@ func _load_scene(scene_id: String) -> void:
 	_used_hotspots.clear()
 
 
-func _start_scene(scene_id: String) -> void:
+func _start_scene(scene_id: String, from_node: String = "") -> void:
 	var m := modules()
 	if not _bundle.get("scenes", {}).has(scene_id):
 		_content_error(&"SCENE_NOT_FOUND", "cena inexistente: %s" % scene_id)
@@ -336,7 +357,10 @@ func _start_scene(scene_id: String) -> void:
 	_save_window = SAVE_SCENE_START
 	m.saves.autosave(VNSaveManager.AUTOSAVE_SCENE_START)        # RT §8.1: antes do primeiro nó
 	_save_window = &""
-	_run(String(_scene_def.get("start", "")))                   # 3
+	if not from_node.is_empty() and _index.has(from_node):      # só o Preview começa num nó
+		_run(from_node)
+	else:
+		_run(String(_scene_def.get("start", "")))               # 3
 
 
 func _finish_scene(then: Variant, ending: Variant = null) -> void:

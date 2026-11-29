@@ -1,14 +1,17 @@
 // Build Staging (BS §4, M5-06): project.godot e build_config.gd gerados, plugins e assets no staging.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { compileProject, loadProject } from '../bundle/index.js';
 import { packPluginFolder } from '../plugins/pack.js';
 import type { PreparedPlugin } from '../plugins/dependencies.js';
+import { decodeVnb } from '../bundle/vnb.js';
 import { generateBuildConfig } from './build-config.js';
+import { memoryVault } from './vault.js';
+import { saveKeyFingerprint } from './protection.js';
 import { gdColor, gdString, generateProjectGodot, templateSection } from './godot-project.js';
-import { checkEngineConstraints, defaultTemplateDirs, makeBuildId, stageBuild, StagingError } from './staging.js';
+import { checkEngineConstraints, defaultTemplateDirs, makeBuildId, stageBuild } from './staging.js';
 
 const repo = join(dirname(defaultTemplateDirs().runtimeDir));
 const example = join(repo, 'docs', 'specs', 'examples', 'demo-project');
@@ -177,9 +180,6 @@ describe('stageBuild com o exemplo das specs e o plugin fishing', () => {
     expect(existsSync(join(tmp, 'same', 'velho.txt'))).toBe(false);
   });
 
-  it('release é recusado até o .vnb (M5-03)', async () => {
-    await expect(stage({ type: 'release' })).rejects.toThrow(StagingError);
-  });
 
   it('asset ausente é B005 e template sem presets é recusado', async () => {
     const empty = join(tmp, 'noassets');
@@ -189,5 +189,83 @@ describe('stageBuild com o exemplo das specs e o plugin fishing', () => {
     put(join(bad, 'project.godot'), '[input]\n');
     put(join(bad, 'vn_runtime', 'boot.tscn'), '');
     await expect(stage({ runtimeDir: bad })).rejects.toThrow(/incompleto/);
+  });
+
+  describe('release (BS §8, M5-10)', () => {
+    const projectId = JSON.parse(readFileSync(join(example, 'project.json'), 'utf8')).id as string;
+    const account = `${projectId}/save-key`;
+    const keyB64 = Buffer.alloc(32, 7).toString('base64');
+    const keyId = saveKeyFingerprint(Buffer.alloc(32, 7));
+
+    async function release(protection: Record<string, unknown>, extra: Partial<Parameters<typeof stageBuild>[0]> = {}) {
+      await stage(); // garante tmp/project
+      const dir = join(tmp, `proj-${Math.random().toString(36).slice(2)}`);
+      cpSync(join(tmp, 'project'), dir, { recursive: true });
+      const pj = JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8'));
+      pj.build = { ...(pj.build ?? {}), protection };
+      writeFileSync(join(dir, 'project.json'), JSON.stringify(pj));
+      return stage({ type: 'release', projectDir: dir, env: {}, ...extra });
+    }
+    const cfg = (dir: string) => readFileSync(join(dir, 'vn_runtime', 'build_config.gd'), 'utf8');
+
+    it('grava só .vnb cifrados e leva a SAVE_KEY do projeto', async () => {
+      const vault = memoryVault({ [account]: keyB64 });
+      const { r, dir } = await release({ save_key_id: keyId, save_tamper: 'reject' }, { vault });
+      expect(r.type).toBe('release');
+      expect(r.saveKeyId).toBe(keyId);
+      expect(r.updateSaveKeyId).toBe(false);
+      expect(existsSync(join(dir, 'vn_content', 'narrative.vnb'))).toBe(true);
+      expect(existsSync(join(dir, 'vn_content', 'bundle.json'))).toBe(false);
+      const c = cfg(dir);
+      expect(c).toContain('const DEBUG_BUILD = false');
+      expect(c).toContain(`const SAVE_KEY = "${keyB64}"`);
+      expect(c).toContain('const SAVE_TAMPER_POLICY = "reject"');
+      const contentKey = /const CONTENT_KEY = "([^"]+)"/.exec(c)![1]!;
+      const raw = readFileSync(join(dir, 'vn_content', 'narrative.vnb'));
+      expect(() => decodeVnb(raw, null)).toThrow();
+      const dec = decodeVnb(raw, new Uint8Array(Buffer.from(contentKey, 'base64')), r.contentHashes['narrative.vnb']);
+      expect(JSON.parse(Buffer.from(dec.json).toString('utf8')).content_hash).toBe(r.contentHash);
+    });
+
+    it('B017 sem a chave ou com outra impressão digital, antes de tocar no disco', async () => {
+      const out = join(tmp, 'b017');
+      await expect(release({ save_key_id: keyId }, { vault: memoryVault(), stagingDir: out })).rejects.toThrow(/B017/);
+      expect(existsSync(out)).toBe(false);
+      const other = memoryVault({ [account]: Buffer.alloc(32, 9).toString('base64') });
+      await expect(release({ save_key_id: keyId }, { vault: other })).rejects.toThrow(/B017/);
+    });
+
+    it('VNSTUDIO_SAVE_KEY vale no lugar do cofre, e --new-save-key troca a chave', async () => {
+      const a = await release({ save_key_id: keyId }, { vault: memoryVault(), env: { VNSTUDIO_SAVE_KEY: keyB64 } });
+      expect(cfg(a.dir)).toContain(`const SAVE_KEY = "${keyB64}"`);
+      const vault = memoryVault();
+      const b = await release({ save_key_id: keyId }, { vault, newSaveKey: true });
+      expect(b.r.updateSaveKeyId).toBe(true);
+      expect(b.r.saveKeyId).not.toBe(keyId);
+      expect(vault.entries[account]).toBeTruthy();
+    });
+
+    it('sem save_key_id gera a chave, guarda no cofre e pede para gravar o id', async () => {
+      const vault = memoryVault();
+      const { r, dir } = await release({}, { vault });
+      expect(r.updateSaveKeyId).toBe(true);
+      expect(saveKeyFingerprint(Buffer.from(vault.entries[account]!, 'base64'))).toBe(r.saveKeyId);
+      expect(cfg(dir)).toContain(`const SAVE_KEY = "${vault.entries[account]}"`);
+    });
+
+    it('debug nunca leva a SAVE_KEY nem cifra', async () => {
+      const { dir } = await stage({ env: { VNSTUDIO_SAVE_KEY: keyB64 }, vault: memoryVault({ [account]: keyB64 }) });
+      expect(cfg(dir)).toContain('const SAVE_KEY = ""');
+      expect(cfg(dir)).toContain('const CONTENT_KEY = ""');
+      expect(cfg(dir)).not.toContain(keyB64);
+    });
+
+    it('encrypt_pck sem templates ou sem chave é B012', async () => {
+      const vault = memoryVault({ [account]: keyB64 });
+      await expect(release({ encrypt_pck: true }, { vault })).rejects.toThrow(/B012/);
+      await expect(release({ encrypt_pck: true }, { vault, pckTemplatesDir: tmp })).rejects.toThrow(/B012.*chave/);
+      const ok = await release({ encrypt_pck: true }, { vault, pckTemplatesDir: tmp, env: { VNSTUDIO_PCK_KEY: 'ab'.repeat(32) } });
+      expect(ok.r.pck?.key).toBe('ab'.repeat(32));
+    });
   });
 });
