@@ -149,6 +149,18 @@
     "studio/scene/f/ending": "Fin",
     "studio/scene/f/next": "Étape suivante",
     "studio/scene/f/note": "Note de l'auteur",
-    "studio/scene/f/censor": "Mode stream"
+    "studio/scene/f/censor": "Mode stream",
+    "studio/validation/title": "Problèmes",
+    "studio/validation/running": "Vérification du projet…",
+    "studio/validation/none": "Aucun problème trouvé.",
+    "studio/validation/summary": "{errors} erreur(s), {warnings} avertissement(s)",
+    "studio/validation/failed": "La vérification n'a pas pu s'exécuter : {reason}",
+    "studio/validation/error": "Erreur",
+    "studio/validation/warning": "Avertissement",
+    "studio/validation/where": "Où : {place}",
+    "studio/validation/go": "Y aller",
+    "studio/validation/details": "Détails",
+    "studio/validation/reveal": "Sélectionné : {place}",
+    "studio/validation/clear": "Effacer"
   }
 }

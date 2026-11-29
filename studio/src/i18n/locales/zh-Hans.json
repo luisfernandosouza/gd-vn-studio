@@ -149,6 +149,18 @@
     "studio/scene/f/ending": "结局",
     "studio/scene/f/next": "下一步",
     "studio/scene/f/note": "作者备注",
-    "studio/scene/f/censor": "直播模式"
+    "studio/scene/f/censor": "直播模式",
+    "studio/validation/title": "问题",
+    "studio/validation/running": "正在检查项目…",
+    "studio/validation/none": "未发现问题。",
+    "studio/validation/summary": "{errors} 个错误，{warnings} 个警告",
+    "studio/validation/failed": "无法检查项目：{reason}",
+    "studio/validation/error": "错误",
+    "studio/validation/warning": "警告",
+    "studio/validation/where": "位置：{place}",
+    "studio/validation/go": "前往",
+    "studio/validation/details": "详情",
+    "studio/validation/reveal": "已选择：{place}",
+    "studio/validation/clear": "清除"
   }
 }

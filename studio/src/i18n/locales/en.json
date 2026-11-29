@@ -149,6 +149,18 @@
     "studio/scene/f/ending": "Ending",
     "studio/scene/f/next": "Next step",
     "studio/scene/f/note": "Author note",
-    "studio/scene/f/censor": "Stream mode"
+    "studio/scene/f/censor": "Stream mode",
+    "studio/validation/title": "Problems",
+    "studio/validation/running": "Checking the project…",
+    "studio/validation/none": "No problems found.",
+    "studio/validation/summary": "{errors} error(s), {warnings} warning(s)",
+    "studio/validation/failed": "The check could not run: {reason}",
+    "studio/validation/error": "Error",
+    "studio/validation/warning": "Warning",
+    "studio/validation/where": "Where: {place}",
+    "studio/validation/go": "Go there",
+    "studio/validation/details": "Details",
+    "studio/validation/reveal": "Selected: {place}",
+    "studio/validation/clear": "Clear"
   }
 }
