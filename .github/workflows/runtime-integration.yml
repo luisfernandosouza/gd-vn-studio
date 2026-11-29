@@ -20,51 +20,74 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      - name: "Demo (repositório gd-vn-studio-demo, main; arte, música e sons ficam lá, spec 09 §1.1)"
+      - name: Acesso ao repositório da demo
+        id: access
+        env:
+          DEMO_REPO_TOKEN: ${{ secrets.DEMO_REPO_TOKEN }}
+        run: |
+          # O repositório da demo é privado (arte, música e sons ficam lá, spec 09 §1.1): o checkout usa o
+          # secret DEMO_REPO_TOKEN (token com leitura de Contents no gd-vn-studio-demo). Sem ele, avisa e não roda.
+          if [ -n "$DEMO_REPO_TOKEN" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Integração não rodou::O secret DEMO_REPO_TOKEN não está configurado. A demo não foi jogada."
+          fi
+      - if: steps.access.outputs.ok == 'true'
+        name: "Demo (gd-vn-studio-demo, main)"
         uses: actions/checkout@v5
         with:
+          token: ${{ secrets.DEMO_REPO_TOKEN }}
           repository: luisfernandosouza/gd-vn-studio-demo
           ref: main
           path: demo
           lfs: false
-      - uses: actions/setup-python@v6
+      - if: steps.access.outputs.ok == 'true'
+        uses: actions/setup-python@v6
         with:
           python-version: '3.13'
-      - name: Cache do Godot ${{ env.GODOT_VERSION }}
+      - if: steps.access.outputs.ok == 'true'
+        name: Cache do Godot ${{ env.GODOT_VERSION }}
         id: cache-godot
         uses: actions/cache@v5
         with:
           path: ~/.cache/godot-bin
           key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
       - name: Baixa o Godot ${{ env.GODOT_VERSION }}
-        if: steps.cache-godot.outputs.cache-hit != 'true'
+        if: steps.access.outputs.ok == 'true' && steps.cache-godot.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           url="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" "$url"
           mkdir -p ~/.cache/godot-bin
           unzip -q "$RUNNER_TEMP/godot.zip" -d ~/.cache/godot-bin
-      - name: Instala o Godot
+      - if: steps.access.outputs.ok == 'true'
+        name: Instala o Godot
         run: |
           set -euo pipefail
           install -m 755 ~/.cache/godot-bin/"Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
           godot --headless --version
-      - name: Cópias geradas (presets, fontes e licenças)
+      - if: steps.access.outputs.ok == 'true'
+        name: Cópias geradas (presets, fontes e licenças)
         run: |
           python -m pip install -q "jsonschema>=4.18" "fonttools==$(python -c 'import json;print(json.load(open("docs/specs/tools/generated_sources.json"))["fonttools"])')"
           python docs/specs/tools/sync_generated_copies.py runtime
-      - name: Compila a demo para dentro do runtime (RT §2.1)
+      - if: steps.access.outputs.ok == 'true'
+        name: Compila a demo para dentro do runtime (RT §2.1)
         run: python docs/specs/tools/compile_bundle.py "$GITHUB_WORKSPACE/demo" --godot runtime docs/specs/examples/fishing-plugin
-      - name: Importa o projeto
+      - if: steps.access.outputs.ok == 'true'
+        name: Importa o projeto
         run: |
           godot --headless --path runtime --import 2>&1 | tee "$RUNNER_TEMP/import.log"
           if grep -hE '(^|[^A-Z_])(ERROR|SCRIPT ERROR):' "$RUNNER_TEMP/import.log"; then
             echo "::error title=Godot registrou erros::O runtime com a demo deve importar sem erros."
             exit 1
           fi
-      - name: Selfcheck do staging
+      - if: steps.access.outputs.ok == 'true'
+        name: Selfcheck do staging
         run: godot --headless --path runtime -- --vn-selfcheck
-      - name: A demo do título aos créditos
+      - if: steps.access.outputs.ok == 'true'
+        name: A demo do título aos créditos
         run: |
           set -euo pipefail
           godot --headless --path runtime --script res://tests/integration/test_demo_playthrough.gd 2>&1 | tee "$RUNNER_TEMP/playthrough.log"
