@@ -1,0 +1,202 @@
+extends SceneTree
+## Integração da demo jogável (M2-16, RT §2.1 e §3): do título aos créditos com os módulos reais.
+##
+##   python3 docs/specs/tools/compile_bundle.py ../gd-vn-studio-demo --godot runtime docs/specs/examples/fishing-plugin
+##   godot --headless --path runtime --script res://tests/integration/test_demo_playthrough.gd
+##
+## Monta o registro com [VNRuntimeModules] (armazenamento em memória), roda o boot, começa um novo
+## jogo, atravessa as cenas escolhendo a primeira opção habilitada (e saindo dos [code]interact[/code]),
+## salva, abre a galeria e os créditos e repete tudo com o modo stream ligado. Sai com 1 se algo falhar.
+
+const MAX_STEPS := 4000
+
+var _passed := 0
+var _failed := 0
+
+
+## Palco que anota o que o Engine pede ao jogador (escolhas e hotspots).
+class RecordingStage extends VNRuntimeStage:
+	var options: Array = []
+	var exit_option: Dictionary = {}
+
+	func show_choices(prompt: String, opts: Array[Dictionary]) -> void:
+		options = opts.duplicate()
+		exit_option = {}
+		super.show_choices(prompt, opts)
+
+	func show_hotspots(hotspots: Array[Dictionary], exit_opt: Dictionary = {}, prompt: String = "") -> void:
+		options = hotspots.duplicate()
+		exit_option = exit_opt
+		super.show_hotspots(hotspots, exit_opt, prompt)
+
+	func clear_interaction() -> void:
+		options = []
+		exit_option = {}
+		super.clear_interaction()
+
+
+func _initialize() -> void:
+	await process_frame   # a árvore só aceita nós de jogo depois do primeiro quadro
+	for filter in [false, true]:
+		await _run("jogo_do_titulo_ao_fim_filtro_%s" % filter, filter)
+	print("%d/%d testes de integração da demo passaram." % [_passed, _passed + _failed])
+	quit(1 if _failed > 0 else 0)
+
+
+func _run(name: String, filter: bool) -> void:
+	var msg: String = await _playthrough(filter)
+	if msg.is_empty():
+		_passed += 1
+		print("ok      ", name)
+	else:
+		_failed += 1
+		print("FALHOU  ", name, ": ", msg)
+
+
+func _playthrough(filter: bool) -> String:
+	var m := VNRuntimeModules.create()
+	var stage := RecordingStage.new()
+	m.stage = stage
+	m.storage = VNMemoryStorage.new()
+	m.bind_all()
+	# O filtro já respondido: a pergunta da primeira abertura não bloqueia o título.
+	m.storage.write_json("settings.json", {"content_filter": filter})
+	var host := Node.new()
+	root.add_child(host)
+	m.attach_all(host)
+	var loader := VNBundleLoader.new(VNBundleLoader.DEFAULT_DIR, VNBuildConfig.development())
+	var boot := VNBoot.new(m, loader)
+	var failure := []
+	boot.failed.connect(func(code, detail): failure.append("%s: %s" % [code, detail]))
+	boot.locale_changed.connect(func(l, s):
+		m.engine.set_locale(l, s)
+		m.ui.set_locale_strings(s, l))
+	var title := [false]
+	boot.reached_title.connect(func(): title[0] = true)
+	boot.run()
+	await process_frame
+	if not failure.is_empty():
+		return "boot falhou: " + failure[0]
+	if not title[0] or m.engine.phase() != VNPhase.TITLE:
+		return "o título não abriu (fase %s)" % m.engine.phase()
+	if m.ui.screen_stack().is_empty() or m.ui.screen_stack()[-1] != "title":
+		return "a tela do título não está aberta: %s" % [m.ui.screen_stack()]
+	if not m.plugins.load_failures().is_empty():
+		return "plugin não carregou: %s" % [m.plugins.load_failures()]
+	var errors := []
+	m.engine.content_error.connect(func(code, message, _c): errors.append("%s: %s" % [code, message]))
+
+	m.engine.new_game()
+	var lines := 0
+	var choices := 0
+	var activities := [0]
+	var activities_started := 0
+	var scenes := {}
+	var trace := []
+	m.engine.node_entered.connect(func(scene, node, t):
+		scenes[scene] = true
+		trace.append("%s/%s:%s" % [scene.left(8), node.left(8), t]))
+	m.engine.activity_finished.connect(func(_s, _n, _a, st, _o):
+		activities[0] += 1
+		if st != &"completed":
+			failure.append("atividade terminou com %s" % st))
+	var saved := false
+	var steps := 0
+	# GAME_END passa direto para TITLE (RT §2): o fim se vê pela mudança de fase.
+	var ended := [false]
+	m.engine.phase_changed.connect(func(phase, _prev): ended[0] = ended[0] or phase == VNPhase.GAME_END)
+	while not ended[0] and steps < MAX_STEPS:
+		steps += 1
+		await process_frame
+		if not errors.is_empty():
+			return "erro de conteúdo: " + errors[0]
+		if not failure.is_empty():
+			return failure[0]
+		if filter and stage.is_showing_sensitive():
+			return "o modo stream está ligado, mas o palco mostra conteúdo sensível (passo %d)" % steps
+		match m.engine.phase():
+			VNPhase.SELECTION_POINT:
+				var picked := _pick(stage)
+				if picked.is_empty():
+					return "ponto de seleção sem opção habilitada (passo %d)" % steps
+				choices += 1
+				var r := m.engine.choose(picked)
+				if not r.ok:
+					return "choose(%s) recusado: %s" % [picked, r]
+			VNPhase.ACTIVITY:
+				# O minijogo da pescaria (plugin de exemplo): o jogador pesca e o tempo acaba.
+				var game := _find_game(stage)
+				if game == null:
+					return "a atividade começou, mas o overlay da pescaria não está na camada do plugin"
+				activities_started += 1
+				game.finished.emit({"fish_count": 5, "score": 50})
+				await process_frame
+			VNPhase.SCENE_RUNNING:
+				if not stage.options.is_empty() or not stage.exit_option.is_empty():
+					var picked := _pick(stage)
+					if picked.is_empty():
+						return "escolha sem opção habilitada (passo %d)" % steps
+					choices += 1
+					m.engine.choose(picked)
+				else:
+					lines += 1
+					m.engine.advance()
+					if not saved and lines > 3 and m.engine.can_save():
+						var sr := m.saves.save(&"slot_1")
+						if not sr.ok:
+							return "salvar falhou: %s" % sr
+						saved = true
+	if not ended[0]:
+		return "o jogo não terminou em %d passos (fase %s, cena %s); últimos nós: %s; opções: %s" % [MAX_STEPS, m.engine.phase(), m.engine.current_scene(), trace.slice(-8), stage.options]
+	if not saved:
+		return "nunca deu para salvar"
+	if activities_started == 0 or activities[0] != activities_started:
+		return "a pescaria não rodou até o fim (%d iniciadas, %d concluídas)" % [activities_started, activities[0]]
+	if scenes.size() < 4:
+		return "só %d cenas rodaram (esperava as do capítulo 1 e a do 2)" % scenes.size()
+	if not m.saves.has_save():
+		return "o save não ficou registrado"
+
+	# Carregar o save do meio do jogo: volta a uma cena em andamento.
+	var lr := m.saves.load_slot(&"slot_1")
+	if not lr.ok:
+		return "carregar o save falhou: %s" % lr
+	await process_frame
+	if not VNPhase.is_in_game(m.engine.phase()):
+		return "depois de carregar, o jogo devia estar em andamento (fase %s)" % m.engine.phase()
+	m.engine.return_to_title()
+	await process_frame
+
+	# Créditos e galeria pela pilha de telas.
+	if m.engine.phase() != VNPhase.TITLE:
+		return "depois do fim o jogo devia estar no título (fase %s)" % m.engine.phase()
+	for screen in ["credits", "gallery"]:
+		m.ui.open_screen(screen)
+		await process_frame
+		if m.ui.screen_stack().is_empty() or m.ui.screen_stack()[-1] != screen:
+			return "a tela %s não abriu: %s" % [screen, m.ui.screen_stack()]
+		m.ui.close_screen()
+		await process_frame
+	m.detach_all()
+	host.queue_free()
+	return ""
+
+
+func _find_game(stage: RecordingStage) -> FishingGame:
+	var layer := stage.get_layer(VNLayers.PLUGIN_OVERLAYS)
+	if layer == null:
+		return null
+	for c in layer.get_children():
+		if c is FishingGame:
+			return c
+	return null
+
+
+## A primeira opção habilitada (ou a saída do interact), em id.
+func _pick(stage: RecordingStage) -> String:
+	for o in stage.options:
+		if o is Dictionary and o.get("enabled", true) and o.get("visible", true):
+			return String(o.get("id", ""))
+	if not stage.exit_option.is_empty():
+		return String(stage.exit_option.get("id", ""))
+	return ""

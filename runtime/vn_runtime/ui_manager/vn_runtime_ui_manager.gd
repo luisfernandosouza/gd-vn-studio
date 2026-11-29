@@ -105,6 +105,20 @@ func set_locale_strings(strings: Dictionary, locale: String = "") -> void:
 	_rebuild_open_screens()
 
 
+## [code]project.json → settings[/code] (resolução, formatos de número).
+func project_settings() -> Dictionary:
+	return _settings.project.get("settings", {})
+
+
+## Idioma atual e as traduções dele (para o Plugin Host, Plugin SDK §5.7).
+func current_locale() -> String:
+	return _text.locale
+
+
+func locale_strings() -> Dictionary:
+	return _text.strings
+
+
 ## Entradas de [code]licenses.json → entries[/code] (Build System §4.5).
 func set_licenses(licenses: Dictionary) -> void:
 	_licenses = licenses.get("entries", [])

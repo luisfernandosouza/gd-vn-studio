@@ -34,10 +34,20 @@ As fontes Noto (Sans, JP, SC, TC, KR) vêm do `google/fonts` num commit fixo e v
 `runtime/vn_content/` e `runtime/vn_plugins/` ficam fora do Git. Para preenchê-las com a demo ([Runtime Spec §2.1](../docs/specs/02-narrative-runtime-specification.md)):
 
 ```bash
-python3 docs/specs/tools/compile_bundle.py ../gd-vn-studio-demo --godot runtime plugins/fishing/vn_plugins/fishing
+python3 docs/specs/tools/compile_bundle.py ../gd-vn-studio-demo --godot runtime docs/specs/examples/fishing-plugin
 ```
 
-O script exige `runtime/project.godot`. Depois é só abrir `runtime/` no editor do Godot 4.7.2 e rodar (F5). Quando o plugin oficial existir, a pasta do plugin passa a ser `plugins/fishing/vn_plugins/fishing`.
+Com `--godot`, o compilador também copia o Runtime SDK (`sdk/runtime/addons/vn_runtime_sdk/`, sem o `vn_result.gd`) para `runtime/addons/vn_runtime_sdk/`, que fica fora do Git. Os presets e as fontes vêm de `sync_generated_copies.py runtime` (acima).
+
+O script exige `runtime/project.godot`. Depois é só abrir `runtime/` no editor do Godot 4.7.2 e rodar (F5): o boot monta os módulos reais ([`VNRuntimeModules`](vn_runtime/core/vn_runtime_modules.gd)) e abre o título da demo. A pescaria usa o plugin de exemplo; o oficial (`plugins/fishing/vn_plugins/fishing`) entra no lugar dele no M3-08.
+
+`tests/integration/test_demo_playthrough.gd` joga a demo inteira (título, escolhas, hotspots, pescaria, save, carregar, galeria e créditos), com e sem o modo stream, e roda na CI (`runtime-integration.yml`):
+
+```bash
+godot --headless --path runtime --script res://tests/integration/test_demo_playthrough.gd
+```
+
+O Godot avisa `Trying to call an async function without "await"` quando o Plugin Host inicia a atividade da pescaria (o `_vn_start_activity` do plugin espera o fim do minijogo); o jogo segue normalmente.
 
 Nada de `tests/`, `docs/` ou `.md` entra nos templates de exportação nem no `runtime-preview.pck` (spec 09 §1.2).
 

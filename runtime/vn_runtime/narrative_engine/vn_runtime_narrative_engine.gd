@@ -553,7 +553,11 @@ func _present_choice(node: Dictionary) -> bool:
 		var label := _option_text(item, base, "label" if is_interact else "text")
 		var entry := {"id": String(item.id), "text": label, "enabled": enabled}
 		if is_interact:
-			entry = {"id": String(item.id), "label": label, "area": item.get("area"), "cursor": item.get("cursor"), "highlight": item.get("highlight"), "enabled": enabled}
+			entry = {"id": String(item.id), "label": label, "area": item.get("area"), "enabled": enabled}
+			# Só o que o projeto escreveu: o Stage usa os padrões nas chaves que faltam (um null não vale como padrão).
+			for k in ["cursor", "highlight"]:
+				if item.get(k) != null:
+					entry[k] = item[k]
 		shown.append(entry)
 		_options[String(item.id)] = {"option": item, "enabled": enabled}
 	if is_interact and node.get("exit") is Dictionary:
