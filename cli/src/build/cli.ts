@@ -9,6 +9,7 @@ import { LOCK_FILE, prepareDependencies, readLocks, type PreparedPlugin } from '
 import { fetchGet } from '../plugins/http.js';
 import { packPluginFolder } from '../plugins/pack.js';
 import { validateProject } from '../validate/index.js';
+import { ProtectionError } from './protection.js';
 import { defaultTemplateDirs, stageBuild, StagingError } from './staging.js';
 import type { Edition } from '../bundle/input.js';
 
@@ -16,19 +17,31 @@ export const STAGE_USAGE = `uso: vnstudio stage <pasta-do-projeto> --out <pasta-
 
   --plugin <pasta>   usa a pasta vn_plugins/<namespace>/ do plugin no lugar do lock (desenvolvimento e testes)
   --offline          não consulta o catálogo nem baixa nada; falta no cache é erro
+  --release          build de release: .vnb cifrado e chave de saves do projeto (BS §8); o padrão é debug
+  --new-save-key     gera chave de saves nova mesmo com save_key_id (todos os saves dos jogadores aparecerão como modificados)
+  --pck-templates <pasta>
+                     templates compilados com a chave, para build.protection.encrypt_pck (BS §8.4)
 
-Sai com 0 ao montar o staging, 1 com erro de validação, 2 com dependência ausente ou template incompleto.`;
+A chave de saves vem do cofre do sistema (vnstudio/<project_id>/save-key) ou de VNSTUDIO_SAVE_KEY (base64); a do PCK, de VNSTUDIO_PCK_KEY (hex).
+Sai com 0 ao montar o staging, 1 com erro de validação, 2 com dependência ausente, template incompleto ou chave ausente (B012, B017).`;
 
 export async function runStage(args: string[]): Promise<number> {
-  const flags = { out: undefined as string | undefined, offline: false, edition: undefined as Edition | undefined, plugins: [] as string[] };
+  const flags = { out: undefined as string | undefined, offline: false, edition: undefined as Edition | undefined, plugins: [] as string[], release: false, newSaveKey: false, pckTemplates: undefined as string | undefined };
   const rest: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
     if (a === '--offline') flags.offline = true;
+    else if (a === '--release') flags.release = true;
+    else if (a === '--new-save-key') flags.newSaveKey = true;
+    else if (a === '--pck-templates' && args[i + 1]) flags.pckTemplates = resolve(args[++i]!);
     else if (a === '--out' && args[i + 1]) flags.out = resolve(args[++i]!);
     else if (a === '--edition' && (args[i + 1] === 'standard' || args[i + 1] === 'censored')) flags.edition = args[++i] as Edition;
     else if (a === '--plugin' && args[i + 1]) flags.plugins.push(resolve(args[++i]!));
     else rest.push(a);
+  }
+  if (flags.newSaveKey && !flags.release) {
+    console.error('--new-save-key só vale com --release');
+    return 2;
   }
   if (rest.length !== 1 || !flags.out) {
     console.error(STAGE_USAGE);
@@ -69,10 +82,25 @@ export async function runStage(args: string[]): Promise<number> {
     }
 
     const compiled = compileProject(loadProject(projectDir, { pluginDirs: prepared.flatMap((p) => (p.folder ? [p.folder] : [])) }), flags.edition ? { edition: flags.edition } : {});
-    const result = await stageBuild({ projectDir, compiled, plugins: prepared, stagingDir: flags.out, ...defaultTemplateDirs() });
-    console.log(`staging ${result.buildId} em ${result.stagingDir}`);
+    const result = await stageBuild({ projectDir, compiled, plugins: prepared, stagingDir: flags.out,
+      ...defaultTemplateDirs(),
+      type: flags.release ? 'release' : 'debug',
+      newSaveKey: flags.newSaveKey,
+      ...(flags.pckTemplates ? { pckTemplatesDir: flags.pckTemplates } : {}),
+    });
+    console.log(`staging ${result.type} ${result.buildId} em ${result.stagingDir}`);
+    if (result.updateSaveKeyId) {
+      console.warn(
+        `aviso: grave build.protection.save_key_id = "${result.saveKeyId}" no project.json e envie ao Git (BS §8.1). ` +
+          'Sem isso, outra máquina geraria uma chave diferente e os saves dos jogadores apareceriam como modificados.',
+      );
+    }
     return 0;
   } catch (err) {
+    if (err instanceof ProtectionError) {
+      console.error(err.message);
+      return 2;
+    }
     if (err instanceof StagingError) {
       console.error(err.message);
       return 2;
