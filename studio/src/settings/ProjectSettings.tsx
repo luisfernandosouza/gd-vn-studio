@@ -9,6 +9,7 @@ import { uniqueName } from '../project-manager/ids';
 import { UI_LOCALES } from '../i18n';
 import { LOCALE_PATTERN, PRODUCT_LOCALES } from '../project-manager/layout';
 import { useProjectSession } from '../project-manager/session';
+import { markAssets, suggestGallery } from '../gallery/model';
 import { dialogContrast, MIN_CONTRAST } from './contrast';
 import { CheckField, LinesField, NumberField, Section, SelectField, TextField } from './fields';
 import {
@@ -424,6 +425,7 @@ export function ProjectSettings({ fs }: { fs: ProjectFs }) {
             ))}
           </div>
         )}
+        {draft.gallery && store && <GallerySuggestions store={store} sections={draft.gallery.sections} />}
       </Section>
 
       <Section title="Eventos da história" description="Eventos story.* que as cenas emitem e testam; os não declarados geram aviso.">
@@ -586,5 +588,36 @@ export function ProjectSettings({ fs }: { fs: ProjectFs }) {
         {status && <p role={status.kind === 'error' ? 'alert' : 'status'}>{status.text}</p>}
       </div>
     </section>
+  );
+}
+
+/**
+ * Ao ligar a galeria, o Studio sugere (sem marcar sozinho) os cenários mostrados nas cenas que terminam
+ * com um final e as músicas já usadas nas cenas (Req §11.1).
+ */
+function GallerySuggestions({ store, sections }: { store: DocumentStore; sections: readonly string[] }) {
+  const doc = useSyncExternalStore(
+    (notify) => store.subscribe(notify),
+    () => store.getState().doc,
+  );
+  const suggestion = useMemo(() => suggestGallery(doc), [doc]);
+  const rows = (
+    [
+      ['images', 'Imagens', suggestion.images],
+      ['music', 'Músicas', suggestion.music],
+    ] as const
+  ).filter(([key, , ids]) => sections.includes(key) && ids.length > 0);
+  if (!rows.length) return null;
+  return (
+    <div role="group" aria-label="Sugestões para a galeria" className="ps-suggest">
+      {rows.map(([key, label, ids]) => (
+        <p key={key} className="ps-desc">
+          {label} sugeridas: {ids.join(', ')}.{' '}
+          <button type="button" onClick={() => store.applyEdit(markAssets.build(doc, { ids: [...ids], on: true }), { label: markAssets.label instanceof Function ? markAssets.label({ ids: [...ids], on: true }) : markAssets.label, autoTest: true })}>
+            Marcar {ids.length} na galeria
+          </button>
+        </p>
+      ))}
+    </div>
   );
 }

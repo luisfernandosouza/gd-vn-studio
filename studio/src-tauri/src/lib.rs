@@ -1,8 +1,11 @@
 //! Processo nativo do Studio (spec 09 §1): arquivos, Godot embutido e Git chegam em tarefas próprias.
 //! Por enquanto abre a janela principal, atende o teste de fumaça da CI e dá ao Project Manager
 //! acesso aos arquivos do projeto (`project_fs`, M6-01) e serve o painel do Preview pelo protocolo
-//! `vnpreview` (`vnpreview`, M6-10).
+//! `vnpreview` (`vnpreview`, M6-10) e roda o build do assistente de exportação (`export_native`, M7-06).
 
+mod embedded;
+mod export_native;
+mod git;
 mod preview_window;
 mod project_fs;
 mod sheet_io;
@@ -26,7 +29,7 @@ fn app_ready(app: tauri::AppHandle) {
 
 /// Pasta do export Web do runtime para o Preview, embutido no Studio (spec 09 §1). Em desenvolvimento,
 /// `VNSTUDIO_PREVIEW_RUNTIME` aponta outra pasta. Pasta ausente só faz o `/runtime/…` dar 404: o painel
-/// cai no dublê até o M6-14 trazer o runtime real.
+/// cai no dublê. O instalador embute a pasta (`scripts/stage-preview-runtime.mjs`, M6-14).
 fn preview_runtime_dir(app: &tauri::AppHandle) -> PathBuf {
     if let Some(dir) = env::var_os("VNSTUDIO_PREVIEW_RUNTIME") {
         return PathBuf::from(dir);
@@ -37,7 +40,7 @@ fn preview_runtime_dir(app: &tauri::AppHandle) -> PathBuf {
         .unwrap_or_else(|_| PathBuf::from("runtime-preview"))
 }
 
-/// O export Web do runtime está embutido? Sem ele (até o M6-14), o painel usa o dublê do runtime.
+/// O export Web do runtime está embutido? Sem ele, o painel usa o dublê do runtime.
 #[tauri::command]
 fn preview_runtime_available(app: tauri::AppHandle) -> bool {
     preview_runtime_dir(&app).join("index.html").is_file()
@@ -71,7 +74,7 @@ fn resource_dir(app: &tauri::AppHandle) -> PathBuf {
         .unwrap_or_else(|_| PathBuf::from("."))
 }
 
-/// O Godot embutido e o `runtime-preview.pck` existem? Sem eles o botão "Abrir em janela" fica desligado (até o M6-14).
+/// O Godot embutido e o `runtime-preview.pck` existem? Sem eles o botão "Abrir em janela" fica desligado.
 #[tauri::command]
 fn preview_window_available(app: tauri::AppHandle) -> bool {
     preview_window::available(&resource_dir(&app))
@@ -97,6 +100,12 @@ fn preview_window_close(state: tauri::State<'_, preview_window::WindowState>) {
     preview_window::kill(&state);
 }
 
+/// Roda `git <args>` na pasta do projeto (`src/history/git.ts`, M7-07).
+#[tauri::command]
+fn git_run(cwd: String, args: Vec<String>) -> Result<git::GitOutput, String> {
+    git::run(Path::new(&cwd), &args)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     smoke::start_watchdog();
@@ -120,6 +129,10 @@ pub fn run() {
             preview_window_open,
             preview_window_running,
             preview_window_close,
+            export_native::export_run_build,
+            export_native::export_default_out_dir,
+            export_native::export_path_exists,
+            export_native::export_reveal,
             project_fs::pm_read_text,
             project_fs::pm_write_text,
             project_fs::pm_exists,
@@ -128,7 +141,8 @@ pub fn run() {
             project_fs::pm_remove_file,
             project_fs::pm_copy_file,
             sheet_io::sheet_read_bytes,
-            sheet_io::sheet_write_bytes
+            sheet_io::sheet_write_bytes,
+            git_run
         ])
         .build(tauri::generate_context!())
         .expect("erro ao iniciar o Visual Novel Studio")

@@ -1,7 +1,8 @@
 /** `vnstudio stage <projeto> --out <pasta> [--plugin <pasta>...]`: monta o Build Staging (BS §4) e para aí. */
 import { existsSync, readFileSync } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
 import type { PluginLock } from '@vnstudio/plugin-schema';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { compileProject, loadProject } from '../bundle/index.js';
 import { PluginCache } from '../plugins/cache.js';
 import { githubTokenProvider } from '../plugins/credentials.js';
@@ -16,6 +17,7 @@ import { ProtectionError } from './protection.js';
 import { defaultTemplateDirs, stageBuild, StagingError } from './staging.js';
 import { ExportError, exportPlatforms } from './export.js';
 import { runBuildPipeline } from './build.js';
+import { buildResultJson } from './result.js';
 import { normalizePlatforms, type Platform } from './export-presets.js';
 import type { Edition } from '../bundle/input.js';
 
@@ -196,7 +198,7 @@ export async function runExport(args: string[]): Promise<number> {
   }
 }
 
-export const BUILD_USAGE = `uso: vnstudio build <pasta-do-projeto> [--platform windows,linux,macos,web] [--out <pasta>] [--debug] [--keep-staging] [--offline] [--json] [--new-save-key] [--edition standard|censored] [--godot <executável>] [--pck-templates <pasta>]
+export const BUILD_USAGE = `uso: vnstudio build <pasta-do-projeto> [--platform windows,linux,macos,web] [--out <pasta>] [--debug] [--keep-staging] [--offline] [--json] [--result-json <arquivo>] [--new-save-key] [--edition standard|censored] [--godot <executável>] [--pck-templates <pasta>]
 
 Gera o jogo de um projeto: valida, confere os plugins do lock, compila o bundle, monta o staging, verifica, exporta cada plataforma,
 assina (se houver perfil) e grava build-manifest.json e build-report.txt ao lado das entregas (BS §3, §9, §11).
@@ -207,6 +209,7 @@ assina (se houver perfil) e grava build-manifest.json e build-report.txt ao lado
   --keep-staging       não apaga staging/ e out/ (em ~/.vnstudio/builds/<project_id>/<build_id>/) ao terminar
   --offline            não consulta catálogo nem baixa nada; falta no cache é erro
   --json               imprime o manifesto em stdout ao terminar (o resto vai para stderr)
+  --result-json <a>    grava em <a> o resultado completo (manifesto, falhas e duração por plataforma, logs); é o que o assistente do Studio lê
   --new-save-key       gera chave de saves nova mesmo com save_key_id (BS §8.1)
   --edition <e>        padrão: o do projeto (BS §5.4)
   --godot <caminho>    executável do Godot 4.7.2; o padrão é godot no PATH
@@ -219,7 +222,7 @@ Códigos de saída: 0 todas as plataformas geradas (pode haver avisos); 1 erro d
 ausente ou recusada (B001, B002, B003, B004, B012, B013, B014, B017) ou uso errado; 3 falha de import, verificação ou export (B006, B007); 4 erro interno.`;
 
 export async function runBuild(args: string[]): Promise<number> {
-  const flags = { platforms: undefined as Platform[] | undefined, out: undefined as string | undefined, debug: false, keepStaging: false, offline: false, json: false, newSaveKey: false, edition: undefined as Edition | undefined, godot: undefined as string | undefined, pck: undefined as string | undefined };
+  const flags = { platforms: undefined as Platform[] | undefined, out: undefined as string | undefined, debug: false, keepStaging: false, offline: false, json: false, resultJson: undefined as string | undefined, newSaveKey: false, edition: undefined as Edition | undefined, godot: undefined as string | undefined, pck: undefined as string | undefined };
   const rest: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
@@ -228,6 +231,7 @@ export async function runBuild(args: string[]): Promise<number> {
     else if (a === '--offline') flags.offline = true;
     else if (a === '--json') flags.json = true;
     else if (a === '--new-save-key') flags.newSaveKey = true;
+    else if (a === '--result-json' && args[i + 1]) flags.resultJson = resolve(args[++i]!);
     else if (a === '--out' && args[i + 1]) flags.out = resolve(args[++i]!);
     else if (a === '--godot' && args[i + 1]) flags.godot = args[++i]!;
     else if (a === '--pck-templates' && args[i + 1]) flags.pck = resolve(args[++i]!);
@@ -262,6 +266,10 @@ export async function runBuild(args: string[]): Promise<number> {
     log: (l) => console.error(l),
   });
   console.error(r.report.trimEnd());
+  if (flags.resultJson) {
+    await mkdir(dirname(flags.resultJson), { recursive: true });
+    await writeFile(flags.resultJson, JSON.stringify(buildResultJson(r), null, 2) + '\n', 'utf8');
+  }
   if (r.manifest) {
     console.error(`manifesto: ${r.manifestPath}`);
     if (flags.json) console.log(JSON.stringify(r.manifest, null, 2));

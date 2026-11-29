@@ -1,0 +1,107 @@
+.export-wizard {
+  width: min(860px, calc(100vw - 32px));
+  display: grid;
+  gap: 16px;
+}
+
+.export-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.export-steps li {
+  counter-increment: step;
+  opacity: 0.6;
+}
+
+.export-steps li::before {
+  content: counter(step) '. ';
+}
+
+.export-steps li[aria-current='step'] {
+  opacity: 1;
+  font-weight: 600;
+}
+
+.export-step {
+  display: grid;
+  gap: 10px;
+}
+
+.export-stop,
+.export-wizard .problem {
+  display: grid;
+  gap: 6px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-left-width: 4px;
+  border-radius: 6px;
+}
+
+.export-wizard .problem[data-severity='error'],
+.export-stop {
+  border-left-color: #c0392b;
+}
+
+.export-wizard .problem[data-severity='warning'] {
+  border-left-color: #d68910;
+}
+
+.export-platforms {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.export-platforms th,
+.export-platforms td {
+  text-align: left;
+  vertical-align: top;
+  padding: 6px 8px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.export-ok {
+  color: #1e8449;
+}
+
+.export-fail,
+.export-issue {
+  color: #c0392b;
+}
+
+.export-log,
+.export-wizard pre {
+  max-height: 14em;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: 0.85em;
+  padding: 8px;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.export-versions {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.export-versions dd {
+  margin: 0;
+}
+
+.export-nav {
+  display: flex;
+  gap: 8px;
+}
+
+.export-wizard button {
+  font: inherit;
+  padding: 6px 12px;
+}

@@ -2,7 +2,7 @@
 
 Ponte entre o Studio e o runtime exportado para Web, que roda neste painel do webview ([Preview Protocol §1.1](../../docs/specs/07-preview-protocol.md)). A ponte usa `vnPreview.send` / `vnPreview.onmessage`, com o mesmo JSON-RPC da janela nativa.
 
-O painel (M6-10) fala com o runtime pelo protocolo JSON-RPC da spec 07. O Preview real chega na M6-14; até lá, o painel fala com o dublê em [`double/`](double/) quando o export Web do runtime não está embutido no Studio.
+O painel (M6-10) fala com o runtime pelo protocolo JSON-RPC da spec 07. Com o runtime embutido no Studio (M6-14, abaixo), o painel fala com o Godot real; o dublê em [`double/`](double/) fica para os testes e para o Studio rodado sem o runtime embutido (`npm run dev`).
 
 ## Dublê do runtime (`double/`, M0-09)
 
@@ -61,4 +61,27 @@ O mesmo `PreviewSession` fala com o runtime nativo ([PP §1.2](../../docs/specs/
 | `preferences.ts` | Modo desenvolvedor, porta do depurador e "Manter saves do Preview" (`localStorage`) |
 | `urls.ts` (`windowUrls`) | `bundle_path` e `assets_base` como caminhos absolutos do sistema, sem `vnpreview://` |
 
-Na janela, o `hello` leva o `token`, o `load` usa `bundle_path` (não `bundle_url`) e os saves vão direto para `--vn-user-dir`, então não há `user_files` nem `storage.*`. Com o modo desenvolvedor ligado, "Abrir Preview" abre a janela, e o status mostra a porta do depurador; sem Godot embutido (até o M6-14) o botão fica desligado e o painel continua no dublê.
+Na janela, o `hello` leva o `token`, o `load` usa `bundle_path` (não `bundle_url`) e os saves vão direto para `--vn-user-dir`, então não há `user_files` nem `storage.*`. Com o modo desenvolvedor ligado, "Abrir Preview" abre a janela, e o status mostra a porta do depurador; sem Godot embutido (Studio de desenvolvimento sem o passo da M6-14) o botão fica desligado e o painel continua no dublê.
+
+## Preview real no Studio (M6-14)
+
+O instalador embute o runtime do Preview ([spec 09 §1](../../docs/specs/09-repositories-and-code-layout.md), [PP §1.1, §1.2](../../docs/specs/07-preview-protocol.md)): o export Web (painel), o `runtime-preview.pck` e o Godot (janela). Os três vêm da release do runtime (M4-09) e não dependem de baixar nada.
+
+| Arquivo | Conteúdo |
+|---|---|
+| `scripts/stage-preview-runtime.mjs` | Copia o export Web, o `.pck` e o Godot para `src-tauri/resources/runtime-preview/` e `src-tauri/resources/godot/` (fora do Git), confere os arquivos do export e recusa caminhos que nunca entram num artefato (spec 09 §1.2) |
+| `src-tauri/tauri.preview.conf.json` | Acrescenta essas duas pastas aos recursos do instalador: `npx tauri build --config src-tauri/tauri.preview.conf.json` |
+| `integration/real-runtime.integration.ts` | Teste com o Godot de verdade (`npm run test:preview-real`) |
+
+```bash
+# na raiz do repositório, com o Godot 4.7.2 instalado
+python docs/specs/tools/sync_generated_copies.py runtime
+godot --headless --path runtime --import
+godot --headless --path runtime --export-release "Web" ../build/runtime-web/index.html
+godot --headless --path runtime --export-pack "Preview (pck)" ../build/runtime-preview/runtime-preview.pck
+cd studio && npm run preview:stage -- --web ../build/runtime-web --pck ../build/runtime-preview/runtime-preview.pck --godot "$(which godot)"
+```
+
+Em desenvolvimento, `VNSTUDIO_PREVIEW_RUNTIME` aponta a pasta do export Web, e `VNSTUDIO_GODOT` e `VNSTUDIO_PREVIEW_PCK` o binário e o pacote, sem copiar nada. Sem o runtime embutido o painel continua no dublê (`preview_runtime_available`), e o botão "Abrir em janela" fica desligado (`preview_window_available`).
+
+**Teste de integração.** Com `VNSTUDIO_GODOT` e `VNSTUDIO_PREVIEW_PCK`, `npm run test:preview-real` abre o Godot com o `.pck` pelos mesmos argumentos do Studio e conversa com o `PreviewSession` pelo `WindowTransport`: `hello` com token, `load` do bundle da demo, recarga incremental de uma fala (p95 abaixo de 100 ms), `--remote-debug` conectando no depurador, modo stream e `preview.explain_selection` no formato que o painel de disponibilidade lê. A workflow `studio-preview-real.yml` roda isso a cada mudança no Studio ou no runtime.

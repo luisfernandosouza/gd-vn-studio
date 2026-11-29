@@ -15,9 +15,8 @@ extends Node
 ## [code]tests/fakes/[/code] (só em debug, com a pasta tests/), para ver o boot
 ## chegar ao título antes dos módulos reais.
 ##
-## Sem os módulos reais (até as integrações M1-12 e M2-16) e sem
-## [code]--vn-fakes[/code], o boot só lê e confere o bundle (passo 2): mostra
-## G001/G002 se ele estiver ruim e, se estiver bom, registra que parou ali.
+## Sem [code]--vn-fakes[/code], o boot usa os módulos reais ([VNRuntimeModules],
+## M2-16): lê o bundle (G001/G002 se estiver ruim) e abre o título.
 ##
 ## O executor e os dublês moram em [code]res://tests/[/code], que não entra nos
 ## templates de exportação (spec 09 §1.2).
@@ -31,7 +30,7 @@ const FAKES_FLAG := "--vn-fakes"
 const TEST_RUNNER := "res://tests/vn_test_runner.gd"
 const FAKE_MODULES := "res://tests/fakes/vn_fake_modules.gd"
 
-## Registro dos módulos (null enquanto os módulos reais não existem).
+## Registro dos módulos.
 var modules: VNModules
 var boot: VNBoot
 ## Os métodos do Preview da sessão atual: o registro dos handlers só guarda [Callable]s, que não seguram
@@ -52,20 +51,23 @@ func _ready() -> void:
 		return
 	var loader := VNBundleLoader.new(_bundle_dir(args), VNBuildConfig.load_default())
 	modules = _create_modules(args)
-	if modules == null:
-		if not loader.load_all():
-			_show_fatal(loader.error_code, loader.error_detail)
-		else:
-			print("vn-boot: bundle %s conferido (%s); os módulos do runtime ainda não existem, o boot para no passo 2." % [loader.dir, loader.bundle.content_hash])
-		return
 	modules.attach_all(self)
 	# Preview (PP §1): só abre com as opções do Studio, e só em debug ou no runtime do Preview.
 	VNPreview.launch(self, modules, _on_preview_session,
 		PackedStringArray(["reproducible_rng", "show_screen"]))
 	boot = VNBoot.new(modules, loader)
 	boot.failed.connect(_show_fatal)
+	boot.locale_changed.connect(_on_locale_changed)
 	boot.reached_title.connect(func(): print("vn-boot: título aberto (%s, idioma %s)." % [loader.bundle.content_hash, boot.locale]))
 	boot.run()
+
+
+## Idioma novo (boot ou configuração): o Engine e o UI Manager recebem os textos do arquivo do idioma.
+func _on_locale_changed(locale: String, strings: Dictionary) -> void:
+	if modules.engine.has_method("set_locale"):   # os dublês do --vn-fakes não têm
+		modules.engine.call("set_locale", locale, strings)
+	if modules.ui.has_method("set_locale_strings"):
+		modules.ui.call("set_locale_strings", strings, locale)
 
 
 func _on_preview_session(session: VNPreviewSession) -> void:
@@ -93,12 +95,11 @@ func _bundle_dir(args: PackedStringArray) -> String:
 	return args[i + 1]
 
 
-## O registro com os módulos reais. Enquanto eles não existem (M1-12, M2-16),
-## só os dublês, com --vn-fakes em debug.
+## O registro com os módulos reais; os dublês só com --vn-fakes em debug.
 func _create_modules(args: PackedStringArray) -> VNModules:
 	if FAKES_FLAG in args and OS.is_debug_build() and ResourceLoader.exists(FAKE_MODULES):
 		return load(FAKE_MODULES).create()
-	return null
+	return VNRuntimeModules.create()
 
 
 func _show_fatal(code: StringName, detail: String) -> void:

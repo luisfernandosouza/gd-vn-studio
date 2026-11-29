@@ -65,3 +65,15 @@ O [`.gitignore`](.gitignore) da raiz deixa de fora, entre outros, `runtime/vn_co
   ```
 
 - A CI precisa estar verde. A licença do repositório é a [MIT](LICENSE); ao contribuir, você licencia o seu código nos mesmos termos.
+
+## Releases
+
+Cada componente é publicado por uma tag com o prefixo dele (tabela acima), e a workflow [`release.yml`](.github/workflows/release.yml) faz o resto (M8-04):
+
+1. confere que a versão da tag é a do manifesto do componente (`studio/src-tauri/tauri.conf.json`, `sdk/editor/package.json`, `cli/package.json`, `plugin.json`; o `$id` dos schemas para `specs-v*`);
+2. gera os artefatos e **lista o conteúdo de cada um**, falhando se aparecer `tests/`, `docs/`, `spikes/`, `.md` ou mídia fora dos presets (spec 09 §1.2);
+3. só então cria a Release (ou publica no npm). Na tag `plugin-<namespace>-v*`, abre também o pull request que acrescenta a versão a `catalog/official.json` com o `integrity` do `.vnplugin` publicado.
+
+No Studio (M8-03), o passo 2 é a workflow [`studio-installers.yml`](.github/workflows/studio-installers.yml): gera os instaladores de Windows, macOS e Linux (ver o [README do Studio](studio/README.md)), confere o conteúdo e exporta o projeto de teste sem internet. A tag `studio-v*` só publica se houver instaladores dos três sistemas; para ensaiar sem tag, rode a Release por `workflow_dispatch` com `component=studio`.
+
+Num pull request que muda a CI de release, e em `workflow_dispatch`, a workflow roda como **simulação** de todos os componentes: gera e confere os artefatos com uma tag sintética e não publica nada. As regras ficam em `.github/release/release_tools.py` (autoteste: `python .github/release/test_release_tools.py`). Requisitos do repositório: o secret `NPM_TOKEN` e "Allow GitHub Actions to create pull requests" em Settings → Actions.

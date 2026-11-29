@@ -5,6 +5,9 @@ import { useEditor } from './context';
 import { Field } from './fields';
 import { NODE_TYPES, summarizeNode, type NodeType, type SceneNode } from './nodes';
 import { NODE_SPECS } from './inspector-spec';
+import '../stream-mode/stream-mode.css';
+import { canCensor, stepView, viewText } from '../stream-mode/model';
+import { useStreamView } from '../stream-mode/view';
 
 export function AddNodeMenu({ afterId, label }: { afterId?: string; label?: string }) {
   const t = useT();
@@ -32,6 +35,7 @@ export function AddNodeMenu({ afterId, label }: { afterId?: string; label?: stri
 export function ScriptView({ nodes, selected, onSelect, onError }: { nodes: SceneNode[]; selected: string | null; onSelect: (id: string) => void; onError: (e: unknown) => void }) {
   const t = useT();
   const ctx = useEditor();
+  const stream = useStreamView((s) => s.on);
   const name = (id: string): string => ctx.characters.find((c) => c.id === id)?.name ?? id;
   const act = (fn: () => void) => (): void => {
     try {
@@ -42,11 +46,25 @@ export function ScriptView({ nodes, selected, onSelect, onError }: { nodes: Scen
   };
   return (
     <ol className="se-script" aria-label={t('studio/scene/view_script')}>
-      {nodes.map((node, i) => (
+      {nodes.map((node, i) => {
+        const skipped = stepView(stream, node) === 'skipped';
+        const band = node.censor === 'only' ? 'Só com censura' : node.censor === 'skip' ? 'Só sem censura' : null;
+        const speaker = typeof node.speaker === 'string' && node.speaker ? `${name(node.speaker)}: ` : '';
+        return (
         <li key={node.id} data-node={node.id} className={node.id === selected ? 'selected' : undefined}>
           <div className="se-row" onClick={() => onSelect(node.id)}>
             <span className="se-type">{t(`studio/scene/node/${node.type}`)}</span>
-            {node.type === 'line' ? (
+            {band && canCensor(node) && (
+              <span className={`sm-band sm-band-${node.censor as string}`} title="Marcado para o modo stream">
+                {band}
+              </span>
+            )}
+            {stream ? (
+              <span className={`se-summary${skipped ? ' sm-skipped' : ''}`} data-stream-view={skipped ? 'skipped' : 'shown'}>
+                {node.type === 'line' ? speaker + viewText(true, node.text, node.censored_text) : summarizeNode({ ...node, prompt: viewText(true, node.prompt, node.censored_prompt) }, name)}
+                {skipped && ' (não roda no modo stream)'}
+              </span>
+            ) : node.type === 'line' ? (
               <span className="se-inline" onClick={(e) => e.stopPropagation()}>
                 <Field node={node} spec={NODE_SPECS.line.fields[0]!} />
                 <Field node={node} spec={NODE_SPECS.line.fields[1]!} />
@@ -68,7 +86,8 @@ export function ScriptView({ nodes, selected, onSelect, onError }: { nodes: Scen
           </div>
           <AddNodeMenu afterId={node.id} label={t('studio/scene/insert_after')} />
         </li>
-      ))}
+        );
+      })}
     </ol>
   );
 }

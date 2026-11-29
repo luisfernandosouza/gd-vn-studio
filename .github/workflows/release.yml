@@ -1,0 +1,425 @@
+# CI de release por componente (tarefa M8-04; spec 09 §1 tabela de tags, §1.2; Plugin SDK §13.2, decisão D11).
+# Uma tag por componente dispara a release dele: studio-v*, runtime-v*, sdk-runtime-v*, sdk-editor-v*, cli-v*,
+# plugin-<namespace>-v* e specs-v*. O job `plan` confere a tag e a versão do manifesto; o job `build` gera os
+# artefatos e lista o conteúdo de cada um, falhando com `tests/`, `docs/`, `spikes/`, `.md` ou mídia fora dos presets
+# (§1.2); o job `publish` só roda numa tag de verdade, cria a Release (ou publica no npm) e, na tag
+# `plugin-<namespace>-v*`, o job `catalog` abre o pull request que acrescenta a versão a catalog/official.json
+# com o `integrity` do `.vnplugin` publicado.
+# Sem tag (pull request que mexe aqui, ou workflow_dispatch) tudo roda como simulação: gera e confere os artefatos de
+# todos os componentes com uma tag sintética e não publica nem abre pull request.
+# Para o pull request do catálogo, o repositório precisa de Settings → Actions → "Allow GitHub Actions to create
+# pull requests". A publicação no npm usa o secret NPM_TOKEN.
+name: Release
+
+on:
+  push:
+    tags:
+      - 'studio-v*'
+      - 'runtime-v*'
+      - 'sdk-runtime-v*'
+      - 'sdk-editor-v*'
+      - 'cli-v*'
+      - 'plugin-*-v*'
+      - 'specs-v*'
+  pull_request:
+    paths: [.github/release/**, .github/workflows/release.yml, runtime/tests/package/**, catalog/**]
+  workflow_dispatch:
+    inputs:
+      component:
+        description: 'Simula só este componente (vazio: todos). Nunca publica; só a tag publica.'
+        type: choice
+        default: ''
+        options: ['', studio, runtime, sdk-runtime, sdk-editor, cli, specs, plugin]
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tools:
+    name: Autoteste das ferramentas de release
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python .github/release/test_release_tools.py
+      - run: python runtime/tests/package/test_check_preview_packages.py
+
+  plan:
+    name: Plano da release
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+      dry_run: ${{ steps.matrix.outputs.dry_run }}
+      component: ${{ steps.matrix.outputs.component }}
+      plugin: ${{ steps.matrix.outputs.plugin }}
+      version: ${{ steps.matrix.outputs.version }}
+      tag: ${{ steps.matrix.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Tag, componente e versão do manifesto
+        id: matrix
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          ONLY: ${{ inputs.component }}
+        run: |
+          set -euo pipefail
+          if [ "$REF_TYPE" = tag ]; then
+            python .github/release/release_tools.py plan --tag "$REF_NAME" | tee plan.txt
+            cat plan.txt >> "$GITHUB_OUTPUT"
+            python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          p = dict(l.split("=", 1) for l in open("plan.txt").read().splitlines())
+          print("matrix=" + json.dumps({"include": [{"component": p["component"], "plugin": p["plugin"]}]}))
+          PY
+          else
+            python .github/release/release_tools.py plan --matrix > matrix.json
+            python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          m = json.load(open("matrix.json"))
+          only = os.environ.get("ONLY", "")
+          if only:
+              m["include"] = [c for c in m["include"] if c["component"] == only]
+          print("matrix=" + json.dumps(m))
+          print("dry_run=true")
+          PY
+          fi
+
+  # Studio (M8-03): os instaladores dos três sistemas saem da workflow reutilizável, que só roda quando o componente
+  # é o Studio (tag studio-v* ou workflow_dispatch com component=studio). `build` baixa os artefatos dela.
+  installers:
+    name: Instaladores do Studio
+    needs: [plan, tools]
+    if: needs.plan.outputs.component == 'studio' || inputs.component == 'studio'
+    uses: ./.github/workflows/studio-installers.yml
+
+  build:
+    name: Artefatos de ${{ matrix.component }}${{ matrix.plugin && format(' ({0})', matrix.plugin) || '' }}
+    needs: [plan, tools, installers]
+    # `installers` é pulado fora do Studio; os outros componentes seguem como antes.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.tools.result == 'success' && needs.installers.result != 'failure' && needs.installers.result != 'cancelled' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      COMPONENT: ${{ matrix.component }}
+      PLUGIN: ${{ matrix.plugin }}
+      TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+      DRY_RUN: ${{ needs.plan.outputs.dry_run }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Versão do artefato (a da tag, ou a do manifesto na simulação)
+        id: plan
+        run: |
+          set -euo pipefail
+          args=(--component "$COMPONENT")
+          [ -n "$PLUGIN" ] && args+=(--plugin "$PLUGIN")
+          [ -n "$TAG" ] && args=(--tag "$TAG")
+          python .github/release/release_tools.py plan "${args[@]}" | tee -a "$GITHUB_OUTPUT"
+          mkdir -p dist
+      - uses: actions/setup-node@v5
+        if: contains(fromJSON('["sdk-editor","cli","plugin"]'), matrix.component)
+        with:
+          node-version: 22
+          cache: npm
+      - name: Dependências
+        if: contains(fromJSON('["sdk-editor","cli","plugin"]'), matrix.component)
+        run: npm ci
+
+      # ---------------- specs
+      - name: Specs (zip de docs/specs)
+        if: matrix.component == 'specs'
+        env:
+          TAG_OUT: ${{ steps.plan.outputs.tag }}
+        run: |
+          set -euo pipefail
+          (cd docs/specs && zip -qr "$GITHUB_WORKSPACE/dist/$TAG_OUT.zip" .)
+          python .github/release/release_tools.py check --profile specs "dist/$TAG_OUT.zip" | grep -v '^  '
+
+      # ---------------- runtime SDK
+      - name: Addon do Runtime SDK (zip)
+        if: matrix.component == 'sdk-runtime'
+        env:
+          TAG_OUT: ${{ steps.plan.outputs.tag }}
+        run: |
+          set -euo pipefail
+          (cd sdk/runtime && zip -qr "$GITHUB_WORKSPACE/dist/$TAG_OUT.zip" addons/vn_runtime_sdk -x '*.import')
+          python .github/release/release_tools.py check --profile addon "dist/$TAG_OUT.zip" --out dist/conteudo.txt | grep -v '^  '
+
+      # ---------------- pacotes npm
+      - name: Editor SDK (npm pack)
+        if: matrix.component == 'sdk-editor'
+        run: |
+          set -euo pipefail
+          npm run build -w @vnstudio/plugin-schema --if-present
+          npm run build -w @vnstudio/editor-sdk
+          npm pack -w @vnstudio/editor-sdk --pack-destination dist
+          python .github/release/release_tools.py check --profile npm dist/*.tgz --out dist/conteudo.txt | grep -v '^  '
+      - name: CLI (npm pack)
+        if: matrix.component == 'cli'
+        run: |
+          set -euo pipefail
+          python -m pip install -q fonttools==4.60.1 'jsonschema>=4.18'
+          python docs/specs/tools/sync_generated_copies.py cli
+          npm run build -w @vnstudio/cli
+          npm pack -w @vnstudio/cli --pack-destination dist
+          python .github/release/release_tools.py check --profile npm dist/*.tgz --out dist/conteudo.txt | grep -v '^  '
+
+      # ---------------- plugin oficial
+      - name: Pacote .vnplugin (reprodutível) e conferência
+        if: matrix.component == 'plugin'
+        run: |
+          set -euo pipefail
+          python -m pip install -q fonttools==4.60.1 'jsonschema>=4.18'
+          python docs/specs/tools/sync_generated_copies.py cli
+          npm run build -w @vnstudio/cli
+          (cd "plugins/$PLUGIN/vn_plugins/$PLUGIN" && node "$GITHUB_WORKSPACE/cli/dist/bin/vnplugin.js" package --out "$GITHUB_WORKSPACE/dist")
+          # O mesmo pacote duas vezes tem o mesmo hash (Plugin SDK §2.2).
+          first=$(python .github/release/release_tools.py integrity dist/*.vnplugin)
+          (cd "plugins/$PLUGIN/vn_plugins/$PLUGIN" && node "$GITHUB_WORKSPACE/cli/dist/bin/vnplugin.js" package --out "$RUNNER_TEMP/again")
+          second=$(python .github/release/release_tools.py integrity "$RUNNER_TEMP"/again/*.vnplugin)
+          [ "$first" = "$second" ] || { echo "::error title=Pacote não reprodutível::$first != $second"; exit 1; }
+          python .github/release/release_tools.py check --profile vnplugin dist/*.vnplugin --out dist/conteudo.txt | grep -v '^  '
+          echo "$first" > dist/integrity.txt
+      - name: Entrada do índice oficial é válida (simulação do pull request do catálogo)
+        if: matrix.component == 'plugin'
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          TAG_OUT: ${{ steps.plan.outputs.tag }}
+        run: |
+          set -euo pipefail
+          id=$(python -c "import json;print(json.load(open('plugins/$PLUGIN/vn_plugins/$PLUGIN/plugin.json'))['id'])")
+          cp catalog/official.json "$RUNNER_TEMP/official.json"
+          python .github/release/release_tools.py catalog --file "$RUNNER_TEMP/official.json" --id "$id" --namespace "$PLUGIN" \
+            --version "$VERSION" --integrity "$(cat dist/integrity.txt)" \
+            --url "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG_OUT/$id-$VERSION.vnplugin"
+          # O leitor do Studio e da CLI aceita o índice resultante.
+          node --input-type=module -e "
+            import { readFileSync } from 'node:fs';
+            const { parseCatalog } = await import('$GITHUB_WORKSPACE/cli/dist/plugins/catalog.js');
+            const idx = parseCatalog(JSON.parse(readFileSync('$RUNNER_TEMP/official.json', 'utf8')));
+            if (!idx.plugins.some((p) => p.id === '$id' && p.versions.some((v) => v.version === '$VERSION'))) process.exit(1);
+            console.log('índice válido com', '$id', '$VERSION');"
+          diff -u catalog/official.json "$RUNNER_TEMP/official.json" || true
+
+      # ---------------- runtime (templates e pacotes do Preview)
+      - name: Cache do Godot ${{ env.GODOT_VERSION }} e dos templates Web
+        if: matrix.component == 'runtime'
+        id: cache-godot
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cache/godot-bin
+            ~/.local/share/godot/export_templates
+          key: godot-web-${{ env.GODOT_VERSION }}-linux-x86_64
+      - name: Baixa o Godot ${{ env.GODOT_VERSION }} e os templates Web sem threads
+        if: matrix.component == 'runtime' && steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          url="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" "$url"
+          mkdir -p ~/.cache/godot-bin
+          unzip -q "$RUNNER_TEMP/godot.zip" -d ~/.cache/godot-bin
+          python3 runtime/tests/web/fetch_web_templates.py "$GODOT_VERSION"
+      - name: Runtime (export Web e runtime-preview.pck) e conferência
+        if: matrix.component == 'runtime'
+        env:
+          TAG_OUT: ${{ steps.plan.outputs.tag }}
+        run: |
+          set -euo pipefail
+          install -m 755 ~/.cache/godot-bin/"Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          python -m pip install -q "fonttools==$(python -c 'import json;print(json.load(open("docs/specs/tools/generated_sources.json"))["fonttools"])')"
+          python docs/specs/tools/sync_generated_copies.py runtime
+          godot --headless --path runtime --import
+          mkdir -p build/runtime-web build/runtime-preview
+          godot --headless --path runtime --export-release "Web" ../build/runtime-web/index.html
+          godot --headless --path runtime --export-pack "Preview (pck)" ../build/runtime-preview/runtime-preview.pck
+          # A mesma conferência do M4-09: caminhos proibidos, mídia fora dos presets, licenças e código do Preview.
+          python runtime/tests/package/check_preview_packages.py --pck build/runtime-preview/runtime-preview.pck --web build/runtime-web --out dist/conteudo.txt
+          python .github/release/release_tools.py check --profile product build/runtime-preview/runtime-preview.pck | grep -v '^  '
+          python .github/release/release_tools.py check --profile product build/runtime-web/index.pck | grep -v '^  '
+          cp build/runtime-preview/runtime-preview.pck dist/runtime-preview.pck
+          (cd build/runtime-web && zip -qr "$GITHUB_WORKSPACE/dist/runtime-web-$TAG_OUT.zip" .)
+
+      # ---------------- studio
+      - name: Instaladores do Studio (baixa os da workflow studio-installers)
+        if: matrix.component == 'studio' && needs.installers.result == 'success'
+        uses: actions/download-artifact@v5
+        with:
+          pattern: studio-installer-*
+          path: dist
+          merge-multiple: true
+      - name: Studio (confere os instaladores)
+        if: matrix.component == 'studio'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(dist/*.msi dist/*.exe dist/*.dmg dist/*.deb dist/*.rpm dist/*.AppImage)
+          if [ ${#files[@]} -eq 0 ]; then
+            if [ "$DRY_RUN" = true ]; then
+              echo "::notice title=Studio::Simulação sem os instaladores; rode com component=studio para gerá-los."
+              exit 0
+            fi
+            echo "::error title=Studio::Sem instaladores: a release do Studio não é publicada."
+            exit 1
+          fi
+          # Windows, macOS e Linux (M8-03): falta de um sistema derruba a release.
+          missing=()
+          ls dist/*.msi dist/*.exe >/dev/null 2>&1 || missing+=(Windows)
+          ls dist/*.dmg >/dev/null 2>&1 || missing+=(macOS)
+          ls dist/*.deb dist/*.AppImage >/dev/null 2>&1 || missing+=(Linux)
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error title=Studio::Faltam instaladores de: ${missing[*]}"
+            exit 1
+          fi
+          ls -l dist
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: release-${{ matrix.component }}${{ matrix.plugin && format('-{0}', matrix.plugin) || '' }}
+          path: dist
+          if-no-files-found: ignore
+          retention-days: 30
+
+  publish:
+    name: Publica ${{ needs.plan.outputs.tag }}
+    needs: [plan, build]
+    if: needs.plan.outputs.dry_run == 'false'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      COMPONENT: ${{ needs.plan.outputs.component }}
+      PLUGIN: ${{ needs.plan.outputs.plugin }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    outputs:
+      integrity: ${{ steps.release.outputs.integrity }}
+      asset_url: ${{ steps.release.outputs.asset_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+      - name: Nada de versão publicada é sobrescrita
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error title=Release já existe::$TAG já tem Release; versões publicadas não são sobrescritas."
+            exit 1
+          fi
+      - name: Publica no npm
+        if: contains(fromJSON('["sdk-editor","cli"]'), env.COMPONENT)
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$NODE_AUTH_TOKEN" || { echo "::error title=npm::falta o secret NPM_TOKEN"; exit 1; }
+          npm config set //registry.npmjs.org/:_authToken "$NODE_AUTH_TOKEN"
+          npm publish dist/*.tgz --access public --provenance
+      - name: Release do GitHub
+        id: release
+        run: |
+          set -euo pipefail
+          cd dist
+          rm -f conteudo.txt integrity.txt
+          files=$(ls)
+          {
+            echo "Componente: \`$COMPONENT${PLUGIN:+/$PLUGIN}\` $VERSION"
+            echo
+            if [ "$COMPONENT" = plugin ]; then
+              pkg=$(ls ./*.vnplugin)
+              entry=$(unzip -p "$pkg" CHANGELOG.md | awk -v v="$VERSION" '
+                /^##[ ]+\[?v?[^] ]+\]?/ { h=$0; sub(/^##[ ]+\[?v?/, "", h); sub(/[] ].*$/, "", h); if (on) exit; on=(h==v); next } on')
+              [ -n "$entry" ] || { echo "::error title=CHANGELOG::sem entrada para $VERSION no CHANGELOG.md do plugin"; exit 1; }
+              echo "$entry"
+              echo
+              echo '---'
+              echo
+              echo "\`integrity\`: \`$(python ../.github/release/release_tools.py integrity "$pkg")\`"
+            else
+              echo 'Integridade (sha256):'
+              echo
+              echo '```'
+              sha256sum $files
+              echo '```'
+            fi
+          } > ../notes.md
+          gh release create "$TAG" $files --title "$TAG" --notes-file ../notes.md --verify-tag
+          if [ "$COMPONENT" = plugin ]; then
+            pkg=$(ls ./*.vnplugin)
+            echo "integrity=$(python ../.github/release/release_tools.py integrity "$pkg")" >> "$GITHUB_OUTPUT"
+            echo "asset_url=https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$(basename "$pkg")" >> "$GITHUB_OUTPUT"
+          fi
+
+  catalog:
+    name: Pull request no índice oficial
+    needs: [plan, publish]
+    if: needs.plan.outputs.dry_run == 'false' && needs.plan.outputs.component == 'plugin'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PLUGIN: ${{ needs.plan.outputs.plugin }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      INTEGRITY: ${{ needs.publish.outputs.integrity }}
+      ASSET_URL: ${{ needs.publish.outputs.asset_url }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Acrescenta a versão ao catalog/official.json e abre o pull request
+        run: |
+          set -euo pipefail
+          id=$(python -c "import json;print(json.load(open('plugins/$PLUGIN/vn_plugins/$PLUGIN/plugin.json'))['id'])")
+          out=$(python .github/release/release_tools.py catalog --file catalog/official.json --id "$id" --namespace "$PLUGIN" \
+            --version "$VERSION" --integrity "$INTEGRITY" --url "$ASSET_URL")
+          echo "$out"
+          if echo "$out" | grep -q 'changed=false'; then
+            echo "O índice já tem $id $VERSION com o mesmo integrity; nada a fazer."
+            exit 0
+          fi
+          branch="catalog/$id-$VERSION"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git add catalog/official.json
+          git commit -m "Catálogo: $id $VERSION"
+          git push origin "$branch"
+          gh pr create --base "${{ github.event.repository.default_branch }}" --head "$branch" \
+            --title "Catálogo: $id $VERSION" \
+            --body "Acrescenta \`$id\` $VERSION a \`catalog/official.json\` (Plugin SDK §13.2, decisão D11).
+
+          - Release: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG
+          - \`integrity\`: \`$INTEGRITY\`
+
+          Gerado pela CI de release (M8-04) na tag \`$TAG\`."

@@ -247,6 +247,30 @@ mod tests {
     }
 
     #[test]
+    fn disponivel_so_com_godot_e_pck_no_layout_do_instalador() {
+        // O layout que `studio/scripts/stage-preview-runtime.mjs` monta (M6-14): godot/godot e runtime-preview/runtime-preview.pck.
+        if env::var_os("VNSTUDIO_GODOT").is_some() || env::var_os("VNSTUDIO_PREVIEW_PCK").is_some()
+        {
+            return; // em desenvolvimento as variáveis mandam
+        }
+        let dir = env::temp_dir().join(format!("vnstudio-res-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(!available(&dir));
+        let godot = if cfg!(windows) { "godot.exe" } else { "godot" };
+        std::fs::create_dir_all(dir.join("godot")).unwrap();
+        std::fs::write(dir.join("godot").join(godot), b"g").unwrap();
+        assert!(!available(&dir), "sem o .pck a janela não abre");
+        std::fs::create_dir_all(dir.join("runtime-preview")).unwrap();
+        std::fs::write(
+            dir.join("runtime-preview").join("runtime-preview.pck"),
+            b"p",
+        )
+        .unwrap();
+        assert!(available(&dir));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn porta_livre_e_de_usuario() {
         assert!(free_port().unwrap() > 0);
     }

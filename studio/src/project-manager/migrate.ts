@@ -1,3 +1,4 @@
+import { tryCreateAutoPoint } from '../history/points';
 import { joinPath, listFilesRecursive, type ProjectFs } from './fs';
 import { ProjectManagerError } from './errors';
 import { formatJson } from './json';
@@ -130,6 +131,7 @@ export async function applyMigration(
   if (plan.destructive && !options.confirmed) {
     throw new ProjectManagerError('not_confirmed', 'studio/error/not_confirmed');
   }
+  await tryCreateAutoPoint(fs, plan.root, 'migration');
   const backup = `${BACKUPS_DIR}/${stamp(options.now ?? new Date())}-format-${plan.fromVersion}-para-${plan.toVersion}`;
   for (const rel of plan.sourceFiles) await fs.copyFile(joinPath(plan.root, rel), joinPath(plan.root, backup, rel));
   for (const change of plan.changes) {
