@@ -149,6 +149,18 @@
     "studio/scene/f/ending": "Ende",
     "studio/scene/f/next": "Nächster Schritt",
     "studio/scene/f/note": "Autorennotiz",
-    "studio/scene/f/censor": "Stream-Modus"
+    "studio/scene/f/censor": "Stream-Modus",
+    "studio/validation/title": "Probleme",
+    "studio/validation/running": "Projekt wird geprüft…",
+    "studio/validation/none": "Keine Probleme gefunden.",
+    "studio/validation/summary": "{errors} Fehler, {warnings} Warnung(en)",
+    "studio/validation/failed": "Die Prüfung konnte nicht laufen: {reason}",
+    "studio/validation/error": "Fehler",
+    "studio/validation/warning": "Warnung",
+    "studio/validation/where": "Wo: {place}",
+    "studio/validation/go": "Hingehen",
+    "studio/validation/details": "Details",
+    "studio/validation/reveal": "Ausgewählt: {place}",
+    "studio/validation/clear": "Zurücksetzen"
   }
 }

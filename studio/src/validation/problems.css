@@ -1,0 +1,24 @@
+.problems-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.problem {
+  border-left: 4px solid var(--problem-color, #888);
+  padding: 0.25rem 0.75rem;
+}
+.problem[data-severity='error'] {
+  --problem-color: #c0392b;
+}
+.problem[data-severity='warning'] {
+  --problem-color: #b7791f;
+}
+.problem p {
+  margin: 0.15rem 0;
+}
+.problem-place {
+  font-size: 0.9em;
+  opacity: 0.8;
+}

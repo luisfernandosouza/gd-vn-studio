@@ -39,6 +39,14 @@ function makeStore(): DocumentStore {
 const nodes = (s: DocumentStore) => (s.getState().doc.scenes.s1!.nodes as { id: string; type: string; text?: string }[]);
 
 describe('SceneEditor', () => {
+  it('abre na cena e no passo pedidos por "Ir até lá" (M6-03)', () => {
+    const store = makeStore();
+    render(<SceneEditor store={store} initialSceneId="s1" initialNodeId="n2" />);
+    expect(screen.queryByText(/Select a step|Selecione um passo/i)).toBeNull();
+    expect(document.querySelector('.se-side')).not.toBeEmptyDOMElement();
+    expect(document.querySelector('[data-node="n2"]')).not.toBeNull();
+  });
+
   it('mostra o roteiro, edita a fala na linha e desfaz', () => {
     const store = makeStore();
     render(<SceneEditor store={store} />);

@@ -1,30 +1,52 @@
-/** Leitura de arquivos e listagem de pastas na mesma ordem que o `pathlib` do validador de referência. */
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import path from 'node:path';
+/**
+ * Acesso aos arquivos do projeto, na mesma ordem que o `pathlib` do validador de referência.
+ *
+ * Os arquivos vêm de um {@link FileBackend}: o disco (Node, `node-backend.ts`) ou um conjunto em memória
+ * (o Studio valida o documento aberto sem gravar nada). O validador é síncrono, então o backend também é.
+ */
+import path from './path.js';
 import { cmpStr, parseJson, type J } from './py.js';
 
-export function isFile(p: string): boolean {
+export interface FileBackend {
+  /** `file`, `dir` ou `null` quando o caminho não existe. */
+  stat(p: string): 'file' | 'dir' | null;
+  /** Nomes (não caminhos) dentro da pasta; pasta inexistente dá lista vazia. */
+  readdir(p: string): string[];
+  /** Texto UTF-8 do arquivo; lança se não existe. */
+  readFile(p: string): string;
+}
+
+let backend: FileBackend | null = null;
+
+/** Roda `fn` com os arquivos vindos de `b` e devolve o backend anterior ao terminar. */
+export function withBackend<T>(b: FileBackend, fn: () => T): T {
+  const previous = backend;
+  backend = b;
   try {
-    return statSync(p).isFile();
-  } catch {
-    return false;
+    return fn();
+  } finally {
+    backend = previous;
   }
 }
-export function isDir(p: string): boolean {
-  try {
-    return statSync(p).isDirectory();
-  } catch {
-    return false;
-  }
+
+function current(): FileBackend {
+  if (!backend) throw new Error('validador sem acesso a arquivos (use withBackend)');
+  return backend;
 }
-export { existsSync as exists };
+
+export const isFile = (p: string): boolean => current().stat(p) === 'file';
+export const isDir = (p: string): boolean => current().stat(p) === 'dir';
+export const exists = (p: string): boolean => current().stat(p) !== null;
+export function readdir(p: string): string[] {
+  return current().readdir(p);
+}
 
 /** Texto do arquivo com as quebras de linha normalizadas (como `read_text` do Python). */
 export function readText(p: string): string {
-  return readFileSync(p, 'utf8').replace(/\r\n?/g, '\n');
+  return current().readFile(p).replace(/\r\n?/g, '\n');
 }
 export function loadJson(p: string): J {
-  return parseJson(readFileSync(p, 'utf8'));
+  return parseJson(current().readFile(p));
 }
 
 /** Ordem de `sorted()` em objetos `Path`: parte a parte. */
@@ -40,7 +62,7 @@ export function cmpPath(a: string, b: string): number {
 
 function entries(dir: string): string[] {
   try {
-    return readdirSync(dir);
+    return current().readdir(dir);
   } catch {
     return [];
   }
@@ -61,14 +83,9 @@ export function rglobFiles(dir: string, accept: (name: string) => boolean = () =
   const walk = (d: string) => {
     for (const n of entries(d)) {
       const p = path.join(d, n);
-      let st;
-      try {
-        st = statSync(p);
-      } catch {
-        continue;
-      }
-      if (st.isDirectory()) walk(p);
-      else if (st.isFile() && accept(n)) out.push(p);
+      const kind = current().stat(p);
+      if (kind === 'dir') walk(p);
+      else if (kind === 'file' && accept(n)) out.push(p);
     }
   };
   walk(dir);
@@ -77,5 +94,5 @@ export function rglobFiles(dir: string, accept: (name: string) => boolean = () =
 
 /** Caminho relativo com `/`, como `str(p.relative_to(root))` no Linux. */
 export function rel(root: string, p: string): string {
-  return path.relative(root, p).split(path.sep).join('/');
+  return path.relative(root, p);
 }

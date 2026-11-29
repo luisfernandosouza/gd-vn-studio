@@ -5,33 +5,9 @@
  * `cli/schemas/` e os presets em `cli/presets/`, gerados por `sync_generated_copies.py`.
  */
 import { Ajv2020, type ErrorObject, type ValidateFunction } from 'ajv/dist/2020.js';
-import { readdirSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { isDir, loadJson } from './files.js';
 import { pyRepr, toPlain, type J } from './py.js';
 
 export const SCHEMA_BASE = 'https://schemas.vnstudio.dev/specs-v1.0.0/';
-
-export interface SpecsPaths {
-  schemas: string;
-  presets: string;
-}
-
-/** Acha `schemas/` e `presets/`: `VNSTUDIO_SPECS`, o `docs/specs/` do monorepo, ou as cópias do pacote. */
-export function findSpecs(specsDir?: string): SpecsPaths {
-  const explicit = specsDir ?? process.env.VNSTUDIO_SPECS;
-  if (explicit) return { schemas: path.join(explicit, 'schemas'), presets: path.join(explicit, 'presets') };
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  // no monorepo: <raiz>/docs/specs; no pacote npm: <pacote>/schemas e <pacote>/presets (src|dist/validate → pacote)
-  for (let dir = here, i = 0; i < 6; i++, dir = path.dirname(dir)) {
-    const specs = path.join(dir, 'docs', 'specs');
-    if (isDir(path.join(specs, 'schemas'))) return { schemas: path.join(specs, 'schemas'), presets: path.join(specs, 'presets') };
-  }
-  const pkg = path.resolve(here, '..', '..');
-  if (isDir(path.join(pkg, 'schemas'))) return { schemas: path.join(pkg, 'schemas'), presets: path.join(pkg, 'presets') };
-  throw new Error('não achei os schemas das specs (docs/specs/schemas/); use VNSTUDIO_SPECS=<pasta das specs>');
-}
 
 /** Um erro de schema no formato do validador de referência: caminho no documento e mensagem. */
 export interface SchemaIssue {
@@ -154,11 +130,11 @@ export class Schemas {
   private readonly ajv: Ajv2020;
   private readonly adhoc = new Map<string, ValidateFunction | null>();
 
-  constructor(readonly paths: SpecsPaths) {
+  /** `docs`: os schemas das specs pelo nome do arquivo (`scene.schema.json`…). */
+  constructor(docs: Record<string, J>) {
     this.ajv = new Ajv2020({ strict: false, allErrors: true, validateFormats: false, verbose: true });
-    for (const f of readdirSync(paths.schemas).filter((n) => n.endsWith('.schema.json')).sort()) {
-      const s = loadJson(path.join(paths.schemas, f));
-      this.ajv.addSchema(toPlain(s), SCHEMA_BASE + f);
+    for (const f of Object.keys(docs).filter((n) => n.endsWith('.schema.json')).sort()) {
+      this.ajv.addSchema(toPlain(docs[f]!), SCHEMA_BASE + f);
     }
   }
 
