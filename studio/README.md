@@ -4,7 +4,7 @@ Editor de visual novels: Tauri 2 + React + TypeScript (ADD §2.1, [spec 09 §1](
 
 | Pasta | Conteúdo |
 |---|---|
-| `src/` | Interface (React): Project Manager, configurações, documento (M6-02), editor de cenas (M6-05), gerenciador de capítulos e cenas (M6-04), Menu Editor (M7-01), histórico (M7-07) |
+| `src/` | Interface (React): Project Manager, configurações, documento (M6-02), editor de cenas (M6-05), gerenciador de capítulos e cenas (M6-04), Menu Editor (M7-01), histórico (M7-07), assistente de exportação (M7-06) |
 | `src-tauri/` | Processo nativo (Rust): arquivos, Godot embutido, Git (`git.rs`) |
 | `preview/` | Painel do Preview: protocolo `vnpreview`, cliente JSON-RPC, recarga incremental e barra com o modo stream ([Preview Protocol §1.1](../docs/specs/07-preview-protocol.md), M6-10) |
 | `scripts/` | Scripts do build (ícones gerados) |
@@ -112,3 +112,13 @@ O teste `logic.test.ts` é o aceite do M6-06: toda variável, operador, operaç�
 - **Checagens** (`checks.ts`): contraste do texto do estilo (4,5:1), elemento fora da tela em alguma proporção (U007), sem texto nem dica (U008), foco inalcançável e fora da área segura.
 
 Cada ação é um comando de `model.ts` (JSON Patch, um passo de undo). O teste `acceptance.test.ts` é o aceite do M7-01: apaga `ui/title.json` e `sets/beach_title.json` da demo, recria os dois só com os comandos do editor e confere o mesmo `content_hash` do bundle.
+
+## Assistente de exportação e relatório de build (M7-06)
+
+`src/export/` implementa o [Req §7.1 e §7.2](../docs/specs/04-studio-authoring-requirements.md). `ExportWizard` tem seis etapas: **Validação** (regras de exportação; "Ir até lá" leva ao problema), **Informações** (versão, que cobre a R021, nome do executável, ícone PNG quadrado de 512 px ou mais, empresa), **Plataformas** (a tabela do §7.1 e, se o projeto tem conteúdo censurado, a edição: completa, só a censurada ou as duas em `completa/` e `censurada/`), **Proteção** (`save_tamper` e, em "Avançado", a criptografia do PCK), **Arquivos de exportação** e **Gerar**. Cada passo grava em `project.json` por `applyProjectSettings`, com um passo de undo.
+
+- **Para e pede a chave.** Com `build.protection.save_key_id` e a chave fora deste computador, a etapa Proteção bloqueia (B017) em vez de gerar outra; gerar uma chave nova exige marcar a confirmação (`--new-save-key`). Depois do primeiro build de release o assistente grava o `save_key_id` do manifesto em `project.json` (BS §8.1).
+- **Relatório.** `BuildReport` mostra, por plataforma, sucesso ou falha, tamanho, duração, "Mostrar na pasta", as versões usadas (Studio, runtime, Godot, plugins) e os avisos; códigos `B0xx` viram as frases do BS §13 e o log completo fica em "Detalhes".
+- **Motor.** O build roda `vnstudio build --result-json` (comandos `export_*` em `src-tauri/src/export_native.rs`; a CLI vem de `VNSTUDIO_CLI` ou do PATH). Atrás da porta `ExportIo` (`io.ts`) para teste.
+- **Ainda não existe** (dependem de outras tarefas): importar o `.vnkey` (o botão orienta a ir às Preferências do projeto), baixar os templates do Godot pelo Studio (hoje a CLI os exige instalados e devolve B001) e o ponto automático no histórico antes do build (BS §9.3, M7-07). A validação do assistente trata P002, P020 e U001 de plugins sem manifesto na memória como aviso; o build confere de verdade.
+- Os textos do assistente estão em português fixo, como o painel de tradução; a tradução da interface fica com a tarefa de i18n.

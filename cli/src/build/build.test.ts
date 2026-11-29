@@ -9,6 +9,7 @@ import { runBuildPipeline, EXIT, type BuildOptions } from './build.js';
 import type { ExportRunner } from './export.js';
 import { decodePng, encodePng, makeIcns, makeIco, resizeSquare } from './icons.js';
 import { manifestIssues } from './manifest.js';
+import { buildResultJson } from './result.js';
 import { signOutput } from './signing.js';
 import { defaultTemplateDirs } from './staging.js';
 
@@ -128,6 +129,21 @@ describe('vnstudio build de ponta a ponta com Godot simulado', () => {
     expect(a.manifest!.warnings.some((w) => w.startsWith('B007'))).toBe(true);
     const b = await runBuildPipeline(opts({ platforms: ['linux', 'web'], run: fakeGodot({ web: 'No export template found' }).run }));
     expect(b.exitCode).toBe(EXIT.prerequisite);
+  });
+
+  it('resultado em JSON para o assistente do Studio: falha, duração e log por plataforma (M7-06)', async () => {
+    const r = await runBuildPipeline(opts({ platforms: ['linux', 'web'], run: fakeGodot({ web: 'ERROR: boom' }).run }));
+    const j = buildResultJson(r);
+    expect(j.exit_code).toBe(EXIT.platform);
+    expect(j.platforms.map((p) => [p.platform, p.ok])).toEqual([['linux', true], ['web', false]]);
+    const [linux, web] = j.platforms;
+    expect(linux!.file).toMatch(/linux\.tar\.gz$/);
+    expect(linux!.bytes).toBeGreaterThan(0);
+    expect(linux!.durationMs).toBeGreaterThanOrEqual(0);
+    expect(web).toMatchObject({ code: 'B007', log: expect.stringContaining('boom') });
+    const stopped = buildResultJson(await runBuildPipeline(opts({ freeBytes: () => 1 })));
+    expect(stopped.error).toContain('B013');
+    expect(stopped.platforms).toEqual([]);
   });
 
   it('import do Godot com falha: código 3', async () => {

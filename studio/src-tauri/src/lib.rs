@@ -1,8 +1,9 @@
 //! Processo nativo do Studio (spec 09 §1): arquivos, Godot embutido e Git chegam em tarefas próprias.
 //! Por enquanto abre a janela principal, atende o teste de fumaça da CI e dá ao Project Manager
 //! acesso aos arquivos do projeto (`project_fs`, M6-01) e serve o painel do Preview pelo protocolo
-//! `vnpreview` (`vnpreview`, M6-10).
+//! `vnpreview` (`vnpreview`, M6-10) e roda o build do assistente de exportação (`export_native`, M7-06).
 
+mod export_native;
 mod git;
 mod preview_window;
 mod project_fs;
@@ -127,6 +128,10 @@ pub fn run() {
             preview_window_open,
             preview_window_running,
             preview_window_close,
+            export_native::export_run_build,
+            export_native::export_default_out_dir,
+            export_native::export_path_exists,
+            export_native::export_reveal,
             project_fs::pm_read_text,
             project_fs::pm_write_text,
             project_fs::pm_exists,
