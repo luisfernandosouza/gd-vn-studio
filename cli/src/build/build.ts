@@ -14,7 +14,7 @@ import { AssetCache } from './assets.js';
 import { PINNED_GODOT } from './godot-project.js';
 import { ProtectionError } from './protection.js';
 import { defaultTemplateDirs, makeBuildId, stageBuild, StagingError, type StageResult } from './staging.js';
-import { ExportError, exportPlatforms, spawnRunner, type ExportRunner, type PlatformExport } from './export.js';
+import { ExportError, exportPlatforms, importStaging, spawnRunner, type ExportRunner, type PlatformExport } from './export.js';
 import { normalizePlatforms, PLATFORMS, type Platform } from './export-presets.js';
 import { buildManifest, formatReport, manifestIssues, type BuildManifest } from './manifest.js';
 import { signOutput } from './signing.js';
@@ -153,10 +153,19 @@ export async function runBuildPipeline(o: BuildOptions): Promise<BuildResult> {
 
     const run = o.run ?? spawnRunner;
     const godot = o.godot ?? 'godot';
+    // 6. Import (BS §3): antes da verificação, que carrega os recursos pelo Godot.
+    log('importando os recursos no Godot');
+    try {
+      await importStaging(stagingDir, godot, run);
+    } catch (e) {
+      if (e instanceof ExportError) return { ...stop(EXIT.platform, e.message), stage };
+      throw e;
+    }
+    if (cache) await cache.save(stagingDir);
     // 7. Verificação (BS §12): o `--vn-selfcheck` só existe no runtime de debug.
     if (stage.type === 'debug') {
       log('verificando o jogo no staging (--vn-selfcheck)');
-      const check = await run({ command: godot, args: ['--headless', '--path', stagingDir, '--', '--vn-selfcheck'] });
+      const check = await run({ command: godot, args: ['--headless', '--path', stagingDir, '--', '--vn-selfcheck'], timeoutMs: 90_000 });
       if (check.code !== 0) return { ...stop(EXIT.platform, `B006 O jogo não conseguiu iniciar na verificação final.\n${check.output.split('\n').slice(-20).join('\n')}`), stage };
     } else {
       warnings.push('verificação --vn-selfcheck ignorada: o runtime de release não a inclui (BS §12); use --debug para rodá-la');
@@ -170,7 +179,7 @@ export async function runBuildPipeline(o: BuildOptions): Promise<BuildResult> {
     let exports: PlatformExport[];
     try {
       exports = await exportPlatforms({
-        stagingDir, platforms, outDir: exportDir, deliveryDir: outRoot, godot, run, assetCache: cache,
+        stagingDir, platforms, outDir: exportDir, deliveryDir: outRoot, godot, run, alreadyImported: true, assetCache: false,
         sign: (p, dir, exe) => signOutput(p, dir, exe, title, { ...(o.env ? { env: o.env } : {}), run }),
       });
     } catch (e) {

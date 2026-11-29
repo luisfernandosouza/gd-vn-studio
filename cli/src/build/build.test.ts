@@ -106,6 +106,9 @@ describe('vnstudio build de ponta a ponta com Godot simulado', () => {
     const o = opts({ platforms: ['linux'], run: dbg.run, debug: true });
     const r = await runBuildPipeline(o);
     expect(dbg.calls.some((c) => c.includes('--vn-selfcheck'))).toBe(true);
+    // import antes da verificação, e uma vez só (BS §3 passos 6 e 7)
+    expect(dbg.calls.findIndex((c) => c.includes('--import'))).toBeLessThan(dbg.calls.findIndex((c) => c.includes('--vn-selfcheck')));
+    expect(dbg.calls.filter((c) => c.includes('--import'))).toHaveLength(1);
     expect(r.manifest!.type).toBe('debug');
     expect(r.manifest!.protection!.save_tamper).toBe('flag');
     expect(r.manifest!.outputs[0]!.file).toMatch(/-linux-debug\.tar\.gz$/);
