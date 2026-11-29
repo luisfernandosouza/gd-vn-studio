@@ -215,6 +215,18 @@
     "studio/logic/sys/scene_plays": "Scène « {title} » : nombre de fois jouée",
     "studio/logic/sys/chapter_done": "Chapitre « {title} » terminé",
     "studio/logic/sys/ending": "Fin « {name} » vue",
-    "studio/scene/f/outcomes": "Issues (JSON)"
+    "studio/scene/f/outcomes": "Issues (JSON)",
+    "studio/validation/title": "Problèmes",
+    "studio/validation/running": "Vérification du projet…",
+    "studio/validation/none": "Aucun problème trouvé.",
+    "studio/validation/summary": "{errors} erreur(s), {warnings} avertissement(s)",
+    "studio/validation/failed": "La vérification n'a pas pu s'exécuter : {reason}",
+    "studio/validation/error": "Erreur",
+    "studio/validation/warning": "Avertissement",
+    "studio/validation/where": "Où : {place}",
+    "studio/validation/go": "Y aller",
+    "studio/validation/details": "Détails",
+    "studio/validation/reveal": "Sélectionné : {place}",
+    "studio/validation/clear": "Effacer"
   }
 }

@@ -215,6 +215,18 @@
     "studio/logic/sys/scene_plays": "Scene “{title}”: times played",
     "studio/logic/sys/chapter_done": "Chapter “{title}” completed",
     "studio/logic/sys/ending": "Ending “{name}” seen",
-    "studio/scene/f/outcomes": "Outcomes (JSON)"
+    "studio/scene/f/outcomes": "Outcomes (JSON)",
+    "studio/validation/title": "Problems",
+    "studio/validation/running": "Checking the project…",
+    "studio/validation/none": "No problems found.",
+    "studio/validation/summary": "{errors} error(s), {warnings} warning(s)",
+    "studio/validation/failed": "The check could not run: {reason}",
+    "studio/validation/error": "Error",
+    "studio/validation/warning": "Warning",
+    "studio/validation/where": "Where: {place}",
+    "studio/validation/go": "Go there",
+    "studio/validation/details": "Details",
+    "studio/validation/reveal": "Selected: {place}",
+    "studio/validation/clear": "Clear"
   }
 }

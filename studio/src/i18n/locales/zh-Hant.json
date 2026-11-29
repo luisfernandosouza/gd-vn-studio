@@ -215,6 +215,18 @@
     "studio/logic/sys/scene_plays": "場景「{title}」：已玩次數",
     "studio/logic/sys/chapter_done": "章節「{title}」已完成",
     "studio/logic/sys/ending": "結局「{name}」已看過",
-    "studio/scene/f/outcomes": "結果分支 (JSON)"
+    "studio/scene/f/outcomes": "結果分支 (JSON)",
+    "studio/validation/title": "問題",
+    "studio/validation/running": "正在檢查專案…",
+    "studio/validation/none": "未發現問題。",
+    "studio/validation/summary": "{errors} 個錯誤，{warnings} 個警告",
+    "studio/validation/failed": "無法檢查專案：{reason}",
+    "studio/validation/error": "錯誤",
+    "studio/validation/warning": "警告",
+    "studio/validation/where": "位置：{place}",
+    "studio/validation/go": "前往",
+    "studio/validation/details": "詳細資料",
+    "studio/validation/reveal": "已選取：{place}",
+    "studio/validation/clear": "清除"
   }
 }

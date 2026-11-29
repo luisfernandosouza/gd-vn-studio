@@ -215,6 +215,18 @@
     "studio/logic/sys/scene_plays": "Cena “{title}”: vezes jogada",
     "studio/logic/sys/chapter_done": "Capítulo “{title}” concluído",
     "studio/logic/sys/ending": "Final “{name}” visto",
-    "studio/scene/f/outcomes": "Desfechos (JSON)"
+    "studio/scene/f/outcomes": "Desfechos (JSON)",
+    "studio/validation/title": "Problemas",
+    "studio/validation/running": "Conferindo o projeto…",
+    "studio/validation/none": "Nenhum problema encontrado.",
+    "studio/validation/summary": "{errors} erro(s), {warnings} aviso(s)",
+    "studio/validation/failed": "Não foi possível conferir o projeto: {reason}",
+    "studio/validation/error": "Erro",
+    "studio/validation/warning": "Aviso",
+    "studio/validation/where": "Onde: {place}",
+    "studio/validation/go": "Ir até lá",
+    "studio/validation/details": "Detalhes",
+    "studio/validation/reveal": "Selecionado: {place}",
+    "studio/validation/clear": "Limpar"
   }
 }

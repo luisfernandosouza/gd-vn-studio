@@ -215,6 +215,18 @@
     "studio/logic/sys/scene_plays": "场景“{title}”：已玩次数",
     "studio/logic/sys/chapter_done": "章节“{title}”已完成",
     "studio/logic/sys/ending": "结局“{name}”已看过",
-    "studio/scene/f/outcomes": "结果分支 (JSON)"
+    "studio/scene/f/outcomes": "结果分支 (JSON)",
+    "studio/validation/title": "问题",
+    "studio/validation/running": "正在检查项目…",
+    "studio/validation/none": "未发现问题。",
+    "studio/validation/summary": "{errors} 个错误，{warnings} 个警告",
+    "studio/validation/failed": "无法检查项目：{reason}",
+    "studio/validation/error": "错误",
+    "studio/validation/warning": "警告",
+    "studio/validation/where": "位置：{place}",
+    "studio/validation/go": "前往",
+    "studio/validation/details": "详情",
+    "studio/validation/reveal": "已选择：{place}",
+    "studio/validation/clear": "清除"
   }
 }

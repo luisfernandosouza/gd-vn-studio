@@ -15,7 +15,7 @@ import './scene-editor.css';
 const entries = (o: Record<string, Json> | undefined): Json[] => Object.values(o ?? {});
 
 /** Editor de cenas (M6-05): roteiro e grafo sobre o mesmo documento, com undo/redo do M6-02. */
-export function SceneEditor({ store, initialSceneId }: { store: DocumentStore; initialSceneId?: string }) {
+export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: DocumentStore; initialSceneId?: string; initialNodeId?: string }) {
   const t = useT();
   const doc = useStore(store, (s) => s.doc);
   const canUndo = useStore(store, (s) => s.undoStack.length > 0);
@@ -26,7 +26,7 @@ export function SceneEditor({ store, initialSceneId }: { store: DocumentStore; i
   );
   const [chosen, setChosen] = useState<string | undefined>(initialSceneId);
   const [view, setView] = useState<'script' | 'graph'>('script');
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(initialNodeId ?? null);
   const [error, setError] = useState<string | null>(null);
   const sceneId = chosen && doc.scenes[chosen] ? chosen : scenes[0]?.id;
   const scene = sceneId ? doc.scenes[sceneId] : undefined;

@@ -215,6 +215,18 @@
     "studio/logic/sys/scene_plays": "Szene „{title}“: Anzahl Durchläufe",
     "studio/logic/sys/chapter_done": "Kapitel „{title}“ abgeschlossen",
     "studio/logic/sys/ending": "Ende „{name}“ gesehen",
-    "studio/scene/f/outcomes": "Ausgänge (JSON)"
+    "studio/scene/f/outcomes": "Ausgänge (JSON)",
+    "studio/validation/title": "Probleme",
+    "studio/validation/running": "Projekt wird geprüft…",
+    "studio/validation/none": "Keine Probleme gefunden.",
+    "studio/validation/summary": "{errors} Fehler, {warnings} Warnung(en)",
+    "studio/validation/failed": "Die Prüfung konnte nicht laufen: {reason}",
+    "studio/validation/error": "Fehler",
+    "studio/validation/warning": "Warnung",
+    "studio/validation/where": "Wo: {place}",
+    "studio/validation/go": "Hingehen",
+    "studio/validation/details": "Details",
+    "studio/validation/reveal": "Ausgewählt: {place}",
+    "studio/validation/clear": "Zurücksetzen"
   }
 }

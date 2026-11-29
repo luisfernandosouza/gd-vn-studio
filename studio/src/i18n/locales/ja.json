@@ -215,6 +215,18 @@
     "studio/logic/sys/scene_plays": "シーン「{title}」：プレイ回数",
     "studio/logic/sys/chapter_done": "章「{title}」完了",
     "studio/logic/sys/ending": "エンディング「{name}」既読",
-    "studio/scene/f/outcomes": "結果の分岐 (JSON)"
+    "studio/scene/f/outcomes": "結果の分岐 (JSON)",
+    "studio/validation/title": "問題",
+    "studio/validation/running": "プロジェクトを確認中…",
+    "studio/validation/none": "問題は見つかりませんでした。",
+    "studio/validation/summary": "エラー {errors} 件、警告 {warnings} 件",
+    "studio/validation/failed": "確認を実行できませんでした: {reason}",
+    "studio/validation/error": "エラー",
+    "studio/validation/warning": "警告",
+    "studio/validation/where": "場所: {place}",
+    "studio/validation/go": "そこへ移動",
+    "studio/validation/details": "詳細",
+    "studio/validation/reveal": "選択中: {place}",
+    "studio/validation/clear": "解除"
   }
 }
