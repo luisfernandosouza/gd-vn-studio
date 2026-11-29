@@ -6,6 +6,8 @@
 // arquivos de `docs/specs/conformance/`. Pega diferenças do WebAssembly e da ponte JavaScript.
 //
 // Uso: node runtime/tests/web/run_web_vectors.cjs <pasta-do-export> <pasta-ou-arquivo-de-casos>[#<id>]
+//      node runtime/tests/web/run_web_vectors.cjs <pasta-do-export> --measure-vnb <pasta-do-big.vnb>
+// (o segundo roda `--vn-measure-vnb` no lugar dos vetores: mede decifrar e descomprimir o .vnb, M5-03.)
 // Saída: a do executor (`FALHOU <arquivo>#<id>`, resumo `N/M`), com o mesmo código de saída:
 // 0 sem falhas, 1 com falha, 2 com erro de uso; 3 quando o runtime Web não chegou ao fim.
 // `VN_WEB_TIMEOUT_MS` muda o limite de espera (padrão 300000).
@@ -42,6 +44,14 @@ function caseIndex(arg) {
   if (files.length === 0) usage(`--vn-test: nenhum arquivo de casos em ${target}`);
   const inner = isDir ? MOUNT : `${MOUNT}/${path.basename(target)}`;
   return { dir, files, page: { dir: MOUNT, files, target: id ? `${inner}#${id}` : inner } };
+}
+
+// Medição do .vnb: <pasta> tem big.vnb e build_config.json (cli/scripts/vnb_roundtrip.mjs prepare).
+function measureIndex(dir) {
+  dir = path.resolve(dir);
+  const files = ['big.vnb', 'build_config.json'];
+  for (const f of files) if (!fs.existsSync(path.join(dir, f))) usage(`--measure-vnb: falta ${f} em ${dir}`);
+  return { dir, files, page: { dir: MOUNT, files, args: ['--vn-measure-vnb', `${MOUNT}/big.vnb`, `${MOUNT}/build_config.json`] } };
 }
 
 function serve(exportDir, cases) {
@@ -82,7 +92,7 @@ async function main() {
   for (const f of ['index.js', 'index.wasm', 'index.pck']) {
     if (!fs.existsSync(path.join(exportDir, f))) usage(`run_web_vectors: falta ${f} em ${exportDir} (exporte o preset "Web (vetores)")`);
   }
-  const cases = caseIndex(casesArg);
+  const cases = casesArg === '--measure-vnb' ? measureIndex(process.argv[4] || usage()) : caseIndex(casesArg);
   const { chromium } = require('playwright');
   const server = await serve(exportDir, cases);
   const browser = await chromium.launch();

@@ -1,6 +1,6 @@
 # Formato .vnb (tarefa M5-03; BS §5.2, §8.2): ida e volta TypeScript → Godot → TypeScript.
 # O compilador (cli/src/bundle/vnb.ts) grava a demo em .vnb cifrado e sem cifra; o runtime os lê com o
-# VNBundleLoader e grava os seus; o TypeScript lê de volta. Registra a medição do BS §15 item 4 (nativa).
+# VNBundleLoader e grava os seus; o TypeScript lê de volta. Registra a medição do BS §15 item 4 (nativa; a do Web fica no job `web` do runtime.yml).
 name: VNB round-trip
 
 on:

@@ -13,7 +13,17 @@ Pendência: medir o tempo de decifrar e descomprimir um `.vnb` de 10 MB, para co
 | `narrative.vnb` da demo | 7 164 B | 30 855 B | 0,2 ms |
 | sintético de 10 MB | 203 420 B | 10 485 799 B | 33 ms |
 
+## Resultado no Web (Chromium headless 159, WASM sem threads, CI)
+
+Export "Web (vetores)" (BS §7.3) rodando `--vn-measure-vnb` (`runtime/tests/boot/vnb_measure.gd`) no job `web` do `runtime.yml`, sobre o mesmo `.vnb` sintético de 10 MB (gerado pelo TypeScript em cada execução):
+
+| Arquivo | `.vnb` | JSON | Tempo (melhor de 5) |
+|---|---|---|---|
+| sintético de 10 MB | 203 420 B | 10 485 799 B | 37,1 ms |
+
+O Web ficou perto do nativo (33 ms): AES-256-CBC + Zstandard no boot do Web não é gargalo para 10 MB. A CI imprime a medição em cada execução (`GITHUB_STEP_SUMMARY`) e falha se o `.vnb` não decodificar.
+
 ## Limites
 
 - O JSON sintético comprime ~50x, mais que um bundle real (vocabulário pequeno). O custo de decifrar é proporcional ao tamanho **comprimido**, então o número tende a subir para bundles reais; o de descomprimir e do SHA-256 acompanha o JSON de 10 MB.
-- Foi medido o Godot nativo. **A medição no Web (WASM, sem threads) continua pendente**: exige exportar o runtime para Web e rodar num navegador, o que não cabe na CI atual (o spike `preview-pck` tem o template Web). O item 4 do BS §15 só fecha com esse número; a CI imprime a medição nativa em cada execução (`GITHUB_STEP_SUMMARY`).
+- Máquina de CI (runner compartilhado) e Chromium headless: vale como ordem de grandeza, não como garantia para o navegador do jogador.

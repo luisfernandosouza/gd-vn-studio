@@ -13,7 +13,7 @@
 // o export "Web (vetores)" em /export/ e os arquivos de casos em /cases/; a lista vem em /cases.json.
 // Os arquivos vão para o sistema de arquivos em memória do motor (preloadFile) e o runtime recebe os
 // mesmos argumentos do nativo (`-- --vn-test <caminho>[#id]`). O que o Godot imprime e o código de
-// saída ficam em window.vnWeb, que o runner lê.
+// saída ficam em window.vnWeb (cases.json pode trazer `args`, para a medição do .vnb em vez dos vetores), que o runner lê.
 (async () => {
   const out = window.vnWeb = { lines: [], errors: [], exit: null, fatal: null };
   try {
@@ -24,7 +24,7 @@
       canvas: document.getElementById('canvas'),
       canvasResizePolicy: 0,
       focusCanvas: false,
-      args: ['--audio-driver', 'Dummy', '--', '--vn-test', index.target],
+      args: ['--audio-driver', 'Dummy', '--', ...(index.args || ['--vn-test', index.target])],
       onPrint: (...a) => { const s = a.join(' '); out.lines.push(s); console.log(s); },
       onPrintError: (...a) => { const s = a.join(' '); out.errors.push(s); console.error(s); },
       onExit: (code) => { out.exit = code; },

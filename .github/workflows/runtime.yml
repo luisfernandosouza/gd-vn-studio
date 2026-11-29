@@ -138,10 +138,20 @@ jobs:
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources /etc/apt/sources.list.d/*microsoft*.list /etc/apt/sources.list.d/*microsoft*.sources
           npx playwright install --with-deps chromium
           echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm run build -w @vnstudio/cli
+      - name: .vnb de 10 MB gerado pelo TypeScript
+        run: node cli/scripts/vnb_roundtrip.mjs prepare "$RUNNER_TEMP/vnb"
       - name: Vetores no runtime nativo
         run: godot --headless --path runtime -- --vn-test docs/specs/conformance 2>&1 | tee "$RUNNER_TEMP/native.log"
       - name: Vetores no runtime Web (Chromium)
         run: node runtime/tests/web/run_web_vectors.cjs build/runtime-web-vectors docs/specs/conformance 2>&1 | tee "$RUNNER_TEMP/web.log"
+      - name: Medição do .vnb de 10 MB no Web (M5-03, BS §15 item 4)
+        run: |
+          set -euo pipefail
+          node runtime/tests/web/run_web_vectors.cjs build/runtime-web-vectors --measure-vnb "$RUNNER_TEMP/vnb" 2>&1 | tee "$RUNNER_TEMP/web-vnb.log"
+          grep -q '^medição (Web): big.vnb' "$RUNNER_TEMP/web-vnb.log"
+          { echo '### Medição .vnb de 10 MB (BS §15 item 4, Chromium, WASM sem threads)'; grep -E '^(medição|navegador)' "$RUNNER_TEMP/web-vnb.log" | sed 's/^/- /'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Mesmo N/M do nativo
         run: |
           set -euo pipefail
@@ -156,7 +166,7 @@ jobs:
           fi
       - name: Sem erros no log do Godot
         run: |
-          if grep -hE '(^|[^A-Z_])(ERROR|SCRIPT ERROR):' "$RUNNER_TEMP"/{web-import,web-export,native,web}.log; then
+          if grep -hE '(^|[^A-Z_])(ERROR|SCRIPT ERROR):' "$RUNNER_TEMP"/{web-import,web-export,native,web,web-vnb}.log; then
             echo "::error title=Godot registrou erros::O export Web e o runner Web devem rodar sem erros."
             exit 1
           fi
