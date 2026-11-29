@@ -39,6 +39,14 @@ function makeStore(): DocumentStore {
 const nodes = (s: DocumentStore) => (s.getState().doc.scenes.s1!.nodes as { id: string; type: string; text?: string }[]);
 
 describe('SceneEditor', () => {
+  it('oferece o painel Disponibilidade em qualquer cena (M6-12), sem Preview aberto', () => {
+    render(<SceneEditor store={makeStore()} />);
+    const toggle = screen.getByRole('button', { name: 'Availability' });
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(/Open the Preview to see why/)).toBeVisible();
+  });
+
   it('abre na cena e no passo pedidos por "Ir até lá" (M6-03)', () => {
     const store = makeStore();
     render(<SceneEditor store={store} initialSceneId="s1" initialNodeId="n2" />);

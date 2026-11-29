@@ -1,0 +1,14 @@
+.availability { text-align: left; border-top: 1px solid #8884; padding-top: .5rem; }
+.av-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.av-head h3 { margin: 0; font-size: 1em; }
+.av-hint, .av-note { font-size: .85em; opacity: .75; }
+.av-verdict { border-left: 4px solid #8886; padding: .25rem .75rem; margin: .5rem 0; }
+.av-verdict[data-verdict='chosen'] { border-color: #2a8a3a; }
+.av-verdict[data-verdict='blocked'], .av-verdict[data-verdict='refused'] { border-color: #c0392b; }
+.av-verdict[data-verdict='passed_over'] { border-color: #d8a010; }
+.av-headline { font-weight: 600; margin: .25rem 0; }
+.av-verdict ul { margin: .25rem 0; padding-left: 1.2rem; }
+.av-timeline, .av-candidates { list-style: none; padding-left: 0; margin: 0; }
+.av-candidates { padding-left: 1.2rem; }
+.av-timeline li[aria-current='true'] > button { font-weight: 700; }
+.av-timeline button { background: none; border: 0; padding: .1rem 0; text-align: left; cursor: pointer; color: inherit; }
