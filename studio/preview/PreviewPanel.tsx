@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { useT } from '../src/i18n';
 import type { ProjectFs } from '../src/project-manager/fs';
 import type { PreviewTransport } from './client';
-import { closePreviewProject, openPreviewProject, runtimeAvailable } from './native';
+import { closePreviewProject, closePreviewWindow, openPreviewProject, openPreviewWindow, previewWindowRunning, runtimeAvailable, windowAvailable } from './native';
+import { usePreviewPreferences } from './preferences';
 import { readProjectInput } from './project-input';
 import { PreviewSession } from './session';
 import { usePreviewStore } from './store';
 import { IframeTransport, doubleTransport } from './transport';
-import { detectPlatform, previewUrls } from './urls';
+import { detectPlatform, previewUrls, windowUrls, type PreviewUrls } from './urls';
+import { WindowTransport } from './window-transport';
 import './preview-panel.css';
 
 export interface PreviewPanelProps {
@@ -15,7 +17,18 @@ export interface PreviewPanelProps {
   root: string;
   /** Transporte do runtime. Padrão: o runtime Web no iframe se estiver embutido, senão o dublê (M0-09). */
   createTransport?: (frameHost: HTMLElement) => Promise<{ transport: PreviewTransport; kind: 'runtime' | 'double' }>;
+  /** Padrão: a preferência "Manter saves do Preview". */
   keepSaves?: boolean;
+  /** Abre o runtime nativo (PP §1.2). Padrão: o Godot embutido, pela porta e token que o Studio escolhe. */
+  createWindow?: (opts: { keepSaves: boolean; remoteDebug: boolean; debugPort: number }) => Promise<{ transport: PreviewTransport; urls: PreviewUrls; token: string }>;
+  /** O runtime nativo está disponível? Padrão: pergunta ao processo nativo. */
+  windowReady?: () => Promise<boolean>;
+}
+
+async function defaultWindow(root: string, opts: { keepSaves: boolean; remoteDebug: boolean; debugPort: number }) {
+  const opened = await openPreviewWindow({ root, keepSaves: opts.keepSaves, remoteDebug: opts.remoteDebug, debugPort: opts.debugPort });
+  const transport = new WindowTransport({ port: opened.port, alive: previewWindowRunning });
+  return { transport, urls: windowUrls(root), token: opened.token };
 }
 
 async function defaultTransport(host: HTMLElement, urls: ReturnType<typeof previewUrls>, frameTitle: string): Promise<{ transport: PreviewTransport; kind: 'runtime' | 'double' }> {
@@ -30,28 +43,52 @@ async function defaultTransport(host: HTMLElement, urls: ReturnType<typeof previ
 }
 
 /** Painel do Preview (M6-10): barra com os controles e o modo stream, e a página do runtime ao lado do editor. */
-export function PreviewPanel({ fs, root, createTransport, keepSaves = false }: PreviewPanelProps) {
+export function PreviewPanel({ fs, root, createTransport, keepSaves: keepSavesProp, createWindow, windowReady = windowAvailable }: PreviewPanelProps) {
   const t = useT();
   const session = usePreviewStore((s) => s.session);
   const setSession = usePreviewStore((s) => s.setSession);
   const frameHost = useRef<HTMLDivElement>(null);
-  const [kind, setKind] = useState<'runtime' | 'double' | null>(null);
+  const [kind, setKind] = useState<'runtime' | 'double' | 'window' | null>(null);
   const [opening, setOpening] = useState(false);
+  const [mode, setMode] = useState<'panel' | 'window'>('panel');
+  const [canWindow, setCanWindow] = useState(false);
+  const prefs = usePreviewPreferences();
+  const keepSaves = keepSavesProp ?? prefs.keepSaves;
+
+  useEffect(() => {
+    let live = true;
+    void windowReady().then((ok) => live && setCanWindow(ok)).catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [windowReady]);
 
   const snap = useSyncExternalStore(
     session?.subscribe ?? noSubscribe,
     session?.getSnapshot ?? noSnapshot,
   );
 
-  const open = useCallback(async () => {
+  const open = useCallback(async (inWindow = false) => {
     if (!frameHost.current || opening) return;
     setOpening(true);
-    const urls = previewUrls(detectPlatform());
+    const panelUrls = previewUrls(detectPlatform());
     try {
-      await openPreviewProject(root);
-      const { transport, kind } = await (createTransport ? createTransport(frameHost.current) : defaultTransport(frameHost.current, urls, t('studio/preview/frame_title')));
-      setKind(kind);
-      const next = new PreviewSession({ fs, root, transport, urls, keepSaves });
+      let next: PreviewSession;
+      if (inWindow) {
+        // Janela (PP §1.2): processo nativo, WebSocket local e token. O modo desenvolvedor liga o depurador remoto.
+        const win = await (createWindow
+          ? createWindow({ keepSaves, remoteDebug: prefs.developerMode, debugPort: prefs.debugPort })
+          : defaultWindow(root, { keepSaves, remoteDebug: prefs.developerMode, debugPort: prefs.debugPort }));
+        setKind('window');
+        setMode('window');
+        next = new PreviewSession({ fs, root, transport: win.transport, urls: win.urls, keepSaves, token: win.token });
+      } else {
+        await openPreviewProject(root);
+        const { transport, kind } = await (createTransport ? createTransport(frameHost.current) : defaultTransport(frameHost.current, panelUrls, t('studio/preview/frame_title')));
+        setKind(kind);
+        setMode('panel');
+        next = new PreviewSession({ fs, root, transport, urls: panelUrls, keepSaves });
+      }
       setSession(next);
       await next.open(() => readProjectInput(fs, root));
     } catch {
@@ -59,7 +96,7 @@ export function PreviewPanel({ fs, root, createTransport, keepSaves = false }: P
     } finally {
       setOpening(false);
     }
-  }, [createTransport, fs, keepSaves, opening, root, setSession, t]);
+  }, [createTransport, createWindow, fs, keepSaves, opening, prefs.debugPort, prefs.developerMode, root, setSession, t]);
 
   const close = useCallback(() => {
     usePreviewStore.getState().session?.dispose();
@@ -67,12 +104,14 @@ export function PreviewPanel({ fs, root, createTransport, keepSaves = false }: P
     setKind(null);
     frameHost.current?.replaceChildren();
     void closePreviewProject();
+    void closePreviewWindow();
   }, [setSession]);
 
   useEffect(() => () => {
     usePreviewStore.getState().session?.dispose();
     usePreviewStore.getState().setSession(null);
     void closePreviewProject();
+    void closePreviewWindow();
   }, []);
 
   const reloadFromDisk = useCallback(async () => {
@@ -87,9 +126,30 @@ export function PreviewPanel({ fs, root, createTransport, keepSaves = false }: P
     <section className="preview-panel" aria-label={t('studio/preview/panel')}>
       <div className="preview-bar" role="toolbar" aria-label={t('studio/preview/toolbar')}>
         {!session ? (
-          <button type="button" onClick={() => void open()} disabled={opening}>
-            {t('studio/preview/open')}
-          </button>
+          <>
+            <button type="button" onClick={() => void open(prefs.developerMode && canWindow)} disabled={opening}>
+              {t(prefs.developerMode && canWindow ? 'studio/preview/open_window' : 'studio/preview/open')}
+            </button>
+            {!(prefs.developerMode && canWindow) && (
+              <button type="button" onClick={() => void open(true)} disabled={opening || !canWindow} title={canWindow ? undefined : t('studio/preview/window_unavailable')}>
+                {t('studio/preview/open_window')}
+              </button>
+            )}
+            <label>
+              <input type="checkbox" checked={keepSaves} disabled={keepSavesProp !== undefined} onChange={(e) => prefs.set({ keepSaves: e.target.checked })} />
+              {t('studio/preview/keep_saves')}
+            </label>
+            <label>
+              <input type="checkbox" checked={prefs.developerMode} onChange={(e) => prefs.set({ developerMode: e.target.checked })} />
+              {t('studio/preview/developer_mode')}
+            </label>
+            {prefs.developerMode && (
+              <label>
+                {t('studio/preview/debug_port')}
+                <input type="number" min={1024} max={65535} value={prefs.debugPort} onChange={(e) => prefs.set({ debugPort: Number(e.target.value) })} />
+              </label>
+            )}
+          </>
         ) : (
           <>
             <button type="button" disabled={!live || running} onClick={run(() => session.start())}>
@@ -126,6 +186,8 @@ export function PreviewPanel({ fs, root, createTransport, keepSaves = false }: P
         <p className="preview-status" role="status">
           {t(statusKey(snap.status, snap.runState))}
           {kind === 'double' && ` · ${t('studio/preview/double')}`}
+          {mode === 'window' && ` · ${t('studio/preview/in_window')}`}
+          {mode === 'window' && prefs.developerMode && ` · ${t('studio/preview/debugger', { port: prefs.debugPort })}`}
           {snap.reloads.lastMs !== null &&
             ` · ${t(snap.reloads.lastKind === 'full' ? 'studio/preview/last_full' : 'studio/preview/last_incremental', { ms: Math.round(snap.reloads.lastMs) })}`}
           {snap.error && ` · ${snap.error}`}

@@ -3,6 +3,7 @@
 //! acesso aos arquivos do projeto (`project_fs`, M6-01) e serve o painel do Preview pelo protocolo
 //! `vnpreview` (`vnpreview`, M6-10).
 
+mod preview_window;
 mod project_fs;
 mod smoke;
 mod vnpreview;
@@ -63,6 +64,36 @@ fn preview_close_project(roots: tauri::State<'_, vnpreview::SharedRoots>) {
     vnpreview::set_roots(&roots, None);
 }
 
+fn resource_dir(app: &tauri::AppHandle) -> PathBuf {
+    app.path().resource_dir().unwrap_or_else(|_| PathBuf::from("."))
+}
+
+/// O Godot embutido e o `runtime-preview.pck` existem? Sem eles o botão "Abrir em janela" fica desligado (até o M6-14).
+#[tauri::command]
+fn preview_window_available(app: tauri::AppHandle) -> bool {
+    preview_window::available(&resource_dir(&app))
+}
+
+/// Abre o Preview em janela (PP §1.2) e devolve a porta e o token para o Studio se conectar.
+#[tauri::command]
+fn preview_window_open(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, preview_window::WindowState>,
+    options: preview_window::OpenOptions,
+) -> Result<preview_window::OpenedWindow, String> {
+    preview_window::open(&state, &resource_dir(&app), &options)
+}
+
+#[tauri::command]
+fn preview_window_running(state: tauri::State<'_, preview_window::WindowState>) -> bool {
+    preview_window::is_running(&state)
+}
+
+#[tauri::command]
+fn preview_window_close(state: tauri::State<'_, preview_window::WindowState>) {
+    preview_window::kill(&state);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     smoke::start_watchdog();
@@ -71,6 +102,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(roots)
+        .manage(preview_window::WindowState::default())
         .register_asynchronous_uri_scheme_protocol("vnpreview", move |_ctx, request, responder| {
             // Leitura de arquivo fora da thread da interface.
             let roots = for_protocol.clone();
@@ -81,6 +113,10 @@ pub fn run() {
             preview_runtime_available,
             preview_open_project,
             preview_close_project,
+            preview_window_available,
+            preview_window_open,
+            preview_window_running,
+            preview_window_close,
             project_fs::pm_read_text,
             project_fs::pm_write_text,
             project_fs::pm_exists,
@@ -89,6 +125,12 @@ pub fn run() {
             project_fs::pm_remove_file,
             project_fs::pm_copy_file
         ])
-        .run(tauri::generate_context!())
-        .expect("erro ao iniciar o Visual Novel Studio");
+        .build(tauri::generate_context!())
+        .expect("erro ao iniciar o Visual Novel Studio")
+        .run(|app, event| {
+            // Fechar o Studio encerra o runtime do Preview (PP §1.2, passo 5).
+            if let tauri::RunEvent::Exit = event {
+                preview_window::kill(&app.state::<preview_window::WindowState>());
+            }
+        });
 }

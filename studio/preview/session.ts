@@ -76,6 +76,8 @@ export interface PreviewSessionOptions {
   transport: PreviewTransport;
   urls: PreviewUrls;
   studioVersion?: string;
+  /** Token do `session.hello` na janela (PP §1.2); no painel não há (PP §1.1). */
+  token?: string;
   /** "Manter saves do Preview" (PP §1.4). */
   keepSaves?: boolean;
   locale?: string;
@@ -136,6 +138,20 @@ export class PreviewSession {
       onIgnored: (reason) => this.log('warning', 'studio', reason),
     });
     this.client.onNotification((n) => this.onNotification(n));
+    o.transport.onclose = (code, reason) => this.onTransportClosed(code, reason);
+  }
+
+  /** O runtime da janela fechou a conexão: 4401 e 4409 são erros do Studio ao conectar (PP §1.2), o resto é fim normal. */
+  private onTransportClosed(code: number, reason: string): void {
+    if (this.disposed) return;
+    const detail = code === 4401 ? 'o runtime recusou o token' : code === 4409 ? 'o runtime já tem outra conexão' : reason;
+    if (code === 4401 || code === 4409 || (code === 1006 && this.snap.status === 'connecting')) {
+      this.log('error', 'studio', detail);
+      this.set({ status: 'error', runState: null, error: detail });
+    } else {
+      this.set({ status: 'closed', runState: null });
+    }
+    this.client.close(detail || 'o runtime fechou a conexão');
   }
 
   // ------------------------------------------------------------------------------------------ estado
@@ -169,6 +185,7 @@ export class PreviewSession {
       const hello = await this.client.request('session.hello', {
         protocol: PROTOCOL_VERSION,
         studio_version: this.o.studioVersion ?? '0.0.0',
+        ...(this.o.token ? { token: this.o.token } : {}),
       });
       if (hello.protocol.split('.')[0] !== PROTOCOL_VERSION.split('.')[0]) {
         throw new Error(`protocolo ${hello.protocol} do runtime não é compatível com o ${PROTOCOL_VERSION} do Studio`);
@@ -189,12 +206,14 @@ export class PreviewSession {
     this.compiled = compiled;
     this.latest = input;
     const keep = this.o.keepSaves === true;
+    // Na janela o runtime grava os saves direto em `--vn-user-dir` e lê o bundle por caminho (PP §1.2, §1.4).
+    const inWindow = this.o.urls.bundlePath !== undefined;
     const result = await this.client.request('preview.load', {
-      bundle_url: this.o.urls.bundleUrl,
+      ...(inWindow ? { bundle_path: this.o.urls.bundlePath } : { bundle_url: this.o.urls.bundleUrl }),
       assets_base: this.o.urls.assetsBase,
       ...(this.o.locale ? { locale: this.o.locale } : {}),
       user_data: keep ? 'project' : 'memory',
-      ...(keep ? { user_files: await readUserFiles(this.o.fs, this.o.root) } : {}),
+      ...(keep && !inWindow ? { user_files: await readUserFiles(this.o.fs, this.o.root) } : {}),
     });
     const filter = (compiled.bundle as unknown as { project?: { content_filter?: { default?: boolean } } }).project?.content_filter?.default;
     this.set({ runState: 'LOADED', contentHash: result.content_hash, contentFilter: this.snap.contentFilter || filter === true });
@@ -258,7 +277,7 @@ export class PreviewSession {
     const compiled = compileProject(input, this.o.compile);
     await writeBundleFiles(this.o.fs, this.o.root, compiled);
     this.compiled = compiled;
-    const result = await this.client.request('preview.reload', { bundle_url: this.o.urls.bundleUrl, changed: changedFiles(changed) });
+    const result = await this.client.request('preview.reload', { ...(this.o.urls.bundlePath !== undefined ? { bundle_path: this.o.urls.bundlePath } : { bundle_url: this.o.urls.bundleUrl }), changed: changedFiles(changed) });
     const ms = this.now() - t0;
     const r = this.snap.reloads;
     this.set({

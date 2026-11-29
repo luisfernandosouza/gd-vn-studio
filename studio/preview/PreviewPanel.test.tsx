@@ -5,7 +5,8 @@ import { PreviewPanel } from './PreviewPanel';
 import { usePreviewStore } from './store';
 import { doubleTransport } from './transport';
 import { PLUGIN_DIR, PROJECT_ROOT, demoMemoryFs } from './testing';
-import { detectPlatform } from './urls';
+import { detectPlatform, windowUrls } from './urls';
+import { usePreviewPreferences } from './preferences';
 
 beforeEach(() => useI18n.setState({ locale: 'en' }));
 
@@ -69,3 +70,34 @@ describe('detectPlatform', () => {
 });
 
 void PLUGIN_DIR;
+
+describe('PreviewPanel em janela (M6-11)', () => {
+  it('abre em janela com modo desenvolvedor e mostra o depurador', async () => {
+    const fs = demoMemoryFs();
+    const calls: { keepSaves: boolean; remoteDebug: boolean; debugPort: number }[] = [];
+    usePreviewPreferences.getState().set({ developerMode: true, keepSaves: true, debugPort: 6100 });
+    render(
+      <PreviewPanel
+        fs={fs}
+        root={PROJECT_ROOT}
+        windowReady={async () => true}
+        createWindow={async (opts) => {
+          calls.push(opts);
+          return { transport: doubleTransport({ transport: 'window', token: 'tk', platform: 'linux', helloTimeoutMs: null }), urls: windowUrls(PROJECT_ROOT), token: 'tk' };
+        }}
+      />,
+    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Open in window' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Open in window' }));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Project loaded'));
+    expect(calls).toEqual([{ keepSaves: true, remoteDebug: true, debugPort: 6100 }]);
+    expect(screen.getByRole('status')).toHaveTextContent('in a window');
+    expect(screen.getByRole('status')).toHaveTextContent('Godot debugger on 127.0.0.1:6100');
+    usePreviewPreferences.getState().set({ developerMode: false, keepSaves: false, debugPort: 6007 });
+  });
+
+  it('deixa "Abrir em janela" desligado sem o runtime nativo', async () => {
+    render(<PreviewPanel fs={demoMemoryFs()} root={PROJECT_ROOT} windowReady={async () => false} />);
+    expect(screen.getByRole('button', { name: 'Open in window' })).toBeDisabled();
+  });
+});

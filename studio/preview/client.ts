@@ -45,6 +45,8 @@ export interface PreviewTransport {
   onmessage: ((text: string) => void) | null;
   /** O Studio fecha o painel: a página é descartada (PP §1.1, item 4). */
   close(): void;
+  /** Só na janela (PP §1.2): o runtime fechou a conexão (`4401`, `4409`, 1000) ou o processo morreu. */
+  onclose?: ((code: number, reason: string) => void) | null;
 }
 
 /** Os métodos do §3, com parâmetros e resultado dos tipos gerados do schema. */

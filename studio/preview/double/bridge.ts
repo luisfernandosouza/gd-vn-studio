@@ -16,7 +16,7 @@ export function installFakeBridge(
   target: { vnPreview?: VnPreviewBridge },
   options: Partial<FakePreviewRuntimeOptions> = {},
 ): { bridge: VnPreviewBridge; runtime: FakePreviewRuntime } {
-  const runtime = new FakePreviewRuntime({ story: demoStory(), ...options, transport: 'panel' });
+  const runtime = new FakePreviewRuntime({ story: demoStory(), transport: 'panel', ...options });
   const bridge: VnPreviewBridge = {
     send: (text) => runtime.send(text),
     onmessage: target.vnPreview?.onmessage ?? null,
