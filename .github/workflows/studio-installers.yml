@@ -191,6 +191,7 @@ jobs:
         run: |
           set -euo pipefail
           res=$(sed -n 's/^res=//p' "$RUNNER_TEMP/env")
+          python -m pip install -q 'jsonschema>=4.18'
           python - <<'PY'
           import sys
           from pathlib import Path
