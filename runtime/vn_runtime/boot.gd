@@ -57,7 +57,8 @@ func _ready() -> void:
 
 ## Idioma novo (boot ou configuração): o Engine e o UI Manager recebem os textos do arquivo do idioma.
 func _on_locale_changed(locale: String, strings: Dictionary) -> void:
-	modules.engine.set_locale(locale, strings)
+	if modules.engine.has_method("set_locale"):   # os dublês do --vn-fakes não têm
+		modules.engine.call("set_locale", locale, strings)
 	if modules.ui.has_method("set_locale_strings"):
 		modules.ui.call("set_locale_strings", strings, locale)
 
