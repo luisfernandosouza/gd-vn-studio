@@ -29,6 +29,8 @@ export interface ExportCommand {
   command: string;
   args: string[];
   cwd?: string;
+  /** Mata o processo depois desse tempo (a verificação do BS §12 tem limite de 60 s). */
+  timeoutMs?: number;
 }
 export interface ExportRun {
   code: number | null;
@@ -41,10 +43,22 @@ export const spawnRunner: ExportRunner = (c) =>
   new Promise((done) => {
     const child = spawn(c.command, c.args, { cwd: c.cwd, stdio: ['ignore', 'pipe', 'pipe'] });
     let output = '';
+    const timer = c.timeoutMs
+      ? setTimeout(() => {
+          output += `\ntempo esgotado (${c.timeoutMs} ms)`;
+          child.kill('SIGKILL');
+        }, c.timeoutMs)
+      : undefined;
     child.stdout.on('data', (d: Buffer) => (output += d.toString('utf8')));
     child.stderr.on('data', (d: Buffer) => (output += d.toString('utf8')));
-    child.on('error', (e) => done({ code: null, output: `${output}${e.message}` }));
-    child.on('close', (code) => done({ code, output }));
+    child.on('error', (e) => {
+      clearTimeout(timer);
+      done({ code: null, output: `${output}${e.message}` });
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      done({ code, output });
+    });
   });
 
 export interface PlatformExport {
@@ -61,7 +75,9 @@ export interface PlatformExport {
   archive?: string;
   /** Tamanho da entrega, em bytes. */
   archiveBytes?: number;
-  /** Avisos desta plataforma (B016). */
+  /** A saída foi assinada (BS §9.2). */
+  signed?: boolean;
+  /** Avisos desta plataforma (B010, B016). */
   warnings: { code: string; message: string }[];
 }
 
@@ -79,6 +95,10 @@ export interface ExportOptions {
   /** Cache de import (BS §6.3). Padrão: o do projeto em `~/.vnstudio/import-cache`; `false` não usa. */
   assetCache?: AssetCache | false;
   run?: ExportRunner;
+  /** O import do Godot já rodou neste staging (BS §3 passo 6, antes da verificação): não roda de novo. */
+  alreadyImported?: boolean;
+  /** Assinatura do pós-exportação (BS §3 passo 9), antes da entrega; padrão: nenhuma. */
+  sign?: (platform: Platform, outDir: string, executableName: string) => Promise<{ signed: boolean; message?: string }>;
 }
 
 export class ExportError extends Error {
@@ -168,6 +188,14 @@ async function packageDelivery(platform: Platform, outDir: string, target: strin
   await writeFile(target, writeZip(entries.map((e) => ({ path: e.path, data: e.data }))));
 }
 
+/** `godot --headless --import` (BS §3 passo 6); falha interrompe o build. */
+export async function importStaging(stagingDir: string, godot: string, run: ExportRunner): Promise<void> {
+  const imported = await run({ command: godot, args: ['--headless', '--path', stagingDir, '--import'] });
+  if (imported.code !== 0) {
+    throw new ExportError(`o import do Godot falhou (código ${imported.code}):\n${imported.output.split('\n').slice(-20).join('\n')}`, 'import');
+  }
+}
+
 /** Exporta cada plataforma e monta a entrega (BS §3 passos 8 e 9). Não lança por falha de plataforma. */
 export async function exportPlatforms(o: ExportOptions): Promise<PlatformExport[]> {
   const stagingDir = resolve(o.stagingDir);
@@ -184,11 +212,10 @@ export async function exportPlatforms(o: ExportOptions): Promise<PlatformExport[
 
   // Import do Godot (BS §3 passo 6). O staging já saiu com o cache restaurado (stageBuild); depois do import, guarda (BS §6.3).
   const cache = o.assetCache === false ? undefined : (o.assetCache ?? (info.projectId ? AssetCache.forProject(info.projectId, PINNED_GODOT) : undefined));
-  const imported = await run({ command: godot, args: ['--headless', '--path', stagingDir, '--import'] });
-  if (imported.code !== 0) {
-    throw new ExportError(`o import do Godot falhou (código ${imported.code}):\n${imported.output.split('\n').slice(-20).join('\n')}`, 'import');
+  if (!o.alreadyImported) {
+    await importStaging(stagingDir, godot, run);
+    await cache?.save(stagingDir);
   }
-  await cache?.save(stagingDir);
 
   const results: PlatformExport[] = [];
   for (const platform of wanted) {
@@ -213,6 +240,7 @@ export async function exportPlatforms(o: ExportOptions): Promise<PlatformExport[
       });
       continue;
     }
+    const signing = o.sign ? await o.sign(platform, outDir, info.executableName) : undefined;
     const archive = join(delivery, archiveFileName(platform, info.executableName, info.version, info.debug));
     try {
       await packageDelivery(platform, outDir, archive, info.executableName);
@@ -222,6 +250,9 @@ export async function exportPlatforms(o: ExportOptions): Promise<PlatformExport[
     }
     const bytes = (await stat(archive)).size;
     const warnings: PlatformExport['warnings'] = [];
+    if (platform !== 'web' && platform !== 'linux' && !signing?.signed) {
+      warnings.push({ code: 'B010', message: `O jogo para ${platform} não foi assinado${signing?.message ? ` (${signing.message})` : ''}. Os jogadores verão um alerta de segurança ao abrir.` });
+    }
     if (platform === 'web') {
       const total = (await filesOf(outDir)).reduce((n, f) => n + f.data.length, 0);
       if (total > WEB_SIZE_WARNING_BYTES) {
@@ -231,7 +262,7 @@ export async function exportPlatforms(o: ExportOptions): Promise<PlatformExport[
         });
       }
     }
-    results.push({ ...base, ok: true, archive, archiveBytes: bytes, warnings });
+    results.push({ ...base, ok: true, archive, archiveBytes: bytes, warnings, signed: Boolean(signing?.signed) });
   }
   return results;
 }

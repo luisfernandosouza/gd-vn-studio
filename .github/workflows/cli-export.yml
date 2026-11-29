@@ -130,3 +130,25 @@ jobs:
           timeout 60 ./"Fixture dialogue.x86_64" --headless --quit-after 120 2>&1 | tee "$RUNNER_TEMP/run.log"
           grep -q "vn-boot: bundle res://vn_content/ conferido" "$RUNNER_TEMP/run.log"
           ! grep -q "G00[1-6]" "$RUNNER_TEMP/run.log"
+      - name: vnstudio build, release (M5-11)
+        # O comando inteiro: validação, staging, import, export, entrega, manifesto (BS §9.2) e relatório.
+        run: |
+          set -euo pipefail
+          export VNSTUDIO_SAVE_KEY="$(head -c 32 /dev/urandom | base64)"
+          node cli/dist/bin/vnstudio.js build project --platform linux,web --out "$RUNNER_TEMP/build-release" --json > "$RUNNER_TEMP/manifest.json"
+          test "$(jq '.outputs | length' "$RUNNER_TEMP/manifest.json")" = 2
+          test "$(jq -r .type "$RUNNER_TEMP/manifest.json")" = release
+          cmp "$RUNNER_TEMP/manifest.json" "$RUNNER_TEMP/build-release/build-manifest.json" || diff <(jq -S . "$RUNNER_TEMP/manifest.json") <(jq -S . "$RUNNER_TEMP/build-release/build-manifest.json")
+          jq -r '.outputs[].file' "$RUNNER_TEMP/manifest.json" | while IFS= read -r f; do test -s "$RUNNER_TEMP/build-release/$f"; done
+          sha256sum -c <(jq -r '.outputs[] | "\(.sha256)  '"$RUNNER_TEMP"'/build-release/\(.file)"' "$RUNNER_TEMP/manifest.json")
+      - name: vnstudio build --debug roda o selfcheck (BS §11.1, §12)
+        run: |
+          set -euo pipefail
+          node cli/dist/bin/vnstudio.js build project --platform linux --debug --out "$RUNNER_TEMP/build-debug" 2>&1 | tee "$RUNNER_TEMP/build-debug.log"
+          test "$(jq -r .type "$RUNNER_TEMP/build-debug/build-manifest.json")" = debug
+          ls "$RUNNER_TEMP"/build-debug/*-debug.tar.gz
+      - name: Exit codes (BS §11)
+        run: |
+          set +e
+          node cli/dist/bin/vnstudio.js build project --platform android >/dev/null 2>&1; test $? -eq 2
+          node cli/dist/bin/vnstudio.js build "$RUNNER_TEMP/nao-existe" >/dev/null 2>&1; test $? -eq 1

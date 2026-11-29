@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { formatSummary, summarizeProject } from '../project/summary.js';
-import { EXPORT_USAGE, runExport, runStage, STAGE_USAGE } from '../build/cli.js';
+import { BUILD_USAGE, EXPORT_USAGE, runBuild, runExport, runStage, STAGE_USAGE } from '../build/cli.js';
 import { runCompile } from '../bundle/cli.js';
 import { runValidate } from '../validate/cli.js';
 import { CLI_VERSION } from '../version.js';
@@ -14,11 +14,12 @@ const USAGE = `uso: vnstudio <comando>
                                        monta o Build Staging (Build System §4)
   export <staging> [--platform ...] [--out <pasta>] [--godot <caminho>]
                                        exporta o staging por plataforma e monta as entregas (BS §7)
+  build <pasta> [--platform ...] [--out <pasta>] [--debug] [--offline] [--json] ...
+                                       gera o jogo de ponta a ponta, com manifesto e relatório (BS §3, §9, §11)
   compile [--edition standard|censored] [--stage] <pasta> <saída> [<plugin>...]
                                        gera o bundle (BS §5.1, §5.3, §5.4)
   --version                            versão da CLI
-
-Os demais comandos de build e exportação chegam com as outras tarefas M5.`;
+`;
 
 const [cmd, ...args] = process.argv.slice(2);
 
@@ -30,6 +31,8 @@ if (cmd === '--version' || cmd === '-v') {
   process.exitCode = args.includes('--help') ? (console.log(STAGE_USAGE), 0) : await runStage(args);
 } else if (cmd === 'export') {
   process.exitCode = args.includes('--help') ? (console.log(EXPORT_USAGE), 0) : await runExport(args);
+} else if (cmd === 'build') {
+  process.exitCode = args.includes('--help') ? (console.log(BUILD_USAGE), 0) : await runBuild(args);
 } else if (cmd === 'validate') {
   process.exitCode = runValidate(args);
 } else if (cmd === 'compile') {
