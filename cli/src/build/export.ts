@@ -61,7 +61,9 @@ export interface PlatformExport {
   archive?: string;
   /** Tamanho da entrega, em bytes. */
   archiveBytes?: number;
-  /** Avisos desta plataforma (B016). */
+  /** A saída foi assinada (BS §9.2). */
+  signed?: boolean;
+  /** Avisos desta plataforma (B010, B016). */
   warnings: { code: string; message: string }[];
 }
 
@@ -79,6 +81,8 @@ export interface ExportOptions {
   /** Cache de import (BS §6.3). Padrão: o do projeto em `~/.vnstudio/import-cache`; `false` não usa. */
   assetCache?: AssetCache | false;
   run?: ExportRunner;
+  /** Assinatura do pós-exportação (BS §3 passo 9), antes da entrega; padrão: nenhuma. */
+  sign?: (platform: Platform, outDir: string, executableName: string) => Promise<{ signed: boolean; message?: string }>;
 }
 
 export class ExportError extends Error {
@@ -213,6 +217,7 @@ export async function exportPlatforms(o: ExportOptions): Promise<PlatformExport[
       });
       continue;
     }
+    const signing = o.sign ? await o.sign(platform, outDir, info.executableName) : undefined;
     const archive = join(delivery, archiveFileName(platform, info.executableName, info.version, info.debug));
     try {
       await packageDelivery(platform, outDir, archive, info.executableName);
@@ -222,6 +227,9 @@ export async function exportPlatforms(o: ExportOptions): Promise<PlatformExport[
     }
     const bytes = (await stat(archive)).size;
     const warnings: PlatformExport['warnings'] = [];
+    if (platform !== 'web' && platform !== 'linux' && !signing?.signed) {
+      warnings.push({ code: 'B010', message: `O jogo para ${platform} não foi assinado${signing?.message ? ` (${signing.message})` : ''}. Os jogadores verão um alerta de segurança ao abrir.` });
+    }
     if (platform === 'web') {
       const total = (await filesOf(outDir)).reduce((n, f) => n + f.data.length, 0);
       if (total > WEB_SIZE_WARNING_BYTES) {
@@ -231,7 +239,7 @@ export async function exportPlatforms(o: ExportOptions): Promise<PlatformExport[
         });
       }
     }
-    results.push({ ...base, ok: true, archive, archiveBytes: bytes, warnings });
+    results.push({ ...base, ok: true, archive, archiveBytes: bytes, warnings, signed: Boolean(signing?.signed) });
   }
   return results;
 }

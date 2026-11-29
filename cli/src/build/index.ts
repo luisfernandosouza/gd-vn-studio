@@ -8,3 +8,7 @@ export * from './vault.js';
 export * from './export-presets.js';
 export * from './archive.js';
 export * from './export.js';
+export * from './icons.js';
+export * from './signing.js';
+export * from './manifest.js';
+export * from './build.js';

@@ -31,7 +31,7 @@ export const EXECUTABLE_NAME_MARK = 'vnstudio:executable_name=';
 export const PROJECT_ID_MARK = 'vnstudio:project_id=';
 
 /** `exclude_filter` comum (BS §7.1). */
-export const EXCLUDE_FILTER = '*.md, *.txt, tests/*, docs/*';
+export const EXCLUDE_FILTER = '*.md, *.txt, tests/*, docs/*, export_icons/*';
 
 interface PlatformInfo {
   /** Valor de `platform=` no preset (o nome que o Godot dá à plataforma). */
@@ -135,6 +135,8 @@ export interface ExportPresetsInput {
    * Desligado, o jogo exporta igual, só sem esses metadados.
    */
   modifyWindowsResources?: boolean | undefined;
+  /** Ícones gerados no staging (`res://export_icons/icon.ico` e `.icns`, ver icons.ts); vazio: o Godot usa o do `project.godot`. */
+  icons?: { windows?: string | undefined; macos?: string | undefined } | undefined;
   /** Web: o jogo roda sem threads, em qualquer hospedagem (BS §7.3); fixo no v1. */
   webThreads?: false;
 }
@@ -188,7 +190,7 @@ function options(i: ExportPresetsInput, platform: Platform): string[] {
         `binary_format/architecture=${gdString(PLATFORM_INFO.windows.arch)}`,
         'codesign/enable=false', // a assinatura é do pós-exportação (BS §3, passo 9; B010)
         `application/modify_resources=${bool(i.modifyWindowsResources ?? false)}`,
-        'application/icon=""', // vazio: o Godot usa application/config/icon do project.godot (build.icon)
+        `application/icon=${gdString(i.icons?.windows ?? '')}`, // vazio: o Godot usa application/config/icon do project.godot (build.icon)
         'application/console_wrapper_icon=""',
         'application/icon_interpolation=4',
         `application/file_version=${gdString(v)}`,
@@ -219,7 +221,7 @@ function options(i: ExportPresetsInput, platform: Platform): string[] {
         'debug/export_console_wrapper=0',
         // O PCK fica em `Contents/Resources` do `.app` (BS §7.2); `embed_pck` só existe fora do macOS.
         `binary_format/architecture=${gdString(PLATFORM_INFO.macos.arch)}`,
-        'application/icon=""',
+        `application/icon=${gdString(i.icons?.macos ?? '')}`,
         'application/icon_interpolation=4',
         `application/bundle_identifier=${gdString(bundleIdentifier(company, i.executableName))}`,
         'application/signature=""',
