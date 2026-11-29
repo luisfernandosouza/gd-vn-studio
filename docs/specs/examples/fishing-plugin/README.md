@@ -1,6 +1,6 @@
 # Fishing Minigame (`vnstudio.fishing`)
 
-Plugin de referência do Visual Novel Studio. Esta pasta é só o conteúdo de `vn_plugins/fishing/` do projeto de desenvolvimento (Plugin SDK §2.4, spec 09 §2): não tem `project.godot` nem `sandbox/`. Quando o código começar, o exemplo passa a ser gerado a partir de `plugins/fishing/` do monorepo.
+Plugin de referência do Visual Novel Studio. Esta pasta é só o conteúdo de `vn_plugins/fishing/` do projeto de desenvolvimento (Plugin SDK §2.4, spec 09 §2): `project.godot`, `sandbox/` e `.vnplugin/` ficam em `plugins/fishing/` do monorepo, a fonte do plugin oficial. `docs/specs/examples/fishing-plugin/` é uma cópia gerada desta pasta; não a edite.
 
 ## Para o autor da VN
 
@@ -33,4 +33,4 @@ vnplugin test               # tests/runtime com relógio virtual
 vnplugin link ../seaside-story   # depurar dentro de uma VN (modo desenvolvedor do Studio)
 ```
 
-`editor/dist/` é gerado a partir de `editor/src/`. O plugin não traz assets de áudio: o som do peixe raro é um asset do projeto escolhido na configuração (`rare_fish_sound`, formato `vn-asset`).
+`editor/dist/` é gerado a partir de `editor/src/`. O plugin não traz assets de mídia (o lago e a boia são desenhados em código) e não traz assets de áudio: o som do peixe raro é um asset do projeto escolhido na configuração (`rare_fish_sound`, formato `vn-asset`).

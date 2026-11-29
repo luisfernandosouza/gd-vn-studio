@@ -1,0 +1,477 @@
+{
+  "$schema": "https://schemas.vnstudio.dev/specs-v1.0.0/plugin.schema.json",
+  "manifest_version": 1,
+  "id": "vnstudio.fishing",
+  "namespace": "fishing",
+  "name": "Fishing Minigame",
+  "version": "1.0.0",
+  "description": "Reference fishing minigame for the ecosystem.",
+  "default_locale": "en",
+  "author": {
+    "name": "Visual Novel Studio Team"
+  },
+  "license": "MIT",
+  "sdk": {
+    "runtime": "^1.0.0",
+    "editor": "^1.0.0"
+  },
+  "compatibility": {
+    "studio": "^1.0.0",
+    "runtime": "^1.0.0",
+    "godot": ">=4.7.0 <5.0.0",
+    "data_model": "^1.0.0",
+    "platforms": [
+      "windows",
+      "linux",
+      "macos",
+      "web",
+      "android"
+    ]
+  },
+  "targets": [
+    "editor",
+    "runtime"
+  ],
+  "entrypoints": {
+    "runtime": "runtime/src/fishing_plugin.gd",
+    "editor": "editor/dist/index.js"
+  },
+  "capabilities": {
+    "runtime": [
+      "events.emit",
+      "save.data",
+      "audio.play",
+      "ui.overlay",
+      "input.capture",
+      "profile.data"
+    ],
+    "editor": [
+      "commands",
+      "notifications",
+      "preview"
+    ]
+  },
+  "variables": [
+    {
+      "key": "total_caught",
+      "name": "Fish caught (total)",
+      "description": "Total fish caught in this playthrough. Updated by the plugin.",
+      "type": "integer",
+      "default": 0,
+      "constraints": {
+        "min": 0
+      }
+    },
+    {
+      "key": "best_score",
+      "name": "Best fishing score",
+      "description": "Best score in a single session, across all of the player's games.",
+      "type": "integer",
+      "default": 0,
+      "persistence": "profile"
+    }
+  ],
+  "events": {
+    "emits": [
+      {
+        "name": "fishing.completed",
+        "description": "End of a fishing session.",
+        "payload": {
+          "type": "object",
+          "required": [
+            "fish_count",
+            "score"
+          ],
+          "properties": {
+            "fish_count": {
+              "type": "integer"
+            },
+            "score": {
+              "type": "integer"
+            }
+          }
+        }
+      },
+      {
+        "name": "fishing.rare_fish_caught",
+        "description": "The player caught a rare fish during the session.",
+        "payload": {
+          "type": "object",
+          "required": [
+            "species"
+          ],
+          "properties": {
+            "species": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "activities": [
+    {
+      "id": "fishing_game",
+      "name": "Fishing session",
+      "params_schema": {
+        "type": "object",
+        "required": [
+          "difficulty"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "difficulty": {
+            "enum": [
+              "easy",
+              "normal",
+              "hard"
+            ],
+            "title": "Difficulty",
+            "description": "How fast the fish get away."
+          },
+          "duration_seconds": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 300,
+            "default": 60,
+            "title": "Duration (seconds)"
+          },
+          "target_fish": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 3,
+            "title": "Fish to win"
+          }
+        }
+      },
+      "outcomes": [
+        "won",
+        "lost"
+      ],
+      "result_schema": {
+        "type": "object",
+        "required": [
+          "won",
+          "fish_count",
+          "score"
+        ],
+        "properties": {
+          "won": {
+            "type": "boolean"
+          },
+          "fish_count": {
+            "type": "integer"
+          },
+          "score": {
+            "type": "integer"
+          }
+        }
+      },
+      "skippable": true,
+      "default_outcome": "lost",
+      "outcome_labels": {
+        "won": "Won",
+        "lost": "Lost"
+      },
+      "suggested_effects": [
+        {
+          "id": "won_flag",
+          "label": "Store whether the player won",
+          "variable_type": "boolean",
+          "op": "set",
+          "value": {
+            "result": "won"
+          }
+        },
+        {
+          "id": "skill_from_score",
+          "label": "Add score ÷ 100",
+          "variable_type": "integer",
+          "op": "add",
+          "value": {
+            "fn": "floor",
+            "args": [
+              {
+                "fn": "div",
+                "args": [
+                  {
+                    "result": "score"
+                  },
+                  100
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "fish_count",
+          "label": "Add fish caught",
+          "variable_type": "integer",
+          "op": "add",
+          "value": {
+            "result": "fish_count"
+          }
+        },
+        {
+          "id": "coins",
+          "label": "Add coins (10 per fish)",
+          "variable_type": "integer",
+          "op": "add",
+          "value": {
+            "fn": "mul",
+            "args": [
+              {
+                "result": "fish_count"
+              },
+              10
+            ]
+          }
+        }
+      ],
+      "free_play": {
+        "params": {
+          "difficulty": "normal",
+          "duration_seconds": 90,
+          "target_fish": 5
+        }
+      }
+    }
+  ],
+  "config_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "show_tutorial": {
+        "type": "boolean",
+        "default": true,
+        "title": "Show tutorial on first session"
+      },
+      "rare_fish_chance": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 0.5,
+        "default": 0.05,
+        "title": "Rare fish chance",
+        "description": "From 0 to 0.5. Each hooked fish has this chance of being rare."
+      },
+      "rare_fish_sound": {
+        "type": "string",
+        "format": "vn-asset",
+        "vn-asset-type": "audio_sfx",
+        "title": "Rare fish sound",
+        "description": "Sound effect played when a rare fish is caught. Empty: no sound."
+      }
+    }
+  },
+  "save": {
+    "data_version": 1
+  },
+  "records": [
+    {
+      "id": "high_scores",
+      "name": "High scores",
+      "order": "desc",
+      "keep": 10,
+      "format": "integer"
+    }
+  ],
+  "plugin_locales": {
+    "en": {
+      "runtime/hud/fish_count": "Fish: {count}",
+      "runtime/hud/time_left": "Time: {seconds}s",
+      "runtime/tutorial/cast": "Press Space to cast the line"
+    },
+    "de": {
+      "activity/fishing_game/name": "Angelrunde",
+      "activity/fishing_game/outcome/lost": "Verloren",
+      "activity/fishing_game/outcome/won": "Gewonnen",
+      "activity/fishing_game/param/difficulty/description": "Wie schnell die Fische entkommen.",
+      "activity/fishing_game/param/difficulty/title": "Schwierigkeit",
+      "activity/fishing_game/param/duration_seconds/title": "Dauer (Sekunden)",
+      "activity/fishing_game/param/target_fish/title": "Fische zum Gewinnen",
+      "activity/fishing_game/suggested/coins": "Münzen addieren (10 pro Fisch)",
+      "activity/fishing_game/suggested/fish_count": "Gefangene Fische addieren",
+      "activity/fishing_game/suggested/skill_from_score": "Punktzahl ÷ 100 addieren",
+      "activity/fishing_game/suggested/won_flag": "Speichern, ob gewonnen wurde",
+      "config/rare_fish_chance/description": "Von 0 bis 0,5. Jeder angebissene Fisch ist mit dieser Wahrscheinlichkeit selten.",
+      "config/rare_fish_chance/title": "Chance auf einen seltenen Fisch",
+      "config/rare_fish_sound/description": "Soundeffekt, der beim Fang eines seltenen Fisches abgespielt wird. Leer: kein Ton.",
+      "config/rare_fish_sound/title": "Ton des seltenen Fisches",
+      "config/show_tutorial/title": "Tutorial bei der ersten Angelrunde anzeigen",
+      "record/high_scores/name": "Bestenliste",
+      "runtime/hud/fish_count": "Fische: {count}",
+      "runtime/hud/time_left": "Zeit: {seconds} s",
+      "runtime/tutorial/cast": "Drücke die Leertaste, um die Angel auszuwerfen",
+      "variable/best_score/name": "Beste Angelpunktzahl",
+      "variable/total_caught/name": "Gefangene Fische (gesamt)"
+    },
+    "es": {
+      "activity/fishing_game/name": "Sesión de pesca",
+      "activity/fishing_game/outcome/lost": "Perdió",
+      "activity/fishing_game/outcome/won": "Ganó",
+      "activity/fishing_game/param/difficulty/description": "Qué tan rápido escapan los peces.",
+      "activity/fishing_game/param/difficulty/title": "Dificultad",
+      "activity/fishing_game/param/duration_seconds/title": "Duración (segundos)",
+      "activity/fishing_game/param/target_fish/title": "Peces para ganar",
+      "activity/fishing_game/suggested/coins": "Sumar monedas (10 por pez)",
+      "activity/fishing_game/suggested/fish_count": "Sumar peces pescados",
+      "activity/fishing_game/suggested/skill_from_score": "Sumar la puntuación ÷ 100",
+      "activity/fishing_game/suggested/won_flag": "Guardar si ganó",
+      "config/rare_fish_chance/description": "De 0 a 0,5. Cada pez que pica tiene esta probabilidad de ser raro.",
+      "config/rare_fish_chance/title": "Probabilidad de pez raro",
+      "config/rare_fish_sound/description": "Efecto de sonido que suena al pescar un pez raro. Vacío: sin sonido.",
+      "config/rare_fish_sound/title": "Sonido del pez raro",
+      "config/show_tutorial/title": "Mostrar el tutorial en la primera sesión de pesca",
+      "record/high_scores/name": "Mejores puntuaciones",
+      "runtime/hud/fish_count": "Peces: {count}",
+      "runtime/hud/time_left": "Tiempo: {seconds} s",
+      "runtime/tutorial/cast": "Pulsa Espacio para lanzar el sedal",
+      "variable/best_score/name": "Mejor puntuación de pesca",
+      "variable/total_caught/name": "Peces pescados (total)"
+    },
+    "fr": {
+      "activity/fishing_game/name": "Séance de pêche",
+      "activity/fishing_game/outcome/lost": "Perdu",
+      "activity/fishing_game/outcome/won": "Gagné",
+      "activity/fishing_game/param/difficulty/description": "La vitesse à laquelle les poissons s'échappent.",
+      "activity/fishing_game/param/difficulty/title": "Difficulté",
+      "activity/fishing_game/param/duration_seconds/title": "Durée (secondes)",
+      "activity/fishing_game/param/target_fish/title": "Poissons pour gagner",
+      "activity/fishing_game/suggested/coins": "Ajouter des pièces (10 par poisson)",
+      "activity/fishing_game/suggested/fish_count": "Ajouter les poissons pêchés",
+      "activity/fishing_game/suggested/skill_from_score": "Ajouter le score ÷ 100",
+      "activity/fishing_game/suggested/won_flag": "Enregistrer si le joueur a gagné",
+      "config/rare_fish_chance/description": "De 0 à 0,5. Chaque poisson ferré a cette chance d'être rare.",
+      "config/rare_fish_chance/title": "Chance de poisson rare",
+      "config/rare_fish_sound/description": "Effet sonore joué quand un poisson rare est pêché. Vide : aucun son.",
+      "config/rare_fish_sound/title": "Son du poisson rare",
+      "config/show_tutorial/title": "Afficher le tutoriel à la première séance de pêche",
+      "record/high_scores/name": "Meilleurs scores",
+      "runtime/hud/fish_count": "Poissons : {count}",
+      "runtime/hud/time_left": "Temps : {seconds} s",
+      "runtime/tutorial/cast": "Appuie sur Espace pour lancer la ligne",
+      "variable/best_score/name": "Meilleur score de pêche",
+      "variable/total_caught/name": "Poissons pêchés (total)"
+    },
+    "it": {
+      "activity/fishing_game/name": "Sessione di pesca",
+      "activity/fishing_game/outcome/lost": "Perso",
+      "activity/fishing_game/outcome/won": "Vinto",
+      "activity/fishing_game/param/difficulty/description": "Quanto in fretta i pesci scappano.",
+      "activity/fishing_game/param/difficulty/title": "Difficoltà",
+      "activity/fishing_game/param/duration_seconds/title": "Durata (secondi)",
+      "activity/fishing_game/param/target_fish/title": "Pesci per vincere",
+      "activity/fishing_game/suggested/coins": "Somma monete (10 per pesce)",
+      "activity/fishing_game/suggested/fish_count": "Somma i pesci pescati",
+      "activity/fishing_game/suggested/skill_from_score": "Somma il punteggio ÷ 100",
+      "activity/fishing_game/suggested/won_flag": "Salva se ha vinto",
+      "config/rare_fish_chance/description": "Da 0 a 0,5. Ogni pesce che abbocca ha questa probabilità di essere raro.",
+      "config/rare_fish_chance/title": "Probabilità di pesce raro",
+      "config/rare_fish_sound/description": "Effetto sonoro riprodotto quando si pesca un pesce raro. Vuoto: nessun suono.",
+      "config/rare_fish_sound/title": "Suono del pesce raro",
+      "config/show_tutorial/title": "Mostra il tutorial alla prima sessione di pesca",
+      "record/high_scores/name": "Migliori punteggi",
+      "runtime/hud/fish_count": "Pesci: {count}",
+      "runtime/hud/time_left": "Tempo: {seconds} s",
+      "runtime/tutorial/cast": "Premi Spazio per lanciare la lenza",
+      "variable/best_score/name": "Miglior punteggio di pesca",
+      "variable/total_caught/name": "Pesci pescati (totale)"
+    },
+    "ja": {
+      "activity/fishing_game/name": "釣りセッション",
+      "activity/fishing_game/outcome/lost": "失敗",
+      "activity/fishing_game/outcome/won": "成功",
+      "activity/fishing_game/param/difficulty/description": "魚が逃げる速さです。",
+      "activity/fishing_game/param/difficulty/title": "難易度",
+      "activity/fishing_game/param/duration_seconds/title": "時間（秒）",
+      "activity/fishing_game/param/target_fish/title": "勝つために必要な魚の数",
+      "activity/fishing_game/suggested/coins": "コインを加算（1匹につき10）",
+      "activity/fishing_game/suggested/fish_count": "釣った魚の数を加算",
+      "activity/fishing_game/suggested/skill_from_score": "スコア÷100を加算",
+      "activity/fishing_game/suggested/won_flag": "勝ったかどうかを保存",
+      "config/rare_fish_chance/description": "0から0.5まで。食いついた魚がレアになる確率です。",
+      "config/rare_fish_chance/title": "レアな魚の確率",
+      "config/rare_fish_sound/description": "レアな魚を釣ったときに鳴る効果音です。空欄：音なし。",
+      "config/rare_fish_sound/title": "レアな魚の効果音",
+      "config/show_tutorial/title": "最初の釣りでチュートリアルを表示",
+      "record/high_scores/name": "ハイスコア",
+      "runtime/hud/fish_count": "魚：{count}",
+      "runtime/hud/time_left": "残り時間：{seconds}秒",
+      "runtime/tutorial/cast": "スペースキーで釣り糸を投げます",
+      "variable/best_score/name": "釣りのベストスコア",
+      "variable/total_caught/name": "釣った魚（合計）"
+    },
+    "pt-BR": {
+      "activity/fishing_game/name": "Sessão de pesca",
+      "activity/fishing_game/outcome/lost": "Perdeu",
+      "activity/fishing_game/outcome/won": "Ganhou",
+      "activity/fishing_game/param/difficulty/description": "Quão rápido os peixes escapam.",
+      "activity/fishing_game/param/difficulty/title": "Dificuldade",
+      "activity/fishing_game/param/duration_seconds/title": "Duração (segundos)",
+      "activity/fishing_game/param/target_fish/title": "Peixes para vencer",
+      "activity/fishing_game/suggested/coins": "Somar moedas (10 por peixe)",
+      "activity/fishing_game/suggested/fish_count": "Somar peixes pescados",
+      "activity/fishing_game/suggested/skill_from_score": "Somar a pontuação ÷ 100",
+      "activity/fishing_game/suggested/won_flag": "Guardar se venceu",
+      "config/rare_fish_chance/description": "De 0 a 0,5. Cada peixe fisgado tem essa chance de ser raro.",
+      "config/rare_fish_chance/title": "Chance de peixe raro",
+      "config/rare_fish_sound/description": "Efeito sonoro tocado quando um peixe raro é fisgado. Vazio: sem som.",
+      "config/rare_fish_sound/title": "Som do peixe raro",
+      "config/show_tutorial/title": "Mostrar tutorial na primeira pescaria",
+      "record/high_scores/name": "Recordes",
+      "runtime/hud/fish_count": "Peixes: {count}",
+      "runtime/hud/time_left": "Tempo: {seconds}s",
+      "runtime/tutorial/cast": "Aperte Espaço para lançar a linha",
+      "variable/best_score/name": "Melhor pontuação de pesca",
+      "variable/total_caught/name": "Peixes pescados (total)"
+    },
+    "zh-Hans": {
+      "activity/fishing_game/name": "钓鱼环节",
+      "activity/fishing_game/outcome/lost": "失败",
+      "activity/fishing_game/outcome/won": "成功",
+      "activity/fishing_game/param/difficulty/description": "鱼逃走的速度。",
+      "activity/fishing_game/param/difficulty/title": "难度",
+      "activity/fishing_game/param/duration_seconds/title": "时长（秒）",
+      "activity/fishing_game/param/target_fish/title": "获胜所需的鱼数",
+      "activity/fishing_game/suggested/coins": "增加金币（每条鱼 10 个）",
+      "activity/fishing_game/suggested/fish_count": "增加钓到的鱼数",
+      "activity/fishing_game/suggested/skill_from_score": "增加得分 ÷ 100",
+      "activity/fishing_game/suggested/won_flag": "保存是否获胜",
+      "config/rare_fish_chance/description": "范围 0 到 0.5。每条上钩的鱼有此概率是稀有鱼。",
+      "config/rare_fish_chance/title": "稀有鱼概率",
+      "config/rare_fish_sound/description": "钓到稀有鱼时播放的音效。留空：无音效。",
+      "config/rare_fish_sound/title": "稀有鱼音效",
+      "config/show_tutorial/title": "首次钓鱼时显示教程",
+      "record/high_scores/name": "最高分",
+      "runtime/hud/fish_count": "鱼：{count}",
+      "runtime/hud/time_left": "剩余时间：{seconds} 秒",
+      "runtime/tutorial/cast": "按空格键抛出鱼线",
+      "variable/best_score/name": "钓鱼最高分",
+      "variable/total_caught/name": "钓到的鱼（累计）"
+    },
+    "zh-Hant": {
+      "activity/fishing_game/name": "釣魚環節",
+      "activity/fishing_game/outcome/lost": "失敗",
+      "activity/fishing_game/outcome/won": "成功",
+      "activity/fishing_game/param/difficulty/description": "魚逃走的速度。",
+      "activity/fishing_game/param/difficulty/title": "難度",
+      "activity/fishing_game/param/duration_seconds/title": "時長（秒）",
+      "activity/fishing_game/param/target_fish/title": "獲勝所需的魚數",
+      "activity/fishing_game/suggested/coins": "增加金幣（每條魚 10 個）",
+      "activity/fishing_game/suggested/fish_count": "增加釣到的魚數",
+      "activity/fishing_game/suggested/skill_from_score": "增加得分 ÷ 100",
+      "activity/fishing_game/suggested/won_flag": "儲存是否獲勝",
+      "config/rare_fish_chance/description": "範圍 0 到 0.5。每條上鉤的魚有此機率是稀有魚。",
+      "config/rare_fish_chance/title": "稀有魚機率",
+      "config/rare_fish_sound/description": "釣到稀有魚時播放的音效。留空：無音效。",
+      "config/rare_fish_sound/title": "稀有魚音效",
+      "config/show_tutorial/title": "首次釣魚時顯示教學",
+      "record/high_scores/name": "最高分",
+      "runtime/hud/fish_count": "魚：{count}",
+      "runtime/hud/time_left": "剩餘時間：{seconds} 秒",
+      "runtime/tutorial/cast": "按空白鍵拋出魚線",
+      "variable/best_score/name": "釣魚最高分",
+      "variable/total_caught/name": "釣到的魚（累計）"
+    }
+  }
+}

@@ -1,0 +1,76 @@
+# Plugin oficial vnstudio.fishing (tarefa M3-08): plugins/fishing/ é um projeto Godot de desenvolvimento
+# (Plugin SDK §2.4, spec 09 §2) e a fonte do exemplo docs/specs/examples/fishing-plugin/.
+# 1. O exemplo das specs é a cópia gerada do plugin (tools/sync_fishing_example.py --check).
+# 2. O plugin valida (manifesto, caminhos res://, class_name, textos) e carrega no projeto de desenvolvimento.
+# 3. Os testes de runtime (tests/runtime/) rodam verdes no VNTestHarness, com o relógio virtual (--fixed-fps 60).
+# 4. O sandbox abre sem erros.
+name: Plugin Fishing
+
+on:
+  pull_request:
+    paths: [plugins/**, sdk/runtime/addons/**, docs/specs/examples/fishing-plugin/**, docs/specs/tools/sync_fishing_example.py, docs/specs/tools/validate.py, docs/specs/schemas/**, .github/workflows/plugin-fishing.yml]
+  push:
+    branches: [main]
+    paths: [plugins/**, sdk/runtime/addons/**, docs/specs/examples/fishing-plugin/**, docs/specs/tools/sync_fishing_example.py, docs/specs/tools/validate.py, docs/specs/schemas/**, .github/workflows/plugin-fishing.yml]
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+
+jobs:
+  fishing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -q 'jsonschema>=4.18'
+      - name: Exemplo das specs igual ao plugin oficial
+        run: python docs/specs/tools/sync_fishing_example.py --check
+      - name: Validador sobre o plugin oficial
+        run: python docs/specs/tools/validate.py docs/specs/examples/demo-project plugins/fishing/vn_plugins/fishing
+      - name: Cache do Godot ${{ env.GODOT_VERSION }}
+        id: cache-godot
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/godot-bin
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
+      - name: Baixa o Godot ${{ env.GODOT_VERSION }}
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          url="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" "$url"
+          mkdir -p ~/.cache/godot-bin
+          unzip -q "$RUNNER_TEMP/godot.zip" -d ~/.cache/godot-bin
+      - name: Instala o Godot
+        run: |
+          set -euo pipefail
+          install -m 755 ~/.cache/godot-bin/"Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          godot --headless --version
+      - name: Restaura o addon do SDK no projeto (o que `vnplugin doctor --fix` faz)
+        run: |
+          mkdir -p plugins/fishing/addons
+          cp -r sdk/runtime/addons/vn_runtime_sdk plugins/fishing/addons/
+      - name: Importa o projeto de desenvolvimento
+        run: godot --headless --path plugins/fishing --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+      - name: Testes de runtime (VNTestHarness)
+        run: godot --headless --fixed-fps 60 --path plugins/fishing --script res://addons/vn_runtime_sdk/testing/vn_plugin_test_runner.gd 2>&1 | tee "$RUNNER_TEMP/tests.log"
+      - name: Sandbox abre sem erros
+        run: timeout 120 godot --headless --path plugins/fishing --quit-after 120 2>&1 | tee "$RUNNER_TEMP/sandbox.log"
+      - name: .uid dos scripts conferidos no Git
+        run: |
+          set -euo pipefail
+          if [ -n "$(git status --porcelain -- plugins/fishing)" ]; then
+            echo "::error title=Arquivos gerados pelo Godot fora do Git::Faça o commit dos .uid gerados na importação."
+            git status --porcelain -- plugins/fishing
+            exit 1
+          fi
+      - name: Sem erros no log do Godot
+        run: |
+          if grep -hE '(^|[^A-Z_])(ERROR|SCRIPT ERROR):' "$RUNNER_TEMP"/{import,tests,sandbox}.log; then
+            echo "::error title=Godot registrou erros::O plugin oficial e os testes dele devem rodar sem erros (M3-08)."
+            exit 1
+          fi

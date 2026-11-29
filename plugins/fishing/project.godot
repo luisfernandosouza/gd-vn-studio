@@ -1,0 +1,23 @@
+; Projeto Godot de desenvolvimento do plugin oficial vnstudio.fishing (Plugin SDK §2.4, spec 09 §2).
+; Fora do pacote .vnplugin. O addon vn_runtime_sdk/ não vai para o Git: copie de sdk/runtime/addons/
+; (ou rode `vnplugin doctor --fix`). F5 abre sandbox/sandbox.tscn.
+
+config_version=5
+
+[application]
+
+config/name="Fishing Minigame (vnstudio.fishing)"
+run/main_scene="res://sandbox/sandbox.tscn"
+config/features=PackedStringArray("4.7")
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
