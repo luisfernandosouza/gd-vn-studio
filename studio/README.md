@@ -4,7 +4,7 @@ Editor de visual novels: Tauri 2 + React + TypeScript (ADD §2.1, [spec 09 §1](
 
 | Pasta | Conteúdo |
 |---|---|
-| `src/` | Interface (React) |
+| `src/` | Interface (React): Project Manager, configurações, documento (M6-02), editor de cenas (M6-05) |
 | `src-tauri/` | Processo nativo (Rust): arquivos, Godot embutido, Git |
 | `preview/` | Painel do Preview: protocolo `vnpreview`, cliente JSON-RPC, recarga incremental e barra com o modo stream ([Preview Protocol §1.1](../docs/specs/07-preview-protocol.md), M6-10) |
 | `scripts/` | Scripts do build (ícones gerados) |
@@ -31,6 +31,17 @@ O disco é acessado só pela interface `ProjectFs`: no app, os comandos `pm_*` d
 `src/settings/` edita tudo o que `project.json` aceita (Data Model §2), sem JSON: título, versão, autores, idiomas, resolução base e tamanhos de janela, modo de tela, FPS, velocidade do texto, salvamento automático, `reproducible_rng`, formato de números, capítulo inicial e ordem, seleção de cenas, grupos de exclusividade, finais, modo stream (`content_filter`), galeria, eventos `story.*`, exportação e versão do runtime. A tela edita uma cópia; **Salvar** confere os valores (`model.ts`) e grava `project.json` de forma atômica. O teste `validator.test.ts` roda `validate.py` num projeto com todas as opções preenchidas.
 
 A seção de acessibilidade mostra o contraste de `theme.colors.text` sobre `theme.colors.panel` e avisa abaixo de 4,5:1 (Req §12). O painel costuma ser translúcido, então a conta usa o pior caso entre cena toda preta e toda branca atrás dele.
+
+## Editor de cenas (M6-05)
+
+`src/scene-editor/` edita o corpo das cenas (Data Model §8.2) sobre o documento do M6-02, em duas vistas do mesmo dado:
+
+- **Roteiro**: a lista plana de nós na ordem do array, com a fala e o personagem editáveis na linha, e menus para inserir, mover e remover passos de qualquer um dos 14 tipos (`line`, `choice`, `effects`, `branch`, `jump`, `background`, `interact`, `show`, `hide`, `audio`, `wait`, `emit`, `plugin`, `end`).
+- **Grafo** (React Flow): um cartão por nó, uma alça de saída por desvio (`next`, opções, hotspots e `exit`, casos e `else`, `goto`, `on_fail`, `outcomes` e `on_error` de plugin). Arrastar grava a posição em `editor`; puxar de uma alça a outro nó liga o desvio; Backspace desfaz a ligação. O fluxo sequencial (nó seguinte do array) não grava `next`.
+
+Cada ação é um comando (`commands.ts`) que devolve JSON Patch; é um passo de undo (digitar numa fala junta as letras num passo só) e entra no salvamento contínuo. O inspetor (`inspector-spec.ts`) é declarativo: campos de cada tipo, listas e os campos comuns (`next`, `note`, `censor`). Referências são escolhidas por nome numa lista (personagem, asset, cenário, nó). Condições e efeitos aparecem como JSON até o Condition Editor (M6-06) trocá-los por frases.
+
+O teste `acceptance.test.ts` é o aceite do M6-05: apaga as cinco cenas da demo, recria cada uma só com os comandos do editor e confere que cada cena compilada e o `content_hash` do bundle são iguais aos originais.
 
 ## Desenvolvimento
 

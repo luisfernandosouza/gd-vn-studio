@@ -1,0 +1,87 @@
+/**
+ * Tipos de nó do roteiro (Data Model §8.2) e o que o editor de cenas precisa saber de cada um: o nó
+ * novo com os campos obrigatórios, onde ele pode apontar para outros nós e o resumo de uma linha.
+ * O corpo da cena continua sendo a lista plana de nós; nada aqui cria um formato próprio do Studio.
+ */
+export type Json = Record<string, unknown>;
+
+export interface SceneNode extends Json {
+  id: string;
+  type: string;
+  next?: string;
+}
+
+export const NODE_TYPES = ['line', 'choice', 'effects', 'branch', 'jump', 'background', 'interact', 'show', 'hide', 'audio', 'wait', 'emit', 'plugin', 'end'] as const;
+export type NodeType = (typeof NODE_TYPES)[number];
+
+/** Tipos que terminam o fluxo sequencial: o nó seguinte do array não é alcançado a partir deles. */
+export const TERMINAL_TYPES: ReadonlySet<string> = new Set(['jump', 'end']);
+
+/** Nó novo do tipo pedido, só com o que o schema exige (scene.schema.json). */
+export function createNode(type: NodeType, id: string): SceneNode {
+  switch (type) {
+    case 'line':
+      return { id, type, text: '' };
+    case 'choice':
+      return { id, type, options: [] };
+    case 'effects':
+      return { id, type, effects: [] };
+    case 'branch':
+      return { id, type, cases: [] };
+    case 'jump':
+      return { id, type, goto: '' };
+    case 'background':
+      return { id, type, asset: '' };
+    case 'interact':
+      return { id, type, hotspots: [] };
+    case 'show':
+      return { id, type, character: '' };
+    case 'hide':
+      return { id, type, character: '*' };
+    case 'audio':
+      return { id, type, action: 'play', channel: 'music', asset: '' };
+    case 'wait':
+      return { id, type, seconds: 1 };
+    case 'emit':
+      return { id, type, event: 'story.' };
+    case 'plugin':
+      return { id, type, activity: '' };
+    case 'end':
+      return { id, type };
+  }
+}
+
+const text = (v: unknown): string => (typeof v === 'string' ? v : v && typeof v === 'object' ? JSON.stringify(v) : '');
+
+/** Resumo de uma linha do nó, para a lista do roteiro e para o cartão do grafo. */
+export function summarizeNode(node: SceneNode, characterName: (id: string) => string = (id) => id): string {
+  switch (node.type) {
+    case 'line': {
+      const who = typeof node.speaker === 'string' && node.speaker ? `${characterName(node.speaker)}: ` : '';
+      return who + text(node.text);
+    }
+    case 'choice':
+    case 'interact':
+      return text(node.prompt);
+    case 'background':
+      return text(node.asset ?? node.set);
+    case 'show':
+    case 'hide':
+      return node.character === '*' ? '*' : characterName(text(node.character));
+    case 'audio':
+      return `${text(node.action)} · ${text(node.channel)}${node.asset ? ` · ${text(node.asset)}` : ''}`;
+    case 'wait':
+      return `${text(node.seconds)} s`;
+    case 'emit':
+      return text(node.event);
+    case 'plugin':
+      return text(node.activity);
+    case 'end': {
+      const then = node.then;
+      if (then && typeof then === 'object') return 'scene';
+      return text(then ?? 'schedule');
+    }
+    default:
+      return '';
+  }
+}
