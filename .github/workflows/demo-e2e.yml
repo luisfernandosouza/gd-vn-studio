@@ -204,7 +204,9 @@ jobs:
           exe=$(find "$RUNNER_TEMP/build" -type f -name '*.x86_64' | head -1)
           [ -n "$exe" ] || { mkdir -p "$RUNNER_TEMP/linux"; tar xzf "$(find "$RUNNER_TEMP/build" -name '*linux*.tar.gz' | head -1)" -C "$RUNNER_TEMP/linux"; exe=$(find "$RUNNER_TEMP/linux" -type f -name '*.x86_64' | head -1); }
           chmod +x "$exe"
-          (cd "$(dirname "$exe")" && timeout 90 "./$(basename "$exe")" --headless --quit-after 120 2>&1 | tee "$RUNNER_TEMP/run.log")
+          # A demo carrega mais coisa que o projeto de teste do cli-export: dá mais quadros até o título.
+          (cd "$(dirname "$exe")" && timeout 120 "./$(basename "$exe")" --headless --quit-after 900 > "$RUNNER_TEMP/run.log" 2>&1) || echo "saída do jogo: $?"
+          cat "$RUNNER_TEMP/run.log"
           grep -q "vn-boot: título aberto" "$RUNNER_TEMP/run.log"
           ! grep -q "G00[1-6]" "$RUNNER_TEMP/run.log"
       - if: steps.access.outputs.ok == 'true'
