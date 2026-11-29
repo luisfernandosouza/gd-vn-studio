@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { ProjectFs } from '../project-manager/fs';
 import type { OpenedProject } from '../project-manager/open';
+import { applyRetention, tryCreateAutoPoint } from '../history/points';
 import { loadLogicalDocument } from './logical-document';
 import { createValidationController } from '../validation/controller';
 import { useValidationSession } from '../validation/session';
@@ -12,7 +13,10 @@ export const useDocumentSession = create<{ store: DocumentStore | null }>(() => 
 /** Carrega o documento lógico do projeto recém-aberto e o publica para os editores. */
 export async function openDocumentSession(fs: ProjectFs, project: OpenedProject): Promise<DocumentStore> {
   await closeDocumentSession();
-  const { doc, disk } = await loadLogicalDocument(fs, project);
+  const { doc, disk, recovered } = await loadLogicalDocument(fs, project);
+  // Ponto automático a cada sessão (Req §8); depois de uma recuperação, o estado refeito vira o ponto.
+  await tryCreateAutoPoint(fs, project.root, recovered ? 'recovery' : 'session');
+  await applyRetention(fs, project.root).catch(() => undefined);
   const validation = createValidationController({ fs, root: project.root });
   const store = createDocumentStore({ fs, root: project.root, doc, disk, guard: validation.guard });
   useDocumentSession.setState({ store });

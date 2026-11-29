@@ -5,7 +5,7 @@ Editor de visual novels: Tauri 2 + React + TypeScript (ADD §2.1, [spec 09 §1](
 | Pasta | Conteúdo |
 |---|---|
 | `src/` | Interface (React): Project Manager, configurações, documento (M6-02), editor de cenas (M6-05), gerenciador de capítulos e cenas (M6-04) |
-| `src-tauri/` | Processo nativo (Rust): arquivos, Godot embutido, Git |
+| `src-tauri/` | Processo nativo (Rust): arquivos, Godot embutido, Git (`git.rs`) |
 | `preview/` | Painel do Preview: protocolo `vnpreview`, cliente JSON-RPC, recarga incremental e barra com o modo stream ([Preview Protocol §1.1](../docs/specs/07-preview-protocol.md), M6-10) |
 | `scripts/` | Scripts do build (ícones gerados) |
 
@@ -31,6 +31,16 @@ O disco é acessado só pela interface `ProjectFs`: no app, os comandos `pm_*` d
 `src/settings/` edita tudo o que `project.json` aceita (Data Model §2), sem JSON: título, versão, autores, idiomas, resolução base e tamanhos de janela, modo de tela, FPS, velocidade do texto, salvamento automático, `reproducible_rng`, formato de números, capítulo inicial e ordem, seleção de cenas, grupos de exclusividade, finais, modo stream (`content_filter`), galeria, eventos `story.*`, exportação e versão do runtime. A tela edita uma cópia; **Salvar** confere os valores (`model.ts`) e grava `project.json` de forma atômica. O teste `validator.test.ts` roda `validate.py` num projeto com todas as opções preenchidas.
 
 A seção de acessibilidade mostra o contraste de `theme.colors.text` sobre `theme.colors.panel` e avisa abaixo de 4,5:1 (Req §12). O painel costuma ser translúcido, então a conta usa o pior caso entre cena toda preta e toda branca atrás dele.
+
+## Histórico, recuperação e Git opcional (M7-07)
+
+`src/history/` implementa o Req §8:
+
+- **Histórico** (`points.ts`): `.vnstudio/history/` guarda cada arquivo JSON do projeto uma vez por hash SHA-256 (`objects/`) e cada ponto como um manifesto `arquivo → hash` (`points/`), gravado por último e de forma atômica. Pontos automáticos nascem a cada sessão, antes de uma migração e depois de uma recuperação (outros gatilhos, como instalação de plugin e build, chamam `tryCreateAutoPoint`); pontos nomeados são do autor. Um automático idêntico ao último não é criado.
+- **Restaurar** guarda o estado atual (`before-restore`), regrava os arquivos do ponto pelo diário do autosave e cria **outro ponto** (`restore`); nada é apagado.
+- **Retenção** (`applyRetention`): nomeados, de build e de restauração ficam para sempre; os automáticos ficam 30 dias e depois só o mais recente de cada semana. Os objetos sem ponto são recolhidos. O espaço usado aparece no painel.
+- **Recuperação**: o autosave grava o lote no diário `.vnstudio/journal.json` antes de tocar nos arquivos; ao reabrir, `loadLogicalDocument` refaz o lote (`recovered`) e o Studio cria um ponto `recovery`.
+- **Git** (`git.ts`): só aparece se a pasta estiver num repositório. O ponto nomeado vira commit; **Enviar** faz commit e push; **Receber** faz `fetch` e `merge --no-commit`, e cada arquivo em conflito é uma entidade (cena, personagem…), mostrada pelo nome, em que o autor escolhe "manter a minha" ou "manter a recebida". O Git é o do sistema, chamado pelo comando `git_run` (subcomandos permitidos só os do histórico).
 
 ## Validação contínua (M6-03)
 

@@ -3,6 +3,7 @@
 //! acesso aos arquivos do projeto (`project_fs`, M6-01) e serve o painel do Preview pelo protocolo
 //! `vnpreview` (`vnpreview`, M6-10).
 
+mod git;
 mod preview_window;
 mod project_fs;
 mod smoke;
@@ -96,6 +97,12 @@ fn preview_window_close(state: tauri::State<'_, preview_window::WindowState>) {
     preview_window::kill(&state);
 }
 
+/// Roda `git <args>` na pasta do projeto (`src/history/git.ts`, M7-07).
+#[tauri::command]
+fn git_run(cwd: String, args: Vec<String>) -> Result<git::GitOutput, String> {
+    git::run(Path::new(&cwd), &args)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     smoke::start_watchdog();
@@ -125,7 +132,8 @@ pub fn run() {
             project_fs::pm_create_dir,
             project_fs::pm_read_dir,
             project_fs::pm_remove_file,
-            project_fs::pm_copy_file
+            project_fs::pm_copy_file,
+            git_run
         ])
         .build(tauri::generate_context!())
         .expect("erro ao iniciar o Visual Novel Studio")
