@@ -1,0 +1,165 @@
+import type { PluginLock } from '@vnstudio/plugin-schema';
+import { maxSatisfying, satisfies } from 'semver';
+import { applyPatch, withTests, type DocumentStore, type LogicalDocument, type Operation } from '../document';
+import { joinPath } from '../project-manager/fs';
+import { PluginInstallError } from './errors';
+import type { PluginManagerIo } from './io';
+import { updateLock, type LockEntry } from './lock';
+import {
+  accessChangesFor,
+  accessOperations,
+  approveAll,
+  buildPermissionRequest,
+  grantsFor,
+  type PermissionDecision,
+  type PermissionRequest,
+} from './permissions';
+import { loadOfficialCatalog, prepareFromCatalog, prepareSource, type InstallSource, type PreparedPlugin } from './sources';
+
+const ptr = (id: string): string => `/plugins/${id.replace(/~/g, '~0').replace(/\//g, '~1')}`;
+
+export interface PlanItem {
+  prepared: PreparedPlugin;
+  request: PermissionRequest;
+  /** Plugin já estava no projeto: é uma atualização, e o que já foi concedido continua marcado. */
+  update: boolean;
+  /** Decisão inicial das caixas: tudo marcado numa instalação nova; numa atualização, só o que já valia. */
+  initial: PermissionDecision;
+  /** Permissões que a versão nova pede e a antiga não tinha (exigem aprovação de novo, §4.1). */
+  newlyAsked: string[];
+  /** Quem exigiu este plugin como dependência. */
+  requiredBy?: string;
+}
+
+/** O diálogo único da instalação (Plugin SDK §4.1): o plugin pedido e as dependências que ele traz. */
+export interface InstallPlan {
+  items: PlanItem[];
+  /** Aviso de plugin local, para mostrar antes de executar (Req §5). */
+  warnings: string[];
+}
+
+type Decisions = Record<string, PermissionDecision>;
+
+interface ExistingEntry {
+  version?: string;
+  grants?: { capabilities?: string[]; variables?: { read?: string[]; write?: string[] } };
+}
+
+const existingOf = (doc: LogicalDocument, id: string): ExistingEntry | undefined => doc.plugins[id] as ExistingEntry | undefined;
+
+function initialDecision(req: PermissionRequest, existing: ExistingEntry | undefined): { initial: PermissionDecision; newlyAsked: string[] } {
+  const all = approveAll(req);
+  if (!existing) return { initial: all, newlyAsked: [] };
+  const caps = new Set(existing.grants?.capabilities ?? []);
+  const read = new Set(existing.grants?.variables?.read ?? []);
+  const write = new Set(existing.grants?.variables?.write ?? []);
+  const had = (key: string): boolean => {
+    const [mode, variable] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+    return (mode === 'read' ? read : write).has(variable);
+  };
+  const initial = { capabilities: all.capabilities.filter((c) => caps.has(c)), variables: all.variables.filter(had) };
+  const newlyAsked = [...all.capabilities.filter((c) => !caps.has(c)), ...all.variables.filter((v) => !had(v))];
+  return { initial, newlyAsked };
+}
+
+function toItem(prepared: PreparedPlugin, doc: LogicalDocument, requiredBy?: string): PlanItem {
+  const request = buildPermissionRequest(prepared.manifest, doc);
+  const existing = existingOf(doc, prepared.id);
+  return { prepared, request, update: !!existing, ...initialDecision(request, existing), ...(requiredBy ? { requiredBy } : {}) };
+}
+
+/**
+ * Prepara a instalação (baixa, confere o hash, lê o manifesto) e monta o diálogo único: o pedido do
+ * plugin e dos que ele exige, em frases. Nada é gravado no projeto até `commitInstall`.
+ */
+export async function planInstall(io: PluginManagerIo, doc: LogicalDocument, lock: PluginLock, src: InstallSource): Promise<InstallPlan> {
+  const main = await prepareSource(io, src);
+  const items: PlanItem[] = [toItem(main, doc)];
+  const seen = new Set([main.id]);
+  const queue: PreparedPlugin[] = [main];
+  let catalog: Awaited<ReturnType<typeof loadOfficialCatalog>> | undefined;
+  while (queue.length) {
+    const cur = queue.shift()!;
+    const deps = (cur.manifest.dependencies ?? {}) as Record<string, string>;
+    for (const [dep, range] of Object.entries(deps)) {
+      if (seen.has(dep)) continue;
+      const have = lock.plugins[dep]?.version ?? (items.find((i) => i.prepared.id === dep)?.prepared.version);
+      if (have && satisfies(have, range)) continue;
+      catalog ??= await loadOfficialCatalog(io);
+      const entry = catalog.plugins.find((p) => p.id === dep);
+      const versions = entry ? entry.versions.filter((v) => v.state === 'published' && !v.revoked).map((v) => v.version) : [];
+      if (!maxSatisfying(versions, range)) {
+        throw new PluginInstallError('conflict', `O plugin ${cur.id} precisa de ${dep} ${range}, e o catálogo oficial não tem uma versão que sirva.`, dep);
+      }
+      const prepared = await prepareFromCatalog(io, dep, range, catalog);
+      seen.add(dep);
+      items.push(toItem(prepared, doc, cur.id));
+      queue.push(prepared);
+    }
+  }
+  const warnings = items.some((i) => i.prepared.trust === 'local')
+    ? ['Este plugin não foi revisado pela equipe. Ele pode fazer qualquer coisa no jogo.']
+    : [];
+  return { items, warnings };
+}
+
+/** Frases do que o diálogo vai mudar em `variables.json`, para a decisão dada. */
+export const accessSentences = (plan: InstallPlan, decisions: Decisions): string[] => [
+  ...new Set(plan.items.flatMap((i) => accessChangesFor(i.request, decisions[i.prepared.id] ?? i.initial))),
+];
+
+/**
+ * Grava a instalação como UMA edição do documento (um passo de undo): a entrada em `plugins.json`, com
+ * as concessões aprovadas, e o `access` das variáveis liberadas. O lock e o pacote guardado vão para o
+ * disco ao lado. Depois, plugin `local` só executa quando a máquina confirma (`trust.ts`).
+ */
+export async function commitInstall(store: DocumentStore, io: PluginManagerIo, root: string, plan: InstallPlan, decisions: Decisions): Promise<void> {
+  for (const { prepared } of plan.items) {
+    if (prepared.vendorPath) await io.bytes.writeBytes(joinPath(root, prepared.vendorPath), prepared.bytes);
+  }
+  let doc = store.getState().doc;
+  const ops: Operation[] = [];
+  const push = (list: Operation[]): void => {
+    const tested = withTests(doc, list);
+    ops.push(...tested);
+    doc = applyPatch(doc, tested).doc;
+  };
+  for (const item of plan.items) {
+    const { prepared, request } = item;
+    const decision = decisions[prepared.id] ?? item.initial;
+    const old = existingOf(doc, prepared.id) as Record<string, unknown> | undefined;
+    const entry = {
+      version: `^${prepared.version}`,
+      source: prepared.source,
+      enabled: (old?.enabled as boolean | undefined) ?? true,
+      grants: grantsFor(request, decision),
+      config: (old?.config as Record<string, unknown> | undefined) ?? {},
+    };
+    push([{ op: old ? 'replace' : 'add', path: ptr(prepared.id), value: entry }]);
+    push(accessOperations(doc, request, decision));
+  }
+  const first = plan.items[0]!;
+  const title = String(first.prepared.manifest.name ?? first.prepared.id);
+  store.applyEdit(ops, { label: `${first.update ? 'Atualizar' : 'Instalar'} o plugin ${title}` });
+  await updateLock(io.fs, root, (plugins) => {
+    for (const { prepared, requiredBy } of plan.items) {
+      const deps: Record<string, string> = {};
+      for (const dep of Object.keys(prepared.manifest.dependencies ?? {})) {
+        const v = plan.items.find((i) => i.prepared.id === dep)?.prepared.version ?? plugins[dep]?.version;
+        if (v) deps[dep] = v;
+      }
+      const entry: LockEntry = {
+        version: prepared.version,
+        namespace: prepared.manifest.namespace,
+        resolved: prepared.resolved,
+        integrity: prepared.integrity,
+        enabled: plugins[prepared.id]?.enabled ?? true,
+        trust: prepared.trust,
+        requested_by: requiredBy ? ['project', requiredBy] : ['project'],
+        dependencies: deps,
+      };
+      plugins[prepared.id] = entry;
+    }
+  });
+  await store.flush();
+}
