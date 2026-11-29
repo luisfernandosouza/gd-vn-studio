@@ -1,0 +1,356 @@
+import { useMemo, useState } from 'react';
+import { useStore } from 'zustand';
+import { VNError, type DocumentStore } from '../document';
+import { useT } from '../i18n';
+import { uuidv7 } from '../project-manager/ids';
+import { createScene, runCommand as runSceneCommand } from '../scene-editor/commands';
+import type { Json } from '../scene-editor/nodes';
+import {
+  addChapterGroup,
+  applyPreset,
+  createChapter,
+  moveScene,
+  removeChapterGroup,
+  setChapterField,
+  setOnExhausted,
+  setSceneGroup,
+  setSchedulingField,
+} from './commands';
+import { detectPreset, PRESET_IDS, priorityLevel, resolveScheduling, type Scheduling } from './model';
+import './chapter-manager.css';
+
+const GLOBAL = '__global__';
+type Entity = { id: string; title: string };
+const list = (o: Record<string, Json>): Json[] => Object.values(o);
+const titleOf = (e: Json): string => String(e.title ?? e.id);
+
+/** Gerenciador de capítulos e cenas (M6-04): metadados de agendamento sem ver JSON (Req §3.2, Data Model §7 e §8.1). */
+export function ChapterManager({ store, initialChapterId }: { store: DocumentStore; initialChapterId?: string }) {
+  const t = useT();
+  const doc = useStore(store, (s) => s.doc);
+  const canUndo = useStore(store, (s) => s.undoStack.length > 0);
+  const canRedo = useStore(store, (s) => s.redoStack.length > 0);
+  const chapters = useMemo<Entity[]>(() => {
+    const order = ((doc.project as Json).chapters as string[] | undefined) ?? [];
+    const all = list(doc.chapters).map((c) => ({ id: String(c.id), title: titleOf(c) }));
+    const rank = (id: string): number => (order.includes(id) ? order.indexOf(id) : order.length);
+    return all.sort((a, b) => rank(a.id) - rank(b.id));
+  }, [doc.chapters, doc.project]);
+  const scenes = useMemo(() => list(doc.scenes).map((s) => ({ id: String(s.id), title: titleOf(s), chapter: (s.chapter as string | null | undefined) ?? null })), [doc.scenes]);
+  const [chosen, setChosen] = useState<string | undefined>(initialChapterId);
+  const [openScene, setOpenScene] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const current = chosen === GLOBAL ? GLOBAL : chosen && doc.chapters[chosen] ? chosen : chapters[0]?.id;
+  const chapter = current && current !== GLOBAL ? (doc.chapters[current] as Json | undefined) : undefined;
+  const chapterScenes = scenes.filter((s) => s.chapter === (current === GLOBAL ? null : (current ?? null)));
+  // entry/fallback só podem apontar para cena do capítulo ou global (R014)
+  const eligible = scenes.filter((s) => s.chapter === null || s.chapter === current);
+
+  const safe = (fn: () => void): void => {
+    setError(null);
+    try {
+      fn();
+    } catch (e) {
+      setError(e instanceof VNError || e instanceof Error ? e.message : String(e));
+    }
+  };
+  const set = (path: string, value: unknown, coalesce = false): void =>
+    safe(() => current && runSceneCommand(store, setChapterField, { chapterId: current, path, value }, coalesce ? `${current}${path}` : undefined));
+
+  const newChapter = (): void =>
+    safe(() => {
+      const id = uuidv7();
+      runSceneCommand(store, createChapter, { id, title: t('studio/chapters/default_title') });
+      setChosen(id);
+    });
+  const newScene = (): void =>
+    safe(() => {
+      const id = uuidv7();
+      runSceneCommand(store, createScene, { id, chapter: current === GLOBAL ? null : (current ?? null), title: t('studio/scene/default_title'), firstNodeId: uuidv7() });
+      setOpenScene(id);
+    });
+
+  const completion = (chapter?.completion ?? {}) as Json;
+  const onExhausted = String(completion.on_exhausted ?? 'advance');
+  const groups = ((chapter?.exclusive_groups ?? []) as { id: string; description?: string }[]);
+  const next = ((chapter?.next ?? []) as { chapter: string; priority?: number; conditions?: Json[] }[]);
+
+  return (
+    <section
+      className="chapter-manager"
+      aria-label={t('studio/chapters/title')}
+      onKeyDown={(e) => {
+        const target = e.target as HTMLElement;
+        if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+        e.preventDefault();
+        if (e.shiftKey) store.redo();
+        else store.undo();
+      }}
+    >
+      <aside className="cm-chapters">
+        <h2>{t('studio/chapters/chapters')}</h2>
+        {chapters.length === 0 && <p>{t('studio/chapters/empty')}</p>}
+        <ul>
+          {chapters.map((c) => (
+            <li key={c.id}>
+              <button type="button" aria-current={c.id === current} onClick={() => { setChosen(c.id); setOpenScene(null); }}>
+                {c.title}
+              </button>
+            </li>
+          ))}
+          <li>
+            <button type="button" aria-current={current === GLOBAL} onClick={() => { setChosen(GLOBAL); setOpenScene(null); }}>
+              {t('studio/chapters/global')}
+            </button>
+          </li>
+        </ul>
+        <button type="button" onClick={newChapter}>{t('studio/chapters/new_chapter')}</button>
+      </aside>
+      <div className="cm-main">
+        <header className="cm-toolbar">
+          <button type="button" disabled={!canUndo} onClick={() => store.undo()}>{t('studio/scene/undo')}</button>
+          <button type="button" disabled={!canRedo} onClick={() => store.redo()}>{t('studio/scene/redo')}</button>
+        </header>
+        {error && <p role="alert">{error}</p>}
+        {chapter && current && (
+          <fieldset className="cm-chapter">
+            <legend>{titleOf(chapter)}</legend>
+            <label className="cm-field">
+              {t('studio/chapters/f_title')}
+              <input value={String(chapter.title ?? '')} onChange={(e) => set('/title', e.target.value, true)} />
+            </label>
+            <label className="cm-field">
+              {t('studio/chapters/entry')}
+              <select value={String(chapter.entry_scene ?? '')} onChange={(e) => set('/entry_scene', e.target.value || undefined)}>
+                <option value="">{t('studio/chapters/none')}</option>
+                {eligible.map((s) => (
+                  <option key={s.id} value={s.id}>{s.title}</option>
+                ))}
+              </select>
+            </label>
+            <label className="cm-field">
+              {t('studio/chapters/exhausted')}
+              <select
+                value={onExhausted}
+                onChange={(e) => safe(() => runSceneCommand(store, setOnExhausted, { chapterId: current, value: e.target.value as 'advance', fallbackScene: eligible[0]?.id }))}
+              >
+                {(['advance', 'scene', 'end_game'] as const).map((v) => (
+                  <option key={v} value={v}>{t(`studio/chapters/exhausted_${v}`)}</option>
+                ))}
+              </select>
+            </label>
+            {onExhausted === 'scene' && (
+              <label className="cm-field">
+                {t('studio/chapters/fallback')}
+                <select value={String(completion.fallback_scene ?? '')} onChange={(e) => set('/completion/fallback_scene', e.target.value)}>
+                  {eligible.map((s) => (
+                    <option key={s.id} value={s.id}>{s.title}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <p className="cm-note">{t('studio/chapters/conditions', { count: ((completion.conditions ?? []) as unknown[]).length })}</p>
+
+            <h3>{t('studio/chapters/next')}</h3>
+            <ul className="cm-next">
+              {next.map((n, i) => (
+                <li key={`${n.chapter}-${i}`}>
+                  <select aria-label={t('studio/chapters/chapter')} value={n.chapter} onChange={(e) => set(`/next/${i}/chapter`, e.target.value)}>
+                    {chapters.map((c) => (
+                      <option key={c.id} value={c.id}>{c.title}</option>
+                    ))}
+                  </select>
+                  <label>
+                    {t('studio/chapters/priority')}
+                    <input type="number" min={0} max={1000} value={n.priority ?? 100} onChange={(e) => set(`/next/${i}/priority`, clampInt(e.target.value, 0, 1000, 100), true)} />
+                  </label>
+                  <small>{levelText(t, n.priority ?? 100)}</small>
+                  <button type="button" onClick={() => safe(() => store.applyEdit([{ op: 'remove', path: `/chapters/${current}/next/${i}` }], { label: 'Remover próximo capítulo', autoTest: true }))}>
+                    {t('studio/chapters/remove')}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              disabled={chapters.length === 0}
+              onClick={() =>
+                safe(() => {
+                  const target = (chapters.find((c) => c.id !== current) ?? chapters[0])?.id;
+                  if (!target) return;
+                  store.applyEdit(
+                    chapter.next === undefined ? [{ op: 'add', path: `/chapters/${current}/next`, value: [{ chapter: target, priority: 100 }] }] : [{ op: 'add', path: `/chapters/${current}/next/-`, value: { chapter: target, priority: 100 } }],
+                    { label: 'Adicionar próximo capítulo', autoTest: true },
+                  );
+                })
+              }
+            >
+              {t('studio/chapters/next_add')}
+            </button>
+
+            <h3>{t('studio/chapters/groups')}</h3>
+            <GroupList
+              groups={groups}
+              members={(id) => chapterScenes.filter((s) => ((doc.scenes[s.id] as Json).scheduling as Scheduling | undefined)?.exclusive_groups?.includes(id))}
+              onAdd={(id) => safe(() => runSceneCommand(store, addChapterGroup, { chapterId: current, id }))}
+              onRemove={(id) => safe(() => runSceneCommand(store, removeChapterGroup, { chapterId: current, id }))}
+            />
+          </fieldset>
+        )}
+
+        <h3>{t('studio/chapters/scenes')}</h3>
+        <ul className="cm-scenes">
+          {chapterScenes.map((s) => (
+            <SceneRow
+              key={s.id}
+              scene={doc.scenes[s.id] as Json}
+              open={openScene === s.id}
+              toggle={() => setOpenScene(openScene === s.id ? null : s.id)}
+              chapters={chapters}
+              groups={groups}
+              safe={safe}
+              store={store}
+            />
+          ))}
+        </ul>
+        <button type="button" onClick={newScene}>{t('studio/chapters/scene_new')}</button>
+      </div>
+    </section>
+  );
+}
+
+function clampInt(raw: string, min: number, max: number, fallback: number): number {
+  const n = Math.round(Number(raw));
+  return Number.isFinite(n) && raw.trim() !== '' ? Math.min(max, Math.max(min, n)) : fallback;
+}
+
+type T = ReturnType<typeof useT>;
+const levelText = (t: T, priority: number): string => {
+  const l = priorityLevel(priority);
+  const level = t(`studio/chapters/level_${l.key}`);
+  return l.exact ? t('studio/chapters/level_exact', { level }) : t('studio/chapters/level_near', { level, value: priority });
+};
+
+function GroupList({ groups, members, onAdd, onRemove }: { groups: { id: string; description?: string }[]; members: (id: string) => Entity[]; onAdd: (id: string) => void; onRemove: (id: string) => void }) {
+  const t = useT();
+  const [name, setName] = useState('');
+  return (
+    <>
+      <ul className="cm-groups">
+        {groups.map((g) => (
+          <li key={g.id} data-group={g.id}>
+            <strong>{g.id}</strong>: {members(g.id).map((s) => s.title).join(', ')}
+            <button type="button" onClick={() => onRemove(g.id)}>{t('studio/chapters/remove')}</button>
+          </li>
+        ))}
+      </ul>
+      <label className="cm-field">
+        {t('studio/chapters/group_name')}
+        <input value={name} onChange={(e) => setName(e.target.value)} />
+      </label>
+      <button type="button" disabled={!name.trim()} onClick={() => { onAdd(name.trim()); setName(''); }}>
+        {t('studio/chapters/group_add')}
+      </button>
+    </>
+  );
+}
+
+function SceneRow({ scene, open, toggle, chapters, groups, safe, store }: { scene: Json; open: boolean; toggle: () => void; chapters: Entity[]; groups: { id: string }[]; safe: (fn: () => void) => void; store: DocumentStore }) {
+  const t = useT();
+  const id = String(scene.id);
+  const sched = scene.scheduling as Scheduling | undefined;
+  const r = resolveScheduling(sched);
+  const preset = detectPreset(sched);
+  const run = <A,>(cmd: Parameters<typeof runSceneCommand<A>>[1], args: A, coalesce?: string): void => safe(() => runSceneCommand(store, cmd, args, coalesce));
+  const field = (f: keyof Scheduling, value: unknown, coalesce = false): void => run(setSchedulingField, { sceneId: id, field: f, value }, coalesce ? `${id}/${f}` : undefined);
+  const inGroup = new Set(sched?.exclusive_groups ?? []);
+  return (
+    <li data-scene={id} className={open ? 'open' : undefined}>
+      <div className="cm-row">
+        <button type="button" className="cm-title" aria-expanded={open} onClick={toggle}>{titleOf(scene)}</button>
+        <label>
+          {t('studio/chapters/schedule')}
+          <select
+            value={preset ?? 'custom'}
+            onChange={(e) => e.target.value !== 'custom' && run(applyPreset, { sceneId: id, preset: e.target.value as (typeof PRESET_IDS)[number] })}
+          >
+            {preset === null && <option value="custom">{t('studio/chapters/preset_custom')}</option>}
+            {PRESET_IDS.map((p) => (
+              <option key={p} value={p}>{t(`studio/chapters/preset_${p}`)}</option>
+            ))}
+          </select>
+        </label>
+        {r.mode === 'scheduled' && <small>{levelText(t, r.priority)}</small>}
+      </div>
+      {open && (
+        <details open className="cm-advanced">
+          <summary>{t('studio/chapters/advanced')}</summary>
+          <label className="cm-field">
+            {t('studio/chapters/mode')}
+            <select value={r.mode} onChange={(e) => field('mode', e.target.value === 'scheduled' ? undefined : e.target.value)}>
+              <option value="scheduled">{t('studio/chapters/mode_scheduled')}</option>
+              <option value="manual">{t('studio/chapters/mode_manual')}</option>
+            </select>
+          </label>
+          <label className="cm-field">
+            {t('studio/chapters/priority')}
+            <input type="number" min={0} max={1000} value={r.priority} onChange={(e) => field('priority', clampInt(e.target.value, 0, 1000, 100), true)} />
+          </label>
+          <label className="cm-field">
+            {t('studio/chapters/max_plays')}
+            <input
+              type="number"
+              min={1}
+              disabled={r.max_plays === null}
+              value={r.max_plays ?? ''}
+              onChange={(e) => field('max_plays', clampInt(e.target.value, 1, 1e6, 1), true)}
+            />
+          </label>
+          <label>
+            <input type="checkbox" checked={r.max_plays === null} onChange={(e) => field('max_plays', e.target.checked ? null : 1)} />
+            {t('studio/chapters/unlimited')}
+          </label>
+          <label className="cm-field">
+            {t('studio/chapters/cooldown')}
+            <input type="number" min={0} value={r.cooldown} onChange={(e) => field('cooldown', clampInt(e.target.value, 0, 1e6, 0), true)} />
+          </label>
+          <label className="cm-field">
+            {t('studio/chapters/weight')}
+            <input
+              type="number"
+              min={0}
+              step="any"
+              value={sched?.weight ?? 1}
+              onChange={(e) => field('weight', Number(e.target.value) > 0 ? Number(e.target.value) : undefined, true)}
+            />
+          </label>
+          <label className="cm-field">
+            {t('studio/chapters/order')}
+            <input type="number" value={sched?.order ?? ''} onChange={(e) => field('order', e.target.value === '' ? undefined : clampInt(e.target.value, -1e9, 1e9, 0), true)} />
+          </label>
+          <p className="cm-note">{t('studio/chapters/conditions', { count: (sched?.conditions ?? []).length })}</p>
+          {groups.length > 0 && (
+            <fieldset>
+              <legend>{t('studio/chapters/groups')}</legend>
+              {groups.map((g) => (
+                <label key={g.id}>
+                  <input type="checkbox" checked={inGroup.has(g.id)} onChange={(e) => run(setSceneGroup, { sceneId: id, group: g.id, member: e.target.checked })} />
+                  {g.id}
+                </label>
+              ))}
+            </fieldset>
+          )}
+          <label className="cm-field">
+            {t('studio/chapters/chapter')}
+            <select value={String(scene.chapter ?? GLOBAL)} onChange={(e) => run(moveScene, { sceneId: id, chapter: e.target.value === GLOBAL ? null : e.target.value })}>
+              <option value={GLOBAL}>{t('studio/chapters/global')}</option>
+              {chapters.map((c) => (
+                <option key={c.id} value={c.id}>{c.title}</option>
+              ))}
+            </select>
+          </label>
+        </details>
+      )}
+    </li>
+  );
+}

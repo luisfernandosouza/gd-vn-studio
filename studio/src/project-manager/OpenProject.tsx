@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { PreviewPanel } from '../../preview/PreviewPanel';
 import { closeDocumentSession, useDocumentSession } from '../document/session';
+import { ChapterManager } from '../chapter-manager/ChapterManager';
 import { SceneEditor } from '../scene-editor/SceneEditor';
 import { useT } from '../i18n';
 import { ProjectSettings } from '../settings/ProjectSettings';
@@ -10,7 +11,7 @@ import { useProjectSession } from './session';
 /** Resumo do projeto aberto. Os editores (M6-02 em diante) ocupam este lugar. */
 export function OpenProjectSummary({ fs }: { fs?: ProjectFs } = {}) {
   const t = useT();
-  const [view, setView] = useState<'summary' | 'settings' | 'scenes'>('summary');
+  const [view, setView] = useState<'summary' | 'settings' | 'scenes' | 'chapters'>('summary');
   const store = useDocumentSession((s) => s.store);
   const current = useProjectSession((s) => s.current);
   const setCurrent = useProjectSession((s) => s.setCurrent);
@@ -33,6 +34,16 @@ export function OpenProjectSummary({ fs }: { fs?: ProjectFs } = {}) {
           {t('studio/scene/back')}
         </button>
         <SceneEditor store={store} />
+      </>
+    );
+  }
+  if (view === 'chapters' && store) {
+    return (
+      <>
+        <button type="button" onClick={() => setView('summary')}>
+          {t('studio/scene/back')}
+        </button>
+        <ChapterManager store={store} />
       </>
     );
   }
@@ -60,6 +71,11 @@ export function OpenProjectSummary({ fs }: { fs?: ProjectFs } = {}) {
       {store && (
         <button type="button" onClick={() => setView('scenes')}>
           {t('studio/scene/open')}
+        </button>
+      )}
+      {store && (
+        <button type="button" onClick={() => setView('chapters')}>
+          {t('studio/chapters/open')}
         </button>
       )}
       {fs && <PreviewPanel fs={fs} root={current.root} />}
