@@ -150,7 +150,7 @@ jobs:
           extra=()
           if [ "$RUNNER_OS" = Windows ]; then extra=(--godot-console "$DL/godot/Godot_v${v}_win64_console.exe"); fi
           node scripts/stage-installer.mjs --cli ../cli --runtime ../runtime --sdk ../sdk/runtime --specs ../docs/specs \
-            --node "$(node -p 'process.execPath')" --templates "$DL/templates" "${extra[@]}"
+            --node "$(node -p 'process.execPath')" --templates "$DL/templates" ${extra[@]+"${extra[@]}"}
       - name: Gera os instaladores
         working-directory: studio
         env:
@@ -182,7 +182,8 @@ jobs:
           cd "$res"
           bad=$(find engine specs runtime-preview -type f | sed 's#^engine/node_modules/##; s#^engine/cli/node_modules/##' | grep -E '(^|/)(tests?|docs|spikes)/|\.md$' || true)
           if [ -n "$bad" ]; then echo "::error title=Caminhos proibidos::$bad"; exit 1; fi
-          media=$(find engine specs runtime-preview -type f | grep -Ei '\.(png|jpe?g|webp|gif|svg|ogg|wav|mp3|mp4)$' | grep -v -E '^(engine/runtime/vn_runtime/presets/|specs/presets/)' || true)
+          # O export Web do Godot traz os ícones dele (index.png...); a mídia só é conferida onde a spec 09 §1.2 a restringe.
+          media=$(find engine specs -type f | grep -Ei '\.(png|jpe?g|webp|gif|svg|ogg|wav|mp3|mp4)$' | grep -v -E '^(engine/runtime/vn_runtime/presets/|specs/presets/)' || true)
           if [ -n "$media" ]; then echo "::error title=Mídia fora dos presets::$media"; exit 1; fi
           du -sh "$RUNNER_TEMP/deb"
       - name: Abre e exporta o projeto de teste sem internet (Linux)
