@@ -6,11 +6,16 @@
     release_tools.py integrity <arquivo>
     release_tools.py catalog --file catalog/official.json --id … --namespace … --version … --url … --integrity …
     release_tools.py notes --tag <tag> --integrity-of <arquivo>…
+    release_tools.py lock --file plugin-lock.json --id … --integrity … [--replace]
+    release_tools.py verify-lock --lock plugin-lock.json --catalog official.json --id …
 
 `plan` traduz a tag no componente e confere a versão da tag com a do manifesto do componente.
 `check` lista o conteúdo de um artefato (`.pck`, `.zip`, `.vnplugin`, `.tgz`) e falha com o que nunca entra num
 artefato (spec 09 §1.2): `tests/`, `docs/`, `spikes/`, `.md` e mídia fora dos presets.
 `catalog` acrescenta a versão ao índice oficial (decisão D11); repetir a mesma versão com o mesmo `integrity` não muda nada.
+`lock` troca o `integrity` provisório (hash de arquivo vazio, spec 09 §3.1) do lock de um projeto pelo do pacote
+publicado (tarefa M8-05); trocar um `integrity` que não é o provisório exige `--replace`.
+`verify-lock` confere que o lock e o índice oficial dizem o mesmo (versão, URL e `integrity`) e que a versão não foi revogada.
 """
 from __future__ import annotations
 
@@ -224,6 +229,54 @@ def catalog_add(doc: dict, *, plugin_id: str, namespace: str, version: str, url:
     return True
 
 
+# ---------------------------------------------------------------- lock
+
+# sha256 de um arquivo vazio: o `integrity` provisório do lock da demo até a primeira Release (spec 09 §3.1).
+PROVISIONAL_INTEGRITY = sri(b"")
+INTEGRITY_RE = re.compile(r"sha256-[A-Za-z0-9+/]{43}=")
+
+
+def lock_set_integrity(doc: dict, *, plugin_id: str, integrity: str, replace: bool = False) -> bool:
+    """Grava o `integrity` do plugin no lock. `False` se já estava igual. Só troca o provisório, salvo `replace`."""
+    if not INTEGRITY_RE.fullmatch(integrity):
+        raise Fail(f"integrity inválido: {integrity}")
+    entry = doc.get("plugins", {}).get(plugin_id)
+    if entry is None:
+        raise Fail(f"{plugin_id} não está no lock")
+    old = entry.get("integrity")
+    if old == integrity:
+        return False
+    if old and old != PROVISIONAL_INTEGRITY and not replace:
+        raise Fail(f"{plugin_id} já tem um integrity real no lock ({old}); use --replace para trocá-lo")
+    entry["integrity"] = integrity
+    return True
+
+
+def lock_verify(lock: dict, catalog: dict, *, plugin_id: str) -> str:
+    """Confere o lock contra o índice oficial. Devolve o `integrity` comum ou levanta `Fail` com o que diverge."""
+    entry = lock.get("plugins", {}).get(plugin_id)
+    if entry is None:
+        raise Fail(f"{plugin_id} não está no lock")
+    cat = next((p for p in catalog.get("plugins", []) if p["id"] == plugin_id), None)
+    ver = next((v for v in (cat or {}).get("versions", []) if v["version"] == entry["version"]), None)
+    if ver is None:
+        raise Fail(f"o índice oficial não tem {plugin_id} {entry['version']}")
+    problems = []
+    if ver.get("revoked"):
+        problems.append(f"a versão está revogada no índice ({ver['revoked'].get('reason', '')})")
+    if ver.get("state") != "published":
+        problems.append(f"estado no índice: {ver.get('state')}")
+    if entry.get("resolved") != ver["url"]:
+        problems.append(f"resolved do lock ({entry.get('resolved')}) difere da URL do índice ({ver['url']})")
+    if entry.get("integrity") == PROVISIONAL_INTEGRITY:
+        problems.append("o integrity do lock ainda é o provisório (hash de arquivo vazio)")
+    elif entry.get("integrity") != ver["integrity"]:
+        problems.append(f"integrity do lock ({entry.get('integrity')}) difere do do índice ({ver['integrity']})")
+    if problems:
+        raise Fail(f"{plugin_id} {entry['version']}: " + "; ".join(problems))
+    return ver["integrity"]
+
+
 # ---------------------------------------------------------------- cli
 
 def main(argv: list[str] | None = None) -> int:
@@ -245,6 +298,15 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--file", required=True, type=pathlib.Path)
     for a in ("id", "namespace", "version", "url", "integrity"):
         k.add_argument(f"--{a}", required=True)
+    lk = sub.add_parser("lock")
+    lk.add_argument("--file", required=True, type=pathlib.Path)
+    lk.add_argument("--id", required=True)
+    lk.add_argument("--integrity", required=True)
+    lk.add_argument("--replace", action="store_true")
+    vl = sub.add_parser("verify-lock")
+    vl.add_argument("--lock", required=True, type=pathlib.Path)
+    vl.add_argument("--catalog", required=True, type=pathlib.Path)
+    vl.add_argument("--id", required=True)
     args = ap.parse_args(argv)
 
     try:
@@ -279,6 +341,18 @@ def main(argv: list[str] | None = None) -> int:
             if changed:
                 args.file.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
             print("changed=" + ("true" if changed else "false"))
+            return 0
+        if args.cmd == "lock":
+            doc = json.loads(args.file.read_text(encoding="utf-8"))
+            changed = lock_set_integrity(doc, plugin_id=args.id, integrity=args.integrity, replace=args.replace)
+            if changed:
+                args.file.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            print("changed=" + ("true" if changed else "false"))
+            return 0
+        if args.cmd == "verify-lock":
+            lock = json.loads(args.lock.read_text(encoding="utf-8"))
+            cat = json.loads(args.catalog.read_text(encoding="utf-8"))
+            print("integrity=" + lock_verify(lock, cat, plugin_id=args.id))
             return 0
     except Fail as e:
         print(f"::error title=Release::{e}")

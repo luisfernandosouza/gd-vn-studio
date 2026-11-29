@@ -4,8 +4,8 @@
  * O Studio usa este mesmo motor (BS §1, princípio 5).
  */
 import { existsSync, statfsSync } from 'node:fs';
-import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { compileProject, loadProject } from '../bundle/index.js';
 import type { Edition } from '../bundle/input.js';
@@ -20,6 +20,9 @@ import { buildManifest, formatReport, manifestIssues, type BuildManifest } from 
 import { signOutput } from './signing.js';
 import { resolvePlugins } from './cli.js';
 import type { DependencyIssue } from '../plugins/errors.js';
+import type { PreparedPlugin } from '../plugins/dependencies.js';
+import { readZip } from '../plugins/zip.js';
+import { dirname } from 'node:path';
 
 /** Códigos de saída (BS §11). */
 export const EXIT = { ok: 0, validation: 1, prerequisite: 2, platform: 3, internal: 4 } as const;
@@ -93,14 +96,43 @@ function stop(exitCode: number, error: string, exports: PlatformExport[] = []): 
   return { exitCode, error, report: `${error}\n`, exports };
 }
 
+/**
+ * Pastas com o `plugin.json` de cada plugin do lock, para a validação e a compilação (BS §3.1, §5): o embutido e o
+ * vínculo já têm pasta; o pacote do catálogo, do GitHub ou do repositório é aberto numa pasta temporária.
+ */
+async function pluginFolders(plugins: PreparedPlugin[], tmpRoot: string): Promise<string[]> {
+  const dirs: string[] = [];
+  for (const p of plugins) {
+    if (p.folder) {
+      dirs.push(p.folder);
+      continue;
+    }
+    if (!p.package) continue;
+    const dst = join(tmpRoot, p.id);
+    for (const e of readZip(p.package)) {
+      const target = join(dst, ...e.path.split('/'));
+      await mkdir(dirname(target), { recursive: true });
+      await writeFile(target, e.data);
+    }
+    dirs.push(dst);
+  }
+  return dirs;
+}
+
 export async function runBuildPipeline(o: BuildOptions): Promise<BuildResult> {
   const log = o.log ?? (() => {});
   const projectDir = resolve(o.projectDir);
   const now = o.now ?? new Date();
+  const pluginTmp = await mkdtemp(join(tmpdir(), 'vnstudio-plugins-'));
   try {
+    // 3. Dependências (BS §3.2) vêm antes da validação: o validador precisa do `plugin.json` de cada plugin do lock
+    // para saber que minijogos e telas eles oferecem (P002, P020, U001).
+    log('conferindo os plugins do lock');
+    const deps = await resolvePlugins(projectDir, o.pluginDirs ?? [], o.offline ?? false);
+    const folders = await pluginFolders(deps.plugins, pluginTmp);
     // 1. Preparação (BS §3.1)
     log('validando o projeto');
-    const { errors } = validateProject(projectDir, o.pluginDirs ?? [], { export: true });
+    const { errors } = validateProject(projectDir, [...(o.pluginDirs ?? []), ...folders], { export: true });
     if (errors.length) return stop(EXIT.validation, errors.map((d) => `${d.code} ${d.where}: ${d.message}`).join('\n'));
     const projectJson = JSON.parse(await readFile(join(projectDir, 'project.json'), 'utf8')) as Record<string, unknown>;
     const build = (projectJson.build ?? {}) as Record<string, unknown>;
@@ -121,16 +153,13 @@ export async function runBuildPipeline(o: BuildOptions): Promise<BuildResult> {
       return stop(EXIT.prerequisite, `B013 Não há espaço suficiente no disco. São necessários cerca de ${Math.ceil(need / 1048576)} MB (livres: ${Math.floor(free / 1048576)} MB).`);
     }
 
-    // 3. Dependências (BS §3.2)
-    log('conferindo os plugins do lock');
-    const deps = await resolvePlugins(projectDir, o.pluginDirs ?? [], o.offline ?? false);
     const blocking = deps.issues.filter((i: DependencyIssue) => i.code !== 'B015');
     if (blocking.length) return stop(EXIT.prerequisite, blocking.map((i) => `${i.code ?? ''} ${i.message}`.trim()).join('\n'));
     const warnings = deps.issues.map((i) => `${i.code ?? ''} ${i.message}`.trim());
 
     // 2 e 4. Compilação e staging
     log('compilando o bundle e montando o staging');
-    const compiled = compileProject(loadProject(projectDir, { pluginDirs: deps.plugins.flatMap((p) => (p.folder ? [p.folder] : [])) }), o.edition ? { edition: o.edition } : {});
+    const compiled = compileProject(loadProject(projectDir, { pluginDirs: folders }), o.edition ? { edition: o.edition } : {});
     const buildId = makeBuildId(now, compiled.bundle.content_hash);
     const buildDir = o.workDir ?? join(work, buildId);
     const stagingDir = join(buildDir, 'staging');
@@ -208,6 +237,8 @@ export async function runBuildPipeline(o: BuildOptions): Promise<BuildResult> {
     if (err instanceof ProtectionError) return stop(EXIT.prerequisite, err.message);
     if (err instanceof StagingError) return stop(err.code === 'B005' ? EXIT.validation : EXIT.prerequisite, err.message);
     return stop(EXIT.internal, `erro interno: ${(err as Error).stack ?? String(err)}`);
+  } finally {
+    await rm(pluginTmp, { recursive: true, force: true });
   }
 }
 
