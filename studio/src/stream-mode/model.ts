@@ -1,0 +1,165 @@
+import type { LogicalDocument, Command } from '../document';
+import { VNError } from '../document';
+import type { RevealTarget } from '../navigation/reveal';
+
+/**
+ * Painel "Modo stream" (Req §11.2; Data Model §10.4): tudo o que o autor marcou como versão censurada,
+ * em três níveis (asset, texto, passo), cada item com o alvo do "ir até lá". Só leitura do documento
+ * lógico; a única escrita é "Tirar a marca" de um passo que não aceita `censor`.
+ */
+export type Json = Record<string, unknown>;
+const isObj = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
+const list = (v: unknown): Json[] => (Array.isArray(v) ? v.filter(isObj) : []);
+const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+
+export type MarkKind = 'asset' | 'text' | 'step';
+
+export interface StreamMark {
+  /** Estável entre renderizações (chave de lista). */
+  key: string;
+  kind: MarkKind;
+  /** Onde está: nome do asset ou "Capítulo › Cena". */
+  where: string;
+  /** O que foi marcado, em palavras do autor. */
+  what: string;
+  /** O que acontece no modo stream. */
+  effect: string;
+  target: RevealTarget;
+  /** Passo marcado num tipo que não aceita a marca: a marca é ignorada e o painel oferece tirá-la. */
+  ignored?: { sceneId: string; nodeId: string };
+}
+
+/** Passos de apresentação que aceitam `censor` (Data Model §10.4): `audio` só ao tocar; `hide` e parar áudio nunca. */
+export function canCensor(node: Json): boolean {
+  const type = str(node.type);
+  if (type === 'audio') return node.action === 'play';
+  return type === 'line' || type === 'background' || type === 'show' || type === 'wait';
+}
+
+const STEP_NAMES: Record<string, string> = {
+  line: 'Fala',
+  choice: 'Escolha',
+  effects: 'Efeitos',
+  branch: 'Desvio',
+  jump: 'Salto',
+  background: 'Cenário',
+  interact: 'Interação',
+  show: 'Mostrar personagem',
+  hide: 'Esconder personagem',
+  audio: 'Áudio',
+  wait: 'Pausa',
+  emit: 'Evento',
+  plugin: 'Plugin',
+  end: 'Fim',
+};
+const clip = (s: string, n = 60): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+
+export interface StreamMarks {
+  assets: StreamMark[];
+  texts: StreamMark[];
+  steps: StreamMark[];
+  total: number;
+}
+
+export function collectMarks(doc: LogicalDocument): StreamMarks {
+  const assets: StreamMark[] = [];
+  const texts: StreamMark[] = [];
+  const steps: StreamMark[] = [];
+
+  for (const [id, raw] of Object.entries(doc.assets ?? {})) {
+    if (!isObj(raw) || !isObj(raw.censored)) continue;
+    const c = raw.censored;
+    const effect = c.hide === true ? 'Escondido no modo stream' : c.replace_with !== undefined ? `Trocado por ${str(c.replace_with)}` : null;
+    if (!effect) continue;
+    assets.push({ key: `asset/${id}`, kind: 'asset', where: id, what: str(raw.type) || 'asset', effect, target: { kind: 'asset', assetId: id } });
+  }
+
+  const characterName = (id: unknown): string => {
+    const c = doc.characters[str(id)];
+    return c ? str(c.display_name) || str(c.name) : '';
+  };
+  const chapterTitle = (id: unknown): string => str(doc.chapters[str(id)]?.title);
+  const scenes = Object.values(doc.scenes).sort((a, b) => (chapterTitle(a.chapter) + str(a.title)).localeCompare(chapterTitle(b.chapter) + str(b.title)));
+
+  for (const scene of scenes) {
+    const sid = str(scene.id);
+    const where = [chapterTitle(scene.chapter), str(scene.title) || sid].filter(Boolean).join(' › ');
+    for (const node of list(scene.nodes)) {
+      const nid = str(node.id);
+      const target: RevealTarget = { kind: 'scene', sceneId: sid, nodeId: nid };
+      const text = (key: string, what: string, original: unknown, censored: unknown): void => {
+        if (!str(censored).trim()) return;
+        texts.push({ key: `text/${sid}/${nid}/${key}`, kind: 'text', where, what: `${what}: “${clip(str(original))}”`, effect: `Mostra “${clip(str(censored))}”`, target });
+      };
+      const type = str(node.type);
+      if (type === 'line') text('line', characterName(node.speaker) || 'Narração', node.text, node.censored_text);
+      else if (type === 'choice' || type === 'interact') {
+        text('prompt', type === 'choice' ? 'Pergunta' : 'Pergunta da interação', node.prompt, node.censored_prompt);
+        for (const o of list(node.options)) text(`opt/${str(o.id)}`, 'Opção', o.text, o.censored_text);
+        for (const h of list(node.hotspots)) text(`hot/${str(h.id)}`, 'Ponto clicável', h.label, h.censored_label);
+        if (isObj(node.exit)) text('exit', 'Saída', node.exit.label, node.exit.censored_label);
+      } else if (type === 'audio') text('caption', 'Legenda de som', node.caption, node.censored_caption);
+
+      if (node.censor === 'skip' || node.censor === 'only') {
+        const accepted = canCensor(node);
+        steps.push({
+          key: `step/${sid}/${nid}`,
+          kind: 'step',
+          where,
+          what: `${STEP_NAMES[type] ?? type}${type === 'line' ? `: “${clip(str(node.text), 40)}”` : ''}`,
+          effect: !accepted ? 'Este tipo de passo sempre roda; a marca não tem efeito' : node.censor === 'skip' ? 'Só sem censura' : 'Só com censura',
+          target,
+          ignored: accepted ? undefined : { sceneId: sid, nodeId: nid },
+        });
+      }
+    }
+  }
+  return { assets, texts, steps, total: assets.length + texts.length + steps.length };
+}
+
+/** Tira a marca `censor` de um passo (ex.: o tipo do passo mudou depois de marcado). */
+export const clearStepMark: Command<{ sceneId: string; nodeId: string }> = {
+  id: 'stream.step.clear',
+  label: 'Tirar a marca de modo stream do passo',
+  build(doc, { sceneId, nodeId }) {
+    const nodes = list(doc.scenes[sceneId]?.nodes);
+    const node = nodes.find((n) => n.id === nodeId);
+    if (!doc.scenes[sceneId] || !node) throw new VNError('NOT_FOUND', `/scenes/${sceneId}/nodes/@${nodeId}: passo não existe.`);
+    return node.censor === undefined ? [] : [{ op: 'remove', path: `/scenes/${sceneId}/nodes/@${nodeId}/censor` }];
+  },
+};
+
+// ---------------------------------------------------------------------------------------------
+// "Ver como modo stream": o que cada editor mostra com o interruptor ligado
+// ---------------------------------------------------------------------------------------------
+
+/** O texto do campo na vista: a versão censurada quando o interruptor está ligado e ela existe. */
+export function viewText(on: boolean, original: unknown, censored: unknown): string {
+  return on && str(censored).trim() ? str(censored) : str(original);
+}
+
+export type StepView = 'runs' | 'skipped';
+
+/** `skip` só roda sem censura, `only` só com censura (Data Model §10.4). Passos que não aceitam a marca sempre rodam. */
+export function stepView(on: boolean, node: Json): StepView {
+  if (!canCensor(node)) return 'runs';
+  if (node.censor === 'skip') return on ? 'skipped' : 'runs';
+  if (node.censor === 'only') return on ? 'runs' : 'skipped';
+  return 'runs';
+}
+
+export interface AssetView {
+  /** O asset a mostrar; `null` quando o modo esconde. */
+  id: string | null;
+  /** Mudou em relação ao original. */
+  changed: boolean;
+}
+
+export function viewAsset(doc: LogicalDocument, on: boolean, id: string): AssetView {
+  const c = on && id ? (doc.assets?.[id] as Json | undefined)?.censored : undefined;
+  if (isObj(c)) {
+    if (c.hide === true) return { id: null, changed: true };
+    if (typeof c.replace_with === 'string' && c.replace_with) return { id: c.replace_with, changed: true };
+  }
+  return { id, changed: false };
+}

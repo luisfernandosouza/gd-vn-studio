@@ -1,0 +1,11 @@
+.stream-panel { display: flex; flex-direction: column; gap: .5rem; }
+.sm-switch { display: inline-flex; gap: .5rem; align-items: center; font-weight: 600; }
+.sm-section ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .35rem; }
+.sm-section li { display: grid; grid-template-columns: minmax(8rem, 1fr) 2fr 1fr auto auto; gap: .5rem; align-items: baseline; }
+.sm-count { font-size: .8em; opacity: .7; }
+.sm-where { opacity: .75; font-size: .9em; }
+.sm-warn { color: var(--warning, #b45309); }
+.sm-band { font-size: .75em; padding: 0 .4rem; border-radius: .5rem; background: var(--accent-soft, #e0e7ff); }
+.sm-band-only { background: #fde68a; }
+.sm-band-skip { background: #bfdbfe; }
+.sm-skipped { opacity: .45; text-decoration: line-through; }

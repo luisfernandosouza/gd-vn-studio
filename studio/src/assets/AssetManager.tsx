@@ -4,6 +4,7 @@ import { useMemo, useState, useSyncExternalStore } from 'react';
 import type { DocumentStore, LogicalDocument } from '../document';
 import { useDocumentSession } from '../document/session';
 import { useReveal } from '../navigation/reveal';
+import { useStreamView } from '../stream-mode/view';
 import type { ProjectFs } from '../project-manager/fs';
 import { useProjectSession } from '../project-manager/session';
 import { CheckField, NumberField, SelectField, TextField } from '../settings/fields';
@@ -102,6 +103,7 @@ export function AssetManager({ fs, pickFolder, pickFiles, initialAssetId }: Asse
   const [busy, setBusy] = useState(false);
 
   // "Ir até lá" (M6-03): os erros que apontam para um asset abrem o Asset Manager nele.
+  const streamView = useStreamView((s) => s.on);
   const revealSeq = useReveal((s) => s.seq);
   const [seenReveal, setSeenReveal] = useState(0);
   if (seenReveal !== revealSeq) {
@@ -291,6 +293,11 @@ export function AssetManager({ fs, pickFolder, pickFiles, initialAssetId }: Asse
               <button type="button" aria-current={selected === r.id} onClick={() => setSelected(r.id)}>
                 <span className="am-id">{r.id}</span>
                 <span className="am-type">{ASSET_TYPE_LABELS[r.asset.type]}</span>
+                {streamView && r.asset.censored && (
+                  <span className="am-stream" data-stream-view>
+                    {r.asset.censored.hide ? 'escondido no modo stream' : `→ ${r.asset.censored.replace_with ?? ''}`}
+                  </span>
+                )}
                 {r.badges.map((b) => (
                   <span key={b} className={`am-badge am-badge-${b}`}>
                     {BADGE_LABEL[b]}
