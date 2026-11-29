@@ -1,0 +1,142 @@
+.menu-editor {
+  width: min(1280px, calc(100vw - 32px));
+  display: grid;
+  gap: 12px;
+}
+
+.me-body {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(420px, 3fr) minmax(260px, 1.3fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.me-sets {
+  grid-template-columns: minmax(200px, 1fr) minmax(420px, 3fr);
+}
+
+@media (max-width: 1000px) {
+  .me-body,
+  .me-sets {
+    grid-template-columns: 1fr;
+  }
+}
+
+.me-side,
+.me-main,
+.me-inspector {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.me-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: end;
+}
+
+.me-library {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.me-canvas-wrap {
+  overflow: auto;
+}
+
+.me-canvas {
+  position: relative;
+  width: 100%;
+  max-height: 70vh;
+  background: #1b2a3a;
+  color: #fff;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+}
+
+.me-set {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#2b4a66, #0f1a26);
+}
+
+.me-layer {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 11px;
+  opacity: 0.5;
+}
+
+.me-safe {
+  position: absolute;
+  border: 1px dashed #facc15;
+  pointer-events: none;
+  z-index: 1000;
+}
+
+.me-el {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  font-size: clamp(9px, 1.6cqw, 22px);
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: move;
+}
+
+.me-el-container {
+  outline: 1px dotted rgba(255, 255, 255, 0.35);
+  overflow: visible;
+}
+
+.me-el-hotspot {
+  border: 1px dashed #7dd3fc;
+  background: rgba(125, 211, 252, 0.1);
+  cursor: default;
+}
+
+.me-el-image {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.me-selected {
+  outline: 2px solid #e05a7a;
+  outline-offset: 1px;
+}
+
+.me-focused {
+  outline: 3px solid #facc15;
+  outline-offset: 2px;
+}
+
+.me-action-list,
+.me-checks,
+.me-styles,
+.me-states {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.me-phrase {
+  margin: 0;
+  font-weight: 600;
+}
+
+.me-inspector .ps-field select,
+.me-inspector .ps-field input[type='text'],
+.me-inspector .ps-field input[type='number'] {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
