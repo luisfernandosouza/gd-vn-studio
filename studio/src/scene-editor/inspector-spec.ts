@@ -1,0 +1,137 @@
+import type { NodeType } from './nodes';
+
+/**
+ * O que o inspetor mostra de cada tipo de nó (Data Model §8.2). Declarativo: o inspetor lê esta tabela,
+ * então um campo novo do schema entra aqui e não em código de interface. Condições e efeitos aparecem
+ * como JSON até o Condition Editor (M6-06) trocá-los por frases.
+ */
+export type FieldKind = 'text' | 'textarea' | 'number' | 'bool' | 'enum' | 'character' | 'asset' | 'set' | 'node' | 'json';
+
+export interface FieldSpec {
+  /** Caminho dentro do nó (ou do item da lista), ex.: `/text`, `/transition/kind`. */
+  path: string;
+  kind: FieldKind;
+  /** Apagar o campo (vazio) o remove do JSON em vez de gravar `""`. */
+  optional?: boolean;
+  options?: readonly string[];
+  /** Tipo de variável aceito, para `record` (só informação). */
+  min?: number;
+  max?: number;
+}
+
+export interface ListSpec {
+  key: 'options' | 'cases' | 'hotspots';
+  fields: FieldSpec[];
+}
+
+export interface NodeSpec {
+  fields: FieldSpec[];
+  list?: ListSpec;
+  /** Campos depois da lista. */
+  after?: FieldSpec[];
+}
+
+const TRANSITION: FieldSpec[] = [
+  { path: '/transition/kind', kind: 'enum', optional: true, options: ['none', 'fade', 'dissolve', 'slide_left', 'slide_right'] },
+  { path: '/transition/duration', kind: 'number', optional: true, min: 0 },
+];
+
+export const NODE_SPECS: Record<NodeType, NodeSpec> = {
+  line: {
+    fields: [
+      { path: '/speaker', kind: 'character', optional: true },
+      { path: '/text', kind: 'textarea' },
+      { path: '/expression', kind: 'text', optional: true },
+      { path: '/censored_text', kind: 'textarea', optional: true },
+    ],
+  },
+  choice: {
+    fields: [
+      { path: '/prompt', kind: 'textarea', optional: true },
+      { path: '/speaker', kind: 'character', optional: true },
+      { path: '/record', kind: 'text', optional: true },
+    ],
+    list: {
+      key: 'options',
+      fields: [
+        { path: '/text', kind: 'text' },
+        { path: '/value', kind: 'text', optional: true },
+        { path: '/goto', kind: 'node', optional: true },
+        { path: '/visible_if', kind: 'json', optional: true },
+        { path: '/enabled_if', kind: 'json', optional: true },
+        { path: '/effects', kind: 'json', optional: true },
+      ],
+    },
+  },
+  effects: { fields: [{ path: '/effects', kind: 'json' }, { path: '/on_fail', kind: 'node', optional: true }] },
+  branch: {
+    fields: [],
+    list: { key: 'cases', fields: [{ path: '/conditions', kind: 'json' }, { path: '/goto', kind: 'node' }] },
+    after: [{ path: '/else', kind: 'node', optional: true }],
+  },
+  jump: { fields: [{ path: '/goto', kind: 'node' }] },
+  background: { fields: [...TRANSITION] },
+  interact: {
+    fields: [
+      { path: '/prompt', kind: 'textarea', optional: true },
+      { path: '/record', kind: 'text', optional: true },
+    ],
+    list: {
+      key: 'hotspots',
+      fields: [
+        { path: '/label', kind: 'text', optional: true },
+        { path: '/value', kind: 'text', optional: true },
+        { path: '/area', kind: 'json' },
+        { path: '/cursor', kind: 'text', optional: true },
+        { path: '/once', kind: 'bool', optional: true },
+        { path: '/goto', kind: 'node', optional: true },
+        { path: '/visible_if', kind: 'json', optional: true },
+        { path: '/enabled_if', kind: 'json', optional: true },
+        { path: '/effects', kind: 'json', optional: true },
+      ],
+    },
+    after: [
+      { path: '/exit/label', kind: 'text', optional: true },
+      { path: '/exit/goto', kind: 'node', optional: true },
+    ],
+  },
+  show: {
+    fields: [
+      { path: '/character', kind: 'character' },
+      { path: '/expression', kind: 'text', optional: true },
+      { path: '/position', kind: 'enum', optional: true, options: ['far_left', 'left', 'center', 'right', 'far_right'] },
+      ...TRANSITION,
+    ],
+  },
+  hide: { fields: [{ path: '/character', kind: 'character' }, ...TRANSITION] },
+  audio: {
+    fields: [
+      { path: '/action', kind: 'enum', options: ['play', 'stop'] },
+      { path: '/channel', kind: 'enum', options: ['music', 'ambient', 'sfx', 'voice'] },
+      { path: '/asset', kind: 'asset', optional: true },
+      { path: '/loop', kind: 'bool', optional: true },
+      { path: '/volume', kind: 'number', optional: true, min: 0, max: 1 },
+      { path: '/fade', kind: 'number', optional: true, min: 0 },
+      { path: '/caption', kind: 'text', optional: true },
+    ],
+  },
+  wait: { fields: [{ path: '/seconds', kind: 'number', min: 0 }, { path: '/skippable', kind: 'bool', optional: true }] },
+  emit: { fields: [{ path: '/event', kind: 'text' }, { path: '/payload', kind: 'json', optional: true }] },
+  plugin: {
+    fields: [
+      { path: '/activity', kind: 'text' },
+      { path: '/params', kind: 'json', optional: true },
+      { path: '/on_result', kind: 'json', optional: true },
+      { path: '/on_error', kind: 'node', optional: true },
+    ],
+  },
+  end: {
+    fields: [
+      { path: '/then', kind: 'enum', optional: true, options: ['schedule', 'end_chapter', 'end_game', 'scene'] },
+      { path: '/ending', kind: 'text', optional: true },
+    ],
+  },
+};
+
+/** Tipos que aceitam `censor` (R023): só passos de apresentação (Data Model §8.2). */
+export const CENSORABLE: ReadonlySet<string> = new Set(['line', 'background', 'show', 'audio', 'wait']);

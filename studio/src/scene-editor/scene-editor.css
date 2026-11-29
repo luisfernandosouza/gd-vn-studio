@@ -1,0 +1,24 @@
+.scene-editor { display: grid; grid-template-columns: 14rem 1fr; gap: 1rem; text-align: left; }
+.se-scenes ul { list-style: none; padding: 0; margin: 0 0 .5rem; }
+.se-scenes button[aria-current='true'] { font-weight: 700; }
+.se-toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .5rem; }
+.se-body { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; gap: 1rem; }
+.se-script { list-style: none; padding: 0; margin: 0; }
+.se-script li { border-bottom: 1px solid #8884; padding: .25rem 0; }
+.se-script li.selected { background: #4a90e222; }
+.se-row { display: flex; gap: .5rem; align-items: flex-start; cursor: pointer; }
+.se-type { min-width: 6rem; font-size: .8em; opacity: .75; }
+.se-summary, .se-inline { flex: 1; }
+.se-inline { display: flex; gap: .5rem; }
+.se-inline .se-field:last-child { flex: 1; }
+.se-actions { display: flex; gap: .25rem; }
+.se-field { display: flex; flex-direction: column; gap: .15rem; margin-bottom: .5rem; font-size: .9em; }
+.se-field textarea, .se-field input, .se-field select { font: inherit; }
+.se-json { font-family: monospace; }
+.se-item { border: 1px solid #8884; padding: .5rem; margin-bottom: .5rem; }
+.se-graph { height: 32rem; border: 1px solid #8884; }
+.se-card { background: Canvas; color: CanvasText; border: 1px solid #888; border-radius: .4rem; padding: .4rem .6rem; min-width: 11rem; font-size: .8rem; }
+.se-card.selected { border-color: #4a90e2; box-shadow: 0 0 0 2px #4a90e255; }
+.se-card p { margin: .2rem 0; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.se-card ul { list-style: none; margin: 0; padding: 0; }
+.se-card li { position: relative; text-align: right; padding-right: .5rem; opacity: .8; }
