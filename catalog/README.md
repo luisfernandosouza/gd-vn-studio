@@ -2,7 +2,7 @@
 
 `official.json` é o `catalog:official` do v1 (Plugin SDK §13.2, spec 09 §1, decisão D11): lista só os plugins oficiais (publisher `vnstudio`). O Studio, a CLI e o Build System o leem de `https://raw.githubusercontent.com/luisfernandosouza/gd-vn-studio/main/catalog/official.json`; ele não entra em nenhum artefato.
 
-Quem escreve é a CI de release, por pull request, a cada tag `plugin-<namespace>-v<versão>`; a revogação é outro pull request no mesmo arquivo (`vnplugin revoke`). Ninguém edita à mão fora desses dois casos.
+Quem escreve é a CI de release (`.github/workflows/release.yml`, M8-04), por pull request, a cada tag `plugin-<namespace>-v<versão>`, com o `integrity` do `.vnplugin` da Release; a revogação é outro pull request no mesmo arquivo (`vnplugin revoke`). Ninguém edita à mão fora desses dois casos.
 
 Formato (lido por `cli/src/plugins/catalog.ts`):
 

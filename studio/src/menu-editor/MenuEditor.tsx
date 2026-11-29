@@ -1,3 +1,5 @@
+import { galleryViewOf, hasGalleryGrid, screenListed } from './gallery-view';
+import { hasGallery } from '../gallery/model';
 import '../settings/settings.css';
 import './menu-editor.css';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
@@ -98,7 +100,8 @@ export function MenuEditor({ store: given, initialScreenId }: MenuEditorProps) {
     }
   }
 
-  const screens = useMemo(() => (doc ? screensOf(doc) : []), [doc]);
+  const [unlockAll, setUnlockAll] = useState(false);
+  const screens = useMemo(() => (doc ? screensOf(doc).filter((s) => screenListed(doc, s)) : []), [doc]);
   const run: Run = <A,>(command: Command<A>, args: A, coalesceKey?: string): boolean => {
     if (!store || !doc) return false;
     try {
@@ -261,6 +264,7 @@ export function MenuEditor({ store: given, initialScreenId }: MenuEditorProps) {
                 </li>
               ))}
               {!screens.length && <li className="ps-desc">Nenhuma tela ainda.</li>}
+              {!hasGallery(doc) && <li className="ps-desc">A tela “Galeria” aparece aqui quando o jogo tem galeria (Configurações do projeto).</li>}
             </ul>
             <fieldset className="ps-section">
               <legend>Nova tela</legend>
@@ -296,6 +300,7 @@ export function MenuEditor({ store: given, initialScreenId }: MenuEditorProps) {
                   <SelectField label="Idioma da prévia" value={locale || defaultLocale} options={locales.map((l) => ({ value: l, label: l }))} onChange={setLocale} />
                   <CheckField label="Encaixar na grade" checked={snap} onChange={setSnap} />
                   <CheckField label="Área segura" checked={safe} onChange={setSafe} />
+                  {hasGalleryGrid(screen) && <CheckField label="Ver como se tudo estivesse desbloqueado" checked={unlockAll} onChange={setUnlockAll} />}
                   <CheckField label="Prévia ao vivo" checked={previewing} onChange={startPreview} />
                 </div>
                 {previewing && (
@@ -307,6 +312,7 @@ export function MenuEditor({ store: given, initialScreenId }: MenuEditorProps) {
                 <Canvas
                   doc={doc}
                   screen={screen}
+                  gallery={galleryViewOf(doc, unlockAll)}
                   aspect={aspect}
                   selectedId={selected}
                   onSelect={setSelected}

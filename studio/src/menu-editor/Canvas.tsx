@@ -1,3 +1,4 @@
+import { hiddenByGallery, type GalleryView } from './gallery-view';
 import { useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import type { LogicalDocument } from '../document';
 import { SAFE_AREA, aspectRatio, frameFor, layoutScreen, type AspectId, type Rect } from './layout';
@@ -19,6 +20,8 @@ export interface CanvasProps {
   snap: boolean;
   safeArea: boolean;
   /** Prévia ao vivo: o clique executa as ações e as setas movem o foco. */
+  /** Galeria: seções ligadas e o interruptor "tudo desbloqueado" (Req §11.1). */
+  gallery?: GalleryView;
   preview?: { focus: string | null; states: Record<string, string>; text: (e: Json, field: 'text' | 'label' | 'tooltip') => string; onActivate: (id: string) => void; onKey: (e: ReactKeyboardEvent) => void };
 }
 
@@ -28,7 +31,7 @@ function elementText(e: Json, text: CanvasProps['preview']): string {
   return text ? text.text(e, field) : raw;
 }
 
-export function Canvas({ doc, screen, aspect, selectedId, onSelect, onMove, viewState, snap, safeArea, preview }: CanvasProps) {
+export function Canvas({ doc, screen, aspect, selectedId, onSelect, onMove, viewState, snap, safeArea, preview, gallery }: CanvasProps) {
   const stream = useStreamView((s) => s.on);
   const frame = frameFor(doc, aspect);
   const rects = layoutScreen(screen, frame);
@@ -96,6 +99,7 @@ export function Canvas({ doc, screen, aspect, selectedId, onSelect, onMove, view
     const id = String(el.id);
     const base = rects.get(id);
     if (!base) return null;
+    if (gallery && hiddenByGallery(el, gallery)) return null;
     const r = drag?.id === id ? { ...base, x: drag.position[0] * frame.width - (((el.pivot as number[] | undefined)?.[0] ?? 0.5) * base.w), y: drag.position[1] * frame.height - (((el.pivot as number[] | undefined)?.[1] ?? 0.5) * base.h) } : base;
     const interactive = INTERACTIVE_TYPES.includes(String(el.type));
     const stateNow: ViewState = preview ? (preview.focus === id ? 'focus' : 'normal') : selectedId === id ? viewState : 'normal';
@@ -118,7 +122,7 @@ export function Canvas({ doc, screen, aspect, selectedId, onSelect, onMove, view
     }
     return (
       <div {...common} role={interactive ? 'button' : undefined} tabIndex={interactive ? 0 : -1} aria-label={`${String(el.type)} ${id}`} aria-pressed={selectedId === id} onClick={() => preview && interactive && preview.onActivate(id)}>
-        {el.type === 'image' ? <ImageLabel doc={doc} el={el} stream={stream} /> : el.type === 'hotspot' ? <span>{label || id}</span> : el.type === 'button' && !label && el.icon ? <span>{String(el.icon)}</span> : <span>{label || (interactive ? id : '')}</span>}
+        {el.type === 'gallery_grid' && gallery ? <span>{`${String(el.source)}: ${gallery.unlockAll ? 'tudo desbloqueado' : 'bloqueado até o jogador ver'}`}</span> : el.type === 'image' ? <ImageLabel doc={doc} el={el} stream={stream} /> : el.type === 'hotspot' ? <span>{label || id}</span> : el.type === 'button' && !label && el.icon ? <span>{String(el.icon)}</span> : <span>{label || (interactive ? id : '')}</span>}
       </div>
     );
   };

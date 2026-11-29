@@ -21,6 +21,8 @@ export interface Problem {
   detail: string;
   /** Para onde "Ir até lá" leva. */
   target: RevealTarget;
+  /** Onde o validador citou o problema (`project.json/gallery`, `assets.json#id`); base dos botões que resolvem. */
+  where?: string;
 }
 
 export interface ValidationInput {
@@ -52,6 +54,7 @@ export function validateDocument(specs: ValidatorSpecs, input: ValidationInput):
       place,
       detail: d.detail,
       target,
+      where: d.where,
     };
   };
   return [...result.errors.map(make), ...result.warnings.map(make)];
