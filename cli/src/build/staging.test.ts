@@ -151,8 +151,10 @@ describe('stageBuild com o exemplo das specs e o plugin fishing', () => {
     ])
       expect(existsSync(join(dir, f)), f).toBe(true);
     // template: nada de testes nem .md; plugin: nada de editor/, tests/, README, CHANGELOG
-    for (const f of ['vn_runtime/README.md', 'tests', 'vn_plugins/fishing/editor', 'vn_plugins/fishing/tests', 'vn_plugins/fishing/README.md', 'vn_plugins/fishing/CHANGELOG.md', 'export_presets.cfg'])
+    for (const f of ['vn_runtime/README.md', 'tests', 'vn_plugins/fishing/editor', 'vn_plugins/fishing/tests', 'vn_plugins/fishing/README.md', 'vn_plugins/fishing/CHANGELOG.md'])
       expect(existsSync(join(dir, f)), f).toBe(false);
+    // BS §7: o staging traz o export_presets.cfg, um preset por plataforma de build.platforms (ou as quatro do v1).
+    expect(readFileSync(join(dir, 'export_presets.cfg'), 'utf8').match(/^name="(\w+)"$/gm)?.length).toBeGreaterThan(0);
     const bundle = JSON.parse(readFileSync(join(dir, 'vn_content', 'bundle.json'), 'utf8'));
     // O bundle do jogo é o podado (BS §6.1): o hash é refeito e o asset sem uso fica de fora.
     expect(bundle.content_hash).toBe(r.contentHash);

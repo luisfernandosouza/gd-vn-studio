@@ -39,7 +39,7 @@ Os testes conferem os 7 vetores de `conformance/canonical.json`, os 8 de `confor
 
 ## Build Staging (`src/build/`, M5-06)
 
-`vnstudio stage <projeto> --out <pasta> [--plugin <pasta>...] [--offline] [--edition ...]` monta o Build Staging do [Build System §4](../docs/specs/05-build-system-specification.md) e para aí (o export é a M5-09; `vnstudio build`, a M5-11). Sem `--plugin`, os plugins vêm do `plugin-lock.json` pela etapa de dependências (M5-05); com ele, das pastas dadas (desenvolvimento e testes).
+`vnstudio stage <projeto> --out <pasta> [--plugin <pasta>...] [--offline] [--edition ...]` monta o Build Staging do [Build System §4](../docs/specs/05-build-system-specification.md) e para aí (`vnstudio build`, a M5-11, junta stage e export). Além do projeto Godot, o staging traz o `export_presets.cfg` (BS §7), um preset por plataforma de `build.platforms` (ou `--platform`). Sem `--plugin`, os plugins vêm do `plugin-lock.json` pela etapa de dependências (M5-05); com ele, das pastas dadas (desenvolvimento e testes).
 
 | Módulo | O que faz |
 |---|---|
@@ -76,3 +76,5 @@ node cli/dist/bin/vnstudio.js validate docs/specs/examples/demo-project docs/spe
 ```
 
 Pendência fora desta pasta: o pacote npm precisa de `cli/presets/` (W021 e W024 leem os presets); hoje `sync_generated_copies.py cli` só gera `cli/schemas/`. No monorepo o validador lê `docs/specs/presets/`.
+
+`vnstudio export <staging> [--platform windows,linux,macos,web] [--out <pasta>] [--delivery <pasta>] [--godot <caminho>]` ([Build System §7](../docs/specs/05-build-system-specification.md)) roda o import do Godot (guardando o cache de import, §6.3) e `godot --headless --export-release` por plataforma, e monta as entregas `<nome>-<versão>-windows.zip`, `-linux.tar.gz`, `-macos.zip` e `-web.zip` (sufixo `-debug` em staging de debug). Precisa do Godot 4.7.2 e dos templates de exportação oficiais instalados. Falha em uma plataforma (B001, B007) não impede as outras; sai com 0, 3 se alguma falhou ou o import falhou, 2 por uso errado. O workflow `cli-export.yml` exporta as quatro plataformas de um projeto de teste.

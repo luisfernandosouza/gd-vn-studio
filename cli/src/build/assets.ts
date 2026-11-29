@@ -10,8 +10,8 @@
  *   bundle passa a ser o `.ogg`. Sem `ffmpeg` o WAV é mantido e o build avisa.
  * - Import do Godot (§6.2): para cada imagem, música, voz e fonte é escrito um `<arquivo>.import` mínimo
  *   com `compress/mode` conforme `build.textures`, `mipmaps` desligado, `loop` na música, e o campo
- *   `import` do asset sobrescreve campo a campo. Os nomes das chaves seguem o importador do Godot 4 e
- *   precisam ser confirmados no 4.7.2 com o export (M5-09, BS §15).
+ *   `import` do asset sobrescreve campo a campo. Os nomes das chaves foram conferidos no Godot 4.7.2 com
+ *   import real (M5-09, BS §15 item 2): o Godot mantém os valores escritos aqui e completa o resto.
  * - Cache (§6.3): {@link AssetCache} guarda as conversões e o `.godot/imported/` do último build com um
  *   índice `{caminho → hash do arquivo + hash das configurações}`.
  */

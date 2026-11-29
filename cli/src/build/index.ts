@@ -5,3 +5,6 @@ export * from './staging.js';
 export * from './assets.js';
 export * from './protection.js';
 export * from './vault.js';
+export * from './export-presets.js';
+export * from './archive.js';
+export * from './export.js';
