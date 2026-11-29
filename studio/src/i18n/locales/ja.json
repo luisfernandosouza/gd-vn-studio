@@ -273,9 +273,10 @@
     "studio/chapters/weight": "重み",
     "studio/chapters/order": "順序",
     "studio/chapters/chapter": "チャプター",
-    "studio/chapters/conditions": "条件: {count}（条件エディタで編集）",
+    "studio/chapters/conditions": "条件",
     "studio/chapters/empty": "チャプターはまだありません。",
     "studio/chapters/level_exact": "{level}",
-    "studio/chapters/level_near": "{level}（{value}）"
+    "studio/chapters/level_near": "{level}（{value}）",
+    "studio/chapters/completion_conditions": "チャプターが終わる条件"
   }
 }

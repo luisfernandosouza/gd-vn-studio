@@ -49,7 +49,7 @@ describe('ChapterManager', () => {
     const store = makeStore();
     render(<ChapterManager store={store} />);
     fireEvent.change(screen.getByLabelText('Group name'), { target: { value: 'evening_event' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add group' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add group' }).at(-1)!);
     fireEvent.click(within(row('s2')).getByRole('button', { name: 'Mestre' }));
     fireEvent.click(within(row('s2')).getByLabelText('evening_event'));
     expect(scene(store, 's2').scheduling?.exclusive_groups).toEqual(['evening_event']);
@@ -65,5 +65,18 @@ describe('ChapterManager', () => {
     expect(store.getState().doc.chapters.c1).toMatchObject({ completion: { on_exhausted: 'scene', fallback_scene: 's1' } });
     fireEvent.change(screen.getByLabelText('Fallback scene'), { target: { value: 's2' } });
     expect(store.getState().doc.chapters.c1).toMatchObject({ completion: { fallback_scene: 's2' } });
+  });
+
+  it('condições de agendamento e de conclusão vêm do Condition Editor, sem JSON', () => {
+    const store = makeStore();
+    const doc = store.getState().doc;
+    (doc as unknown as { variables: unknown }).variables = { global: [{ key: 'skill', name: 'Habilidade', type: 'integer', default: 0 }] };
+    render(<ChapterManager store={store} />);
+    fireEvent.click(within(row('s1')).getByRole('button', { name: 'Chegada' }));
+    fireEvent.click(within(row('s1')).getByRole('button', { name: /Add condition/ }));
+    expect((scene(store, 's1').scheduling?.conditions as { variable: string }[])[0]?.variable).toBe('global.skill');
+    const legend = screen.getByText('The chapter ends when');
+    fireEvent.click(within(legend.closest('fieldset') as HTMLElement).getByRole('button', { name: /Add condition/ }));
+    expect(store.getState().doc.chapters.c1).toMatchObject({ completion: { conditions: [{ variable: 'global.skill' }] } });
   });
 });

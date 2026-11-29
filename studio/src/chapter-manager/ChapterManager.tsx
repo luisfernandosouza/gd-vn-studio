@@ -1,9 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useStore } from 'zustand';
 import { VNError, type DocumentStore } from '../document';
 import { useT } from '../i18n';
 import { uuidv7 } from '../project-manager/ids';
 import { createScene, runCommand as runSceneCommand } from '../scene-editor/commands';
+import { EditorCtx, type EditorContext } from '../scene-editor/context';
+import { ConditionsEditor } from '../scene-editor/LogicEditor';
+import { buildCatalog, entitySysVars } from '../scene-editor/logic';
 import type { Json } from '../scene-editor/nodes';
 import {
   addChapterGroup,
@@ -149,7 +152,12 @@ export function ChapterManager({ store, initialChapterId }: { store: DocumentSto
                 </select>
               </label>
             )}
-            <p className="cm-note">{t('studio/chapters/conditions', { count: ((completion.conditions ?? []) as unknown[]).length })}</p>
+            <LogicScope store={store} chapterId={current}>
+              <fieldset className="cm-logic">
+                <legend>{t('studio/chapters/completion_conditions')}</legend>
+                <ConditionsEditor value={completion.conditions} onChange={(v, typing) => set('/completion/conditions', emptyToUndefined(v), typing)} />
+              </fieldset>
+            </LogicScope>
 
             <h3>{t('studio/chapters/next')}</h3>
             <ul className="cm-next">
@@ -165,6 +173,9 @@ export function ChapterManager({ store, initialChapterId }: { store: DocumentSto
                     <input type="number" min={0} max={1000} value={n.priority ?? 100} onChange={(e) => set(`/next/${i}/priority`, clampInt(e.target.value, 0, 1000, 100), true)} />
                   </label>
                   <small>{levelText(t, n.priority ?? 100)}</small>
+                  <LogicScope store={store} chapterId={current}>
+                    <ConditionsEditor value={n.conditions} onChange={(v, typing) => set(`/next/${i}/conditions`, emptyToUndefined(v), typing)} />
+                  </LogicScope>
                   <button type="button" onClick={() => safe(() => store.applyEdit([{ op: 'remove', path: `/chapters/${current}/next/${i}` }], { label: 'Remover próximo capítulo', autoTest: true }))}>
                     {t('studio/chapters/remove')}
                   </button>
@@ -328,7 +339,12 @@ function SceneRow({ scene, open, toggle, chapters, groups, safe, store }: { scen
             {t('studio/chapters/order')}
             <input type="number" value={sched?.order ?? ''} onChange={(e) => field('order', e.target.value === '' ? undefined : clampInt(e.target.value, -1e9, 1e9, 0), true)} />
           </label>
-          <p className="cm-note">{t('studio/chapters/conditions', { count: (sched?.conditions ?? []).length })}</p>
+          <LogicScope store={store} sceneId={id} withoutSceneVars>
+            <fieldset className="cm-logic">
+              <legend>{t('studio/chapters/conditions')}</legend>
+              <ConditionsEditor value={sched?.conditions} onChange={(v, typing) => field('conditions', emptyToUndefined(v), typing)} />
+            </fieldset>
+          </LogicScope>
           {groups.length > 0 && (
             <fieldset>
               <legend>{t('studio/chapters/groups')}</legend>
@@ -353,4 +369,40 @@ function SceneRow({ scene, open, toggle, chapters, groups, safe, store }: { scen
       )}
     </li>
   );
+}
+
+const emptyToUndefined = (v: unknown): unknown => (Array.isArray(v) && v.length === 0 ? undefined : v);
+
+/**
+ * Contexto do Condition Editor (M6-06) fora do editor de cenas. As condições de agendamento não podem usar
+ * `scene.*` (Data Model §8.1); as de capítulo usam as variáveis `chapter.*` do próprio capítulo (§7).
+ */
+function LogicScope({ store, sceneId, chapterId, withoutSceneVars, children }: { store: DocumentStore; sceneId?: string; chapterId?: string; withoutSceneVars?: boolean; children: ReactNode }) {
+  const t = useT();
+  const doc = useStore(store, (s) => s.doc);
+  const ctx = useMemo<EditorContext>(() => {
+    const anchor = sceneId ?? '__chapter__';
+    const base = chapterId ? { ...doc, scenes: { ...doc.scenes, [anchor]: { id: anchor, chapter: chapterId } } } : doc;
+    const variables = [
+      ...buildCatalog(base, anchor, (id) => id.replace(/^sys\./, '')),
+      ...entitySysVars(doc, {
+        scenePlays: (title) => t('studio/logic/sys/scene_plays', { title }),
+        chapterDone: (title) => t('studio/logic/sys/chapter_done', { title }),
+        ending: (name) => t('studio/logic/sys/ending', { name }),
+      }),
+    ].filter((v) => !(withoutSceneVars || chapterId) || v.group !== 'scene');
+    return {
+      store,
+      sceneId: sceneId ?? '',
+      nodeIds: [],
+      nodeLabels: {},
+      characters: list(doc.characters).map((c) => ({ id: String(c.id), name: String(c.name ?? c.id) })),
+      assets: [],
+      sets: [],
+      scenes: list(doc.scenes).map((s) => ({ id: String(s.id), title: titleOf(s) })),
+      chapters: list(doc.chapters).map((c) => ({ id: String(c.id), title: titleOf(c) })),
+      variables,
+    };
+  }, [doc, store, sceneId, chapterId, withoutSceneVars, t]);
+  return <EditorCtx.Provider value={ctx}>{children}</EditorCtx.Provider>;
 }

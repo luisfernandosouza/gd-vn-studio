@@ -273,9 +273,10 @@
     "studio/chapters/weight": "權重",
     "studio/chapters/order": "順序",
     "studio/chapters/chapter": "章節",
-    "studio/chapters/conditions": "條件：{count}（在條件編輯器中編輯）",
+    "studio/chapters/conditions": "條件",
     "studio/chapters/empty": "尚無章節。",
     "studio/chapters/level_exact": "{level}",
-    "studio/chapters/level_near": "{level}（{value}）"
+    "studio/chapters/level_near": "{level}（{value}）",
+    "studio/chapters/completion_conditions": "章節在以下情況結束"
   }
 }

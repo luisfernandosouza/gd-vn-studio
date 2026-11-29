@@ -273,9 +273,10 @@
     "studio/chapters/weight": "Peso",
     "studio/chapters/order": "Ordine",
     "studio/chapters/chapter": "Capitolo",
-    "studio/chapters/conditions": "Condizioni: {count} (modificate nell'editor delle condizioni)",
+    "studio/chapters/conditions": "Condizioni",
     "studio/chapters/empty": "Ancora nessun capitolo.",
     "studio/chapters/level_exact": "{level}",
-    "studio/chapters/level_near": "{level} ({value})"
+    "studio/chapters/level_near": "{level} ({value})",
+    "studio/chapters/completion_conditions": "Il capitolo termina quando"
   }
 }

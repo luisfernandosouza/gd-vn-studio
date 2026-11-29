@@ -273,9 +273,10 @@
     "studio/chapters/weight": "权重",
     "studio/chapters/order": "顺序",
     "studio/chapters/chapter": "章节",
-    "studio/chapters/conditions": "条件：{count}（在条件编辑器中编辑）",
+    "studio/chapters/conditions": "条件",
     "studio/chapters/empty": "还没有章节。",
     "studio/chapters/level_exact": "{level}",
-    "studio/chapters/level_near": "{level}（{value}）"
+    "studio/chapters/level_near": "{level}（{value}）",
+    "studio/chapters/completion_conditions": "章节在以下情况结束"
   }
 }

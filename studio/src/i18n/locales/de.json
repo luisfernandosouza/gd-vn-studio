@@ -273,9 +273,10 @@
     "studio/chapters/weight": "Gewicht",
     "studio/chapters/order": "Reihenfolge",
     "studio/chapters/chapter": "Kapitel",
-    "studio/chapters/conditions": "Bedingungen: {count} (im Bedingungseditor bearbeitet)",
+    "studio/chapters/conditions": "Bedingungen",
     "studio/chapters/empty": "Noch keine Kapitel.",
     "studio/chapters/level_exact": "{level}",
-    "studio/chapters/level_near": "{level} ({value})"
+    "studio/chapters/level_near": "{level} ({value})",
+    "studio/chapters/completion_conditions": "Das Kapitel endet, wenn"
   }
 }
