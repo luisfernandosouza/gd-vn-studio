@@ -1,6 +1,6 @@
-# Repositórios e organização do código — v1.0.0-draft
+# Repositórios e organização do código — v1.0.0
 
-- **Status:** rascunho para revisão
+- **Status:** v1.0.0 (publicada na tag `specs-v1.0.0`)
 - **Base:** ADD §5 e §10; Plugin SDK §2, §11–§13; Build System §3–§4; Data Model §2
 
 Este documento diz onde cada coisa mora no Git. Há três tipos de repositório:
@@ -172,7 +172,7 @@ meu-jogo/
 
 Uma quinta forma, o **vínculo** de desenvolvimento (Plugin SDK §12.3), não vai para o Git: fica em `.vnstudio/plugin-lock.local.json` e aponta para a pasta de um plugin avulso em outro lugar da máquina. A exportação recusa vínculos (P013).
 
-**Plugins oficiais no v1.** O índice oficial (§1) aponta cada versão para a Release do monorepo, e o lock também: `resolved: "https://github.com/luisfernandosouza/gd-vn-studio/releases/download/plugin-fishing-v1.0.0/vnstudio.fishing-1.0.0.vnplugin"`, com a tag do §1. O `integrity` é o hash do pacote publicado. Até a primeira Release, o `integrity` do lock da demo é provisório (o hash de um arquivo vazio) e o runtime de debug carrega o plugin copiado para `runtime/vn_plugins/` (RT §2.1). Só o Build System confere o `integrity`, e o runtime nunca o confere (RT §3.0). O lock é corrigido quando o pacote existir.
+**Plugins oficiais no v1.** O índice oficial (§1) aponta cada versão para a Release do monorepo, e o lock também: `resolved: "https://github.com/luisfernandosouza/gd-vn-studio/releases/download/plugin-fishing-v1.0.0/vnstudio.fishing-1.0.0.vnplugin"`, com a tag do §1. O `integrity` é o hash do pacote publicado. O runtime de debug carrega o plugin copiado para `runtime/vn_plugins/` (RT §2.1). Só o Build System confere o `integrity`, e o runtime nunca o confere (RT §3.0). O lock da demo guarda o hash da Release `plugin-fishing-v1.0.0` (`sha256-OH6sMAwJDD7MrbTsFYnl9RkcXdoATewueYnYt8CAYxk=`); antes dela, o valor era provisório (o hash de um arquivo vazio).
 
 **Repositório privado.** `github:` aceita repositório privado, para um estúdio que reaproveita o mesmo minijogo em vários jogos sem publicá-lo: um repositório de plugin (§2), vários jogos apontando para ele. O token de leitura nunca fica no projeto: o Studio e a CLI o guardam no chaveiro do sistema (Keychain no macOS, Credential Manager no Windows, Secret Service no Linux), pedido na primeira instalação; na CI vem da variável de ambiente `VNSTUDIO_GITHUB_TOKEN`. O pacote baixado vai para o cache como qualquer outro, e a exportação não precisa do token se o cache já o tem. Sem token, a instalação para com uma mensagem que explica como criar um token só de leitura.
 

@@ -1,4 +1,4 @@
-# Visual Novel Studio — Especificações base (rascunho v1)
+# Visual Novel Studio — Especificações base (v1.0.0)
 
 Marco da seção 16 do ADD: definir e congelar as três especificações que servem de contrato entre Studio, Runtime e plugins.
 

@@ -1,6 +1,6 @@
-# Protocolo do Preview — v1.0.0-draft
+# Protocolo do Preview — v1.0.0
 
-- **Status:** rascunho para revisão
+- **Status:** v1.0.0 (publicada na tag `specs-v1.0.0`)
 - **Base:** Runtime Spec §11; Plugin SDK §12.3; Requisitos de autoria §4; UI Spec §9
 - **Schema:** [`schemas/preview-protocol.schema.json`](schemas/preview-protocol.schema.json)
 

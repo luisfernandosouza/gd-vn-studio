@@ -1,6 +1,6 @@
-# Vetores de conformidade — v1.0.0-draft
+# Vetores de conformidade — v1.0.0
 
-- **Status:** rascunho para revisão
+- **Status:** v1.0.0 (publicada na tag `specs-v1.0.0`)
 - **Base:** Runtime Spec §4 e §12; Data Model §5, §6 e §9
 - **Schema:** [`schemas/conformance.schema.json`](schemas/conformance.schema.json)
 - **Casos:** [`conformance/`](conformance/)

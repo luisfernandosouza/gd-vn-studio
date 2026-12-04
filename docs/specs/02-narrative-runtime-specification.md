@@ -1,6 +1,6 @@
-# Narrative Runtime Specification — v1.0.0-draft
+# Narrative Runtime Specification — v1.0.0
 
-- **Status:** rascunho para revisão
+- **Status:** v1.0.0 (publicada na tag `specs-v1.0.0`)
 - **Base:** Architecture Design Document v0.1, seções 4, 6, 13.1 e 13.3; [Narrative Data Model](01-narrative-data-model.md)
 - **Schema relacionado:** [`schemas/save.schema.json`](schemas/save.schema.json) · exemplo [`examples/demo-save.json`](examples/demo-save.json)
 
