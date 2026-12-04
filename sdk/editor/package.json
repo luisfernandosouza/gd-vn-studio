@@ -1,6 +1,6 @@
 {
   "name": "@vnstudio/editor-sdk",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "Editor SDK do Visual Novel Studio: API das Editor Extensions dos plugins (Plugin SDK §10)",
   "license": "MIT",
   "type": "module",
