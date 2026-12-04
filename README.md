@@ -7,6 +7,7 @@ O repositório é um monorepo, com o layout da [spec 09](docs/specs/09-repositor
 | Pasta | Conteúdo |
 |---|---|
 | [`docs/specs/`](docs/specs/README.md) | Especificações normativas, JSON Schemas, presets, exemplos, vetores de conformidade e ferramentas de referência |
+| [`docs/guias/`](docs/guias/) | [Guia do autor](docs/guias/guia-do-autor.md), [guia do dev de minijogos](docs/guias/guia-do-dev-de-minijogos.md) e outros guias de uso; as mudanças de cada versão estão no [CHANGELOG](CHANGELOG.md) |
 | [`docs/reviews/`](docs/reviews/) | Relatórios de revisão das especificações |
 | [`studio/`](studio/README.md) | Studio: Tauri + React + TypeScript (`src/`, `src-tauri/`, `preview/`) |
 | [`runtime/`](runtime/README.md) | Runtime: projeto Godot 4.7.2 + GDScript (`vn_runtime/`, `tests/`) |
