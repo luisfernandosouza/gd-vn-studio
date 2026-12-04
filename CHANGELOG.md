@@ -1,0 +1,32 @@
+# Changelog
+
+Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este arquivo registra a primeira versão de cada um; o do plugin de pesca fica em [`plugins/fishing/vn_plugins/fishing/CHANGELOG.md`](plugins/fishing/vn_plugins/fishing/CHANGELOG.md). Fica na raiz de propósito: os `.md` não entram nos artefatos distribuídos (spec 09 §1.2).
+
+## 1.0.0
+
+### Specs (`specs-v1.0.0`)
+- Os nove documentos (Data Model, Runtime, Plugin SDK, requisitos do Studio, Build System, Menus e interação, Preview Protocol, vetores de conformidade, repositórios e organização) saem de rascunho.
+- 22 JSON Schemas com `$id` em `https://schemas.vnstudio.dev/specs-v1.0.0/`, presets `classic` nos nove idiomas, exemplos, vetores de conformidade e ferramentas de referência (`validate.py`, `compile_bundle.py`, `conformance.py`).
+
+### Runtime (`runtime-v1.0.0`)
+- Núcleo narrativo (condições, expressões, efeitos, seleção de cenas, RNG reprodutível), estado e saves, tela, áudio, interface (menus, galeria, configurações) e host de plugins.
+- Bundle `.vnb` (Zstandard + AES-256-CBC) em release; modo Preview e pacote do Preview.
+- Templates de exportação para Windows, Linux, macOS e Web.
+
+### Runtime SDK (`sdk-runtime-v1.0.0`)
+- Addon `vn_runtime_sdk` para plugins de minijogo: `VNRuntimePlugin`, contexto, atividades, testes com `VNTestHarness`.
+
+### Editor SDK (`sdk-editor-v1.0.0`)
+- `@vnstudio/editor-sdk`: extensões do editor em iframe isolado, com comandos, notificações e Preview.
+
+### CLI (`cli-v1.0.0`)
+- `vnstudio`: `validate`, `compile`, `stage`, `export`, `build` (manifesto e relatório do build) e `info`.
+- `vnplugin`: `create`, `doctor`, `godot`, `link`, `validate`, `test`, `package`, `install`, `publish` e `revoke`.
+
+### Studio (`studio-v1.0.0`)
+- Project Manager, configurações do projeto, editor de cenas (roteiro e grafo), capítulos, personagens, Asset Manager, variáveis (com renomear em todo o projeto), Menu Editor, tradução por planilha, importação de roteiro, Plugin Manager, Preview real, histórico com recuperação e Git opcional, assistente de exportação.
+- Textos do Studio e do jogo nos nove idiomas: en, pt-BR, de, es, fr, it, ja, zh-Hans e zh-Hant.
+- Instaladores com o Godot e o runtime do Preview embutidos.
+
+### Plugin `vnstudio.fishing` (`plugin-fishing-v1.0.0`)
+- Primeiro plugin oficial, publicado em Release e no índice `catalog/official.json`; `integrity` `sha256-OH6sMAwJDD7MrbTsFYnl9RkcXdoATewueYnYt8CAYxk=`.

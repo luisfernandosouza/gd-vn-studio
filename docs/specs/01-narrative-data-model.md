@@ -1,6 +1,6 @@
-# Narrative Data Model — Especificação v1.0.0-draft
+# Narrative Data Model — Especificação v1.0.0
 
-- **Status:** rascunho para revisão (proposto para congelamento como `format_version` 1.0.0)
+- **Status:** v1.0.0 (publicada na tag `specs-v1.0.0`)
 - **Base:** Architecture Design Document v0.1, seções 4, 6.4–6.5, 13.1–13.2 e 16
 - **Schemas:** [`schemas/`](schemas/) (JSON Schema draft 2020-12)
 - **Exemplo completo:** [`examples/demo-project/`](examples/demo-project/)

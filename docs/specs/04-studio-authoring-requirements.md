@@ -1,6 +1,6 @@
-# Requisitos de autoria do Studio — v1.0.0-draft
+# Requisitos de autoria do Studio — v1.0.0
 
-- **Status:** rascunho para revisão
+- **Status:** v1.0.0 (publicada na tag `specs-v1.0.0`)
 - **Base:** ADD v0.1 §3 e §13.2; Data Model, Runtime Spec e Plugin SDK Spec
 - **Origem:** análise da jornada de um roteirista ou artista sem conhecimento de programação, do download ao jogo exportado
 

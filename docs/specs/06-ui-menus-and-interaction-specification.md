@@ -1,6 +1,6 @@
-# Menus, botões e interação — Especificação v1.0.0-draft
+# Menus, botões e interação — Especificação v1.0.0
 
-- **Status:** rascunho para revisão
+- **Status:** v1.0.0 (publicada na tag `specs-v1.0.0`)
 - **Base:** pedido de 2026-11-14 (o autor monta o menu da novel, escolhe onde fica cada botão, personaliza os botões e cria botões que interagem com o cenário do menu e das cenas); [Narrative Data Model](01-narrative-data-model.md) §8–10; [Runtime Spec](02-narrative-runtime-specification.md) §5 e §8; [Requisitos de autoria](04-studio-authoring-requirements.md) §11–12
 - **Schemas:** [`ui-screen.schema.json`](schemas/ui-screen.schema.json) (telas), [`set.schema.json`](schemas/set.schema.json) (cenários compostos), [`theme.schema.json`](schemas/theme.schema.json) (estilos), `scene.schema.json` (nó `interact`, `background.set`), `save.schema.json → PlayerSettings`
 - **Exemplo:** [`examples/demo-project/ui/title.json`](examples/demo-project/ui/title.json), [`ui/settings.json`](examples/demo-project/ui/settings.json), [`sets/beach_title.json`](examples/demo-project/sets/beach_title.json)

@@ -1,6 +1,6 @@
-# Plugin SDK Specification — v1.0.0-draft
+# Plugin SDK Specification — v1.0.0
 
-- **Status:** rascunho para revisão
+- **Status:** v1.0.0 (publicada na tag `specs-v1.0.0`)
 - **Base:** Architecture Design Document v0.1, seções 5, 6, 8, 9, 10, 11 e 13.4–13.5; [Narrative Data Model](01-narrative-data-model.md); [Narrative Runtime Specification](02-narrative-runtime-specification.md)
 - **Schemas:** [`plugin.schema.json`](schemas/plugin.schema.json) (manifesto), [`plugins.schema.json`](schemas/plugins.schema.json) (concessões do projeto), [`plugin-lock.schema.json`](schemas/plugin-lock.schema.json)
 - **Exemplo:** [`examples/fishing-plugin/plugin.json`](examples/fishing-plugin/plugin.json)

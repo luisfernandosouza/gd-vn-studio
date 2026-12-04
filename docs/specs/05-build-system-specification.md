@@ -1,6 +1,6 @@
-# Build System Specification — v1.0.0-draft
+# Build System Specification — v1.0.0
 
-- **Status:** rascunho para revisão
+- **Status:** v1.0.0 (publicada na tag `specs-v1.0.0`)
 - **Base:** Architecture Design Document v0.1, seções 7, 13.6 e 15; [Narrative Runtime Specification](02-narrative-runtime-specification.md) §2 e §8; [Plugin SDK Specification](03-plugin-sdk-specification.md) §2 e §11; [Requisitos de autoria do Studio](04-studio-authoring-requirements.md) §7
 - **Schemas relacionados:** [`project.schema.json`](schemas/project.schema.json) (`build`), [`save.schema.json`](schemas/save.schema.json) (`integrity`), [`plugin-lock.schema.json`](schemas/plugin-lock.schema.json)
 - **Decisões de 2026-11-13:** PCK embutido no executável; bundle narrativo em formato binário nos builds de release; detecção de modificação no bundle e nos saves; criptografia do PCK como opção avançada, desligada por padrão.
