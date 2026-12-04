@@ -10,6 +10,7 @@ import { useT } from '../i18n';
 import { useReveal } from '../navigation/reveal';
 import { PluginManagerScreen } from '../plugin-manager/PluginManagerScreen';
 import { ProjectSettings } from '../settings/ProjectSettings';
+import { VariablesView } from '../variables/VariablesView';
 import { TranslationPanel } from '../translation/TranslationPanel';
 import { ProblemsPanel } from '../validation/ProblemsPanel';
 import type { ProjectFs } from './fs';
@@ -18,12 +19,13 @@ import { useProjectSession } from './session';
 /** Resumo do projeto aberto. Os editores (M6-02 em diante) ocupam este lugar. */
 export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: ProjectFs; pickFolder?: (title: string) => Promise<string | null>; pickFiles?: (title: string) => Promise<string[] | null> } = {}) {
   const t = useT();
-  const [view, setView] = useState<'summary' | 'settings' | 'scenes' | 'chapters' | 'assets' | 'characters' | 'history' | 'translation' | 'plugins'>('summary');
+  const [view, setView] = useState<'summary' | 'settings' | 'scenes' | 'chapters' | 'assets' | 'characters' | 'history' | 'translation' | 'plugins' | 'variables'>('summary');
   const store = useDocumentSession((s) => s.store);
   const current = useProjectSession((s) => s.current);
   const setCurrent = useProjectSession((s) => s.setCurrent);
   const revealSeq = useReveal((s) => s.seq);
   const [seenReveal, setSeenReveal] = useState(revealSeq);
+  const [variableKey, setVariableKey] = useState<string | undefined>(undefined);
   const [characterId, setCharacterId] = useState<string | undefined>();
   const [sceneTarget, setSceneTarget] = useState<{ sceneId: string; nodeId?: string } | null>(null);
   // "Ir até lá": o que já tem editor abre nele; os demais editores (M6-04 em diante) observam `useReveal`
@@ -35,6 +37,10 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
     if (target?.kind === 'character' && store?.getState().doc.characters[target.characterId]) {
       setCharacterId(target.characterId);
       setView('characters');
+    }
+    if (target?.kind === 'variable' && store) {
+      setVariableKey(target.key);
+      setView('variables');
     }
     if (target?.kind === 'scene' && store?.getState().doc.scenes[target.sceneId]) {
       setSceneTarget({ sceneId: target.sceneId, nodeId: target.nodeId });
@@ -113,6 +119,16 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
       </>
     );
   }
+  if (view === 'variables' && store) {
+    return (
+      <>
+        <button type="button" onClick={() => setView('summary')}>
+          {t('studio/scene/back')}
+        </button>
+        <VariablesView key={`${variableKey}/${revealSeq}`} store={store} fs={fs} root={current.root} initialKey={variableKey} />
+      </>
+    );
+  }
   if (view === 'chapters' && store) {
     return (
       <>
@@ -169,6 +185,17 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
           }}
         >
           Personagens
+        </button>
+      )}
+      {store && (
+        <button
+          type="button"
+          onClick={() => {
+            setVariableKey(undefined);
+            setView('variables');
+          }}
+        >
+          {t('studio/vars/open')}
         </button>
       )}
       {store && (
