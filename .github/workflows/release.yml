@@ -301,7 +301,9 @@ jobs:
   publish:
     name: Publica ${{ needs.plan.outputs.tag }}
     needs: [plan, build]
-    if: needs.plan.outputs.dry_run == 'false'
+    # `!cancelled()` e o resultado de `build`: sem isso o `if` leva um success() implícito, que também olha
+    # `installers` (pulado fora do Studio) e pula a publicação de todo componente que não é o Studio.
+    if: ${{ !cancelled() && needs.plan.outputs.dry_run == 'false' && needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -378,7 +380,7 @@ jobs:
   catalog:
     name: Pull request no índice oficial
     needs: [plan, publish]
-    if: needs.plan.outputs.dry_run == 'false' && needs.plan.outputs.component == 'plugin'
+    if: ${{ !cancelled() && needs.plan.outputs.dry_run == 'false' && needs.plan.outputs.component == 'plugin' && needs.publish.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
