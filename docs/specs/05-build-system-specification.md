@@ -343,7 +343,7 @@ Schema: [`build-manifest.schema.json`](schemas/build-manifest.schema.json). Grav
   "edition": "standard",
   "tools": { "studio": "1.0.0", "runtime": "1.0.0", "runtime_sdk": "1.0.0", "godot": "4.7.2", "godot_label": "4.7.2-stable" },
   "plugins": [
-    { "id": "vnstudio.fishing", "version": "1.0.0", "integrity": "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=" },
+    { "id": "vnstudio.fishing", "version": "1.0.0", "integrity": "sha256-OH6sMAwJDD7MrbTsFYnl9RkcXdoATewueYnYt8CAYxk=" },
     { "id": "seaside_story.quiz", "version": "0.3.0", "integrity": "sha256-…", "embedded": true }
   ],
   "locales": ["pt-BR", "en"],
