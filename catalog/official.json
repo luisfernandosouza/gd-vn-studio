@@ -1,4 +1,18 @@
 {
   "catalog_version": 1,
-  "plugins": []
+  "plugins": [
+    {
+      "id": "vnstudio.fishing",
+      "namespace": "fishing",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "url": "https://github.com/luisfernandosouza/gd-vn-studio/releases/download/plugin-fishing-v1.0.0/vnstudio.fishing-1.0.0.vnplugin",
+          "integrity": "sha256-OH6sMAwJDD7MrbTsFYnl9RkcXdoATewueYnYt8CAYxk=",
+          "state": "published",
+          "trust": "official"
+        }
+      ]
+    }
+  ]
 }
