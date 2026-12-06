@@ -36,12 +36,10 @@
     "build": "tsc -p tsconfig.json && node scripts/bundle-client.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
-  "dependencies": {
-    "@vnstudio/plugin-schema": "0.0.0"
-  },
   "devDependencies": {
-    "typescript": "~6.0.3",
-    "rolldown": "1.2.19"
+    "@vnstudio/plugin-schema": "0.0.0",
+    "rolldown": "1.2.19",
+    "typescript": "~6.0.3"
   },
   "publishConfig": {
     "access": "public"
