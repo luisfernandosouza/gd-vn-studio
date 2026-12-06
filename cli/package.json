@@ -1,7 +1,6 @@
 {
   "name": "@vnstudio/cli",
   "version": "1.0.0",
-  "private": true,
   "description": "CLIs vnstudio (build e validação de projetos) e vnplugin (plugins) do Visual Novel Studio",
   "license": "MIT",
   "type": "module",
