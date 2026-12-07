@@ -53,8 +53,14 @@ func _ready() -> void:
 	modules = _create_modules(args)
 	modules.attach_all(self)
 	# Preview (PP §1): só abre com as opções do Studio, e só em debug ou no runtime do Preview.
-	VNPreview.launch(self, modules, _on_preview_session,
+	var preview := VNPreview.launch(self, modules, _on_preview_session,
 		PackedStringArray(["reproducible_rng", "show_screen"]))
+	if preview != null:
+		# O runtime do Preview não traz bundle em res://vn_content/ (o pacote é só o motor): o bundle chega
+		# em preview.load (PP §1.3, §2). Rodar o boot aqui acusaria G001 ("conteúdo corrompido") sempre.
+		modules.ui.load_settings()
+		print("vn-boot: Preview aberto; esperando preview.load.")
+		return
 	boot = VNBoot.new(modules, loader)
 	boot.failed.connect(_show_fatal)
 	boot.locale_changed.connect(_on_locale_changed)

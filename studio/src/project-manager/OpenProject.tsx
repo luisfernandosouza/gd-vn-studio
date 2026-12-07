@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { MenuEditor } from '../menu-editor/MenuEditor';
+import { ExportWizard } from '../export';
+import { StreamModePanel } from '../stream-mode';
 import { PreviewPanel } from '../../preview/PreviewPanel';
 import { closeDocumentSession, useDocumentSession } from '../document/session';
 import { AssetManager } from '../assets/AssetManager';
@@ -19,7 +22,7 @@ import { useProjectSession } from './session';
 /** Resumo do projeto aberto. Os editores (M6-02 em diante) ocupam este lugar. */
 export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: ProjectFs; pickFolder?: (title: string) => Promise<string | null>; pickFiles?: (title: string) => Promise<string[] | null> } = {}) {
   const t = useT();
-  const [view, setView] = useState<'summary' | 'settings' | 'scenes' | 'chapters' | 'assets' | 'characters' | 'history' | 'translation' | 'plugins' | 'variables'>('summary');
+  const [view, setView] = useState<'summary' | 'settings' | 'scenes' | 'chapters' | 'assets' | 'characters' | 'history' | 'translation' | 'plugins' | 'variables' | 'menus' | 'export' | 'stream'>('summary');
   const store = useDocumentSession((s) => s.store);
   const current = useProjectSession((s) => s.current);
   const setCurrent = useProjectSession((s) => s.setCurrent);
@@ -27,6 +30,7 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
   const [seenReveal, setSeenReveal] = useState(revealSeq);
   const [variableKey, setVariableKey] = useState<string | undefined>(undefined);
   const [characterId, setCharacterId] = useState<string | undefined>();
+  const [screenId, setScreenId] = useState<string | undefined>();
   const [sceneTarget, setSceneTarget] = useState<{ sceneId: string; nodeId?: string } | null>(null);
   // "Ir até lá": o que já tem editor abre nele; os demais editores (M6-04 em diante) observam `useReveal`
   if (seenReveal !== revealSeq) {
@@ -41,6 +45,10 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
     if (target?.kind === 'variable' && store) {
       setVariableKey(target.key);
       setView('variables');
+    }
+    if ((target?.kind === 'ui' || target?.kind === 'set') && store) {
+      setScreenId(target.kind === 'ui' ? target.screenId : undefined);
+      setView('menus');
     }
     if (target?.kind === 'scene' && store?.getState().doc.scenes[target.sceneId]) {
       setSceneTarget({ sceneId: target.sceneId, nodeId: target.nodeId });
@@ -126,6 +134,36 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
           {t('studio/scene/back')}
         </button>
         <VariablesView key={`${variableKey}/${revealSeq}`} store={store} fs={fs} root={current.root} initialKey={variableKey} />
+      </>
+    );
+  }
+  if (view === 'menus' && store) {
+    return (
+      <>
+        <button type="button" onClick={() => setView('summary')}>
+          Voltar ao resumo
+        </button>
+        <MenuEditor key={`${screenId}/${revealSeq}`} store={store} initialScreenId={screenId} />
+      </>
+    );
+  }
+  if (view === 'export' && fs && store) {
+    return (
+      <>
+        <button type="button" onClick={() => setView('summary')}>
+          Voltar ao resumo
+        </button>
+        <ExportWizard fs={fs} store={store} onClose={() => setView('summary')} />
+      </>
+    );
+  }
+  if (view === 'stream' && store) {
+    return (
+      <>
+        <button type="button" onClick={() => setView('summary')}>
+          Voltar ao resumo
+        </button>
+        <StreamModePanel store={store} />
       </>
     );
   }
@@ -216,6 +254,24 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
       {fs && store && (
         <button type="button" onClick={() => setView('assets')}>
           Asset Manager
+        </button>
+      )}
+      {store && (
+        <button type="button" onClick={() => {
+            setScreenId(undefined);
+            setView('menus');
+          }}>
+          Editor de menus
+        </button>
+      )}
+      {store && (
+        <button type="button" onClick={() => setView('stream')}>
+          Modo stream
+        </button>
+      )}
+      {fs && store && (
+        <button type="button" onClick={() => setView('export')}>
+          Exportar o jogo
         </button>
       )}
       <ProblemsPanel />

@@ -1,0 +1,20 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+/** A CSP do app empacotado vale só em produção (em `npm run dev` não há CSP); este teste a guarda. */
+describe('CSP do Studio empacotado', () => {
+  const conf = JSON.parse(readFileSync(resolve(process.cwd(), 'src-tauri/tauri.conf.json'), 'utf8'));
+  const csp: string = conf.app.security.csp;
+  const directive = (name: string) => csp.split(';').map((d) => d.trim()).find((d) => d.startsWith(name + ' '));
+
+  it('permite o `new Function` do Ajv, usado pelo Content Validator (spec 04 §6) e pelos schemas dos plugins', () => {
+    expect(directive('script-src')).toContain("'unsafe-eval'");
+  });
+
+  it('continua sem scripts de fora nem inline', () => {
+    const s = directive('script-src')!;
+    expect(s).toContain("'self'");
+    expect(s).not.toMatch(/'unsafe-inline'|https?:|\*/);
+  });
+});

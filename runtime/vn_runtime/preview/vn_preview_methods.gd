@@ -83,10 +83,68 @@ func _load(p: Dictionary) -> Variant:
 	return _apply_loaded(loader, p)
 
 
-func _load_web(_p: Dictionary) -> Variant:
-	# O painel lê os arquivos pelo fetch da página (PP §1.3). A leitura é feita pela ponte Web
-	# e entregue em [code]loader_factory[/code]; sem ela, não há como ler a URL.
-	return VNPreviewError.bundle_invalid("bundle_url", "leitura por fetch ainda não ligada neste build")
+func _load_web(p: Dictionary) -> Variant:
+	# O painel lê os arquivos pelo fetch da página (PP §1.3), grava em user:// (memória no Web) e, dali,
+	# o mesmo [VNBundleLoader] da janela lê o bundle.
+	var dir: Variant = await _fetch_bundle(String(p["bundle_url"]))
+	if dir is VNPreviewError:
+		return dir
+	var loader: VNBundleLoader = loader_factory.call(dir)
+	loader.allow_json = true
+	if not loader.load_all():
+		return VNPreviewError.bundle_invalid(String(p["bundle_url"]), "%s: %s" % [loader.error_code, loader.error_detail])
+	return _apply_loaded(loader, p)
+
+
+const WEB_BUNDLE_DIR := "user://vn_preview_bundle/"
+var _web_fetcher: VNAssetWebFetcher = null
+
+
+## Lê [code]bundle.json[/code], [code]plugins.json[/code], [code]licenses.json[/code] (opcional) e os idiomas de
+## [param url] pelo fetch da página e os grava em [constant WEB_BUNDLE_DIR]. Devolve a pasta, ou um [VNPreviewError].
+func _fetch_bundle(url: String) -> Variant:
+	if not VNAssetWebFetcher.is_available():
+		return VNPreviewError.bundle_invalid(url, "sem fetch: bundle_url só existe no painel Web")
+	if _web_fetcher == null:
+		_web_fetcher = VNAssetWebFetcher.new()
+	var base := url if url.ends_with("/") else url + "/"
+	DirAccess.make_dir_recursive_absolute(WEB_BUNDLE_DIR + "locales")
+	for old in ["bundle.json", "plugins.json", "licenses.json"]:
+		DirAccess.remove_absolute(WEB_BUNDLE_DIR + old)
+	var res: Dictionary = {}
+	for name in ["bundle.json", "plugins.json", "licenses.json"]:
+		res = await _fetch_one(base + name)
+		if res.status == 200:
+			_write_bytes(WEB_BUNDLE_DIR + name, res.bytes)
+		elif name != "licenses.json":
+			return VNPreviewError.bundle_invalid(base + name, "HTTP %d" % res.status)
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(WEB_BUNDLE_DIR + "bundle.json"))
+	var langs: Array = []
+	if parsed is Dictionary and parsed.get("project") is Dictionary:
+		langs = parsed["project"].get("locales", [])
+	for lang in langs:
+		var rel := "locales/%s.json" % String(lang)
+		DirAccess.remove_absolute(WEB_BUNDLE_DIR + rel)
+		res = await _fetch_one(base + rel)
+		if res.status == 200:
+			_write_bytes(WEB_BUNDLE_DIR + rel, res.bytes)
+	return WEB_BUNDLE_DIR
+
+
+func _fetch_one(url: String) -> Dictionary:
+	var key := _web_fetcher.start(url)
+	while true:
+		var r: Array = await _web_fetcher.fetched
+		if int(r[0]) == key:
+			return {"status": int(r[1]), "bytes": r[2]}
+	return {"status": 0, "bytes": PackedByteArray()}
+
+
+static func _write_bytes(path: String, bytes: PackedByteArray) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f != null:
+		f.store_buffer(bytes)
+		f.close()
 
 
 func _apply_loaded(loader: VNBundleLoader, p: Dictionary) -> Variant:
@@ -455,9 +513,9 @@ func _reload(p: Dictionary) -> Variant:
 		if p.has("bundle_path") or p.has("bundle_url") or p.has("changed"):
 			return VNPreviewError.invalid_params("patch não combina com bundle_path/bundle_url/changed")
 		return _reload_patch(p["patch"])
-	if p.has("bundle_path") and p.has("changed"):
-		return _reload_full(p)
-	return VNPreviewError.invalid_params("passe patch, ou bundle_path com changed")
+	if (p.has("bundle_path") or p.has("bundle_url")) and p.has("changed"):
+		return await _reload_full(p)
+	return VNPreviewError.invalid_params("passe patch, ou bundle_path/bundle_url com changed")
 
 
 func _reload_patch(patch: Variant) -> Variant:
@@ -539,7 +597,12 @@ func _reload_full(p: Dictionary) -> Variant:
 		return VNPreviewError.invalid_params("changed deve ser uma lista")
 	var scene_before := modules.engine.current_scene()
 	var node_before := modules.engine.current_node()
-	var dir := String(p["bundle_path"])
+	var dir := String(p.get("bundle_path", ""))
+	if p.has("bundle_url"):
+		var fetched: Variant = await _fetch_bundle(String(p["bundle_url"]))
+		if fetched is VNPreviewError:
+			return fetched
+		dir = String(fetched)
 	var loader: VNBundleLoader = loader_factory.call(dir)
 	loader.allow_json = true
 	if not loader.load_all():

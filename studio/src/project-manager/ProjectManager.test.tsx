@@ -41,6 +41,20 @@ describe('Project Manager na janela', () => {
     expect(await screen.findByRole('heading', { name: 'Outro Jogo' })).toBeInTheDocument();
   });
 
+  it('chega ao Editor de menus, ao Modo stream e à Exportação pela tela do projeto (app empacotado)', async () => {
+    const fs = new MemoryFs();
+    await createProject(fs, { root: '/jogos/nav', title: 'Nav', defaultLocale: 'en' });
+    render(<App io={{ fs, pickFolder: async () => '/jogos/nav' }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open project…' }));
+    await screen.findByRole('heading', { name: 'Nav' });
+    for (const name of ['Editor de menus', 'Modo stream', 'Exportar o jogo']) {
+      fireEvent.click(await screen.findByRole('button', { name }));
+      expect(await screen.findByRole('button', { name: 'Voltar ao resumo' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Voltar ao resumo' }));
+      await screen.findByRole('button', { name });
+    }
+  });
+
   it('mostra a mensagem quando a pasta não é um projeto', async () => {
     const fs = new MemoryFs();
     await fs.createDir('/vazia');
