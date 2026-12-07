@@ -471,6 +471,13 @@
     "studio/vars/rename/release_warning": "すでにセーブがあるプレイヤーは何も失いませんが、古い名前を参照するサードパーティ製プラグインは更新が必要です。",
     "studio/vars/delete": "削除",
     "studio/vars/delete_blocked": "{count} 件の箇所で使われています。削除する前に取り除いてください。",
-    "studio/vars/delete_confirm": "確認：「{name}」を削除"
+    "studio/vars/delete_confirm": "確認：「{name}」を削除",
+    "studio/update/available": "Visual Novel Studio のバージョン {version} が利用できます。",
+    "studio/update/now": "今すぐ更新",
+    "studio/update/later": "後で",
+    "studio/update/downloading": "アップデートをダウンロード中… {percent}%",
+    "studio/update/installing": "アップデートをインストール中です。Studio は再起動します。",
+    "studio/update/error": "Studio を更新できませんでした。後でもう一度お試しください。",
+    "studio/update/close": "閉じる"
   }
 }

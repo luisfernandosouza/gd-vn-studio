@@ -471,6 +471,13 @@
     "studio/vars/rename/release_warning": "已有存檔的玩家不會遺失任何內容，但引用舊名稱的第三方外掛需要更新。",
     "studio/vars/delete": "刪除",
     "studio/vars/delete_blocked": "在 {count} 處被使用。刪除前請先移除這些用法。",
-    "studio/vars/delete_confirm": "確認：刪除「{name}」"
+    "studio/vars/delete_confirm": "確認：刪除「{name}」",
+    "studio/update/available": "Visual Novel Studio {version} 版已可用。",
+    "studio/update/now": "立即更新",
+    "studio/update/later": "稍後",
+    "studio/update/downloading": "正在下載更新… {percent}%",
+    "studio/update/installing": "正在安裝更新，Studio 將重新啟動。",
+    "studio/update/error": "無法更新 Studio，請稍後再試。",
+    "studio/update/close": "關閉"
   }
 }

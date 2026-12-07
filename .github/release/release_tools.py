@@ -8,6 +8,8 @@
     release_tools.py notes --tag <tag> --integrity-of <arquivo>…
     release_tools.py lock --file plugin-lock.json --id … --integrity … [--replace]
     release_tools.py verify-lock --lock plugin-lock.json --catalog official.json --id …
+    release_tools.py updater-config --pubkey … --repo dono/repo --out tauri.updater.conf.json
+    release_tools.py updater-manifest --dist dist --repo dono/repo --tag studio-vX.Y.Z --out dist/latest.json
 
 `plan` traduz a tag no componente e confere a versão da tag com a do manifesto do componente.
 `check` lista o conteúdo de um artefato (`.pck`, `.zip`, `.vnplugin`, `.tgz`) e falha com o que nunca entra num
@@ -15,6 +17,8 @@ artefato (spec 09 §1.2): `tests/`, `docs/`, `spikes/`, `.md` e mídia fora dos 
 `catalog` acrescenta a versão ao índice oficial (decisão D11); repetir a mesma versão com o mesmo `integrity` não muda nada.
 `lock` troca o `integrity` provisório (hash de arquivo vazio, spec 09 §3.1) do lock de um projeto pelo do pacote
 publicado (tarefa M8-05); trocar um `integrity` que não é o provisório exige `--replace`.
+`updater-config` escreve a configuração do atualizador do Studio (chave pública e endpoint); `updater-manifest` monta o
+`latest.json` a partir dos pacotes assinados em `dist/` (auto-atualização do Studio, que só instala se o autor aceitar).
 `verify-lock` confere que o lock e o índice oficial dizem o mesmo (versão, URL e `integrity`) e que a versão não foi revogada.
 """
 from __future__ import annotations
@@ -278,6 +282,60 @@ def lock_verify(lock: dict, catalog: dict, *, plugin_id: str) -> str:
 
 
 # ---------------------------------------------------------------- cli
+# ---------------------------------------------------------------- atualizador do Studio
+
+UPDATER_RELEASE_TAG = "studio-updater"
+# Padrão dos pacotes assinados do Tauri 2 → plataforma do `latest.json` (o runner macOS da CI é arm64).
+UPDATER_PLATFORMS = [
+    ("linux-x86_64", re.compile(r"\.AppImage$")),
+    ("windows-x86_64", re.compile(r"-setup\.exe$")),
+    ("darwin-aarch64", re.compile(r"\.app\.tar\.gz$")),
+]
+
+
+def updater_endpoint(repo: str) -> str:
+    """O `latest.json` mora numa Release fixa: `releases/latest` pode ser a de outro componente (cli, runtime...)."""
+    return f"https://github.com/{repo}/releases/download/{UPDATER_RELEASE_TAG}/latest.json"
+
+
+def updater_config(pubkey: str, repo: str) -> dict:
+    pubkey = pubkey.strip()
+    if not pubkey:
+        raise Fail("falta a chave pública do atualizador (variável TAURI_UPDATER_PUBKEY)")
+    return {
+        "bundle": {"createUpdaterArtifacts": True},
+        "plugins": {"updater": {"pubkey": pubkey, "endpoints": [updater_endpoint(repo)], "windows": {"installMode": "passive"}}},
+    }
+
+
+def asset_name(name: str) -> str:
+    """O GitHub troca espaços por pontos no nome do arquivo da Release; o `latest.json` precisa do nome final."""
+    return name.replace(" ", ".")
+
+
+def updater_manifest(dist: pathlib.Path, *, repo: str, tag: str, version: str, notes: str = "",
+                     pub_date: str | None = None) -> dict:
+    import datetime
+    platforms: dict[str, dict[str, str]] = {}
+    for key, pattern in UPDATER_PLATFORMS:
+        found = sorted(p for p in dist.iterdir() if pattern.search(p.name) and not p.name.endswith(".sig"))
+        if not found:
+            raise Fail(f"sem pacote do atualizador para {key} em {dist}")
+        pkg = found[0]
+        sig = dist / (pkg.name + ".sig")
+        if not sig.is_file():
+            raise Fail(f"{pkg.name} sem assinatura ({sig.name}); falta TAURI_SIGNING_PRIVATE_KEY no build?")
+        platforms[key] = {
+            "signature": sig.read_text(encoding="utf-8").strip(),
+            "url": f"https://github.com/{repo}/releases/download/{tag}/{asset_name(pkg.name)}",
+        }
+    return {
+        "version": version,
+        "notes": notes,
+        "pub_date": pub_date or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "platforms": platforms,
+    }
+
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -307,6 +365,16 @@ def main(argv: list[str] | None = None) -> int:
     vl.add_argument("--lock", required=True, type=pathlib.Path)
     vl.add_argument("--catalog", required=True, type=pathlib.Path)
     vl.add_argument("--id", required=True)
+    uc = sub.add_parser("updater-config")
+    uc.add_argument("--pubkey", required=True)
+    uc.add_argument("--repo", required=True)
+    uc.add_argument("--out", required=True, type=pathlib.Path)
+    um = sub.add_parser("updater-manifest")
+    um.add_argument("--dist", required=True, type=pathlib.Path)
+    um.add_argument("--repo", required=True)
+    um.add_argument("--tag", required=True)
+    um.add_argument("--notes", default="")
+    um.add_argument("--out", required=True, type=pathlib.Path)
     args = ap.parse_args(argv)
 
     try:
@@ -353,6 +421,15 @@ def main(argv: list[str] | None = None) -> int:
             lock = json.loads(args.lock.read_text(encoding="utf-8"))
             cat = json.loads(args.catalog.read_text(encoding="utf-8"))
             print("integrity=" + lock_verify(lock, cat, plugin_id=args.id))
+            return 0
+        if args.cmd == "updater-config":
+            args.out.write_text(json.dumps(updater_config(args.pubkey, args.repo), indent=2) + "\n", encoding="utf-8")
+            return 0
+        if args.cmd == "updater-manifest":
+            _, _, version = parse_tag(args.tag)
+            doc = updater_manifest(args.dist, repo=args.repo, tag=args.tag, version=version, notes=args.notes)
+            args.out.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            print(f"{args.out}: {version} para {', '.join(doc['platforms'])}")
             return 0
     except Fail as e:
         print(f"::error title=Release::{e}")

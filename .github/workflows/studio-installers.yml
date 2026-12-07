@@ -6,11 +6,24 @@
 # `src-tauri/resources/`; `tauri.installer.conf.json` as leva para o instalador.
 # No Linux, o job abre o .deb extraído numa rede sem acesso (unshare --net) e exporta o projeto de teste `dialogue`
 # (o repositório da demo é privado; as fixtures do M0-08 têm a mesma estrutura, como no cli-export.yml).
-# A release do Studio (`studio-v*`, release.yml) chama esta workflow e publica os arquivos de `dist/`.
+# A release do Studio (`studio-v*`, release.yml) chama esta workflow e publica os arquivos de `dist/`. Com `updater`
+# ligado (só na release), o build também gera os pacotes assinados do atualizador (.sig, .app.tar.gz) com a chave
+# privada do secret TAURI_SIGNING_PRIVATE_KEY e a pública da variável TAURI_UPDATER_PUBKEY; o release.yml monta o
+# `latest.json` com eles. Fora da release o Studio é gerado sem atualizador.
 name: Instaladores do Studio
 
 on:
   workflow_call:
+    inputs:
+      updater:
+        description: 'Gera os pacotes assinados do atualizador (exige TAURI_UPDATER_PUBKEY e TAURI_SIGNING_PRIVATE_KEY)'
+        type: boolean
+        default: false
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY:
+        required: false
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD:
+        required: false
   pull_request:
     paths:
       - studio/scripts/stage-installer.mjs
@@ -151,17 +164,32 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then extra=(--godot-console "$DL/godot/Godot_v${v}_win64_console.exe"); fi
           node scripts/stage-installer.mjs --cli ../cli --runtime ../runtime --sdk ../sdk/runtime --specs ../docs/specs \
             --node "$(node -p 'process.execPath')" --templates "$DL/templates" ${extra[@]+"${extra[@]}"}
+      - name: Configura o atualizador (chave pública e endpoint)
+        if: inputs.updater
+        env:
+          PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+          PRIVKEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$PRIVKEY" || { echo "::error title=Atualizador::falta o secret TAURI_SIGNING_PRIVATE_KEY"; exit 1; }
+          python .github/release/release_tools.py updater-config --pubkey "$PUBKEY" --repo "$GITHUB_REPOSITORY" --out studio/src-tauri/tauri.updater.conf.json
       - name: Gera os instaladores
         working-directory: studio
         env:
           APPIMAGE_EXTRACT_AND_RUN: '1'
-        run: npx tauri build --config src-tauri/tauri.installer.conf.json
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          args=(--config src-tauri/tauri.installer.conf.json)
+          if [ "${{ inputs.updater }}" = true ]; then args+=(--config src-tauri/tauri.updater.conf.json); fi
+          npx tauri build "${args[@]}"
       - name: Reúne os instaladores em dist/
         run: |
           set -euo pipefail
           mkdir -p dist
           cd studio/src-tauri/target/release/bundle
-          find . -type f \( -name '*.msi' -o -name '*.exe' -o -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -print -exec cp {} "$GITHUB_WORKSPACE/dist/" \;
+          find . -type f \( -name '*.msi' -o -name '*.exe' -o -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.sig' -o -name '*.app.tar.gz' \) -print -exec cp {} "$GITHUB_WORKSPACE/dist/" \;
           ls -l "$GITHUB_WORKSPACE/dist"
           test -n "$(ls -A "$GITHUB_WORKSPACE/dist")" || { echo "::error::nenhum instalador gerado"; exit 1; }
       - name: Confere o conteúdo do instalador (spec 09 §1.2)

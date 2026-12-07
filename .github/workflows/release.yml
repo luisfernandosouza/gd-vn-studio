@@ -104,6 +104,10 @@ jobs:
     needs: [plan, tools]
     if: needs.plan.outputs.component == 'studio' || inputs.component == 'studio'
     uses: ./.github/workflows/studio-installers.yml
+    with:
+      # Só a tag publica; a simulação gera o Studio sem atualizador (não usa a chave de assinatura).
+      updater: ${{ needs.plan.outputs.dry_run == 'false' }}
+    secrets: inherit
 
   build:
     name: Artefatos de ${{ matrix.component }}${{ matrix.plugin && format(' ({0})', matrix.plugin) || '' }}
@@ -290,6 +294,15 @@ jobs:
             exit 1
           fi
           ls -l dist
+      - name: Studio (monta o latest.json do atualizador)
+        if: matrix.component == 'studio' && needs.plan.outputs.dry_run == 'false'
+        env:
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          set -euo pipefail
+          python .github/release/release_tools.py updater-manifest --dist dist --repo "$GITHUB_REPOSITORY" --tag "$TAG" \
+            --notes "Visual Novel Studio ${TAG#studio-v}" --out dist/latest.json
+          cat dist/latest.json
 
       - uses: actions/upload-artifact@v5
         with:
@@ -372,6 +385,15 @@ jobs:
             fi
           } > ../notes.md
           gh release create "$TAG" "${files[@]}" --title "$TAG" --notes-file ../notes.md --verify-tag
+          # Auto-atualização do Studio: o `latest.json` da versão estável vai para a Release fixa `studio-updater`, que é
+          # o endpoint do app (`releases/latest` pode ser a de outro componente). Pré-lançamento não atualiza ninguém.
+          if [ "$COMPONENT" = studio ] && [[ "$VERSION" != *-* ]]; then
+            if ! gh release view studio-updater >/dev/null 2>&1; then
+              gh release create studio-updater --title "Atualizador do Studio" --latest=false \
+                --notes "Release fixa com o latest.json que o Studio consulta para avisar de versões novas. Não apague."
+            fi
+            gh release upload studio-updater latest.json --clobber
+          fi
           if [ "$COMPONENT" = plugin ]; then
             pkg=$(ls ./*.vnplugin)
             echo "integrity=$(python ../.github/release/release_tools.py integrity "$pkg")" >> "$GITHUB_OUTPUT"
