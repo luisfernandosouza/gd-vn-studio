@@ -2,9 +2,10 @@
 
 Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este arquivo registra a primeira versão de cada um; o do plugin de pesca fica em [`plugins/fishing/vn_plugins/fishing/CHANGELOG.md`](plugins/fishing/vn_plugins/fishing/CHANGELOG.md). Fica na raiz de propósito: os `.md` não entram nos artefatos distribuídos (spec 09 §1.2).
 
-## Não lançado
+## 1.0.1
 
-### Studio
+### Studio (`studio-v1.0.1`)
+- Correções do 1.0.0: CSP com `unsafe-eval` para o Ajv, telas de menus, stream e exportação na navegação, e Preview sem boot do jogo.
 - Aviso de versão nova ao abrir, com "Atualizar agora" e "Depois": o Studio só baixa e instala quando o autor aceita. A release do Studio passa a gerar os pacotes assinados do atualizador e o `latest.json`.
 
 ## 1.0.0
