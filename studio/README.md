@@ -15,6 +15,14 @@ Os schemas e os presets não são copiados à mão para cá: o build do Studio o
 
 Só as aceitas no [README das specs](../docs/specs/README.md) (2026-11-14): React Flow, Zustand + Immer, Ajv, CodeMirror/Monaco. O esqueleto já usa Zustand + Immer para o estado (`src/state/`); as outras entram com as tarefas que precisam delas.
 
+## Atualização do Studio
+
+`src/updater/` avisa de uma versão nova ao abrir: faixa no topo com **Atualizar agora** e **Depois**. Nada é baixado nem instalado até o autor aceitar; "Depois" fecha o aviso e o Studio pergunta de novo na próxima abertura. Sem rede ou sem atualizador (desenvolvimento), nada aparece.
+
+- O app consulta `releases/download/studio-updater/latest.json` (Release fixa, atualizada a cada `studio-v*` estável; `releases/latest` pode ser a de outro componente). O `latest.json` e os pacotes são assinados; o app só instala o que bate com a chave pública embutida.
+- O plugin `updater` do Tauri só é registrado quando a configuração tem `plugins.updater` (`lib.rs`). A CI de release gera `tauri.updater.conf.json` (fora do Git) com a chave pública da variável `TAURI_UPDATER_PUBKEY` e assina com o secret `TAURI_SIGNING_PRIVATE_KEY` (e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, se a chave tem senha). Para criar o par de chaves: `npx tauri signer generate -w ~/.tauri/vnstudio.key`.
+- Windows usa o instalador NSIS (`-setup.exe`), Linux o AppImage e macOS o `.app.tar.gz`; o `.deb` e o `.rpm` continuam sendo atualizados pelo gerenciador de pacotes.
+
 ## Project Manager (M6-01)
 
 `src/project-manager/` cria, abre e atualiza projetos (Data Model §2 e §12, spec 09 §3.4, Req §2):

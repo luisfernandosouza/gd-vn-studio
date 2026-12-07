@@ -471,6 +471,13 @@
     "studio/vars/rename/release_warning": "Players who already have saves lose nothing, but third-party plugins that cite the old name must be updated.",
     "studio/vars/delete": "Delete",
     "studio/vars/delete_blocked": "Used in {count} place(s). Remove those uses before deleting.",
-    "studio/vars/delete_confirm": "Confirm: delete “{name}”"
+    "studio/vars/delete_confirm": "Confirm: delete “{name}”",
+    "studio/update/available": "Version {version} of Visual Novel Studio is available.",
+    "studio/update/now": "Update now",
+    "studio/update/later": "Later",
+    "studio/update/downloading": "Downloading the update… {percent}%",
+    "studio/update/installing": "Installing the update. The Studio will restart.",
+    "studio/update/error": "Could not update the Studio. Try again later.",
+    "studio/update/close": "Close"
   }
 }

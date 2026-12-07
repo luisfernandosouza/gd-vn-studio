@@ -471,6 +471,13 @@
     "studio/vars/rename/release_warning": "I giocatori che hanno già salvataggi non perdono nulla, ma i plugin di terze parti che citano il vecchio nome vanno aggiornati.",
     "studio/vars/delete": "Elimina",
     "studio/vars/delete_blocked": "Usata in {count} punto/i. Rimuovi questi usi prima di eliminare.",
-    "studio/vars/delete_confirm": "Conferma: elimina «{name}»"
+    "studio/vars/delete_confirm": "Conferma: elimina «{name}»",
+    "studio/update/available": "La versione {version} di Visual Novel Studio è disponibile.",
+    "studio/update/now": "Aggiorna ora",
+    "studio/update/later": "Più tardi",
+    "studio/update/downloading": "Download dell’aggiornamento… {percent}%",
+    "studio/update/installing": "Installazione dell’aggiornamento. Lo Studio si riavvierà.",
+    "studio/update/error": "Impossibile aggiornare lo Studio. Riprova più tardi.",
+    "studio/update/close": "Chiudi"
   }
 }

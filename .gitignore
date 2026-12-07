@@ -45,3 +45,4 @@ studio/src-tauri/resources/godot/
 studio/src-tauri/resources/engine/
 studio/src-tauri/resources/node/
 studio/src-tauri/resources/export-templates/
+studio/src-tauri/tauri.updater.conf.json

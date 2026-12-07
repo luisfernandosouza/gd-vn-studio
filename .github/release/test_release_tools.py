@@ -183,5 +183,43 @@ class Lock(unittest.TestCase):
             rt.lock_verify(bad, self.cat(), plugin_id="vnstudio.fishing")
 
 
+class Updater(unittest.TestCase):
+    def _dist(self, tmp, with_sig=True):
+        d = pathlib.Path(tmp)
+        for name in ("Visual Novel Studio_1.0.1_amd64.AppImage", "Visual Novel Studio_1.0.1_x64-setup.exe",
+                     "Visual Novel Studio.app.tar.gz", "Visual Novel Studio_1.0.1_x64_en-US.msi"):
+            (d / name).write_bytes(b"x")
+            if with_sig and not name.endswith(".msi"):
+                (d / (name + ".sig")).write_text("SIG-" + name + "\n")
+        return d
+
+    def test_manifest_has_the_three_platforms_with_final_asset_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            doc = rt.updater_manifest(self._dist(tmp), repo="o/r", tag="studio-v1.0.1", version="1.0.1", pub_date="2026-01-01T00:00:00Z")
+        self.assertEqual(doc["version"], "1.0.1")
+        self.assertEqual(set(doc["platforms"]), {"linux-x86_64", "windows-x86_64", "darwin-aarch64"})
+        win = doc["platforms"]["windows-x86_64"]
+        self.assertEqual(win["url"], "https://github.com/o/r/releases/download/studio-v1.0.1/Visual.Novel.Studio_1.0.1_x64-setup.exe")
+        self.assertEqual(win["signature"], "SIG-Visual Novel Studio_1.0.1_x64-setup.exe")
+
+    def test_manifest_fails_without_signature_or_platform(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(rt.Fail):
+                rt.updater_manifest(self._dist(tmp, with_sig=False), repo="o/r", tag="studio-v1.0.1", version="1.0.1")
+        with tempfile.TemporaryDirectory() as tmp:
+            d = self._dist(tmp)
+            (d / "Visual Novel Studio.app.tar.gz").unlink()
+            with self.assertRaises(rt.Fail):
+                rt.updater_manifest(d, repo="o/r", tag="studio-v1.0.1", version="1.0.1")
+
+    def test_config_points_to_the_fixed_release_and_needs_the_key(self):
+        cfg = rt.updater_config(" KEY \n", "o/r")
+        self.assertTrue(cfg["bundle"]["createUpdaterArtifacts"])
+        self.assertEqual(cfg["plugins"]["updater"]["pubkey"], "KEY")
+        self.assertEqual(cfg["plugins"]["updater"]["endpoints"], ["https://github.com/o/r/releases/download/studio-updater/latest.json"])
+        with self.assertRaises(rt.Fail):
+            rt.updater_config("  ", "o/r")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

@@ -113,6 +113,16 @@ pub fn run() {
     let for_protocol = roots.clone();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_process::init())
+        .setup(|app| {
+            // O atualizador só existe nos builds com `plugins.updater` na configuração (`tauri.updater.conf.json`,
+            // gerado pela CI de release com a chave pública); em desenvolvimento o app abre sem ele.
+            if app.config().plugins.0.contains_key("updater") {
+                app.handle()
+                    .plugin(tauri_plugin_updater::Builder::new().build())?;
+            }
+            Ok(())
+        })
         .manage(roots)
         .manage(preview_window::WindowState::default())
         .register_asynchronous_uri_scheme_protocol("vnpreview", move |_ctx, request, responder| {

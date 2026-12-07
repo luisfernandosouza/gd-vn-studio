@@ -6,6 +6,7 @@ import { OpenProjectSummary } from './project-manager/OpenProject';
 import { ProjectManager, type ProjectManagerProps } from './project-manager/ProjectManager';
 import { useProjectSession } from './project-manager/session';
 import { useStudioStore } from './state/studio';
+import { UpdateBanner } from './updater/UpdateBanner';
 
 /** Janela do Studio: sem projeto aberto, mostra o Project Manager (M6-01). Os editores chegam nas tarefas M6. */
 export function App({ io }: { io?: ProjectManagerProps } = {}) {
@@ -28,6 +29,7 @@ export function App({ io }: { io?: ProjectManagerProps } = {}) {
 
   return (
     <main className="app" data-ready={ready}>
+      <UpdateBanner />
       <h1>Visual Novel Studio</h1>
       <label className="app-language">
         {t('studio/language/label')}
