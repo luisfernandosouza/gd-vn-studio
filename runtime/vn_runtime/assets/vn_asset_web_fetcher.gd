@@ -16,7 +16,10 @@ extends RefCounted
 ## Uma leitura terminou. [param status] é o HTTP (200 = ok; 0 = falha de rede).
 signal fetched(key: int, status: int, bytes: PackedByteArray)
 
+static var _instances := 0
+
 var _next_key := 0
+var _suffix := ""
 var _callback: JavaScriptObject = null  # mantém a callback viva enquanto o leitor existir
 
 
@@ -28,22 +31,25 @@ static func is_available() -> bool:
 func _init() -> void:
 	if not is_available():
 		return
+	# Nomes globais próprios de cada leitor: o do bundle do Preview e o dos assets convivem na mesma página.
+	_instances += 1
+	_suffix = str(_instances)
 	_callback = JavaScriptBridge.create_callback(_on_done)
 	var window := JavaScriptBridge.get_interface("window")
-	window.__vnAssetsDone = _callback
+	window.set("__vnAssetsDone" + _suffix, _callback)
 	JavaScriptBridge.eval("""
-		window.__vnAssetsFetch = (url, key) => fetch(url, { cache: 'no-store' })
+		window.__vnAssetsFetch%s = (url, key) => fetch(url, { cache: 'no-store' })
 			.then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
-			.then(b => window.__vnAssetsDone(key, 200, b),
-			      e => window.__vnAssetsDone(key, typeof e === 'number' ? e : 0, null));
-	""", true)
+			.then(b => window.__vnAssetsDone%s(key, 200, b),
+			      e => window.__vnAssetsDone%s(key, typeof e === 'number' ? e : 0, null));
+	""" % [_suffix, _suffix, _suffix], true)
 
 
 ## Começa a ler [param url] e devolve a chave que vai em [signal fetched].
 func start(url: String) -> int:
 	_next_key += 1
 	var key := _next_key
-	JavaScriptBridge.get_interface("window").__vnAssetsFetch(url, key)
+	JavaScriptBridge.get_interface("window").call("__vnAssetsFetch" + _suffix, url, key)
 	return key
 
 
