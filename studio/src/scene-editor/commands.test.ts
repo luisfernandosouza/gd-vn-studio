@@ -37,6 +37,23 @@ describe('addNode', () => {
   });
 });
 
+describe('addNode antes do fim da cena', () => {
+  it('"Adicionar passo" entra antes do "Fim da cena" que fecha a lista', () => {
+    const r = rig([{ id: 'a', type: 'line', text: '' }, { id: 'e', type: 'end' }]);
+    run(r, addNode, { sceneId: 's', type: 'wait', id: 'w', beforeFinalEnd: true });
+    expect(ids(r.nodes())).toEqual(['a', 'w', 'e']);
+  });
+
+  it('com só o "Fim da cena", entra antes dele; sem fim, vai para o fim', () => {
+    const r = rig([{ id: 'e', type: 'end' }]);
+    run(r, addNode, { sceneId: 's', type: 'wait', id: 'w', beforeFinalEnd: true });
+    expect(ids(r.nodes())).toEqual(['w', 'e']);
+    const r2 = rig([{ id: 'a', type: 'line', text: '' }]);
+    run(r2, addNode, { sceneId: 's', type: 'wait', id: 'w', beforeFinalEnd: true });
+    expect(ids(r2.nodes())).toEqual(['a', 'w']);
+  });
+});
+
 describe('removeNode', () => {
   it('redireciona goto, next e else para o nó seguinte e ajusta o start', () => {
     const r = rig([

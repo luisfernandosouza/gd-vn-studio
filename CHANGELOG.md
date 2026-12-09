@@ -4,6 +4,12 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Studio: correções do reteste da 1.0.1 (Windows)
+- Exportar o jogo: o prefixo `\\?\` dos caminhos do Windows é removido antes de chamar o Node (erro `EISDIR ... 'C:'`).
+- Preview no painel: o export Web do runtime agora leva a página com a ponte `window.vnPreview` e a feature `vn_preview` (antes dava "conteúdo do jogo corrompido").
+- Catálogo e pacotes de plugins: a CSP libera HTTPS para `raw.githubusercontent.com`, `api.github.com`, `github.com` e `objects.githubusercontent.com`.
+- "Adicionar passo" entra antes do "Fim da cena".
+
 ### Editor SDK (`sdk-editor-v1.0.1`)
 - Os tipos de `@vnstudio/plugin-schema` (pacote privado) agora vão embutidos no pacote (`dist/plugin-schema.d.ts`); quem instala o `@vnstudio/editor-sdk` não precisa mais de `skipLibCheck` (issue #235).
 

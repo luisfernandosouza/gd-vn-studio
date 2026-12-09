@@ -10,6 +10,24 @@ use std::{
     path::{Path, PathBuf},
 };
 
+/// Tira o prefixo `\\?\` (caminho "verbatim" do Windows, que o `canonicalize` do Rust e o `resource_dir` do Tauri
+/// devolvem) de um caminho em texto: `\\?\C:\a` vira `C:\a` e `\\?\UNC\srv\x` vira `\\srv\x`. O Node não entende o
+/// prefixo (`EISDIR ... 'C:'`). Texto sem o prefixo volta igual, em qualquer sistema.
+pub fn strip_verbatim(path: &str) -> String {
+    if let Some(rest) = path.strip_prefix(r"\\?\UNC\") {
+        return format!(r"\\{rest}");
+    }
+    match path.strip_prefix(r"\\?\") {
+        Some(rest) => rest.to_string(),
+        None => path.to_string(),
+    }
+}
+
+/// [`strip_verbatim`] para um [`Path`].
+pub fn simplify_path(path: &Path) -> PathBuf {
+    PathBuf::from(strip_verbatim(&path.to_string_lossy()))
+}
+
 /// A CLI e as peças que ela precisa, tudo dentro da pasta de recursos do instalador.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Engine {
@@ -33,6 +51,8 @@ fn godot_binary(resource_dir: &Path, windows: bool) -> Option<PathBuf> {
 
 /// Acha o motor embutido. Só existe se o Node e a CLI estão lá.
 pub fn locate_engine(resource_dir: &Path, windows: bool) -> Option<Engine> {
+    let resource_dir = simplify_path(resource_dir);
+    let resource_dir = resource_dir.as_path();
     let node = resource_dir
         .join("node")
         .join(if windows { "node.exe" } else { "node" });
@@ -126,6 +146,14 @@ pub fn install_templates(embedded: &Path, dest_root: &Path) -> io::Result<Vec<St
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tira_o_prefixo_verbatim_do_windows() {
+        assert_eq!(strip_verbatim(r"\\?\C:\Program Files\VN Studio"), r"C:\Program Files\VN Studio");
+        assert_eq!(strip_verbatim(r"\\?\UNC\srv\share\x"), r"\\srv\share\x");
+        assert_eq!(strip_verbatim(r"C:\jogos"), r"C:\jogos");
+        assert_eq!(strip_verbatim("/home/a"), "/home/a");
+    }
 
     fn temp(name: &str) -> PathBuf {
         let dir = env::temp_dir().join(format!("vnstudio-embedded-{name}-{}", std::process::id()));

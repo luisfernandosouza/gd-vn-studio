@@ -36,7 +36,7 @@ fn preview_runtime_dir(app: &tauri::AppHandle) -> PathBuf {
     }
     app.path()
         .resource_dir()
-        .map(|dir| dir.join("runtime-preview"))
+        .map(|dir| embedded::simplify_path(&dir).join("runtime-preview"))
         .unwrap_or_else(|_| PathBuf::from("runtime-preview"))
 }
 
@@ -71,6 +71,7 @@ fn preview_close_project(roots: tauri::State<'_, vnpreview::SharedRoots>) {
 fn resource_dir(app: &tauri::AppHandle) -> PathBuf {
     app.path()
         .resource_dir()
+        .map(|dir| embedded::simplify_path(&dir))
         .unwrap_or_else(|_| PathBuf::from("."))
 }
 
