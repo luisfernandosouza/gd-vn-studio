@@ -149,7 +149,10 @@ mod tests {
 
     #[test]
     fn tira_o_prefixo_verbatim_do_windows() {
-        assert_eq!(strip_verbatim(r"\\?\C:\Program Files\VN Studio"), r"C:\Program Files\VN Studio");
+        assert_eq!(
+            strip_verbatim(r"\\?\C:\Program Files\VN Studio"),
+            r"C:\Program Files\VN Studio"
+        );
         assert_eq!(strip_verbatim(r"\\?\UNC\srv\share\x"), r"\\srv\share\x");
         assert_eq!(strip_verbatim(r"C:\jogos"), r"C:\jogos");
         assert_eq!(strip_verbatim("/home/a"), "/home/a");

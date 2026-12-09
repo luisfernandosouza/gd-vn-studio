@@ -91,7 +91,10 @@ fn godot_args(engine: Option<&embedded::Engine>) -> Vec<String> {
         return Vec::new();
     }
     match engine.and_then(|e| e.godot.as_ref()) {
-        Some(godot) => vec!["--godot".to_string(), embedded::strip_verbatim(&godot.to_string_lossy())],
+        Some(godot) => vec![
+            "--godot".to_string(),
+            embedded::strip_verbatim(&godot.to_string_lossy()),
+        ],
         None => Vec::new(),
     }
 }
