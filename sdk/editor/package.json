@@ -1,6 +1,6 @@
 {
   "name": "@vnstudio/editor-sdk",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Editor SDK do Visual Novel Studio: API das Editor Extensions dos plugins (Plugin SDK §10)",
   "license": "MIT",
   "type": "module",
@@ -33,7 +33,7 @@
     "dist/"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json && node scripts/bundle-client.mjs",
+    "build": "tsc -p tsconfig.json && node scripts/embed-schema.mjs && node scripts/bundle-client.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {

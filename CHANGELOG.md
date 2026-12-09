@@ -2,6 +2,14 @@
 
 Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este arquivo registra a primeira versão de cada um; o do plugin de pesca fica em [`plugins/fishing/vn_plugins/fishing/CHANGELOG.md`](plugins/fishing/vn_plugins/fishing/CHANGELOG.md). Fica na raiz de propósito: os `.md` não entram nos artefatos distribuídos (spec 09 §1.2).
 
+## Próxima
+
+### Editor SDK (`sdk-editor-v1.0.1`)
+- Os tipos de `@vnstudio/plugin-schema` (pacote privado) agora vão embutidos no pacote (`dist/plugin-schema.d.ts`); quem instala o `@vnstudio/editor-sdk` não precisa mais de `skipLibCheck` (issue #235).
+
+### Release do Studio
+- O template do Godot (`windows_release_x86_64.exe`) deixa de ser anexado às releases (issue #234).
+
 ## 1.0.1
 
 ### Studio (`studio-v1.0.1`)
