@@ -189,7 +189,8 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           cd studio/src-tauri/target/release/bundle
-          find . -type f \( -name '*.msi' -o -name '*.exe' -o -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.sig' -o -name '*.app.tar.gz' \) -print -exec cp {} "$GITHUB_WORKSPACE/dist/" \;
+          # Só as pastas de saída do Tauri; o template do Godot (windows_release_x86_64.exe, 109 MB) fica de fora.
+          find msi nsis dmg macos deb rpm appimage -type f \( -name '*.msi' -o -name '*.exe' -o -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.sig' -o -name '*.app.tar.gz' \) ! -name '*_release_*' -print -exec cp {} "$GITHUB_WORKSPACE/dist/" \; 2>/dev/null || true
           ls -l "$GITHUB_WORKSPACE/dist"
           test -n "$(ls -A "$GITHUB_WORKSPACE/dist")" || { echo "::error::nenhum instalador gerado"; exit 1; }
       - name: Confere o conteúdo do instalador (spec 09 §1.2)
