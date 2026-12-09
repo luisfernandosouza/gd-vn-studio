@@ -2,6 +2,7 @@ import type { Command, DocumentStore, LogicalDocument, Operation } from '../docu
 import { VNError, formatPointer } from '../document';
 import { joinPath, type ProjectFs } from '../project-manager/fs';
 import { slugify, uniqueName } from '../project-manager/ids';
+import { t } from '../i18n';
 
 /**
  * Modelo do Asset Manager (M6-09): importação (Data Model §10.1), palco (§10.2), galeria (§10.5), versão
@@ -11,17 +12,9 @@ import { slugify, uniqueName } from '../project-manager/ids';
 export const ASSET_TYPES = ['background', 'sprite', 'image', 'audio_music', 'audio_sfx', 'audio_voice', 'video', 'font', 'other'] as const;
 export type AssetType = (typeof ASSET_TYPES)[number];
 
-export const ASSET_TYPE_LABELS: Record<AssetType, string> = {
-  background: 'Cenário',
-  sprite: 'Sprite',
-  image: 'Imagem',
-  audio_music: 'Música',
-  audio_sfx: 'Efeito sonoro',
-  audio_voice: 'Voz',
-  video: 'Vídeo',
-  font: 'Fonte',
-  other: 'Outro',
-};
+/** Rótulo do tipo no idioma da interface. */
+export const assetTypeLabel = (type: AssetType): string => t(`studio/assets/type_${type}`);
+
 
 export interface AssetCredit {
   author: string;
@@ -61,16 +54,7 @@ export const assetsOf = (doc: LogicalDocument): Record<string, AssetRecord> => (
 const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp'];
 const AUDIO_EXT = ['ogg', 'wav', 'mp3'];
 /** Formatos que o Studio converte quando puder ou recusa com mensagem clara (§10.1). */
-const REFUSED: Record<string, string> = {
-  gif: 'GIF não é aceito: converta para uma sequência de imagens PNG.',
-  webm: 'WebM não é aceito diretamente: converta para OGV.',
-  mp4: 'MP4 não é aceito: converta para OGV.',
-  mov: 'MOV não é aceito: converta para OGV.',
-  flac: 'FLAC não é aceito: converta para OGG.',
-  m4a: 'M4A não é aceito: converta para OGG.',
-  bmp: 'BMP não é aceito: converta para PNG.',
-  psd: 'PSD não é aceito: exporte para PNG.',
-};
+const REFUSED_EXT = ['gif', 'webm', 'mp4', 'mov', 'flac', 'm4a', 'bmp', 'psd'];
 const IGNORED = new Set(['thumbs.db', '.ds_store', 'desktop.ini']);
 const LICENSE_NAME = /^(readme|license|licence|licen[cs]a|copying|notice|credits?|ofl)([-_. ].*)?$/i;
 
@@ -97,7 +81,7 @@ export function proposeType(relPath: string): { type: AssetType; ambiguous: bool
   const dirs = parts.slice(0, -1).map((d) => d.toLowerCase());
   const has = (list: string[]) => dirs.some((d) => list.includes(d));
   const ext = extensionOf(name);
-  if (REFUSED[ext]) return { refused: REFUSED[ext] };
+  if (REFUSED_EXT.includes(ext)) return { refused: t(`studio/assets/refused_${ext}`) };
   if (ext === 'ttf' || ext === 'otf') return { type: 'font', ambiguous: false };
   if (ext === 'ogv') return { type: 'video', ambiguous: false };
   if (ext === 'svg') return { type: 'image', ambiguous: false };
@@ -260,13 +244,13 @@ export const emptyCredit = (): CreditDraft => ({ author: '', license: '', url: '
 /** Erros do formulário de crédito; lista vazia = pode gravar. */
 export function validateCredit(c: CreditDraft): string[] {
   const errors: string[] = [];
-  if (!c.author.trim()) errors.push('Informe o autor: é quem deve ser creditado.');
+  if (!c.author.trim()) errors.push(t('studio/assets/err_author'));
   if (c.url.trim()) {
     try {
       const u = new URL(c.url.trim());
       if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('protocolo');
     } catch {
-      errors.push('O link precisa ser um endereço completo, como https://exemplo.com/pacote.');
+      errors.push(t('studio/assets/err_url'));
     }
   }
   return errors;
@@ -296,7 +280,7 @@ export const importAssets: Command<ImportArgs> = {
   build(doc, a) {
     const taken = new Set(Object.keys(assetsOf(doc)));
     return a.candidates.map((c): Operation => {
-      if (taken.has(c.id)) throw new VNError('INVALID_PATCH', `/assets/${c.id}: já existe um asset com este ID.`);
+      if (taken.has(c.id)) throw new VNError('INVALID_PATCH', t('studio/assets/err_exists', { id: c.id }));
       taken.add(c.id);
       const record: AssetRecord = { path: c.dest, type: c.type };
       if (a.credit) record.credit = { ...a.credit };
@@ -317,7 +301,7 @@ export async function commitImport(
   credit: CreditDraft | null,
 ): Promise<{ added: string[]; licenseFile?: string }> {
   const chosen = plan.candidates.filter((c) => c.include && !c.refused);
-  if (!chosen.length) throw new VNError('INVALID_PATCH', 'Nenhum arquivo selecionado para importar.');
+  if (!chosen.length) throw new VNError('INVALID_PATCH', t('studio/assets/err_none_selected'));
   const copied: string[] = [];
   let licenseFile: string | undefined;
   try {
@@ -334,7 +318,7 @@ export async function commitImport(
     }
   } catch (e) {
     for (const p of copied) await fs.removeFile(p).catch(() => undefined);
-    throw new VNError('INVALID_PATCH', `Não foi possível copiar os arquivos: ${e instanceof Error ? e.message : String(e)}`);
+    throw new VNError('INVALID_PATCH', t('studio/assets/err_copy', { detail: e instanceof Error ? e.message : String(e) }));
   }
   const op = { candidates: chosen, credit: credit ? buildCredit(credit, licenseFile) : null };
   const ops = importAssets.build(store.getState().doc, op);
@@ -349,7 +333,7 @@ export async function commitImport(
 
 const need = (doc: LogicalDocument, id: string): AssetRecord => {
   const a = assetsOf(doc)[id];
-  if (!a) throw new VNError('NOT_FOUND', `/assets/${id}: asset não existe.`);
+  if (!a) throw new VNError('NOT_FOUND', t('studio/assets/err_not_found', { id }));
   return a;
 };
 
@@ -420,7 +404,7 @@ export const moveInGallery: Command<{ id: string; to: number }> = {
   build(doc, a) {
     const rec = need(doc, a.id);
     const section = gallerySectionOf(rec.type);
-    if (!section || rec.gallery !== true) throw new VNError('INVALID_PATCH', `/assets/${a.id}: não está na galeria.`);
+    if (!section || rec.gallery !== true) throw new VNError('INVALID_PATCH', t('studio/assets/err_not_gallery', { id: a.id }));
     const order = galleryOrder(doc, section).filter((id) => id !== a.id);
     order.splice(Math.max(0, Math.min(order.length, a.to)), 0, a.id);
     const all = assetsOf(doc);
@@ -438,7 +422,7 @@ export const setStage: Command<{ id: string; anchor?: [number, number]; scale?: 
   label: (a) => `Palco de ${a.id}`,
   build(doc, a) {
     const rec = need(doc, a.id);
-    if (rec.type !== 'sprite') throw new VNError('INVALID_PATCH', `/assets/${a.id}: âncora e escala valem só para sprites.`);
+    if (rec.type !== 'sprite') throw new VNError('INVALID_PATCH', t('studio/assets/err_sprite_only', { id: a.id }));
     const ops: Operation[] = [];
     const put = (key: 'anchor' | 'scale', value: unknown) => {
       if (value === undefined) {
@@ -453,8 +437,8 @@ export const setStage: Command<{ id: string; anchor?: [number, number]; scale?: 
 
 export function validateStage(anchor: [number, number], scale: number): string[] {
   const errors: string[] = [];
-  for (const [i, n] of anchor.entries()) if (!Number.isFinite(n) || n < 0 || n > 1) errors.push(`A âncora ${i === 0 ? 'horizontal' : 'vertical'} vai de 0 a 1.`);
-  if (!Number.isFinite(scale) || scale <= 0 || scale > 10) errors.push('A escala vai de mais que 0 até 10.');
+  for (const [i, n] of anchor.entries()) if (!Number.isFinite(n) || n < 0 || n > 1) errors.push(t(i === 0 ? 'studio/assets/err_anchor_h' : 'studio/assets/err_anchor_v'));
+  if (!Number.isFinite(scale) || scale <= 0 || scale > 10) errors.push(t('studio/assets/err_scale'));
   return errors;
 }
 
@@ -471,10 +455,10 @@ export const setCensored: Command<{ id: string; censored: AssetCensored | null }
     if (!a.censored) return rec.censored ? [{ op: 'remove', path }] : [];
     if (a.censored.replace_with !== undefined) {
       const sub = assetsOf(doc)[a.censored.replace_with];
-      if (a.censored.replace_with === a.id) throw new VNError('INVALID_PATCH', 'A substituta não pode ser o próprio asset (R024).');
-      if (!sub) throw new VNError('NOT_FOUND', `/assets/${a.censored.replace_with}: asset não existe.`);
-      if (sub.censored) throw new VNError('INVALID_PATCH', `${a.censored.replace_with} já tem versão censurada; a substituta não pode ter a sua (R024).`);
-      if (sub.type !== rec.type) throw new VNError('INVALID_PATCH', 'A substituta precisa ter o mesmo tipo do asset.');
+      if (a.censored.replace_with === a.id) throw new VNError('INVALID_PATCH', t('studio/assets/err_self'));
+      if (!sub) throw new VNError('NOT_FOUND', t('studio/assets/err_not_found', { id: a.censored.replace_with }));
+      if (sub.censored) throw new VNError('INVALID_PATCH', t('studio/assets/err_sub_censored', { id: a.censored.replace_with }));
+      if (sub.type !== rec.type) throw new VNError('INVALID_PATCH', t('studio/assets/err_sub_type'));
       return [{ op: 'add', path, value: { replace_with: a.censored.replace_with } }];
     }
     return [{ op: 'add', path, value: { hide: true } }];
@@ -487,12 +471,8 @@ export const setCensored: Command<{ id: string; censored: AssetCensored | null }
 
 export type AssetFilter = 'all' | 'gallery' | 'credit' | 'censored';
 
-export const FILTER_LABELS: Record<AssetFilter, string> = {
-  all: 'Todos',
-  gallery: 'Na galeria',
-  credit: 'De terceiros',
-  censored: 'Modo stream',
-};
+export const ASSET_FILTERS: readonly AssetFilter[] = ['all', 'gallery', 'credit', 'censored'];
+export const filterLabel = (f: AssetFilter): string => t(`studio/assets/filter_${f}`);
 
 export interface AssetRow {
   id: string;

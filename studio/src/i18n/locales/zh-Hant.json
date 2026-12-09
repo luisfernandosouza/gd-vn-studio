@@ -810,7 +810,7 @@
     "studio/assets/position": "第 {pos} 個，共 {total} 個（{section}）",
     "studio/assets/up": "上移",
     "studio/assets/down": "下移",
-    "studio/assets/section_images": "圖片",
+    "studio/assets/section_images": "圖像",
     "studio/assets/section_music": "音樂",
     "studio/assets/no_section": "專案圖庫中沒有「{section}」分區。請在「專案設定 → 圖庫」中開啟後再標記此資產。",
     "studio/assets/stage": "舞台",

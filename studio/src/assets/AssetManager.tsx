@@ -2,6 +2,7 @@ import '../settings/settings.css';
 import './asset-manager.css';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import type { DocumentStore, LogicalDocument } from '../document';
+import { useT } from '../i18n';
 import { useDocumentSession } from '../document/session';
 import { useReveal } from '../navigation/reveal';
 import { useStreamView } from '../stream-mode/view';
@@ -10,8 +11,9 @@ import { useProjectSession } from '../project-manager/session';
 import { CheckField, NumberField, SelectField, TextField } from '../settings/fields';
 import {
   ASSET_TYPES,
-  ASSET_TYPE_LABELS,
-  FILTER_LABELS,
+  ASSET_FILTERS,
+  assetTypeLabel,
+  filterLabel,
   assetRows,
   assetsOf,
   buildCredit,
@@ -54,7 +56,6 @@ function useDoc(store: DocumentStore | null): LogicalDocument | undefined {
   );
 }
 
-const SECTION_LABEL = { images: 'Imagens', music: 'Músicas' } as const;
 
 /** "De onde veio?" (Req §11.3): quem fez o asset e, se for de outra pessoa, os dados do crédito. */
 function CreditForm({ value, onChange, licenseCandidates, licenseFileText, onLicenseFileText }: {
@@ -66,29 +67,29 @@ function CreditForm({ value, onChange, licenseCandidates, licenseFileText, onLic
   licenseFileText?: string;
   onLicenseFileText?: (v: string) => void;
 }) {
+  const t = useT();
   return (
     <div className="am-credit">
-      <TextField label="Autor" value={value.author} hint="Quem deve ser creditado, como a licença pede." onChange={(v) => onChange({ ...value, author: v })} />
-      <TextField label="Licença" value={value.license} placeholder="CC BY 4.0" hint="No idioma da licença; o Studio sugere inglês." onChange={(v) => onChange({ ...value, license: v })} />
-      <TextField label="Link" value={value.url} placeholder="https://exemplo.com/pacote" onChange={(v) => onChange({ ...value, url: v })} />
-      <TextField label="Texto que a licença pede" value={value.notice} hint="Só se a licença exigir um texto exato." onChange={(v) => onChange({ ...value, notice: v })} />
+      <TextField label={t('studio/assets/author')} value={value.author} hint={t('studio/assets/author_hint')} onChange={(v) => onChange({ ...value, author: v })} />
+      <TextField label={t('studio/assets/license')} value={value.license} placeholder={'CC BY 4.0'} hint={t('studio/assets/license_hint')} onChange={(v) => onChange({ ...value, license: v })} />
+      <TextField label={t('studio/assets/link')} value={value.url} placeholder={'https://example.com/package'} onChange={(v) => onChange({ ...value, url: v })} />
+      <TextField label={t('studio/assets/notice')} value={value.notice} hint={t('studio/assets/notice_hint')} onChange={(v) => onChange({ ...value, notice: v })} />
       {licenseCandidates && (
         <SelectField
-          label="Arquivo da licença"
+          label={t('studio/assets/license_file')}
           value={value.licenseSource ?? ''}
-          options={[{ value: '', label: 'Nenhum' }, ...licenseCandidates.map((p) => ({ value: p, label: p.replace(/\\/g, '/').split('/').pop() ?? p }))]}
-          hint="ReadMe, LICENSE, OFL.txt ou CREDITS achados na pasta."
+          options={[{ value: '', label: t('studio/assets/none') }, ...licenseCandidates.map((p) => ({ value: p, label: p.replace(/\\/g, '/').split('/').pop() ?? p }))]}
+          hint={t('studio/assets/license_file_hint')}
           onChange={(v) => onChange({ ...value, licenseSource: v || null })}
         />
       )}
-      {onLicenseFileText && <TextField label="Arquivo da licença" value={licenseFileText} hint="Relativo a assets/, por exemplo licenses/pacote/OFL.txt." onChange={onLicenseFileText} />}
+      {onLicenseFileText && <TextField label={t('studio/assets/license_file')} value={licenseFileText} hint={t('studio/assets/license_path_hint')} onChange={onLicenseFileText} />}
     </div>
   );
 }
 
-const BADGE_LABEL = { gallery: 'Galeria', credit: 'De terceiros', censored: 'Modo stream' } as const;
-
 export function AssetManager({ fs, pickFolder, pickFiles, initialAssetId }: AssetManagerProps) {
+  const t = useT();
   const store = useDocumentSession((s) => s.store);
   const current = useProjectSession((s) => s.current);
   const doc = useDoc(store);
@@ -127,7 +128,7 @@ export function AssetManager({ fs, pickFolder, pickFiles, initialAssetId }: Asse
     try {
       const next = await planImport(fs, source, existing);
       if (!next.candidates.length && !next.licenseFiles.length) {
-        setStatus({ kind: 'error', text: 'Não encontrei arquivos para importar.' });
+        setStatus({ kind: 'error', text: t('studio/assets/none_found') });
         return;
       }
       setPlan(next);
@@ -138,11 +139,11 @@ export function AssetManager({ fs, pickFolder, pickFiles, initialAssetId }: Asse
     }
   };
   const chooseFolder = async () => {
-    const path = await pickFolder?.('Pasta de assets para importar');
+    const path = await pickFolder?.(t('studio/assets/pick_folder'));
     if (path) await startImport({ kind: 'folder', path });
   };
   const chooseFiles = async () => {
-    const paths = await pickFiles?.('Arquivos para importar');
+    const paths = await pickFiles?.(t('studio/assets/pick_files'));
     if (paths?.length) await startImport({ kind: 'files', paths });
   };
 
@@ -155,7 +156,7 @@ export function AssetManager({ fs, pickFolder, pickFiles, initialAssetId }: Asse
       const { added } = await commitImport(fs, root, store, plan, fromOthers ? credit : null);
       setPlan(null);
       setSelected(added[0] ?? null);
-      setStatus({ kind: 'ok', text: `${added.length} ${added.length === 1 ? 'asset importado' : 'assets importados'}${fromOthers ? ' com crédito' : ''}.` });
+      setStatus({ kind: 'ok', text: t(`studio/assets/imported_${added.length === 1 ? 'one' : 'many'}${fromOthers ? '_credit' : ''}`, { count: added.length }) });
     } catch (e) {
       fail(e);
     } finally {
@@ -167,34 +168,34 @@ export function AssetManager({ fs, pickFolder, pickFiles, initialAssetId }: Asse
 
   return (
     <section className="asset-manager" aria-labelledby="am-title">
-      <h2 id="am-title">Asset Manager</h2>
+      <h2 id="am-title">{t('studio/assets/title')}</h2>
 
       <fieldset className="ps-section">
-        <legend>Importar</legend>
-        <p className="ps-desc">Escolha uma pasta ou arquivos. O Studio copia para assets/, propõe o tipo e gera os IDs pelo nome dos arquivos.</p>
+        <legend>{t('studio/assets/import')}</legend>
+        <p className="ps-desc">{t('studio/assets/import_desc')}</p>
         <div className="ps-inline">
           {pickFolder && (
             <button type="button" onClick={() => void chooseFolder()}>
-              Importar pasta…
+              {t('studio/assets/import_folder')}
             </button>
           )}
           {pickFiles && (
             <button type="button" onClick={() => void chooseFiles()}>
-              Importar arquivos…
+              {t('studio/assets/import_files')}
             </button>
           )}
         </div>
 
         {plan && (
-          <div className="am-plan" role="group" aria-label="Importação em andamento">
-            <h3>Importar de “{plan.folderName}”</h3>
+          <div className="am-plan" role="group" aria-label={t('studio/assets/plan_group')}>
+            <h3>{t('studio/assets/plan_title', { folder: plan.folderName })}</h3>
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Importar</th>
-                  <th scope="col">Arquivo</th>
-                  <th scope="col">Tipo</th>
-                  <th scope="col">ID</th>
+                  <th scope="col">{t('studio/assets/import')}</th>
+                  <th scope="col">{t('studio/assets/col_file')}</th>
+                  <th scope="col">{t('studio/assets/col_type')}</th>
+                  <th scope="col">{t('studio/assets/col_id')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -203,7 +204,7 @@ export function AssetManager({ fs, pickFolder, pickFiles, initialAssetId }: Asse
                     <td>
                       <input
                         type="checkbox"
-                        aria-label={`Importar ${c.rel}`}
+                        aria-label={t('studio/assets/import_check', { file: c.rel })}
                         checked={c.include && !c.refused}
                         disabled={!!c.refused}
                         onChange={(e) => setPlan({ ...plan, candidates: plan.candidates.map((x, j) => (j === i ? { ...x, include: e.target.checked } : x)) })}
@@ -215,14 +216,14 @@ export function AssetManager({ fs, pickFolder, pickFiles, initialAssetId }: Asse
                         <span role="alert">{c.refused}</span>
                       ) : (
                         <>
-                          <select aria-label={`Tipo de ${c.rel}`} value={c.type} onChange={(e) => setPlan(retype(plan, i, e.target.value as AssetType, existing))}>
-                            {ASSET_TYPES.map((t) => (
-                              <option key={t} value={t}>
-                                {ASSET_TYPE_LABELS[t]}
+                          <select aria-label={t('studio/assets/type_of', { file: c.rel })} value={c.type} onChange={(e) => setPlan(retype(plan, i, e.target.value as AssetType, existing))}>
+                            {ASSET_TYPES.map((ty) => (
+                              <option key={ty} value={ty}>
+                                {assetTypeLabel(ty)}
                               </option>
                             ))}
                           </select>
-                          {c.ambiguous && <small className="am-ambiguous"> confirme o tipo</small>}
+                          {c.ambiguous && <small className="am-ambiguous"> {t('studio/assets/confirm_type')}</small>}
                         </>
                       )}
                     </td>
@@ -235,18 +236,18 @@ export function AssetManager({ fs, pickFolder, pickFiles, initialAssetId }: Asse
             </table>
 
             <fieldset className="ps-section">
-              <legend>De onde veio?</legend>
-              <div role="radiogroup" aria-label="De onde veio?" className="ps-checks">
+              <legend>{t('studio/assets/origin')}</legend>
+              <div role="radiogroup" aria-label={t('studio/assets/origin')} className="ps-checks">
                 <label>
-                  <input type="radio" name="am-origin" checked={!fromOthers} onChange={() => setFromOthers(false)} /> Fiz eu / minha equipe
+                  <input type="radio" name="am-origin" checked={!fromOthers} onChange={() => setFromOthers(false)} /> {t('studio/assets/mine')}
                 </label>
                 <label>
-                  <input type="radio" name="am-origin" checked={fromOthers} onChange={() => setFromOthers(true)} /> De outra pessoa ou pacote
+                  <input type="radio" name="am-origin" checked={fromOthers} onChange={() => setFromOthers(true)} /> {t('studio/assets/others')}
                 </label>
               </div>
               {fromOthers && (
                 <>
-                  <p className="ps-desc">A resposta vale para todos os arquivos desta importação.</p>
+                  <p className="ps-desc">{t('studio/assets/origin_all')}</p>
                   <CreditForm value={credit} onChange={setCreditDraft} licenseCandidates={plan.licenseFiles} />
                   {creditErrors.map((e) => (
                     <p key={e} role="alert" className="ps-warn">
@@ -259,10 +260,10 @@ export function AssetManager({ fs, pickFolder, pickFiles, initialAssetId }: Asse
 
             <div className="ps-actions">
               <button type="button" disabled={busy || !chosen.length || creditErrors.length > 0} onClick={() => void confirmImport()}>
-                {`Importar ${chosen.length} ${chosen.length === 1 ? 'arquivo' : 'arquivos'}`}
+                {t(chosen.length === 1 ? 'studio/assets/import_n_one' : 'studio/assets/import_n_many', { count: chosen.length })}
               </button>
               <button type="button" onClick={() => setPlan(null)}>
-                Cancelar
+                {t('studio/assets/cancel')}
               </button>
             </div>
           </div>
@@ -275,38 +276,38 @@ export function AssetManager({ fs, pickFolder, pickFiles, initialAssetId }: Asse
       </fieldset>
 
       <div className="am-toolbar">
-        <div role="group" aria-label="Filtros" className="ps-checks">
-          {(Object.keys(FILTER_LABELS) as AssetFilter[]).map((f) => (
+        <div role="group" aria-label={t('studio/assets/filters')} className="ps-checks">
+          {ASSET_FILTERS.map((f) => (
             <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
-              {`${FILTER_LABELS[f]} (${counts[f]})`}
+              {`${filterLabel(f)} (${counts[f]})`}
             </button>
           ))}
         </div>
-        <SelectField label="Tipo" value={typeFilter} options={[{ value: 'all', label: 'Todos os tipos' }, ...ASSET_TYPES.map((t) => ({ value: t, label: ASSET_TYPE_LABELS[t] }))]} onChange={(v) => setTypeFilter(v as AssetType | 'all')} />
-        <TextField label="Buscar" value={query} onChange={setQuery} />
+        <SelectField label={t('studio/assets/type_filter')} value={typeFilter} options={[{ value: 'all', label: t('studio/assets/all_types') }, ...ASSET_TYPES.map((ty) => ({ value: ty, label: assetTypeLabel(ty) }))]} onChange={(v) => setTypeFilter(v as AssetType | 'all')} />
+        <TextField label={t('studio/assets/search')} value={query} onChange={setQuery} />
       </div>
 
       <div className="am-body">
-        <ul className="am-list" aria-label="Assets">
+        <ul className="am-list" aria-label={t('studio/assets/list')}>
           {visible.map((r) => (
             <li key={r.id}>
               <button type="button" aria-current={selected === r.id} onClick={() => setSelected(r.id)}>
                 <span className="am-id">{r.id}</span>
-                <span className="am-type">{ASSET_TYPE_LABELS[r.asset.type]}</span>
+                <span className="am-type">{assetTypeLabel(r.asset.type)}</span>
                 {streamView && r.asset.censored && (
                   <span className="am-stream" data-stream-view>
-                    {r.asset.censored.hide ? 'escondido no modo stream' : `→ ${r.asset.censored.replace_with ?? ''}`}
+                    {r.asset.censored.hide ? t('studio/assets/hidden_stream') : `→ ${r.asset.censored.replace_with ?? ''}`}
                   </span>
                 )}
                 {r.badges.map((b) => (
                   <span key={b} className={`am-badge am-badge-${b}`}>
-                    {BADGE_LABEL[b]}
+                    {t(`studio/assets/badge_${b}`)}
                   </span>
                 ))}
               </button>
             </li>
           ))}
-          {!visible.length && <li className="ps-desc">{rows.length ? 'Nenhum asset com este filtro.' : 'Este projeto ainda não tem assets.'}</li>}
+          {!visible.length && <li className="ps-desc">{rows.length ? t('studio/assets/no_match') : t('studio/assets/no_assets')}</li>}
         </ul>
 
         {selected && asset && (
@@ -339,6 +340,7 @@ function AssetDetail({ id, asset, doc, store, fs, root, sections, pickFiles, onS
   pickFiles?: (title: string) => Promise<string[] | null>;
   onStatus: (s: { kind: 'ok' | 'error'; text: string } | null) => void;
 }) {
+  const t = useT();
   const run = <A,>(fn: () => A) => {
     onStatus(null);
     try {
@@ -354,63 +356,64 @@ function AssetDetail({ id, asset, doc, store, fs, root, sections, pickFiles, onS
   const orderIndex = order.indexOf(id);
 
   return (
-    <article className="am-detail" aria-label={`Asset ${id}`}>
+    <article className="am-detail" aria-label={t('studio/assets/asset_label', { id })}>
       <h3>{id}</h3>
       <p>
-        <code>{asset.path}</code> · {ASSET_TYPE_LABELS[asset.type]}
+        <code>{asset.path}</code> · {assetTypeLabel(asset.type)}
       </p>
 
       <fieldset className="ps-section">
-        <legend>Crédito</legend>
+        <legend>{t('studio/assets/credit_title')}</legend>
         <CreditEditor id={id} asset={asset} store={store} run={run} />
       </fieldset>
 
       {section && (
         <fieldset className="ps-section">
-          <legend>Galeria</legend>
+          <legend>{t('studio/assets/gallery')}</legend>
           {sectionOn ? (
             <>
-              <CheckField label="Mostrar na galeria" checked={asset.gallery === true} onChange={(on) => run(() => store.run(setGallery, { id, on }))} />
+              <CheckField label={t('studio/assets/show_gallery')} checked={asset.gallery === true} onChange={(on) => run(() => store.run(setGallery, { id, on }))} />
               {asset.gallery === true && (
-                <div className="ps-inline" role="group" aria-label="Ordem na galeria">
+                <div className="ps-inline" role="group" aria-label={t('studio/assets/gallery_order')}>
                   <span>
-                    Posição {orderIndex + 1} de {order.length} ({SECTION_LABEL[section]})
+                    {t('studio/assets/position', { pos: orderIndex + 1, total: order.length, section: t(`studio/assets/section_${section}`) })}
                   </span>
                   <button type="button" disabled={orderIndex <= 0} onClick={() => run(() => store.run(moveInGallery, { id, to: orderIndex - 1 }))}>
-                    Subir
+                    {t('studio/assets/up')}
                   </button>
                   <button type="button" disabled={orderIndex < 0 || orderIndex >= order.length - 1} onClick={() => run(() => store.run(moveInGallery, { id, to: orderIndex + 1 }))}>
-                    Descer
+                    {t('studio/assets/down')}
                   </button>
                 </div>
               )}
             </>
           ) : (
-            <p className="ps-desc">A galeria do projeto não tem a seção “{SECTION_LABEL[section]}”. Ligue em Configurações do projeto → Galeria para marcar este asset.</p>
+            <p className="ps-desc">{t('studio/assets/no_section', { section: t(`studio/assets/section_${section}`) })}</p>
           )}
         </fieldset>
       )}
 
       {asset.type === 'sprite' && (
         <fieldset className="ps-section">
-          <legend>Palco</legend>
+          <legend>{t('studio/assets/stage')}</legend>
           <StageEditor id={id} asset={asset} store={store} run={run} />
         </fieldset>
       )}
 
       {['background', 'sprite', 'image', 'audio_music', 'audio_sfx', 'audio_voice'].includes(asset.type) && (
         <fieldset className="ps-section">
-          <legend>Versão censurada</legend>
+          <legend>{t('studio/assets/censored_title')}</legend>
           <CensoredEditor id={id} asset={asset} doc={doc} store={store} fs={fs} root={root} pickFiles={pickFiles} run={run} onStatus={onStatus} />
         </fieldset>
       )}
 
-      <CheckField label="Incluir no build mesmo sem uso" checked={asset.always_include === true} hint="Para arquivos que só um plugin lê." onChange={(on) => run(() => store.run(setAssetField, { id, key: 'always_include', value: on ? true : undefined }))} />
+      <CheckField label={t('studio/assets/always')} checked={asset.always_include === true} hint={t('studio/assets/always_hint')} onChange={(on) => run(() => store.run(setAssetField, { id, key: 'always_include', value: on ? true : undefined }))} />
     </article>
   );
 }
 
 function CreditEditor({ id, asset, store, run }: { id: string; asset: AssetRecord; store: DocumentStore; run: <A>(fn: () => A) => A | undefined }) {
+  const t = useT();
   const c = asset.credit;
   const [thirdParty, setThirdParty] = useState(!!c);
   const [draft, setDraft] = useState<CreditDraft>({ author: c?.author ?? '', license: c?.license ?? '', url: c?.url ?? '', notice: c?.notice ?? '', licenseSource: null });
@@ -418,12 +421,12 @@ function CreditEditor({ id, asset, store, run }: { id: string; asset: AssetRecor
   const errors = thirdParty ? validateCredit(draft) : [];
   return (
     <>
-      <div role="radiogroup" aria-label="De onde veio este asset?" className="ps-checks">
+      <div role="radiogroup" aria-label={t('studio/assets/credit_origin')} className="ps-checks">
         <label>
-          <input type="radio" name={`am-origin-${id}`} checked={!thirdParty} onChange={() => { setThirdParty(false); if (asset.credit) run(() => store.run(setCredit, { id, credit: null })); }} /> Fiz eu / minha equipe
+          <input type="radio" name={`am-origin-${id}`} checked={!thirdParty} onChange={() => { setThirdParty(false); if (asset.credit) run(() => store.run(setCredit, { id, credit: null })); }} /> {t('studio/assets/mine')}
         </label>
         <label>
-          <input type="radio" name={`am-origin-${id}`} checked={thirdParty} onChange={() => setThirdParty(true)} /> De outra pessoa ou pacote
+          <input type="radio" name={`am-origin-${id}`} checked={thirdParty} onChange={() => setThirdParty(true)} /> {t('studio/assets/others')}
         </label>
       </div>
       {thirdParty && (
@@ -436,7 +439,7 @@ function CreditEditor({ id, asset, store, run }: { id: string; asset: AssetRecor
           ))}
           <div className="ps-actions">
             <button type="button" disabled={errors.length > 0} onClick={() => run(() => store.run(setCredit, { id, credit: buildCredit(draft, licenseFile.trim() || undefined) }))}>
-              Salvar crédito
+              {t('studio/assets/save_credit')}
             </button>
           </div>
         </>
@@ -446,6 +449,7 @@ function CreditEditor({ id, asset, store, run }: { id: string; asset: AssetRecor
 }
 
 function StageEditor({ id, asset, store, run }: { id: string; asset: AssetRecord; store: DocumentStore; run: <A>(fn: () => A) => A | undefined }) {
+  const t = useT();
   const [ax, setAx] = useState<number | undefined>(asset.anchor?.[0] ?? 0.5);
   const [ay, setAy] = useState<number | undefined>(asset.anchor?.[1] ?? 1);
   const [scale, setScale] = useState<number | undefined>(asset.scale ?? 1);
@@ -453,11 +457,11 @@ function StageEditor({ id, asset, store, run }: { id: string; asset: AssetRecord
   const errors = validateStage(anchor, scale ?? NaN);
   return (
     <>
-      <p className="ps-desc">A âncora é o ponto do sprite que fica na posição do palco (padrão: centro dos pés). A escala 1,0 usa o tamanho da imagem.</p>
+      <p className="ps-desc">{t('studio/assets/stage_desc')}</p>
       <div className="ps-inline">
-        <NumberField label="Âncora horizontal" value={ax} min={0} max={1} step={0.05} onChange={setAx} />
-        <NumberField label="Âncora vertical" value={ay} min={0} max={1} step={0.05} onChange={setAy} />
-        <NumberField label="Escala" value={scale} min={0.05} max={10} step={0.05} onChange={setScale} />
+        <NumberField label={t('studio/assets/anchor_h')} value={ax} min={0} max={1} step={0.05} onChange={setAx} />
+        <NumberField label={t('studio/assets/anchor_v')} value={ay} min={0} max={1} step={0.05} onChange={setAy} />
+        <NumberField label={t('studio/assets/scale')} value={scale} min={0.05} max={10} step={0.05} onChange={setScale} />
       </div>
       <div className="am-stage" aria-hidden="true">
         <span className="am-anchor" style={{ left: `${(ax ?? 0.5) * 100}%`, top: `${(ay ?? 1) * 100}%` }} />
@@ -469,7 +473,7 @@ function StageEditor({ id, asset, store, run }: { id: string; asset: AssetRecord
       ))}
       <div className="ps-actions">
         <button type="button" disabled={errors.length > 0} onClick={() => run(() => store.run(setStage, { id, anchor, scale }))}>
-          Aplicar palco
+          {t('studio/assets/apply_stage')}
         </button>
       </div>
     </>
@@ -487,16 +491,17 @@ function CensoredEditor({ id, asset, doc, store, fs, root, pickFiles, run, onSta
   run: <A>(fn: () => A) => A | undefined;
   onStatus: (s: { kind: 'ok' | 'error'; text: string } | null) => void;
 }) {
+  const t = useT();
   const mode = asset.censored?.hide ? 'hide' : asset.censored?.replace_with !== undefined ? 'replace' : 'none';
   const substitutes = Object.entries(assetsOf(doc)).filter(([sid, a]) => sid !== id && a.type === asset.type && !a.censored);
   const importSubstitute = async () => {
-    const paths = await pickFiles?.('Versão censurada de ' + id);
+    const paths = await pickFiles?.(t('studio/assets/pick_sub', { id }));
     const first = paths?.[0];
     if (!first) return;
     try {
       const plan = await planImport(fs, { kind: 'files', paths: [first] }, assetsOf(doc));
       const index = plan.candidates.findIndex((c) => !c.refused);
-      if (index < 0) throw new Error(plan.candidates[0]?.refused ?? 'Arquivo não aceito.');
+      if (index < 0) throw new Error(plan.candidates[0]?.refused ?? t('studio/assets/file_refused'));
       // a substituta tem o mesmo tipo do asset (Req §11.2)
       const typed = retype(plan, index, asset.type, assetsOf(doc));
       const candidate = typed.candidates[index];
@@ -505,19 +510,19 @@ function CensoredEditor({ id, asset, doc, store, fs, root, pickFiles, run, onSta
       if (!assetsOf(doc)[wanted] && /^[a-z][a-z0-9_./-]{0,127}$/.test(wanted)) candidate.id = wanted;
       const { added } = await commitImport(fs, root, store, typed, null);
       store.run(setCensored, { id, censored: { replace_with: added[0] as string } });
-      onStatus({ kind: 'ok', text: `Substituta importada como ${added[0]}.` });
+      onStatus({ kind: 'ok', text: t('studio/assets/sub_imported', { id: added[0] as string }) });
     } catch (e) {
       onStatus({ kind: 'error', text: e instanceof Error ? e.message : String(e) });
     }
   };
   return (
     <>
-      <div role="radiogroup" aria-label="Versão censurada" className="ps-checks">
+      <div role="radiogroup" aria-label={t('studio/assets/censored_title')} className="ps-checks">
         <label>
-          <input type="radio" name={`am-cens-${id}`} checked={mode === 'none'} onChange={() => run(() => store.run(setCensored, { id, censored: null }))} /> Sem versão censurada
+          <input type="radio" name={`am-cens-${id}`} checked={mode === 'none'} onChange={() => run(() => store.run(setCensored, { id, censored: null }))} /> {t('studio/assets/cens_none')}
         </label>
         <label>
-          <input type="radio" name={`am-cens-${id}`} checked={mode === 'hide'} onChange={() => run(() => store.run(setCensored, { id, censored: { hide: true } }))} /> Esconder no modo stream
+          <input type="radio" name={`am-cens-${id}`} checked={mode === 'hide'} onChange={() => run(() => store.run(setCensored, { id, censored: { hide: true } }))} /> {t('studio/assets/cens_hide')}
         </label>
         <label>
           <input
@@ -527,12 +532,12 @@ function CensoredEditor({ id, asset, doc, store, fs, root, pickFiles, run, onSta
             disabled={!substitutes.length && mode !== 'replace'}
             onChange={() => substitutes[0] && run(() => store.run(setCensored, { id, censored: { replace_with: substitutes[0]?.[0] } }))}
           />{' '}
-          Trocar por outro asset
+          {t('studio/assets/cens_replace')}
         </label>
       </div>
       {mode === 'replace' && (
         <SelectField
-          label="Substituta"
+          label={t('studio/assets/substitute')}
           value={asset.censored?.replace_with ?? ''}
           options={[...new Set([asset.censored?.replace_with ?? '', ...substitutes.map(([sid]) => sid)])].filter(Boolean).map((v) => ({ value: v, label: v }))}
           onChange={(v) => run(() => store.run(setCensored, { id, censored: { replace_with: v } }))}
@@ -540,7 +545,7 @@ function CensoredEditor({ id, asset, doc, store, fs, root, pickFiles, run, onSta
       )}
       {pickFiles && (
         <button type="button" onClick={() => void importSubstitute()}>
-          Importar substituta…
+          {t('studio/assets/import_sub')}
         </button>
       )}
     </>

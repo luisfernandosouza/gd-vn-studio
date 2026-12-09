@@ -811,7 +811,7 @@
     "studio/assets/up": "Subir",
     "studio/assets/down": "Bajar",
     "studio/assets/section_images": "Imágenes",
-    "studio/assets/section_music": "Músicas",
+    "studio/assets/section_music": "Música",
     "studio/assets/no_section": "La galería del proyecto no tiene la sección «{section}». Actívala en Ajustes del proyecto → Galería para marcar este asset.",
     "studio/assets/stage": "Escenario",
     "studio/assets/censored_title": "Versión censurada",

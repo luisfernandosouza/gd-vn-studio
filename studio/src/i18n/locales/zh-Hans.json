@@ -810,7 +810,7 @@
     "studio/assets/position": "第 {pos} 个，共 {total} 个（{section}）",
     "studio/assets/up": "上移",
     "studio/assets/down": "下移",
-    "studio/assets/section_images": "图片",
+    "studio/assets/section_images": "图像",
     "studio/assets/section_music": "音乐",
     "studio/assets/no_section": "项目图库中没有“{section}”分区。请在“项目设置 → 图库”中开启后再标记此资源。",
     "studio/assets/stage": "舞台",

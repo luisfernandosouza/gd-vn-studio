@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { assetIdFor, isLicenseFileName, proposeType, validateCredit, validateStage, emptyCredit } from './model';
+import { useI18n } from '../i18n';
+
+useI18n.setState({ locale: 'pt-BR' });
 
 describe('model do Asset Manager (M6-09)', () => {
   it('propõe o tipo pela pasta e pela extensão e marca a ambiguidade', () => {
