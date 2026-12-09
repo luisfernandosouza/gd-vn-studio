@@ -144,6 +144,7 @@ pub fn run() {
             export_native::export_path_exists,
             export_native::export_reveal,
             export_native::save_key_run,
+            export_native::sign_profile_run,
             project_fs::pm_read_text,
             project_fs::pm_write_text,
             project_fs::pm_exists,

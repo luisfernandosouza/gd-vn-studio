@@ -17,6 +17,8 @@ export interface BuildRequest {
   edition: 'standard' | 'censored';
   /** Gera chave de saves nova mesmo com `save_key_id` (BS §8.1), depois de o autor confirmar. */
   newSaveKey: boolean;
+  /** Pasta dos templates com a chave do PCK (Preferências da máquina, BS §8.4). */
+  pckTemplates?: string;
 }
 
 /** O que o assistente mostra ao fim de um build (Req §7.2). */
