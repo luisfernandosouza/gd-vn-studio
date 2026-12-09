@@ -5,6 +5,7 @@ import type { DocumentStore, LogicalDocument } from '../document';
 import { useDocumentSession } from '../document/session';
 import { useReveal } from '../navigation/reveal';
 import type { ProjectFs } from '../project-manager/fs';
+import { pckTemplatesDir } from '../preferences/prefs';
 import { useProjectSession } from '../project-manager/session';
 import { applyProjectSettings } from '../settings/model';
 import { CheckField, SelectField, TextField } from '../settings/fields';
@@ -225,7 +226,7 @@ export function ExportWizard({ fs, store: given, io: givenIo, validate, onClose 
       for (const ed of editions) {
         const both = editions.length > 1;
         const outcome = await io.runBuild(
-          { projectRoot: root, platforms: draft.platforms, outDir: both ? `${outDir}/${ed === 'standard' ? 'completa' : 'censurada'}` : outDir, edition: ed, newSaveKey: newKey },
+          { projectRoot: root, platforms: draft.platforms, outDir: both ? `${outDir}/${ed === 'standard' ? 'completa' : 'censurada'}` : outDir, edition: ed, newSaveKey: newKey, ...(pckTemplatesDir() ? { pckTemplates: pckTemplatesDir() as string } : {}) },
           (l) => setLog((prev) => [...prev, l]),
         );
         results.push({ ...(both ? { title: ed === 'standard' ? 'Edição completa' : 'Edição censurada' } : {}), outcome });

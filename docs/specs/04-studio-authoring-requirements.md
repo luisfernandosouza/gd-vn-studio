@@ -132,6 +132,8 @@ Clicar em **Exportar** abre um assistente que:
 
 Credenciais de assinatura ficam no cofre do sistema operacional; `build.signing` guarda só o nome do perfil.
 
+**Preferências do Studio (por máquina).** Uma tela fora de qualquer projeto, que não grava nada no `project.json` nem no Git, reúne: o idioma da interface (§9.1); a pasta dos templates de exportação compilados com a chave do PCK, que o build recebe como `--pck-templates` quando o projeto liga `build.protection.encrypt_pck` (Build System §8.4); o espaço que o histórico do projeto aberto ocupa (§8); e os perfis de assinatura de código, com criar e remover (Build System §3.3). A exportação e importação da chave de saves ficam nas configurações do projeto, porque a chave é de cada projeto (Build System §8.1).
+
 ### 7.2. Relatório de build
 
 O Build Reporter DEVE produzir, para cada plataforma: sucesso ou falha, tamanho final, duração, local do arquivo (botão "Mostrar na pasta"), versões usadas (Studio, runtime, Godot, plugins do lock) e avisos. Falhas do Godot são traduzidas para as mensagens do §6 quando a causa é conhecida; o log completo fica em "Detalhes".

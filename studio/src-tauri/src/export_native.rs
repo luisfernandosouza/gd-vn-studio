@@ -23,6 +23,9 @@ pub struct BuildRequest {
     pub out_dir: String,
     pub edition: String,
     pub new_save_key: bool,
+    /// Pasta dos templates compilados com a chave do PCK (Preferências da máquina, BS §8.4).
+    #[serde(default)]
+    pub pck_templates: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -47,6 +50,10 @@ pub fn build_args(req: &BuildRequest, result: &Path) -> Vec<String> {
     ];
     if req.new_save_key {
         args.push("--new-save-key".to_string());
+    }
+    if let Some(dir) = req.pck_templates.as_ref().filter(|d| !d.is_empty()) {
+        args.push("--pck-templates".to_string());
+        args.push(dir.clone());
     }
     args
 }
@@ -154,6 +161,54 @@ pub fn save_key_args_ok(args: &[String]) -> bool {
     ) && args.len() >= 2
 }
 
+/// Subcomandos de `vnstudio sign-profile` que o Studio pode pedir (BS §3.3).
+pub fn sign_profile_args_ok(args: &[String]) -> bool {
+    match args.first().map(String::as_str) {
+        Some("list") => true,
+        Some("set" | "remove") => args.len() >= 2,
+        _ => false,
+    }
+}
+
+/// Roda `vnstudio sign-profile <args>` (listar, criar ou apagar perfis de assinatura). As senhas vão por
+/// `VNSTUDIO_SIGN_PASSWORD` e `VNSTUDIO_SIGN_NOTARY_PASSWORD`, nunca na linha de comando.
+#[tauri::command]
+pub async fn sign_profile_run(
+    app: tauri::AppHandle,
+    args: Vec<String>,
+    password: Option<String>,
+    notary_password: Option<String>,
+) -> Result<SaveKeyRun, String> {
+    if !sign_profile_args_ok(&args) {
+        return Err("subcomando de perfil de assinatura inválido".into());
+    }
+    let resources = app
+        .path()
+        .resource_dir()
+        .unwrap_or_else(|_| PathBuf::from("."));
+    let engine = embedded::locate_engine(&resources, cfg!(windows));
+    tauri::async_runtime::spawn_blocking(move || -> Result<SaveKeyRun, String> {
+        let mut cmd = cli_command(engine.as_ref());
+        cmd.arg("sign-profile").args(&args);
+        if let Some(p) = password.filter(|p| !p.is_empty()) {
+            cmd.env("VNSTUDIO_SIGN_PASSWORD", p);
+        }
+        if let Some(p) = notary_password.filter(|p| !p.is_empty()) {
+            cmd.env("VNSTUDIO_SIGN_NOTARY_PASSWORD", p);
+        }
+        let out = cmd
+            .output()
+            .map_err(|e| format!("Não consegui iniciar o vnstudio ({e}). Instale a CLI ou aponte VNSTUDIO_CLI para ela."))?;
+        Ok(SaveKeyRun {
+            code: out.status.code().unwrap_or(-1),
+            stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
+            stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Roda `vnstudio save-key <args>` (exportar, importar ou conferir a chave de saves). A senha do `.vnkey`
 /// vai por `VNSTUDIO_KEY_PASSWORD`, nunca na linha de comando.
 #[tauri::command]
@@ -245,6 +300,21 @@ mod tests {
     }
 
     #[test]
+    fn so_aceita_os_subcomandos_dos_perfis_de_assinatura() {
+        let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(sign_profile_args_ok(&v(&["list", "--json"])));
+        assert!(sign_profile_args_ok(&v(&[
+            "set",
+            "loja",
+            "--platform",
+            "windows"
+        ])));
+        assert!(sign_profile_args_ok(&v(&["remove", "loja"])));
+        assert!(!sign_profile_args_ok(&v(&["remove"])));
+        assert!(!sign_profile_args_ok(&v(&["show", "loja"])));
+    }
+
+    #[test]
     fn argumentos_do_build() {
         let req = BuildRequest {
             project_root: "/jogos/verao".into(),
@@ -252,6 +322,7 @@ mod tests {
             out_dir: "/saida".into(),
             edition: "censored".into(),
             new_save_key: true,
+            pck_templates: None,
         };
         let args = build_args(&req, Path::new("/tmp/r.json"));
         assert_eq!(

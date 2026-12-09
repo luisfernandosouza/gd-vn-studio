@@ -15,6 +15,9 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 - O perfil nomeado em `build.signing` é lido do cofre do sistema pela CLI e pelo assistente de exportação (variáveis `VNSTUDIO_SIGN_*` continuam valendo e sobrescrevem). `vnstudio sign-profile set|list|remove` gerencia os perfis. No macOS, com Apple ID, Team ID e senha de app no perfil, o jogo é notarizado e grampeado (BS §3.3).
 - A workflow de instaladores do Studio assina o Windows e assina e notariza o macOS quando os secrets de certificado existem. O certificado e a conta Apple Developer são do autor do Studio.
 
+### Preferências do Studio (issue #231)
+- Tela de Preferências por máquina: idioma da interface, pasta dos templates com criptografia do PCK (passada ao build como `--pck-templates`), espaço do histórico do projeto aberto e perfis de assinatura de código.
+
 ### Release do Studio
 - O template do Godot (`windows_release_x86_64.exe`) deixa de ser anexado às releases (issue #234).
 
