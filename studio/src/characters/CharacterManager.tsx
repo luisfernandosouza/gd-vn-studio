@@ -3,6 +3,7 @@ import './character-manager.css';
 import { useId, useMemo, useState, useSyncExternalStore } from 'react';
 import type { Command, DocumentStore, LogicalDocument } from '../document';
 import { useDocumentSession } from '../document/session';
+import { useT } from '../i18n';
 import { useReveal } from '../navigation/reveal';
 import { uuidv7 } from '../project-manager/ids';
 import { SelectField } from '../settings/fields';
@@ -72,6 +73,7 @@ export interface CharacterManagerProps {
 }
 
 export function CharacterManager({ store: given, initialCharacterId }: CharacterManagerProps) {
+  const t = useT();
   const sessionStore = useDocumentSession((s) => s.store);
   const store = given ?? sessionStore;
   const doc = useDoc(store);
@@ -125,12 +127,12 @@ export function CharacterManager({ store: given, initialCharacterId }: Character
 
   return (
     <section className="character-manager" aria-labelledby="cm-title">
-      <h2 id="cm-title">Personagens</h2>
+      <h2 id="cm-title">{t('studio/characters/title')}</h2>
       {status && <p role={status.kind === 'error' ? 'alert' : 'status'}>{status.text}</p>}
 
       <div className="cm-body">
         <div>
-          <ul className="cm-list" aria-label="Lista de personagens">
+          <ul className="cm-list" aria-label={t('studio/characters/list_label')}>
             {characters.map((c) => (
               <li key={c.id}>
                 <button type="button" aria-pressed={c.id === selected} onClick={() => setSelected(c.id)}>
@@ -139,20 +141,20 @@ export function CharacterManager({ store: given, initialCharacterId }: Character
                 </button>
               </li>
             ))}
-            {!characters.length && <li className="ps-desc">Nenhum personagem ainda.</li>}
+            {!characters.length && <li className="ps-desc">{t('studio/characters/none')}</li>}
           </ul>
 
           <fieldset className="ps-section">
-            <legend>Novo personagem</legend>
-            <DraftField label="Nome do personagem" value={newName} onCommit={setNewName} />
+            <legend>{t('studio/characters/new_title')}</legend>
+            <DraftField label={t('studio/characters/new_name')} value={newName} onCommit={setNewName} />
             <div className="ps-field">
-              <label htmlFor="cm-new-key">Nome interno</label>
+              <label htmlFor="cm-new-key">{t('studio/characters/internal_name')}</label>
               <input id="cm-new-key" type="text" value={keyShown} aria-invalid={keyError ? true : undefined} onChange={(e) => setNewKey(e.target.value)} />
-              <small>Usado em variáveis como character.{keyShown}.afeicao. Depois que for usado, não muda mais.</small>
+              <small>{t('studio/characters/key_hint', { key: keyShown })}</small>
               {keyError && <small role="alert">{keyError}</small>}
             </div>
             <button type="button" disabled={!newName.trim() || !!keyError} onClick={create}>
-              Criar personagem
+              {t('studio/characters/create')}
             </button>
           </fieldset>
         </div>
@@ -189,6 +191,7 @@ function CharacterForm({ doc, character: c, sprites, vars, newExpr, newAsset, se
   run: <A>(command: Command<A>, args: A) => boolean;
   onDeleted: () => void;
 }) {
+  const t = useT();
   const expressions = Object.entries(c.expressions ?? {});
   const locked = keyInUse(doc, c.key);
   const exprError = newExpr ? validateExpressionId(newExpr, Object.keys(c.expressions ?? {})) : null;
@@ -196,44 +199,44 @@ function CharacterForm({ doc, character: c, sprites, vars, newExpr, newAsset, se
   const references = characterReferences(doc, c.id);
 
   return (
-    <div className="cm-detail" role="group" aria-label={`Personagem ${c.name}`}>
-      <DraftField label="Nome" value={c.name} onCommit={(v) => run(setCharacterField, { id: c.id, field: 'name', value: v })} />
+    <div className="cm-detail" role="group" aria-label={t('studio/characters/group_label', { name: c.name })}>
+      <DraftField label={t('studio/characters/name')} value={c.name} onCommit={(v) => run(setCharacterField, { id: c.id, field: 'name', value: v })} />
       <DraftField
-        label="Nome interno"
+        label={t('studio/characters/internal_name')}
         value={c.key}
         readOnly={locked}
-        hint={locked ? 'Já usado em variáveis: fixo. Para trocar, use “Renomear em todo o projeto”.' : 'Ainda não usado: pode mudar.'}
+        hint={locked ? t('studio/characters/key_locked') : t('studio/characters/key_free')}
         onCommit={(v) => run(setCharacterKey, { id: c.id, key: v })}
       />
-      <DraftField label="Nome na caixa de diálogo" value={c.display_name ?? ''} hint="Só se for diferente do nome. Aceita {global.player_name}." onCommit={(v) => run(setCharacterField, { id: c.id, field: 'display_name', value: v || undefined })} />
+      <DraftField label={t('studio/characters/display_name')} value={c.display_name ?? ''} hint={t('studio/characters/display_hint')} onCommit={(v) => run(setCharacterField, { id: c.id, field: 'display_name', value: v || undefined })} />
       <div className="ps-field">
-        <label htmlFor="cm-color">Cor</label>
+        <label htmlFor="cm-color">{t('studio/characters/color')}</label>
         <input id="cm-color" type="color" value={c.color ?? '#888888'} onChange={(e) => run(setCharacterField, { id: c.id, field: 'color', value: e.target.value })} />
       </div>
 
       <fieldset className="ps-section">
-        <legend>Expressões</legend>
-        {expressions.length === 0 && <p className="ps-desc">Nenhuma expressão. Importe sprites no Asset Manager e adicione aqui.</p>}
+        <legend>{t('studio/characters/expressions')}</legend>
+        {expressions.length === 0 && <p className="ps-desc">{t('studio/characters/no_expr')}</p>}
         <ul className="cm-expressions">
           {expressions.map(([name, asset]) => (
             <li key={name}>
               <strong>{name}</strong> <code>{asset}</code>
               {c.default_expression === name ? (
-                <span className="cm-default"> padrão</span>
+                <span className="cm-default"> {t('studio/characters/is_default')}</span>
               ) : (
                 <button type="button" onClick={() => run(setDefaultExpression, { id: c.id, expression: name })}>
-                  Tornar padrão: {name}
+                  {t('studio/characters/make_default', { name })}
                 </button>
               )}
               <button type="button" onClick={() => run(removeExpression, { id: c.id, expression: name })}>
-                Remover {name}
+                {t('studio/characters/remove', { name })}
               </button>
             </li>
           ))}
         </ul>
         <div className="cm-add-expr">
-          <DraftField label="Nova expressão" value={newExpr} error={exprError} placeholder="happy" onCommit={setNewExpr} />
-          <SelectField label="Sprite" value={assetChoice} options={sprites.map((s) => ({ value: s, label: s }))} onChange={setNewAsset} />
+          <DraftField label={t('studio/characters/new_expr')} value={newExpr} error={exprError} placeholder="happy" onCommit={setNewExpr} />
+          <SelectField label={t('studio/characters/sprite')} value={assetChoice} options={sprites.map((s) => ({ value: s, label: s }))} onChange={setNewAsset} />
           <button
             type="button"
             disabled={!newExpr || !!exprError || !assetChoice}
@@ -241,15 +244,15 @@ function CharacterForm({ doc, character: c, sprites, vars, newExpr, newAsset, se
               if (run(setExpression, { id: c.id, expression: newExpr, asset: assetChoice })) setNewExpr('');
             }}
           >
-            Adicionar expressão
+            {t('studio/characters/add_expr')}
           </button>
         </div>
-        {!sprites.length && <small>Nenhum asset do tipo Sprite ainda.</small>}
+        {!sprites.length && <small>{t('studio/characters/no_sprites')}</small>}
       </fieldset>
 
       {vars.length > 0 && (
         <fieldset className="ps-section">
-          <legend>Valores iniciais</legend>
+          <legend>{t('studio/characters/initial_values')}</legend>
           {vars.map((v) => (
             <InitialValue key={v.key} variable={v} value={c.initial_values?.[v.key]} onChange={(value) => run(setInitialValue, { id: c.id, variable: v.key, value })} />
           ))}
@@ -262,23 +265,24 @@ function CharacterForm({ doc, character: c, sprites, vars, newExpr, newAsset, se
           if (run(deleteCharacter, { id: c.id })) onDeleted();
         }}
       >
-        Excluir personagem
+        {t('studio/characters/delete')}
       </button>
-      {references > 0 && <small>Aparece {references} {references === 1 ? 'vez' : 'vezes'} nas cenas: tire-o de lá para poder excluir.</small>}
+      {references > 0 && <small>{t(references === 1 ? 'studio/characters/refs_one' : 'studio/characters/refs_many', { count: references })}</small>}
     </div>
   );
 }
 
 function InitialValue({ variable: v, value, onChange }: { variable: ReturnType<typeof characterVariables>[number]; value: string | number | boolean | undefined; onChange: (v: string | number | boolean | undefined) => void }) {
+  const t = useT();
   const label = v.name?.trim() || v.key;
-  const hint = `Padrão do projeto: ${String(v.default ?? (v.type === 'boolean' ? false : v.type === 'string' ? '' : 0))}`;
+  const hint = t('studio/characters/project_default', { value: String(v.default ?? (v.type === 'boolean' ? false : v.type === 'string' ? '' : 0)) });
   if (v.type === 'boolean') {
     return (
       <SelectField
         label={label}
         hint={hint}
         value={value === undefined ? '' : String(value)}
-        options={[{ value: '', label: 'Padrão' }, { value: 'true', label: 'Sim' }, { value: 'false', label: 'Não' }]}
+        options={[{ value: '', label: t('studio/characters/default') }, { value: 'true', label: t('studio/characters/yes') }, { value: 'false', label: t('studio/characters/no') }]}
         onChange={(s) => onChange(s === '' ? undefined : s === 'true')}
       />
     );
