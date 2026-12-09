@@ -47,6 +47,14 @@ def rpc(method, params):
     return "preview-protocol.schema.json", {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
 
 
+def vnkey(**over):
+    doc = {"format": "vnstudio-save-key", "version": 1, "project_id": "verao", "key_id": "0a1b2c3d",
+           "kdf": {"name": "scrypt", "n": 131072, "r": 8, "p": 1, "salt": "AAAAAAAAAAAAAAAAAAAAAA=="},
+           "cipher": {"name": "aes-256-gcm", "nonce": "AAAAAAAAAAAAAAAA", "ciphertext": "A" * 43 + "=", "tag": "A" * 22 + "=="}}
+    doc.update(over)
+    return "vnkey.schema.json", doc
+
+
 SCENE = "019a7a00-1388-7f6b-b667-94bbd1305982"
 
 
@@ -119,6 +127,9 @@ CASES = [
     (True, "PP §3: galeria desbloqueada e fim de minijogo simulados",
      *rpc("preview.show_screen", {"screen": "gallery", "simulate": {"gallery_unlock_all": True, "seen_assets": ["bg/train_beach"],
                                                                      "content_filter": True, "last_activity_outcome": "won", "last_record_rank": 1}})),
+    (True, "BS §8.1: .vnkey", *vnkey()),
+    (False, "BS §8.1: .vnkey com impressão digital curta", *vnkey(key_id="0a1b")),
+    (False, "BS §8.1: .vnkey com KDF desconhecido", *vnkey(kdf={"name": "pbkdf2", "n": 1, "r": 1, "p": 1, "salt": "AA=="})),
 ]
 
 

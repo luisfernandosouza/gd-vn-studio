@@ -139,6 +139,56 @@ pub async fn export_run_build(
     })
 }
 
+#[derive(Debug, Serialize)]
+pub struct SaveKeyRun {
+    pub code: i32,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+/// Subcomandos de `vnstudio save-key` que o Studio pode pedir (BS §8.1).
+pub fn save_key_args_ok(args: &[String]) -> bool {
+    matches!(
+        args.first().map(String::as_str),
+        Some("export" | "import" | "status")
+    ) && args.len() >= 2
+}
+
+/// Roda `vnstudio save-key <args>` (exportar, importar ou conferir a chave de saves). A senha do `.vnkey`
+/// vai por `VNSTUDIO_KEY_PASSWORD`, nunca na linha de comando.
+#[tauri::command]
+pub async fn save_key_run(
+    app: tauri::AppHandle,
+    args: Vec<String>,
+    password: Option<String>,
+) -> Result<SaveKeyRun, String> {
+    if !save_key_args_ok(&args) {
+        return Err("subcomando de chave de saves inválido".into());
+    }
+    let resources = app
+        .path()
+        .resource_dir()
+        .unwrap_or_else(|_| PathBuf::from("."));
+    let engine = embedded::locate_engine(&resources, cfg!(windows));
+    tauri::async_runtime::spawn_blocking(move || -> Result<SaveKeyRun, String> {
+        let mut cmd = cli_command(engine.as_ref());
+        cmd.arg("save-key").args(&args);
+        if let Some(p) = password {
+            cmd.env("VNSTUDIO_KEY_PASSWORD", p);
+        }
+        let out = cmd
+            .output()
+            .map_err(|e| format!("Não consegui iniciar o vnstudio ({e}). Instale a CLI ou aponte VNSTUDIO_CLI para ela."))?;
+        Ok(SaveKeyRun {
+            code: out.status.code().unwrap_or(-1),
+            stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
+            stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// `<Documentos>/VN Studio Builds/<project_id>/<versão>/` (BS §9.1).
 #[tauri::command]
 pub fn export_default_out_dir(
@@ -184,6 +234,15 @@ pub fn export_reveal(path: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn so_aceita_os_subcomandos_da_chave_de_saves() {
+        let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(save_key_args_ok(&v(&["export", "/p", "--out", "/k.vnkey"])));
+        assert!(save_key_args_ok(&v(&["status", "/p", "--json"])));
+        assert!(!save_key_args_ok(&v(&["export"])));
+        assert!(!save_key_args_ok(&v(&["build", "/p"])));
+    }
 
     #[test]
     fn argumentos_do_build() {

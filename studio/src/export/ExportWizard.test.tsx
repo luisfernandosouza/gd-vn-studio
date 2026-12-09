@@ -178,7 +178,7 @@ describe('ExportWizard (M7-06)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Importar chave de saves' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled());
-    expect(importSaveKey).toHaveBeenCalledWith('seaside_story');
+    expect(importSaveKey).toHaveBeenCalledWith('seaside_story', expect.any(String));
     expect(io.builds).toHaveLength(0);
   });
 
