@@ -148,7 +148,10 @@ pub struct SaveKeyRun {
 
 /// Subcomandos de `vnstudio save-key` que o Studio pode pedir (BS §8.1).
 pub fn save_key_args_ok(args: &[String]) -> bool {
-    matches!(args.first().map(String::as_str), Some("export" | "import" | "status")) && args.len() >= 2
+    matches!(
+        args.first().map(String::as_str),
+        Some("export" | "import" | "status")
+    ) && args.len() >= 2
 }
 
 /// Roda `vnstudio save-key <args>` (exportar, importar ou conferir a chave de saves). A senha do `.vnkey`
