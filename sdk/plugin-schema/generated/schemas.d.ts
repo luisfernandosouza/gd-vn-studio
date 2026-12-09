@@ -4547,6 +4547,61 @@ export interface Variables {
    */
   character?: VariableDefinition[];
 }
+/**
+ * Raiz de vnkey.schema.json (https://schemas.vnstudio.dev/specs-v1.0.0/vnkey.schema.json).
+ *
+ * Chave de saves do projeto cifrada com uma senha, para levar de uma máquina a outra (Build System §8.1). A senha passa por scrypt e deriva a chave do AES-256-GCM; `format`, `version`, `project_id` e `key_id` entram como dado autenticado (AAD = `vnstudio-save-key:1:<project_id>:<key_id>`), então editar o cabeçalho invalida o arquivo. O texto cifrado é a SAVE_KEY crua de 32 bytes, e `key_id` é a impressão digital dela (8 primeiros caracteres hex do SHA-256).
+ *
+ * This interface was referenced by `VnStudioSchemas`'s JSON-Schema
+ * via the `definition` "VnKey".
+ */
+export interface VnKey {
+  $schema?: string;
+  format: 'vnstudio-save-key';
+  version: 1;
+  /**
+   * `id` do project.json. O import recusa o arquivo se o projeto aberto for outro.
+   */
+  project_id: string;
+  /**
+   * Igual a `build.protection.save_key_id`.
+   */
+  key_id: string;
+  kdf: {
+    name: 'scrypt';
+    /**
+     * Custo de CPU/memória, potência de 2. A escrita usa 131072 (2^17).
+     */
+    n: number;
+    /**
+     * A escrita usa 8.
+     */
+    r: number;
+    /**
+     * A escrita usa 1.
+     */
+    p: number;
+    /**
+     * 16 bytes aleatórios, base64.
+     */
+    salt: string;
+  };
+  cipher: {
+    name: 'aes-256-gcm';
+    /**
+     * 12 bytes aleatórios, base64.
+     */
+    nonce: string;
+    /**
+     * A SAVE_KEY cifrada: 32 bytes, base64.
+     */
+    ciphertext: string;
+    /**
+     * Tag de autenticação do GCM: 16 bytes, base64.
+     */
+    tag: string;
+  };
+}
 
 /** Apelido de VariableDefinition. */
 export type Variable = VariableDefinition;

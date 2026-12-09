@@ -44,9 +44,9 @@ export interface ExportIo {
   /** Tamanho do PNG do ícone; `null` se o arquivo não existe ou não é PNG. */
   iconSize(file: string): Promise<{ width: number; height: number } | null>;
   /** `true`/`false` se sabe dizer; `null` quando só o build descobre (ele para com B017). */
-  saveKeyAvailable(projectId: string, keyId: string): Promise<boolean | null>;
+  saveKeyAvailable(projectId: string, keyId: string, projectRoot?: string): Promise<boolean | null>;
   /** Abre o diálogo de importação do `.vnkey` (BS §8.1); `true` se importou. */
-  importSaveKey(projectId: string): Promise<boolean>;
+  importSaveKey(projectId: string, projectRoot?: string): Promise<boolean>;
   templates(): Promise<TemplatesStatus>;
   /** Baixa e confere (hash) os templates de exportação da versão fixada do Godot. Ausente = o Studio ainda não sabe baixar. */
   installTemplates?(onProgress: (line: string) => void): Promise<void>;
@@ -102,10 +102,14 @@ const tauriExportIo: ExportIo = {
       return null;
     }
   },
-  // O cofre do sistema é lido pela CLI; o build para sozinho com B017 se a chave faltar (BS §3.1 passo 4).
-  saveKeyAvailable: async () => null,
-  // A importação do .vnkey (BS §8.1) ainda não existe no app: o assistente orienta o caminho pelas Preferências do projeto.
-  importSaveKey: async () => false,
+  // O cofre do sistema é lido pela CLI (`vnstudio save-key status`); se não der para saber, o build para com B017 (BS §3.1 passo 4).
+  saveKeyAvailable: async (projectId, _keyId, projectRoot) => (projectRoot ? checkSaveKey(projectRoot) : null),
+  async importSaveKey(_projectId, projectRoot) {
+    if (!projectRoot) return false;
+    const r = await importSaveKeyFile(projectRoot);
+    if (r.kind === 'error') throw new Error(r.text);
+    return r.kind === 'done';
+  },
   templates: async () => 'unknown',
   async runBuild(request, onLog) {
     const started = Date.now();

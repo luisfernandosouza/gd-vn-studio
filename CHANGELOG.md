@@ -7,6 +7,10 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 ### Editor SDK (`sdk-editor-v1.0.1`)
 - Os tipos de `@vnstudio/plugin-schema` (pacote privado) agora vão embutidos no pacote (`dist/plugin-schema.d.ts`); quem instala o `@vnstudio/editor-sdk` não precisa mais de `skipLibCheck` (issue #235).
 
+### Studio e CLI: chave de saves (`.vnkey`, issue #230)
+- Formato do `.vnkey` especificado no Build System §8.1 (scrypt + AES-256-GCM) e `vnkey.schema.json` (23 schemas).
+- `vnstudio save-key export|import|status` e, no Studio, Configurações do projeto → Chave de saves. O assistente de exportação passa a saber se a chave está no cofre e importa de verdade.
+
 ### Release do Studio
 - O template do Godot (`windows_release_x86_64.exe`) deixa de ser anexado às releases (issue #234).
 

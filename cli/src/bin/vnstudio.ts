@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { formatSummary, summarizeProject } from '../project/summary.js';
+import { runSaveKey, SAVE_KEY_USAGE } from '../build/savekey-cli.js';
 import { BUILD_USAGE, EXPORT_USAGE, runBuild, runExport, runStage, STAGE_USAGE } from '../build/cli.js';
 import { runCompile } from '../bundle/cli.js';
 import { runValidate } from '../validate/cli.js';
@@ -16,6 +17,8 @@ const USAGE = `uso: vnstudio <comando>
                                        exporta o staging por plataforma e monta as entregas (BS §7)
   build <pasta> [--platform ...] [--out <pasta>] [--debug] [--offline] [--json] ...
                                        gera o jogo de ponta a ponta, com manifesto e relatório (BS §3, §9, §11)
+  save-key export|import|status ...
+                                       exporta, importa ou confere a chave de saves (.vnkey, BS §8.1)
   compile [--edition standard|censored] [--stage] <pasta> <saída> [<plugin>...]
                                        gera o bundle (BS §5.1, §5.3, §5.4)
   --version                            versão da CLI
@@ -33,6 +36,8 @@ if (cmd === '--version' || cmd === '-v') {
   process.exitCode = args.includes('--help') ? (console.log(EXPORT_USAGE), 0) : await runExport(args);
 } else if (cmd === 'build') {
   process.exitCode = args.includes('--help') ? (console.log(BUILD_USAGE), 0) : await runBuild(args);
+} else if (cmd === 'save-key') {
+  process.exitCode = args.includes('--help') ? (console.log(SAVE_KEY_USAGE), 0) : await runSaveKey(args);
 } else if (cmd === 'validate') {
   process.exitCode = runValidate(args);
 } else if (cmd === 'compile') {

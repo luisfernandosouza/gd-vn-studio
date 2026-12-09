@@ -11,6 +11,7 @@ import { LOCALE_PATTERN, PRODUCT_LOCALES } from '../project-manager/layout';
 import { useProjectSession } from '../project-manager/session';
 import { markAssets, suggestGallery } from '../gallery/model';
 import { dialogContrast, MIN_CONTRAST } from './contrast';
+import { SaveKeySection } from '../export/SaveKeySection';
 import { CheckField, LinesField, NumberField, Section, SelectField, TextField } from './fields';
 import {
   fieldsToPayload,
@@ -560,6 +561,8 @@ export function ProjectSettings({ fs }: { fs: ProjectFs }) {
         )}
         <p className="ps-desc">A conta considera o painel translúcido sobre cena toda preta ou toda branca e usa o pior caso.</p>
       </Section>
+
+      <SaveKeySection />
 
       <div className="ps-actions" role="group" aria-label="Salvar">
         {issues.length > 0 && (

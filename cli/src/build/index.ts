@@ -13,3 +13,5 @@ export * from './signing.js';
 export * from './manifest.js';
 export * from './build.js';
 export * from './result.js';
+export * from './savekey.js';
+export * from './savekey-cli.js';

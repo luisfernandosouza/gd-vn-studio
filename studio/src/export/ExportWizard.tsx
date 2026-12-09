@@ -116,11 +116,11 @@ export function ExportWizard({ fs, store: given, io: givenIo, validate, onClose 
   useEffect(() => {
     if (step !== 3 || !keyId) return;
     let live = true;
-    void io.saveKeyAvailable(projectId, keyId).then((ok) => live && setKeyResult({ keyId, ok }));
+    void io.saveKeyAvailable(projectId, keyId, root).then((ok) => live && setKeyResult({ keyId, ok }));
     return () => {
       live = false;
     };
-  }, [step, keyId, projectId, io]);
+  }, [step, keyId, projectId, io, root]);
   const keyState: boolean | null | 'checking' = !keyId ? true : keyResult?.keyId === keyId ? keyResult.ok : 'checking';
 
   useEffect(() => {
@@ -186,8 +186,8 @@ export function ExportWizard({ fs, store: given, io: givenIo, validate, onClose 
 
   const importKey = async () => {
     try {
-      if (await io.importSaveKey(projectId)) setKeyResult({ keyId: keyId ?? '', ok: await io.saveKeyAvailable(projectId, keyId ?? '') });
-      else setError('A chave não foi importada. Use Preferências do projeto › Importar chave de saves, escolha o arquivo .vnkey de quem fez o último build e volte aqui.');
+      if (await io.importSaveKey(projectId, root)) setKeyResult({ keyId: keyId ?? '', ok: await io.saveKeyAvailable(projectId, keyId ?? '', root) });
+      else setError('A chave não foi importada. Escolha o arquivo .vnkey de quem fez o último build (também em Configurações do projeto › Chave de saves) e volte aqui.');
     } catch (e) {
       fail(e);
     }

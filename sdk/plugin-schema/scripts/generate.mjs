@@ -42,6 +42,7 @@ const ROOTS = {
   'conformance.schema.json': 'ConformanceFile',
   'locale.schema.json': 'LocaleFile', // "Locale" já é o código de idioma (common)
   'plugin-lock.schema.json': 'PluginLock',
+  'vnkey.schema.json': 'VnKey',
   'plugin.schema.json': 'PluginManifest',
   'plugins.schema.json': 'ProjectPlugins',
   'preview-protocol.schema.json': 'PreviewMessage',
