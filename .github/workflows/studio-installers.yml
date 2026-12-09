@@ -10,6 +10,12 @@
 # ligado (só na release), o build também gera os pacotes assinados do atualizador (.sig, .app.tar.gz) com a chave
 # privada do secret TAURI_SIGNING_PRIVATE_KEY e a pública da variável TAURI_UPDATER_PUBKEY; o release.yml monta o
 # `latest.json` com eles. Fora da release o Studio é gerado sem atualizador.
+# Assinatura de código (issue #232), só na release e só quando os secrets existem; sem eles o instalador sai sem
+# assinatura, com um aviso na CI (e o Windows/macOS mostram o alerta de segurança ao abrir):
+#   Windows: WINDOWS_CERTIFICATE (.pfx em base64) e WINDOWS_CERTIFICATE_PASSWORD; opcional, variável WINDOWS_TIMESTAMP_URL.
+#   macOS:   APPLE_CERTIFICATE (.p12 em base64), APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY, e, para notarizar,
+#            APPLE_ID, APPLE_PASSWORD (senha específica de app) e APPLE_TEAM_ID. O Tauri importa o certificado num
+#            keychain temporário, assina o .app, notariza e grampeia.
 name: Instaladores do Studio
 
 on:
@@ -23,6 +29,22 @@ on:
       TAURI_SIGNING_PRIVATE_KEY:
         required: false
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD:
+        required: false
+      WINDOWS_CERTIFICATE:
+        required: false
+      WINDOWS_CERTIFICATE_PASSWORD:
+        required: false
+      APPLE_CERTIFICATE:
+        required: false
+      APPLE_CERTIFICATE_PASSWORD:
+        required: false
+      APPLE_SIGNING_IDENTITY:
+        required: false
+      APPLE_ID:
+        required: false
+      APPLE_PASSWORD:
+        required: false
+      APPLE_TEAM_ID:
         required: false
   pull_request:
     paths:
@@ -173,6 +195,55 @@ jobs:
           set -euo pipefail
           test -n "$PRIVKEY" || { echo "::error title=Atualizador::falta o secret TAURI_SIGNING_PRIVATE_KEY"; exit 1; }
           python .github/release/release_tools.py updater-config --pubkey "$PUBKEY" --repo "$GITHUB_REPOSITORY" --out studio/src-tauri/tauri.updater.conf.json
+      - name: Assinatura de código do Windows (certificado .pfx do secret)
+        if: inputs.updater && runner.os == 'Windows'
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          TIMESTAMP_URL: ${{ vars.WINDOWS_TIMESTAMP_URL }}
+        run: |
+          if (-not $env:WINDOWS_CERTIFICATE) {
+            Write-Host "::warning title=Assinatura do Windows::sem o secret WINDOWS_CERTIFICATE: o instalador sai sem assinatura"
+            exit 0
+          }
+          $pfx = Join-Path $env:RUNNER_TEMP 'codesign.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+          $pass = ConvertTo-SecureString -String $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
+          $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $pass
+          Remove-Item $pfx
+          $ts = if ($env:TIMESTAMP_URL) { $env:TIMESTAMP_URL } else { 'http://timestamp.digicert.com' }
+          $conf = @{ bundle = @{ windows = @{ certificateThumbprint = $cert.Thumbprint; digestAlgorithm = 'sha256'; timestampUrl = $ts } } } | ConvertTo-Json -Depth 5
+          Set-Content -Path studio/src-tauri/tauri.signing.conf.json -Value $conf
+          Write-Host "Certificado importado; o Tauri assina o .exe e o .msi."
+      - name: Assinatura de código e notarização do macOS (variáveis do Tauri)
+        if: inputs.updater && runner.os == 'macOS'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$APPLE_CERTIFICATE" ] || [ -z "$APPLE_SIGNING_IDENTITY" ]; then
+            echo "::warning title=Assinatura do macOS::sem APPLE_CERTIFICATE e APPLE_SIGNING_IDENTITY: o .dmg sai sem assinatura"
+            exit 0
+          fi
+          # Só as variáveis preenchidas vão para o Tauri (ele trata variável vazia como definida).
+          for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY; do
+            echo "::add-mask::${!v}"
+            { echo "$v<<VN_EOF"; echo "${!v}"; echo "VN_EOF"; } >> "$GITHUB_ENV"
+          done
+          if [ -n "$APPLE_ID" ] && [ -n "$APPLE_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ]; then
+            for v in APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+              echo "::add-mask::${!v}"
+              { echo "$v<<VN_EOF"; echo "${!v}"; echo "VN_EOF"; } >> "$GITHUB_ENV"
+            done
+          else
+            echo "::warning title=Notarização do macOS::sem APPLE_ID, APPLE_PASSWORD e APPLE_TEAM_ID: o app é assinado mas não notarizado"
+          fi
       - name: Gera os instaladores
         working-directory: studio
         env:
@@ -183,6 +254,7 @@ jobs:
           set -euo pipefail
           args=(--config src-tauri/tauri.installer.conf.json)
           if [ "${{ inputs.updater }}" = true ]; then args+=(--config src-tauri/tauri.updater.conf.json); fi
+          if [ -f src-tauri/tauri.signing.conf.json ]; then args+=(--config src-tauri/tauri.signing.conf.json); fi
           npx tauri build "${args[@]}"
       - name: Reúne os instaladores em dist/
         run: |

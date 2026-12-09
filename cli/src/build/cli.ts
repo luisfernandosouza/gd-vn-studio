@@ -215,7 +215,7 @@ assina (se houver perfil) e grava build-manifest.json e build-report.txt ao lado
   --godot <caminho>    executável do Godot 4.7.2; o padrão é godot no PATH
   --pck-templates <p>  templates compilados com a chave, para build.protection.encrypt_pck (BS §8.4)
 
-Assinatura: VNSTUDIO_SIGN_WINDOWS_CERT/_PASSWORD/_TIMESTAMP_URL (osslsigncode) e VNSTUDIO_SIGN_MACOS_IDENTITY (codesign, só no Mac). Sem perfil, B010.
+Assinatura: o perfil nomeado em build.signing vem do cofre (vnstudio sign-profile); VNSTUDIO_SIGN_WINDOWS_CERT/_PASSWORD/_TIMESTAMP_URL (osslsigncode) e VNSTUDIO_SIGN_MACOS_IDENTITY/_APPLE_ID/_TEAM_ID/_NOTARY_PASSWORD (codesign e notarytool, só no Mac) sobrescrevem. Sem perfil, B010.
 Chave de saves: cofre do sistema ou VNSTUDIO_SAVE_KEY (base64); chave do PCK: VNSTUDIO_PCK_KEY (hex).
 
 Códigos de saída: 0 todas as plataformas geradas (pode haver avisos); 1 erro de validação ou asset ilegível (B005); 2 pré-requisito ou dependência

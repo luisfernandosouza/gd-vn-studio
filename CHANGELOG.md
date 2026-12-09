@@ -11,6 +11,10 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 - Formato do `.vnkey` especificado no Build System §8.1 (scrypt + AES-256-GCM) e `vnkey.schema.json` (23 schemas).
 - `vnstudio save-key export|import|status` e, no Studio, Configurações do projeto → Chave de saves. O assistente de exportação passa a saber se a chave está no cofre e importa de verdade.
 
+### Assinatura de código (issue #232)
+- O perfil nomeado em `build.signing` é lido do cofre do sistema pela CLI e pelo assistente de exportação (variáveis `VNSTUDIO_SIGN_*` continuam valendo e sobrescrevem). `vnstudio sign-profile set|list|remove` gerencia os perfis. No macOS, com Apple ID, Team ID e senha de app no perfil, o jogo é notarizado e grampeado (BS §3.3).
+- A workflow de instaladores do Studio assina o Windows e assina e notariza o macOS quando os secrets de certificado existem. O certificado e a conta Apple Developer são do autor do Studio.
+
 ### Release do Studio
 - O template do Godot (`windows_release_x86_64.exe`) deixa de ser anexado às releases (issue #234).
 
