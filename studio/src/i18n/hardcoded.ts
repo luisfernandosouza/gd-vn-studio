@@ -28,7 +28,8 @@ export function findHardcodedText(source: string): Finding[] {
       out.push({ line: i + 1, text: line });
     }
     if (line.startsWith('//') || line.startsWith('*') || line.startsWith('import ')) return;
-    for (const m of line.matchAll(ATTR_RE)) if (looksLikeWords(m[2]!)) out.push({ line: i + 1, text: m[2]!.trim() });
+    // `placeholder="happy"`: exemplo de valor (uma palavra só), não frase para traduzir.
+    for (const m of line.matchAll(ATTR_RE)) if (looksLikeWords(m[2]!) && !(m[1] === 'placeholder' && !/\s/.test(m[2]!.trim()))) out.push({ line: i + 1, text: m[2]!.trim() });
     for (const m of line.matchAll(TEXT_RE)) {
       const text = m[1]!.trim();
       if (text && looksLikeWords(text) && !BRAND.has(text) && !/^[A-Za-z_.]+$/.test(text)) out.push({ line: i + 1, text });

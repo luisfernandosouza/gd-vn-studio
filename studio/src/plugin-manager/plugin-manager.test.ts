@@ -9,6 +9,10 @@ import { accessOperations, approveAll, buildPermissionRequest } from './permissi
 import { sriSha256 } from './package';
 import { CATALOG_URL, FISHING_URL, fishingManifest, makeIo, makePackage, makeStore, MemoryIo, netWithFishing, ROOT } from './test-support';
 import { isTrusted } from './trust';
+import { useI18n } from '../i18n';
+
+// Esta tela é testada em português (o texto que o autor lê).
+useI18n.setState({ locale: 'pt-BR' });
 
 const lockOf = (io: ReturnType<typeof makeIo>) => readLock(io.fs, ROOT);
 const failure = async (p: Promise<unknown>): Promise<PluginInstallError> => {

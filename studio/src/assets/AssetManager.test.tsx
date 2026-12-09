@@ -8,6 +8,9 @@ import { openProject } from '../project-manager/open';
 import { useProjectSession } from '../project-manager/session';
 import { AssetManager } from './AssetManager';
 import { assetsOf } from './model';
+import { useI18n } from '../i18n';
+
+useI18n.setState({ locale: 'pt-BR' });
 
 const ROOT = '/jogos/verao';
 const PACK = '/downloads/Noraneko';

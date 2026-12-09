@@ -2,6 +2,10 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it } from 'vitest';
 import { PluginManager } from './PluginManager';
 import { makeIo, makeStore, netWithFishing, ROOT } from './test-support';
+import { useI18n } from '../i18n';
+
+// Esta tela é testada em português (o texto que o autor lê).
+useI18n.setState({ locale: 'pt-BR' });
 
 afterEach(cleanup);
 

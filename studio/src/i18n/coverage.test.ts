@@ -18,15 +18,12 @@ function tsxFiles(dir: string): string[] {
  * uma tela nova, ou uma tela migrada, que volte a ter texto fixo faz o teste falhar.
  */
 const PENDING = new Set<string>([
-  'assets/AssetManager.tsx',
-  'characters/CharacterManager.tsx',
   'export/BuildReport.tsx',
   'export/ExportWizard.tsx',
   'menu-editor/ActionBuilder.tsx',
   'menu-editor/MenuEditor.tsx',
   'menu-editor/SetEditor.tsx',
   'menu-editor/StyleLibrary.tsx',
-  'plugin-manager/PluginManager.tsx',
   'settings/ProjectSettings.tsx',
 ]);
 

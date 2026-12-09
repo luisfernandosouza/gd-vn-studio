@@ -1,45 +1,24 @@
 import type { PluginManifest } from '@vnstudio/plugin-schema';
 import type { LogicalDocument, Operation } from '../document';
+import { t } from '../i18n';
 
 /**
  * Pedido de permissões em linguagem simples (Plugin SDK §4.1, Req §5): uma caixa por item e, no mesmo
  * diálogo, o ajuste do `access` das variáveis. Permissão efetiva = pedido ∩ concessão ∩ aceite.
  */
 
-/** Frases das capacidades (SDK §4.2). A chave é o nome da capacidade sem o prefixo. */
-const PHRASES: Record<string, Record<string, string>> = {
-  runtime: {
-    'variables.read': 'Ler as variáveis que você liberar',
-    'variables.write': 'Alterar as variáveis que você liberar',
-    transactions: 'Agrupar várias alterações de variáveis numa só',
-    'events.emit': 'Avisar o jogo de coisas que acontecem no minijogo',
-    'events.subscribe': 'Ouvir o que acontece na história e em outros plugins',
-    'characters.read': 'Ver nome, cor e expressões dos personagens',
-    'scenes.request': 'Pedir cenas específicas ao jogo',
-    'save.data': 'Guardar dados próprios no save',
-    'profile.data': 'Guardar dados e recordes do jogador entre partidas',
-    'assets.read': 'Carregar imagens e sons do projeto',
-    'audio.play': 'Tocar efeitos sonoros e sons de ambiente',
-    'ui.overlay': 'Desenhar uma tela própria sobre o jogo',
-    'input.capture': 'Receber o teclado, mouse e toque enquanto o minijogo roda',
-  },
-  editor: {
-    panels: 'Mostrar painéis próprios no Studio',
-    commands: 'Adicionar comandos e atalhos ao Studio',
-    node_inspector: 'Mostrar um inspetor próprio para os passos do minijogo',
-    'project.read': 'Ler cenas, variáveis e personagens do projeto',
-    'project.write': 'Propor alterações ao projeto (você pode desfazer)',
-    'assets.read': 'Ler as imagens e sons do projeto',
-    'assets.write': 'Importar imagens e sons para o projeto',
-    notifications: 'Mostrar avisos no Studio',
-    preview: 'Controlar o Preview e acompanhar o estado do jogo',
-    network: 'Acessar a internet',
-  },
-};
+/** Capacidades com frase própria (SDK §4.2): `<lado>:<nome>`. A frase está no catálogo, em `studio/plugins/cap_<lado>_<nome>`. */
+const KNOWN = new Set([
+  'runtime:variables.read', 'runtime:variables.write', 'runtime:transactions', 'runtime:events.emit', 'runtime:events.subscribe',
+  'runtime:characters.read', 'runtime:scenes.request', 'runtime:save.data', 'runtime:profile.data', 'runtime:assets.read',
+  'runtime:audio.play', 'runtime:ui.overlay', 'runtime:input.capture',
+  'editor:panels', 'editor:commands', 'editor:node_inspector', 'editor:project.read', 'editor:project.write',
+  'editor:assets.read', 'editor:assets.write', 'editor:notifications', 'editor:preview', 'editor:network',
+]);
 
 export const capabilityPhrase = (qualified: string): string => {
   const [side, name] = qualified.split(':') as [string, string];
-  return PHRASES[side]?.[name] ?? `Usar ${name}`;
+  return KNOWN.has(qualified) ? t(`studio/plugins/cap_${side}_${name.replace(/\./g, '_')}`) : t('studio/plugins/cap_use', { name });
 };
 
 export type AccessMode = 'read' | 'write';
@@ -125,9 +104,9 @@ export function buildPermissionRequest(manifest: PluginManifest, doc: LogicalDoc
           mode === 'write'
             ? access.plugins_write === 'granted'
               ? undefined
-              : `${name} passará a aceitar alterações de plugins`
+              : t('studio/plugins/access_write', { name })
             : (access.plugins_read ?? 'none') === 'none'
-              ? `${name} passará a ser legível por plugins`
+              ? t('studio/plugins/access_read', { name })
               : undefined;
         variables.push({ variable: m.id, name, mode, found: true, ...(accessChange ? { accessChange } : {}) });
       }

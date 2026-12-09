@@ -1,5 +1,6 @@
 import type { Command, LogicalDocument, Operation } from '../document';
 import { VNError } from '../document';
+import { t } from '../i18n';
 import { ID_PATTERN, slugify, uniqueName, uuidv7 } from '../project-manager/ids';
 
 /**
@@ -26,7 +27,7 @@ export const charactersOf = (doc: LogicalDocument): CharacterRecord[] => Object.
 
 const need = (doc: LogicalDocument, id: string): CharacterRecord => {
   const c = doc.characters[id] as unknown as CharacterRecord | undefined;
-  if (!c) throw new VNError('NOT_FOUND', `/characters/${id}: personagem não existe.`);
+  if (!c) throw new VNError('NOT_FOUND', t('studio/characters/err_not_found', { id }));
   return c;
 };
 const ptr = (id: string, ...rest: string[]): string => ['', 'characters', id, ...rest].join('/');
@@ -38,14 +39,14 @@ export function keyFromName(name: string, taken: Iterable<string>): string {
 
 /** Mensagem de erro de uma key digitada à mão, ou `null` se serve. `own` é a key atual do personagem. */
 export function validateKey(key: string, doc: LogicalDocument, own?: string): string | null {
-  if (!ID_PATTERN.test(key)) return 'Use letras minúsculas, números e _, começando por letra (até 64).';
-  if (key !== own && charactersOf(doc).some((c) => c.key === key || c.renamed_from?.includes(key))) return 'Já existe um personagem com este nome interno.';
+  if (!ID_PATTERN.test(key)) return t('studio/characters/err_key_pattern');
+  if (key !== own && charactersOf(doc).some((c) => c.key === key || c.renamed_from?.includes(key))) return t('studio/characters/err_key_taken');
   return null;
 }
 
 export function validateExpressionId(id: string, existing: readonly string[]): string | null {
-  if (!ID_PATTERN.test(id)) return 'Use letras minúsculas, números e _, começando por letra.';
-  if (existing.includes(id)) return 'Esta expressão já existe.';
+  if (!ID_PATTERN.test(id)) return t('studio/characters/err_expr_pattern');
+  if (existing.includes(id)) return t('studio/characters/err_expr_exists');
   return null;
 }
 
@@ -94,7 +95,7 @@ export const createCharacter: Command<CreateCharacterArgs> = {
   label: (a) => `Criar personagem ${a.name}`,
   build(doc, a) {
     const name = a.name.trim();
-    if (!name) throw new VNError('VALIDATION_FAILED', 'O personagem precisa de um nome.');
+    if (!name) throw new VNError('VALIDATION_FAILED', t('studio/characters/err_name'));
     const taken = charactersOf(doc).flatMap((c) => [c.key, ...(c.renamed_from ?? [])]);
     const key = a.key ? a.key : keyFromName(name, taken);
     const problem = validateKey(key, doc);
@@ -111,7 +112,7 @@ export const deleteCharacter: Command<{ id: string }> = {
   label: (a) => `Excluir personagem ${a.id}`,
   build(doc, a) {
     need(doc, a.id);
-    if (characterReferences(doc, a.id) > 0) throw new VNError('VALIDATION_FAILED', 'O personagem aparece em cenas; tire-o de lá antes de excluir.');
+    if (characterReferences(doc, a.id) > 0) throw new VNError('VALIDATION_FAILED', t('studio/characters/err_refs'));
     return [{ op: 'remove', path: ptr(a.id) }];
   },
 };
@@ -122,8 +123,8 @@ export const setCharacterField: Command<{ id: string; field: 'name' | 'display_n
   label: (a) => `Alterar ${a.field} do personagem`,
   build(doc, a) {
     const rec = need(doc, a.id);
-    if (a.field === 'name' && !a.value?.trim()) throw new VNError('VALIDATION_FAILED', 'O personagem precisa de um nome.');
-    if (a.field === 'color' && a.value && !/^#[0-9a-fA-F]{6}$/.test(a.value)) throw new VNError('VALIDATION_FAILED', 'Cor no formato #rrggbb.');
+    if (a.field === 'name' && !a.value?.trim()) throw new VNError('VALIDATION_FAILED', t('studio/characters/err_name'));
+    if (a.field === 'color' && a.value && !/^#[0-9a-fA-F]{6}$/.test(a.value)) throw new VNError('VALIDATION_FAILED', t('studio/characters/err_color'));
     const path = ptr(a.id, a.field);
     if (a.value === undefined || a.value === '') return a.field in rec ? [{ op: 'remove', path }] : [];
     return [{ op: 'add', path, value: a.value }];
@@ -137,7 +138,7 @@ export const setCharacterKey: Command<{ id: string; key: string }> = {
   build(doc, a) {
     const rec = need(doc, a.id);
     if (a.key === rec.key) return [];
-    if (keyInUse(doc, rec.key)) throw new VNError('VALIDATION_FAILED', 'O nome interno já é usado em variáveis e não pode mudar aqui.');
+    if (keyInUse(doc, rec.key)) throw new VNError('VALIDATION_FAILED', t('studio/characters/err_key_used'));
     const problem = validateKey(a.key, doc, rec.key);
     if (problem) throw new VNError('VALIDATION_FAILED', problem);
     return [{ op: 'add', path: ptr(a.id, 'key'), value: a.key }];
@@ -150,7 +151,7 @@ export const setExpression: Command<{ id: string; expression: string; asset: str
   label: (a) => `Expressão ${a.expression}`,
   build(doc, a) {
     const rec = need(doc, a.id);
-    if (!ID_PATTERN.test(a.expression)) throw new VNError('VALIDATION_FAILED', 'Nome de expressão inválido.');
+    if (!ID_PATTERN.test(a.expression)) throw new VNError('VALIDATION_FAILED', t('studio/characters/err_expr_name'));
     const ops: Operation[] = [];
     if (!rec.expressions) ops.push({ op: 'add', path: ptr(a.id, 'expressions'), value: {} });
     ops.push({ op: 'add', path: ptr(a.id, 'expressions', a.expression), value: a.asset });
@@ -181,7 +182,7 @@ export const setDefaultExpression: Command<{ id: string; expression: string }> =
   label: (a) => `Expressão padrão ${a.expression}`,
   build(doc, a) {
     const rec = need(doc, a.id);
-    if (!rec.expressions || !(a.expression in rec.expressions)) throw new VNError('VALIDATION_FAILED', 'A expressão padrão precisa existir no personagem.');
+    if (!rec.expressions || !(a.expression in rec.expressions)) throw new VNError('VALIDATION_FAILED', t('studio/characters/err_default_expr'));
     return [{ op: 'add', path: ptr(a.id, 'default_expression'), value: a.expression }];
   },
 };

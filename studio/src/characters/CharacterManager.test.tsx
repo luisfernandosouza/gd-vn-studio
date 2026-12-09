@@ -8,6 +8,10 @@ import { openProject } from '../project-manager/open';
 import { useProjectSession } from '../project-manager/session';
 import { CharacterManager } from './CharacterManager';
 import { charactersOf, createCharacter, keyFromName, keyInUse, setCharacterKey, setCharacterField } from './model';
+import { useI18n } from '../i18n';
+
+// Esta tela é testada em português (o texto que o autor lê).
+useI18n.setState({ locale: 'pt-BR' });
 
 const ROOT = '/jogos/verao';
 
