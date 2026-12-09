@@ -275,6 +275,8 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
+          # O template do Godot nunca vai para a release (issue #234).
+          rm -f dist/windows_release_*.exe dist/*_release_*
           files=(dist/*.msi dist/*.exe dist/*.dmg dist/*.deb dist/*.rpm dist/*.AppImage)
           if [ ${#files[@]} -eq 0 ]; then
             if [ "$DRY_RUN" = true ]; then
