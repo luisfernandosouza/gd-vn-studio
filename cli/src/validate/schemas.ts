@@ -7,7 +7,7 @@
 import { Ajv2020, type ErrorObject, type ValidateFunction } from 'ajv/dist/2020.js';
 import { pyRepr, toPlain, type J } from './py.js';
 
-export const SCHEMA_BASE = 'https://schemas.vnstudio.dev/specs-v1.0.0/';
+export const SCHEMA_BASE = 'https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/';
 
 /** Um erro de schema no formato do validador de referência: caminho no documento e mensagem. */
 export interface SchemaIssue {

@@ -50,7 +50,7 @@ export async function encryptSaveKey(projectId: string, key: Uint8Array, passwor
   cipher.setAAD(aad(projectId, keyId));
   const ciphertext = Buffer.concat([cipher.update(key), cipher.final()]);
   return {
-    $schema: 'https://schemas.vnstudio.dev/specs-v1.0.0/vnkey.schema.json',
+    $schema: 'https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/vnkey.schema.json',
     format: VNKEY_FORMAT,
     version: VNKEY_VERSION,
     project_id: projectId,

@@ -949,7 +949,7 @@ export type WaitNode = NodeBase & WaitNode1;
  */
 export type PluginNode = NodeBase & PluginNode1;
 /**
- * Raiz de plugin.schema.json (https://schemas.vnstudio.dev/specs-v1.0.0/plugin.schema.json).
+ * Raiz de plugin.schema.json (https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/plugin.schema.json).
  *
  * Manifesto declarativo de um plugin .vnplugin. Declara o que o plugin PEDE; o que ele RECEBE é decidido pelo projeto em plugins.json.
  *
@@ -974,7 +974,7 @@ export type VariablePattern = string;
  */
 export type Id1 = string;
 /**
- * Raiz de preview-protocol.schema.json (https://schemas.vnstudio.dev/specs-v1.0.0/preview-protocol.schema.json).
+ * Raiz de preview-protocol.schema.json (https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/preview-protocol.schema.json).
  *
  * Uma mensagem JSON-RPC 2.0 trocada entre o Studio e o runtime no Preview (spec 07). Os resultados de cada método estão em $defs/<Método>_result; a resposta em si só é validada na forma.
  *
@@ -1257,7 +1257,7 @@ export interface Effect1 {
   value?: ValueExpr;
 }
 /**
- * Raiz de assets.schema.json (https://schemas.vnstudio.dev/specs-v1.0.0/assets.schema.json).
+ * Raiz de assets.schema.json (https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/assets.schema.json).
  *
  * Registro de assets. Conteúdo narrativo referencia assets por ID, nunca por caminho, para que renomear arquivos não quebre cenas.
  *
@@ -1483,7 +1483,7 @@ export interface BranchNode1 {
   [k: string]: unknown;
 }
 /**
- * Raiz de build-manifest.schema.json (https://schemas.vnstudio.dev/specs-v1.0.0/build-manifest.schema.json).
+ * Raiz de build-manifest.schema.json (https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/build-manifest.schema.json).
  *
  * Manifesto gravado na pasta de saída de cada build (Build System §9.2). O Build Reporter e a CI o leem.
  *
@@ -1547,7 +1547,7 @@ export interface BuildManifest {
   warnings?: string[];
 }
 /**
- * Raiz de bundle.schema.json (https://schemas.vnstudio.dev/specs-v1.0.0/bundle.schema.json).
+ * Raiz de bundle.schema.json (https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/bundle.schema.json).
  *
  * Bundle narrativo que o runtime lê (Runtime Spec §2, Build System §5.1). Gerado pelo compilador a partir do projeto já validado, com defaults resolvidos e o preset do tema aplicado. Todo mapa é ordenado por chave. content_hash = SHA-256 do JCS do bundle sem o campo content_hash.
  *
@@ -1711,7 +1711,7 @@ export interface VariableConstraints {
   };
 }
 /**
- * Raiz de bundle-licenses.schema.json (https://schemas.vnstudio.dev/specs-v1.0.0/bundle-licenses.schema.json).
+ * Raiz de bundle-licenses.schema.json (https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/bundle-licenses.schema.json).
  *
  * Licenças e créditos de terceiros do jogo (Build System §4.5): plugins, e o credit dos assets que entram no jogo, agrupados. A tela de créditos os mostra com licenses_list (UI Spec §3.1). Os avisos do motor e do runtime (kind engine) não ficam aqui: o runtime os acrescenta sempre, de Engine.get_license_text(), Engine.get_copyright_info() e das licenças que vêm no pacote dele.
  *
@@ -1752,7 +1752,7 @@ export interface BundleLicenses {
   }[];
 }
 /**
- * Raiz de bundle-locale.schema.json (https://schemas.vnstudio.dev/specs-v1.0.0/bundle-locale.schema.json).
+ * Raiz de bundle-locale.schema.json (https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/bundle-locale.schema.json).
  *
  * Todas as traduções de um idioma do jogo, por caminho de texto (Data Model §9): as do projeto sobre as do preset. Inclui o idioma-fonte só com os textos do preset e dos plugins, porque os do projeto estão inline no bundle.
  *
@@ -1766,7 +1766,7 @@ export interface BundleLocale {
   };
 }
 /**
- * Raiz de bundle-plugins.schema.json (https://schemas.vnstudio.dev/specs-v1.0.0/bundle-plugins.schema.json).
+ * Raiz de bundle-plugins.schema.json (https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/bundle-plugins.schema.json).
  *
  * Plugins habilitados no bundle, com a permissão efetiva (pedido ∩ concessão ∩ aceite, Plugin SDK §4.1) e a configuração com os defaults do config_schema.
  *
@@ -1880,7 +1880,7 @@ export interface Scheduling {
   order?: number;
 }
 /**
- * Raiz de chapter.schema.json (https://schemas.vnstudio.dev/specs-v1.0.0/chapter.schema.json).
+ * Raiz de chapter.schema.json (https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/chapter.schema.json).
  *
  * This interface was referenced by `VnStudioSchemas`'s JSON-Schema
  * via the `definition` "Chapter".
@@ -1946,7 +1946,7 @@ export interface ExclusiveGroup {
   max_plays?: number;
 }
 /**
- * Raiz de character.schema.json (https://schemas.vnstudio.dev/specs-v1.0.0/character.schema.json).
+ * Raiz de character.schema.json (https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/character.schema.json).
  *
  * This interface was referenced by `VnStudioSchemas`'s JSON-Schema
  * via the `definition` "Character".
@@ -2014,7 +2014,7 @@ export interface ChoiceNode1 {
   [k: string]: unknown;
 }
 /**
- * Raiz de conformance.schema.json (https://schemas.vnstudio.dev/specs-v1.0.0/conformance.schema.json).
+ * Raiz de conformance.schema.json (https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/conformance.schema.json).
  *
  * Arquivo de vetores de conformidade (spec 08). Cada caso tem entradas e o resultado esperado; os dois interpretadores DEVEM produzir exatamente o expect.
  *
@@ -2507,7 +2507,7 @@ export interface LineNode1 {
   [k: string]: unknown;
 }
 /**
- * Raiz de locale.schema.json (https://schemas.vnstudio.dev/specs-v1.0.0/locale.schema.json).
+ * Raiz de locale.schema.json (https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/locale.schema.json).
  *
  * Traduções. Chave = caminho estável do texto (ex.: scene_beach/n3, scene_beach/n7/opt_fish, character/alice/name). Valor = texto traduzido. 'source_hash' detecta tradução desatualizada.
  *
@@ -3114,7 +3114,7 @@ export interface PlayerSettings {
   content_filter?: boolean;
 }
 /**
- * Raiz de plugin-lock.schema.json (https://schemas.vnstudio.dev/specs-v1.0.0/plugin-lock.schema.json).
+ * Raiz de plugin-lock.schema.json (https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/plugin-lock.schema.json).
  *
  * Gerado pelo Dependency Resolver. Versionado no Git. O Build System só usa o que está aqui e recusa pacotes cujo hash não confere. O mesmo schema vale para .vnstudio/plugin-lock.local.json, fora do Git, que guarda vínculos de desenvolvimento e sobrepõe entradas deste arquivo só naquela máquina.
  *
@@ -3891,7 +3891,7 @@ export interface PreviewStepResult {
  */
 export interface PreviewStopResult {}
 /**
- * Raiz de project.schema.json (https://schemas.vnstudio.dev/specs-v1.0.0/project.schema.json).
+ * Raiz de project.schema.json (https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/project.schema.json).
  *
  * Raiz de um projeto do Visual Novel Studio.
  *
@@ -4074,7 +4074,7 @@ export interface Project {
   };
 }
 /**
- * Raiz de plugins.schema.json (https://schemas.vnstudio.dev/specs-v1.0.0/plugins.schema.json).
+ * Raiz de plugins.schema.json (https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/plugins.schema.json).
  *
  * Plugins usados pelo projeto, com faixas de versão, permissões CONCEDIDAS e configuração. Editado pelo Plugin Manager; o plugin-lock.json é gerado a partir dele.
  *
@@ -4118,7 +4118,7 @@ export interface ProjectPlugins {
   };
 }
 /**
- * Raiz de save.schema.json (https://schemas.vnstudio.dev/specs-v1.0.0/save.schema.json).
+ * Raiz de save.schema.json (https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/save.schema.json).
  *
  * Snapshot completo do estado narrativo. Gerado e lido apenas pelo Save Manager. Arquivos de perfil usam $defs/Profile e as preferências do jogador, $defs/PlayerSettings.
  *
@@ -4217,7 +4217,7 @@ export interface Save {
   integrity?: string;
 }
 /**
- * Raiz de scene.schema.json (https://schemas.vnstudio.dev/specs-v1.0.0/scene.schema.json).
+ * Raiz de scene.schema.json (https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/scene.schema.json).
  *
  * Uma cena: metadados de agendamento + grafo plano de nós. Um arquivo por cena para reduzir conflitos de merge no Git.
  *
@@ -4289,7 +4289,7 @@ export interface SessionHelloResult {
   features: string[];
 }
 /**
- * Raiz de set.schema.json (https://schemas.vnstudio.dev/specs-v1.0.0/set.schema.json).
+ * Raiz de set.schema.json (https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/set.schema.json).
  *
  * Cenário composto: camadas com estados e hotspots cosméticos. Usado como fundo de telas (ui/*.json → set) e de cenas (nó background → set). UI Spec §5.
  *
@@ -4419,7 +4419,7 @@ export interface Style {
   auto_shrink?: boolean;
 }
 /**
- * Raiz de theme.schema.json (https://schemas.vnstudio.dev/specs-v1.0.0/theme.schema.json).
+ * Raiz de theme.schema.json (https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/theme.schema.json).
  *
  * Estilos do jogo: fontes, cores, caixa de diálogo, escolhas e estilos de botão. O layout das telas fica em ui/*.json (UI Spec). Tudo é opcional; o que faltar vem do preset.
  *
@@ -4509,7 +4509,7 @@ export interface Theme {
   };
 }
 /**
- * Raiz de ui-screen.schema.json (https://schemas.vnstudio.dev/specs-v1.0.0/ui-screen.schema.json).
+ * Raiz de ui-screen.schema.json (https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/ui-screen.schema.json).
  *
  * Uma tela da interface do jogo (título, pausa, salvar/carregar, configurações, galeria, créditos, HUD ou tela própria). UI Spec §3.
  *
@@ -4532,7 +4532,7 @@ export interface UiScreen {
   back?: ActionList;
 }
 /**
- * Raiz de variables.schema.json (https://schemas.vnstudio.dev/specs-v1.0.0/variables.schema.json).
+ * Raiz de variables.schema.json (https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/variables.schema.json).
  *
  * Variáveis globais e de personagem do projeto. Variáveis de capítulo e de cena ficam nos próprios arquivos; as de plugin, no plugin.json.
  *
@@ -4548,7 +4548,7 @@ export interface Variables {
   character?: VariableDefinition[];
 }
 /**
- * Raiz de vnkey.schema.json (https://schemas.vnstudio.dev/specs-v1.0.0/vnkey.schema.json).
+ * Raiz de vnkey.schema.json (https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/vnkey.schema.json).
  *
  * Chave de saves do projeto cifrada com uma senha, para levar de uma máquina a outra (Build System §8.1). A senha passa por scrypt e deriva a chave do AES-256-GCM; `format`, `version`, `project_id` e `key_id` entram como dado autenticado (AAD = `vnstudio-save-key:1:<project_id>:<key_id>`), então editar o cabeçalho invalida o arquivo. O texto cifrado é a SAVE_KEY crua de 32 bytes, e `key_id` é a impressão digital dela (8 primeiros caracteres hex do SHA-256).
  *

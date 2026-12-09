@@ -3,7 +3,7 @@
 /** Versão do Narrative Data Model que este Studio grava (`project.json → format_version`, Data Model §12). */
 export const FORMAT_VERSION = '1.0.0';
 
-export const SCHEMA_BASE = 'https://schemas.vnstudio.dev/specs-v1.0.0/';
+export const SCHEMA_BASE = 'https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/';
 
 export const schemaUrl = (name: string) => `${SCHEMA_BASE}${name}.schema.json`;
 

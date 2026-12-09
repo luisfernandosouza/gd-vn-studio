@@ -68,7 +68,7 @@ export async function createPlugin(o: CreateOptions): Promise<Created> {
   const files: Record<string, string> = {};
 
   const manifest = {
-    $schema: 'https://schemas.vnstudio.dev/specs-v1.0.0/plugin.schema.json',
+    $schema: 'https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/plugin.schema.json',
     manifest_version: 1,
     id,
     namespace,

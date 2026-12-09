@@ -4,6 +4,10 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Schemas no GitHub Pages (issue #236)
+- Os schemas passam a ser publicados no GitHub Pages do repositório, em vez de `schemas.vnstudio.dev` (que não resolve). O `$id` e o `$schema` agora são `https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/<nome>.schema.json`; o workflow `pages.yml` publica o caminho de cada tag `specs-v*`. Ação única do dono: Settings → Pages → Source: GitHub Actions.
+- Projetos que ainda têm `$schema` com o domínio antigo continuam válidos: o validador resolve os schemas localmente.
+
 ### Editor SDK (`sdk-editor-v1.0.1`)
 - Os tipos de `@vnstudio/plugin-schema` (pacote privado) agora vão embutidos no pacote (`dist/plugin-schema.d.ts`); quem instala o `@vnstudio/editor-sdk` não precisa mais de `skipLibCheck` (issue #235).
 
