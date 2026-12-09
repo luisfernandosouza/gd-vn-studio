@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { LogicalDocument } from '../document';
+import { useT } from '../i18n';
 import { SelectField, CheckField } from '../settings/fields';
 import { ACTION_SPECS, SETTINGS, TRIGGER_LABEL, defaultAction, describeAction, screenIds, specOf, targetsOf, type ParamSpec } from './actions';
 import { actionsOf, addAction, moveAction, removeAction, setAction, type ActionList, type ActionOwner, type Json } from './model';
@@ -13,6 +14,7 @@ const ANIMATIONS = ['fade', 'slide', 'scale', 'pulse', 'float', 'shake', 'rotate
  * os parâmetros dela; em hotspot de cenário só aparecem as ações cosméticas (§5.1, U004).
  */
 export function ActionBuilder({ doc, owner, list, run, screen, cosmeticOnly }: { doc: LogicalDocument; owner: ActionOwner; list: ActionList; run: Run; screen: Json | null; cosmeticOnly?: boolean }) {
+  const t = useT();
   const actions = actionsOf(doc, owner, list);
   const [toAdd, setToAdd] = useState('open_screen');
   const specs = ACTION_SPECS.filter((s) => !cosmeticOnly || s.cosmetic);
@@ -23,7 +25,7 @@ export function ActionBuilder({ doc, owner, list, run, screen, cosmeticOnly }: {
   return (
     <fieldset className="ps-section me-actions" aria-label={TRIGGER_LABEL[list]}>
       <legend>{TRIGGER_LABEL[list] ?? list}</legend>
-      {actions.length === 0 && <p className="ps-desc">Nada acontece ainda.</p>}
+      {actions.length === 0 && <p className="ps-desc">{t('studio/menu/nothing_yet')}</p>}
       <ol className="me-action-list">
         {actions.map((a, i) => {
           const spec = specOf(String(a.do));
@@ -31,7 +33,7 @@ export function ActionBuilder({ doc, owner, list, run, screen, cosmeticOnly }: {
             <li key={i}>
               <p className="me-phrase">{describeAction(list, a)}</p>
               <SelectField
-                label={`Ação ${i + 1}`}
+                label={t('studio/menu/action_n', { n: i + 1 })}
                 value={String(a.do)}
                 options={specs.map((s) => ({ value: s.do, label: s.label }))}
                 onChange={(v) => run(setAction, { owner, list, index: i, action: defaultAction(v, { screen: screenIds(doc)[0], target: targets[0]?.value }) })}
@@ -41,13 +43,13 @@ export function ActionBuilder({ doc, owner, list, run, screen, cosmeticOnly }: {
               ))}
               <div className="ps-inline">
                 <button type="button" disabled={i === 0} onClick={() => run(moveAction, { owner, list, index: i, toIndex: i - 1 })}>
-                  Subir ação {i + 1}
+                  {t('studio/menu/up_n', { n: i + 1 })}
                 </button>
                 <button type="button" disabled={i === actions.length - 1} onClick={() => run(moveAction, { owner, list, index: i, toIndex: i + 1 })}>
-                  Descer ação {i + 1}
+                  {t('studio/menu/down_n', { n: i + 1 })}
                 </button>
                 <button type="button" onClick={() => run(removeAction, { owner, list, index: i })}>
-                  Remover ação {i + 1}
+                  {t('studio/menu/remove_n', { n: i + 1 })}
                 </button>
               </div>
             </li>
@@ -55,9 +57,9 @@ export function ActionBuilder({ doc, owner, list, run, screen, cosmeticOnly }: {
         })}
       </ol>
       <div className="ps-inline">
-        <SelectField label="Nova ação" value={choice} options={specs.map((s) => ({ value: s.do, label: s.label }))} onChange={setToAdd} />
+        <SelectField label={t('studio/menu/new_action')} value={choice} options={specs.map((s) => ({ value: s.do, label: s.label }))} onChange={setToAdd} />
         <button type="button" onClick={() => run(addAction, { owner, list, action: defaultAction(choice, { screen: screenIds(doc)[0], target: targets[0]?.value }) })}>
-          Adicionar ação ({TRIGGER_LABEL[list] ?? list})
+          {t('studio/menu/add_action', { trigger: TRIGGER_LABEL[list] ?? list })}
         </button>
       </div>
     </fieldset>
@@ -65,15 +67,16 @@ export function ActionBuilder({ doc, owner, list, run, screen, cosmeticOnly }: {
 }
 
 function Param({ spec, action, doc, targets, onChange }: { spec: ParamSpec; action: Json; doc: LogicalDocument; targets: { value: string; label: string }[]; onChange: (v: unknown) => void }) {
+  const t = useT();
   const value = action[spec.name];
   const label = spec.label;
   switch (spec.kind) {
     case 'screen':
       return <SelectField label={label} value={String(value ?? '')} options={[...new Set([String(value ?? ''), ...screenIds(doc)])].filter(Boolean).map((s) => ({ value: s, label: s }))} onChange={onChange} />;
     case 'target': {
-      const known = targets.some((t) => t.value === value);
+      const known = targets.some((x) => x.value === value);
       const options = [...(known || !value ? [] : [{ value: String(value), label: String(value) }]), ...targets];
-      return <SelectField label={label} value={String(value ?? '')} options={[{ value: '', label: '(escolha)' }, ...options]} onChange={(v) => onChange(v)} />;
+      return <SelectField label={label} value={String(value ?? '')} options={[{ value: '', label: t('studio/menu/choose') }, ...options]} onChange={(v) => onChange(v)} />;
     }
     case 'setting':
       return <SelectField label={label} value={String(value ?? '')} options={SETTINGS.map((s) => ({ value: s, label: s }))} onChange={onChange} />;
@@ -90,7 +93,7 @@ function Param({ spec, action, doc, targets, onChange }: { spec: ParamSpec; acti
         <Draft
           label={label}
           value={JSON.stringify(value ?? '')}
-          hint="Número, true/false ou texto entre aspas."
+          hint={t('studio/menu/value_hint')}
           onCommit={(v) => {
             try {
               onChange(JSON.parse(v));

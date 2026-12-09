@@ -20,10 +20,6 @@ function tsxFiles(dir: string): string[] {
 const PENDING = new Set<string>([
   'export/BuildReport.tsx',
   'export/ExportWizard.tsx',
-  'menu-editor/ActionBuilder.tsx',
-  'menu-editor/MenuEditor.tsx',
-  'menu-editor/SetEditor.tsx',
-  'menu-editor/StyleLibrary.tsx',
   'settings/ProjectSettings.tsx',
 ]);
 

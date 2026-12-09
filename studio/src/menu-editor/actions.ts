@@ -1,4 +1,5 @@
 import type { LogicalDocument } from '../document';
+import { t } from '../i18n';
 import { elementsOf, screensOf, setsOf, type Json } from './model';
 
 /**
@@ -9,7 +10,7 @@ export type ParamKind = 'screen' | 'target' | 'asset' | 'setting' | 'text' | 'bo
 
 export interface ParamSpec {
   name: string;
-  label: string;
+  readonly label: string;
   kind: ParamKind;
   optional?: boolean;
 }
@@ -17,7 +18,7 @@ export interface ParamSpec {
 export interface ActionSpec {
   do: string;
   /** Texto do menu de ações. */
-  label: string;
+  readonly label: string;
   params: ParamSpec[];
   /** Vale num hotspot de cenário (só ações cosméticas, §5.1). */
   cosmetic?: boolean;
@@ -31,54 +32,73 @@ const q = (v: unknown, names: NameLookup, kind: ParamKind): string => names(kind
 
 export const SETTINGS = ['volume.master', 'volume.music', 'volume.ambient', 'volume.sfx', 'volume.voice', 'display_mode', 'resolution', 'vsync', 'fps_limit_vn', 'fps_limit_activity', 'text_speed', 'auto_delay', 'skip_unread', 'locale', 'text_scale', 'reduce_motion', 'subtitles', 'high_contrast', 'show_hotspots', 'content_filter'] as const;
 
-const noParams = (label: string, phrase: string): ActionSpec => ({ do: '', label, params: [], phrase: () => phrase });
+const T = (key: string, params?: Record<string, string | number>): string => t(`studio/menu/${key}`, params);
+
+/** Parâmetro com rótulo no idioma da interface (lido a cada uso). */
+const param = (name: string, kind: ParamKind, optional?: boolean): ParamSpec => ({
+  name,
+  kind,
+  optional,
+  get label() {
+    return T(`par_${name}`);
+  },
+});
+
+const spec = (name: string, params: ParamSpec[], phrase: ActionSpec['phrase'], cosmetic?: boolean): ActionSpec => ({
+  do: name,
+  params,
+  cosmetic,
+  phrase,
+  get label() {
+    return T(`act_${name}`);
+  },
+});
+const simple = (name: string): ActionSpec => spec(name, [], () => T(`ph_${name}`));
+const targetPhrase = (name: string): ActionSpec['phrase'] => (a, n) => T(`ph_${name}`, { target: q(a.target, n, 'target') });
 
 const SPECS: ActionSpec[] = [
-  { ...noParams('Novo jogo', 'começar um novo jogo'), do: 'new_game' },
-  { ...noParams('Continuar', 'continuar o último save'), do: 'continue' },
-  { do: 'open_screen', label: 'Abrir tela', params: [{ name: 'screen', label: 'Tela', kind: 'screen' }], phrase: (a, n) => `abrir ${q(a.screen, n, 'screen')}` },
-  { ...noParams('Fechar tela', 'fechar a tela'), do: 'close_screen' },
-  { ...noParams('Voltar', 'voltar'), do: 'back' },
-  { do: 'return_to_title', label: 'Voltar ao título', params: [{ name: 'confirm', label: 'Pedir confirmação', kind: 'boolean', optional: true }], phrase: (a) => (a.confirm === false ? 'voltar ao título sem confirmar' : 'voltar ao título') },
-  { do: 'quit', label: 'Sair do jogo', params: [{ name: 'confirm', label: 'Pedir confirmação', kind: 'boolean', optional: true }], phrase: (a) => (a.confirm === false ? 'sair sem confirmar' : 'sair do jogo') },
-  { do: 'save', label: 'Salvar', params: [{ name: 'slot', label: 'Slot (vazio = abre a tela)', kind: 'integer', optional: true }], phrase: (a) => (a.slot ? `salvar no slot ${String(a.slot)}` : 'abrir a tela de salvar') },
-  { do: 'load', label: 'Carregar', params: [{ name: 'slot', label: 'Slot (vazio = abre a tela)', kind: 'integer', optional: true }], phrase: (a) => (a.slot ? `carregar o slot ${String(a.slot)}` : 'abrir a tela de carregar') },
-  { ...noParams('Salvar rápido', 'salvar rápido'), do: 'quick_save' },
-  { ...noParams('Carregar rápido', 'carregar o save rápido'), do: 'quick_load' },
-  { ...noParams('Ligar/desligar automático', 'alternar o modo automático'), do: 'toggle_auto' },
-  { ...noParams('Ligar/desligar avanço', 'alternar o avanço rápido'), do: 'toggle_skip' },
-  { ...noParams('Esconder a caixa de texto', 'esconder a caixa de texto'), do: 'hide_textbox' },
-  { ...noParams('Abrir histórico', 'abrir o histórico'), do: 'open_backlog' },
-  { do: 'set_setting', label: 'Mudar configuração', params: [{ name: 'setting', label: 'Configuração', kind: 'setting' }, { name: 'value', label: 'Valor', kind: 'value' }], phrase: (a) => `definir ${String(a.setting)} como ${JSON.stringify(a.value)}` },
-  { do: 'play_sfx', label: 'Tocar som', cosmetic: true, params: [{ name: 'asset', label: 'Som', kind: 'asset' }], phrase: (a) => `tocar o som ${String(a.asset)}` },
-  { do: 'set_state', label: 'Trocar estado', cosmetic: true, params: [{ name: 'target', label: 'Alvo', kind: 'target' }, { name: 'state', label: 'Estado', kind: 'state' }], phrase: (a, n) => `trocar ${q(a.target, n, 'target')} para ${String(a.state)}` },
-  { do: 'toggle_state', label: 'Alternar estados', cosmetic: true, params: [{ name: 'target', label: 'Alvo', kind: 'target' }, { name: 'states', label: 'Estados (separe por vírgula)', kind: 'states' }], phrase: (a, n) => `alternar ${q(a.target, n, 'target')} entre ${((a.states ?? []) as string[]).join(' e ')}` },
-  { do: 'play_animation', label: 'Tocar animação', cosmetic: true, params: [{ name: 'target', label: 'Alvo', kind: 'target' }, { name: 'animation', label: 'Animação', kind: 'animation' }], phrase: (a, n) => `animar ${q(a.target, n, 'target')} (${String((a.animation as Json | undefined)?.kind ?? '?')})` },
-  { do: 'show', label: 'Mostrar', cosmetic: true, params: [{ name: 'target', label: 'Alvo', kind: 'target' }], phrase: (a, n) => `mostrar ${q(a.target, n, 'target')}` },
-  { do: 'hide', label: 'Esconder', cosmetic: true, params: [{ name: 'target', label: 'Alvo', kind: 'target' }], phrase: (a, n) => `esconder ${q(a.target, n, 'target')}` },
-  { do: 'toggle_visible', label: 'Mostrar/esconder', cosmetic: true, params: [{ name: 'target', label: 'Alvo', kind: 'target' }], phrase: (a, n) => `alternar a visibilidade de ${q(a.target, n, 'target')}` },
-  { do: 'emit', label: 'Emitir evento', params: [{ name: 'event', label: 'Evento (story.…)', kind: 'event' }], phrase: (a) => `emitir o evento ${String(a.event)}` },
-  { do: 'open_url', label: 'Abrir endereço', params: [{ name: 'url', label: 'Endereço', kind: 'url' }], phrase: (a) => `abrir ${String(a.url)}` },
-  { do: 'play_activity', label: 'Jogar minijogo', params: [{ name: 'activity', label: 'Atividade (plugin.atividade)', kind: 'text' }], phrase: (a) => `jogar o minijogo ${String(a.activity)}` },
-  { ...noParams('Pular minijogo', 'pular o minijogo'), do: 'skip_activity' },
-  { do: 'reset_profile', label: 'Apagar perfil', params: [], phrase: () => 'apagar o perfil (com confirmação)' },
-  { do: 'effects', label: 'Aplicar efeitos', params: [], phrase: (a) => `aplicar ${((a.effects ?? []) as unknown[]).length} efeito(s)` },
-  { do: 'confirm', label: 'Pedir confirmação', params: [{ name: 'text', label: 'Pergunta', kind: 'text' }], phrase: (a) => `perguntar “${String(a.text)}”` },
+  simple('new_game'),
+  simple('continue'),
+  spec('open_screen', [param('screen', 'screen')], (a, n) => T('ph_open_screen', { screen: q(a.screen, n, 'screen') })),
+  simple('close_screen'),
+  simple('back'),
+  spec('return_to_title', [param('confirm', 'boolean', true)], (a) => T(a.confirm === false ? 'ph_return_to_title_noconfirm' : 'ph_return_to_title')),
+  spec('quit', [param('confirm', 'boolean', true)], (a) => T(a.confirm === false ? 'ph_quit_noconfirm' : 'ph_quit')),
+  spec('save', [param('slot', 'integer', true)], (a) => (a.slot ? T('ph_save_slot', { slot: String(a.slot) }) : T('ph_save'))),
+  spec('load', [param('slot', 'integer', true)], (a) => (a.slot ? T('ph_load_slot', { slot: String(a.slot) }) : T('ph_load'))),
+  simple('quick_save'),
+  simple('quick_load'),
+  simple('toggle_auto'),
+  simple('toggle_skip'),
+  simple('hide_textbox'),
+  simple('open_backlog'),
+  spec('set_setting', [param('setting', 'setting'), param('value', 'value')], (a) => T('ph_set_setting', { setting: String(a.setting), value: JSON.stringify(a.value) })),
+  spec('play_sfx', [param('asset', 'asset')], (a) => T('ph_play_sfx', { asset: String(a.asset) }), true),
+  spec('set_state', [param('target', 'target'), param('state', 'state')], (a, n) => T('ph_set_state', { target: q(a.target, n, 'target'), state: String(a.state) }), true),
+  spec('toggle_state', [param('target', 'target'), param('states', 'states')], (a, n) => T('ph_toggle_state', { target: q(a.target, n, 'target'), states: ((a.states ?? []) as string[]).join(` ${T('and')} `) }), true),
+  spec('play_animation', [param('target', 'target'), param('animation', 'animation')], (a, n) => T('ph_play_animation', { target: q(a.target, n, 'target'), kind: String((a.animation as Json | undefined)?.kind ?? '?') }), true),
+  spec('show', [param('target', 'target')], targetPhrase('show'), true),
+  spec('hide', [param('target', 'target')], targetPhrase('hide'), true),
+  spec('toggle_visible', [param('target', 'target')], targetPhrase('toggle_visible'), true),
+  spec('emit', [param('event', 'event')], (a) => T('ph_emit', { event: String(a.event) })),
+  spec('open_url', [param('url', 'url')], (a) => T('ph_open_url', { url: String(a.url) })),
+  spec('play_activity', [param('activity', 'text')], (a) => T('ph_play_activity', { activity: String(a.activity) })),
+  simple('skip_activity'),
+  simple('reset_profile'),
+  spec('effects', [], (a) => T('ph_effects', { count: ((a.effects ?? []) as unknown[]).length })),
+  spec('confirm', [param('text', 'text')], (a) => T('ph_confirm', { text: String(a.text) })),
 ];
 
 export const ACTION_SPECS: readonly ActionSpec[] = SPECS;
 export const specOf = (name: string): ActionSpec | undefined => SPECS.find((s) => s.do === name);
 
 /** Cada lista de ações tem o gatilho dito em palavras. */
-export const TRIGGER_LABEL: Record<string, string> = {
-  actions: 'Ao clicar',
-  on_hover: 'Ao passar o mouse',
-  on_open: 'Ao abrir a tela',
-  on_close: 'Ao fechar a tela',
-  back: 'Ao cancelar (Esc)',
-  on_press: 'Ao clicar',
-  on_release: 'Ao soltar',
-};
+export const TRIGGER_LABEL: Record<string, string> = new Proxy({} as Record<string, string>, {
+  get: (_t, key) => {
+    const list = typeof key === 'string' ? (key === 'on_press' ? 'actions' : key) : '';
+    return ['actions', 'on_hover', 'on_open', 'on_close', 'back', 'on_release'].includes(list) ? T(`trg_${list}`) : undefined;
+  },
+});
 
 /** Ação nova com os parâmetros obrigatórios já preenchidos com um valor válido. */
 export function defaultAction(name: string, hint: { screen?: string; target?: string } = {}): Json {
@@ -135,8 +155,8 @@ export function defaultAction(name: string, hint: { screen?: string; target?: st
 export function nameLookup(): NameLookup {
   return (kind, value) => {
     const s = String(value ?? '');
-    if (kind === 'target') return s.startsWith('set:') ? `a camada ${s.slice(4)}` : s.startsWith('stage:') ? `o objeto ${s.slice(6)}` : s ? s : '(sem alvo)';
-    if (kind === 'screen') return s ? `a tela “${s}”` : '(sem tela)';
+    if (kind === 'target') return s.startsWith('set:') ? T('ph_name_layer', { id: s.slice(4) }) : s.startsWith('stage:') ? T('ph_name_object', { id: s.slice(6) }) : s ? s : T('ph_no_target');
+    if (kind === 'screen') return s ? T('ph_name_screen', { id: s }) : T('ph_no_screen');
     return s;
   };
 }
@@ -144,8 +164,8 @@ export function nameLookup(): NameLookup {
 /** A frase inteira: "Ao clicar: abrir a tela “settings”" (+ "se …", "senão …"). */
 export function describeAction(list: string, action: Json): string {
   const spec = specOf(String(action.do));
-  const body = spec ? spec.phrase(action, nameLookup()) : `fazer ${String(action.do)}`;
-  const cond = Array.isArray(action.if) && action.if.length ? ` (se ${action.if.length} condição${action.if.length > 1 ? 'ões' : ''})` : '';
+  const body = spec ? spec.phrase(action, nameLookup()) : T('ph_unknown', { do: String(action.do) });
+  const cond = Array.isArray(action.if) && action.if.length ? T(action.if.length > 1 ? 'ph_cond_many' : 'ph_cond_one', { count: action.if.length }) : '';
   return `${TRIGGER_LABEL[list] ?? list}: ${body}${cond}`;
 }
 
@@ -155,7 +175,7 @@ export function targetsOf(doc: LogicalDocument, screen: Json | null, setId?: str
   if (screen) for (const e of elementsOf(screen)) out.push({ value: String(e.id), label: `${String(e.id)} (${String(e.type)})` });
   const set = setId ? setsOf(doc).find((s) => s.id === setId) : screen?.set ? doc.sets[String(screen.set)] : undefined;
   if (set) {
-    for (const l of (set.layers ?? []) as Json[]) out.push({ value: setId ? String(l.id) : `set:${String(l.id)}`, label: `camada ${String(l.id)}` });
+    for (const l of (set.layers ?? []) as Json[]) out.push({ value: setId ? String(l.id) : `set:${String(l.id)}`, label: T('ph_layer_label', { id: String(l.id) }) });
   }
   return out;
 }

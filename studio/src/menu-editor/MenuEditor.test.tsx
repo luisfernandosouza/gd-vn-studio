@@ -7,6 +7,9 @@ import { openProject } from '../project-manager/open';
 import { useProjectSession } from '../project-manager/session';
 import { MenuEditor } from './MenuEditor';
 import { findElement, type Json } from './model';
+import { useI18n } from '../i18n';
+
+useI18n.setState({ locale: 'pt-BR' });
 
 async function setup(initialScreenId = 'title') {
   const fs = demoMemoryFs();

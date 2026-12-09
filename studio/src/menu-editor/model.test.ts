@@ -31,6 +31,9 @@ import {
 } from './model';
 import { snapValue } from './snap';
 import { SCREEN_TEMPLATES } from './templates';
+import { useI18n } from '../i18n';
+
+useI18n.setState({ locale: 'pt-BR' });
 
 async function setup(): Promise<DocumentStore> {
   const fs = demoMemoryFs();

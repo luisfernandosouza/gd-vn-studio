@@ -4,6 +4,7 @@ import '../settings/settings.css';
 import './menu-editor.css';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type { Command, DocumentStore, LogicalDocument } from '../document';
+import { useT } from '../i18n';
 import { useDocumentSession } from '../document/session';
 import { useReveal } from '../navigation/reveal';
 import { CheckField, SelectField } from '../settings/fields';
@@ -39,23 +40,9 @@ import {
 import { Draft, DraftNumber } from './shared';
 import { SCREEN_TEMPLATES, templateById } from './templates';
 import { useDoc, type Run } from './use-doc';
-import { VIEW_STATES, type ViewState } from './view-state';
+import { viewStates, type ViewState } from './view-state';
 
-const ELEMENT_LABEL: Record<ElementType, string> = {
-  button: 'Botão',
-  image: 'Imagem',
-  label: 'Texto',
-  hotspot: 'Hotspot',
-  slider: 'Slider',
-  toggle: 'Toggle',
-  select: 'Seleção',
-  slot_grid: 'Grade de saves',
-  gallery_grid: 'Grade da galeria',
-  backlog_list: 'Histórico',
-  container: 'Grupo',
-  records_list: 'Recordes',
-  licenses_list: 'Licenças',
-};
+const elementLabel = (type: string, t: ReturnType<typeof useT>): string => (ELEMENT_TYPES as readonly string[]).includes(type) ? t(`studio/menu/el_${type}`) : type;
 
 export interface MenuEditorProps {
   store?: DocumentStore;
@@ -63,6 +50,7 @@ export interface MenuEditorProps {
 }
 
 export function MenuEditor({ store: given, initialScreenId }: MenuEditorProps) {
+  const t = useT();
   const sessionStore = useDocumentSession((s) => s.store);
   const store = given ?? sessionStore;
   const doc = useDoc(store);
@@ -145,12 +133,12 @@ export function MenuEditor({ store: given, initialScreenId }: MenuEditorProps) {
 
   const goTo = (id: string) => {
     const target = doc.ui[id];
-    if (!target) return setMessage(`A tela “${id}” não existe.`);
+    if (!target) return setMessage(t('studio/menu/err_no_screen', { id: id }));
     setStack((s) => [...s, id]);
     setFocus(initialFocus(doc, target, aspect));
   };
   const goBack = () => {
-    if (stack.length < 2) return setMessage('Não há tela anterior (o Esc no título não faz nada).');
+    if (stack.length < 2) return setMessage(t('studio/menu/err_no_prev'));
     const next = stack.slice(0, -1);
     setStack(next);
     setFocus(initialFocus(doc, doc.ui[next[next.length - 1]!]!, aspect));
@@ -183,7 +171,7 @@ export function MenuEditor({ store: given, initialScreenId }: MenuEditorProps) {
           notes.push(String(a.do));
       }
     }
-    setMessage(notes.length ? `Simulado: ${notes.join(', ')}` : null);
+    setMessage(notes.length ? t('studio/menu/simulated', { list: notes.join(', ') }) : null);
   };
   const press = (key: Dir | 'ok' | 'back') => {
     if (!screen) return;
@@ -225,7 +213,7 @@ export function MenuEditor({ store: given, initialScreenId }: MenuEditorProps) {
 
   return (
     <section className="menu-editor" aria-labelledby="me-title">
-      <h2 id="me-title">Menu Editor</h2>
+      <h2 id="me-title">{t('studio/menu/title')}</h2>
       {status && <p role={status.kind === 'error' ? 'alert' : 'status'}>{status.text}</p>}
       <datalist id="me-assets">
         {Object.keys(doc.assets).map((a) => (
@@ -233,12 +221,12 @@ export function MenuEditor({ store: given, initialScreenId }: MenuEditorProps) {
         ))}
       </datalist>
 
-      <div role="tablist" aria-label="O que editar" className="ps-inline">
+      <div role="tablist" aria-label={t('studio/menu/what_to_edit')} className="ps-inline">
         <button type="button" role="tab" aria-selected={tab === 'screens'} onClick={() => setTab('screens')}>
-          Telas
+          {t('studio/menu/tab_screens')}
         </button>
         <button type="button" role="tab" aria-selected={tab === 'sets'} onClick={() => setTab('sets')}>
-          Cenários
+          {t('studio/menu/tab_sets')}
         </button>
       </div>
 
@@ -247,7 +235,7 @@ export function MenuEditor({ store: given, initialScreenId }: MenuEditorProps) {
       ) : (
         <div className="me-body">
           <aside className="me-side">
-            <ul className="cm-list" aria-label="Lista de telas">
+            <ul className="cm-list" aria-label={t('studio/menu/screens_list')}>
               {screens.map((s) => (
                 <li key={String(s.id)}>
                   <button
@@ -263,49 +251,49 @@ export function MenuEditor({ store: given, initialScreenId }: MenuEditorProps) {
                   </button>
                 </li>
               ))}
-              {!screens.length && <li className="ps-desc">Nenhuma tela ainda.</li>}
-              {!hasGallery(doc) && <li className="ps-desc">A tela “Galeria” aparece aqui quando o jogo tem galeria (Configurações do projeto).</li>}
+              {!screens.length && <li className="ps-desc">{t('studio/menu/no_screens')}</li>}
+              {!hasGallery(doc) && <li className="ps-desc">{t('studio/menu/gallery_note')}</li>}
             </ul>
             <fieldset className="ps-section">
-              <legend>Nova tela</legend>
-              <Draft label="Nome da tela" value={newId} error={idError} onCommit={setNewId} />
-              <SelectField label="Tipo" value={newKind} options={SCREEN_KINDS.map((k) => ({ value: k, label: k }))} onChange={(v) => setNewKind(v as ScreenKind)} />
-              <SelectField label="Modelo" value={newTemplate} hint={templateById(newTemplate)?.description} options={SCREEN_TEMPLATES.map((t) => ({ value: t.id, label: t.label }))} onChange={setNewTemplate} />
+              <legend>{t('studio/menu/new_screen')}</legend>
+              <Draft label={t('studio/menu/screen_name')} value={newId} error={idError} onCommit={setNewId} />
+              <SelectField label={t('studio/menu/kind')} value={newKind} options={SCREEN_KINDS.map((k) => ({ value: k, label: k }))} onChange={(v) => setNewKind(v as ScreenKind)} />
+              <SelectField label={t('studio/menu/template')} value={newTemplate} hint={templateById(newTemplate)?.description} options={SCREEN_TEMPLATES.map((tpl) => ({ value: tpl.id, label: tpl.label }))} onChange={setNewTemplate} />
               <button type="button" disabled={!newId || !!idError} onClick={createNewScreen}>
-                Criar tela
+                {t('studio/menu/create_screen')}
               </button>
             </fieldset>
             {screen && screenId && (
               <fieldset className="ps-section">
-                <legend>Biblioteca de elementos</legend>
+                <legend>{t('studio/menu/element_lib')}</legend>
                 <div className="me-library">
-                  {ELEMENT_TYPES.map((t) => (
-                    <button key={t} type="button" onClick={() => addOfType(t)}>
-                      {ELEMENT_LABEL[t]}
+                  {ELEMENT_TYPES.map((et) => (
+                    <button key={et} type="button" onClick={() => addOfType(et)}>
+                      {elementLabel(et, t)}
                     </button>
                   ))}
                 </div>
-                <small>O elemento entra no grupo selecionado, se houver um.</small>
+                <small>{t('studio/menu/element_enters')}</small>
               </fieldset>
             )}
           </aside>
 
           <div className="me-main">
-            {!screen && <p className="ps-desc">Escolha uma tela ou crie uma nova.</p>}
+            {!screen && <p className="ps-desc">{t('studio/menu/pick_screen')}</p>}
             {screen && screenId && (
               <>
-                <div className="me-toolbar" role="toolbar" aria-label="Canvas">
-                  <SelectField label="Proporção" value={aspect} options={ASPECTS.map((a) => ({ value: a.id, label: a.label }))} onChange={(v) => setAspect(v as AspectId)} />
-                  <SelectField label="Estado do botão" value={viewState} options={VIEW_STATES.map((s) => ({ value: s.id, label: s.label }))} onChange={(v) => setViewState(v as ViewState)} />
-                  <SelectField label="Idioma da prévia" value={locale || defaultLocale} options={locales.map((l) => ({ value: l, label: l }))} onChange={setLocale} />
-                  <CheckField label="Encaixar na grade" checked={snap} onChange={setSnap} />
-                  <CheckField label="Área segura" checked={safe} onChange={setSafe} />
-                  {hasGalleryGrid(screen) && <CheckField label="Ver como se tudo estivesse desbloqueado" checked={unlockAll} onChange={setUnlockAll} />}
-                  <CheckField label="Prévia ao vivo" checked={previewing} onChange={startPreview} />
+                <div className="me-toolbar" role="toolbar" aria-label={t('studio/menu/canvas')}>
+                  <SelectField label={t('studio/menu/aspect')} value={aspect} options={ASPECTS.map((a) => ({ value: a.id, label: a.id === 'portrait' ? t('studio/menu/aspect_portrait') : a.label }))} onChange={(v) => setAspect(v as AspectId)} />
+                  <SelectField label={t('studio/menu/button_state')} value={viewState} options={viewStates().map((s) => ({ value: s.id, label: s.label }))} onChange={(v) => setViewState(v as ViewState)} />
+                  <SelectField label={t('studio/menu/preview_locale')} value={locale || defaultLocale} options={locales.map((l) => ({ value: l, label: l }))} onChange={setLocale} />
+                  <CheckField label={t('studio/menu/snap')} checked={snap} onChange={setSnap} />
+                  <CheckField label={t('studio/menu/safe')} checked={safe} onChange={setSafe} />
+                  {hasGalleryGrid(screen) && <CheckField label={t('studio/menu/unlock_all')} checked={unlockAll} onChange={setUnlockAll} />}
+                  <CheckField label={t('studio/menu/live_preview')} checked={previewing} onChange={startPreview} />
                 </div>
                 {previewing && (
                   <p className="ps-desc" role="status">
-                    Prévia ao vivo ({shownId}): setas ou D-pad movem o foco, Enter ou A ativam, Esc ou B voltam. {message}
+                    {t('studio/menu/preview_help', { id: shownId ?? '' })} {message}
                   </p>
                 )}
                 {previewing && <GamepadInput onInput={press} />}
@@ -351,24 +339,25 @@ export function MenuEditor({ store: given, initialScreenId }: MenuEditorProps) {
           </aside>
         </div>
       )}
-      <p className="ps-desc">Cenários em uso: {setsOf(doc).length}. Toda alteração entra no histórico (Ctrl+Z desfaz).</p>
+      <p className="ps-desc">{t('studio/menu/sets_in_use', { count: setsOf(doc).length })}</p>
     </section>
   );
 }
 
 function Checks({ checks, onGo }: { checks: ReturnType<typeof checkScreen>; onGo: (id: string) => void }) {
+  const t = useT();
   return (
-    <section className="ps-section" aria-label="Checagens da tela">
-      <h3>Checagens</h3>
+    <section className="ps-section" aria-label={t('studio/menu/checks_aria')}>
+      <h3>{t('studio/menu/checks_h')}</h3>
       {checks.length === 0 ? (
-        <p className="ps-ok">Sem avisos: contraste, tamanho, nomes e foco conferidos em todas as proporções.</p>
+        <p className="ps-ok">{t('studio/menu/checks_ok')}</p>
       ) : (
         <ul className="me-checks">
           {checks.map((c) => (
             <li key={`${c.code}/${c.elementId}`} data-code={c.code} className={c.level === 'warning' ? 'ps-warn' : ''}>
               {c.message}{' '}
               <button type="button" onClick={() => onGo(c.elementId)}>
-                Ir até {c.elementId}
+                {t('studio/menu/go_to', { id: c.elementId })}
               </button>
             </li>
           ))}
@@ -379,30 +368,32 @@ function Checks({ checks, onGo }: { checks: ReturnType<typeof checkScreen>; onGo
 }
 
 function ScreenForm({ doc, screen, run, onDelete }: { doc: LogicalDocument; screen: Json; run: Run; onDelete: () => void }) {
+  const t = useT();
   const id = String(screen.id);
   const sets = setsOf(doc).map((s) => ({ value: String(s.id), label: String(s.id) }));
   const field = (f: 'set' | 'music' | 'focus_start', v: string) => run(setScreenField, { screenId: id, field: f, value: v || undefined });
   const elements = ((screen.elements ?? []) as Json[]).map((e) => ({ value: String(e.id), label: String(e.id) }));
   return (
-    <fieldset className="ps-section" aria-label={`Tela ${id}`}>
-      <legend>Tela {id}</legend>
-      <SelectField label="Cenário de fundo" value={String(screen.set ?? '')} options={[{ value: '', label: '(nenhum)' }, ...sets]} onChange={(v) => field('set', v)} />
-      <Draft label="Música" value={String(screen.music ?? '')} list="me-assets" onCommit={(v) => field('music', v)} />
-      <SelectField label="Foco inicial" value={String(screen.focus_start ?? '')} options={[{ value: '', label: '(primeiro elemento)' }, ...elements]} onChange={(v) => field('focus_start', v)} />
+    <fieldset className="ps-section" aria-label={t('studio/menu/screen_aria', { id: id })}>
+      <legend>{t('studio/menu/screen_aria', { id: id })}</legend>
+      <SelectField label={t('studio/menu/bg_set')} value={String(screen.set ?? '')} options={[{ value: '', label: t('studio/menu/none_m') }, ...sets]} onChange={(v) => field('set', v)} />
+      <Draft label={t('studio/menu/music')} value={String(screen.music ?? '')} list="me-assets" onCommit={(v) => field('music', v)} />
+      <SelectField label={t('studio/menu/focus_start')} value={String(screen.focus_start ?? '')} options={[{ value: '', label: t('studio/menu/first_el') }, ...elements]} onChange={(v) => field('focus_start', v)} />
       <SelectField
-        label="Transição"
+        label={t('studio/menu/transition')}
         value={String((screen.transition as Json | undefined)?.kind ?? '')}
-        options={[{ value: '', label: '(nenhuma)' }, { value: 'fade', label: 'fade' }, { value: 'cut', label: 'cut' }]}
+        options={[{ value: '', label: t('studio/menu/none_paren') }, { value: 'fade', label: 'fade' }, { value: 'cut', label: 'cut' }]}
         onChange={(v) => run(setScreenField, { screenId: id, field: 'transition', value: v ? { kind: v, duration: 0.6 } : undefined })}
       />
       <button type="button" onClick={() => run(deleteScreen, { id }) && onDelete()}>
-        Excluir tela
+        {t('studio/menu/delete_screen')}
       </button>
     </fieldset>
   );
 }
 
 function ElementForm({ doc, screenId, screen, element: e, index, count, run, onDeleted }: { doc: LogicalDocument; screenId: string; screen: Json; element: Json; index: number; count: number; run: Run; onDeleted: () => void }) {
+  const t = useT();
   const id = String(e.id);
   const type = String(e.type);
   const set = (field: string, value: unknown, key?: string) => run(setElementField, { screenId, elementId: id, field, value }, key);
@@ -414,48 +405,48 @@ function ElementForm({ doc, screenId, screen, element: e, index, count, run, onD
   const visible = (e.visible_if ?? []) as Json[];
   const enabled = (e.enabled_if ?? []) as Json[];
   return (
-    <fieldset className="ps-section me-element" aria-label={`Elemento ${id}`}>
+    <fieldset className="ps-section me-element" aria-label={t('studio/menu/element_aria', { id: id })}>
       <legend>
-        {ELEMENT_LABEL[type as ElementType] ?? type}: {id}
+        {elementLabel(type, t)}: {id}
       </legend>
-      {(type === 'button' || type === 'label') && <Draft label="Texto" value={String(e.text ?? '')} onCommit={(v) => set('text', v || undefined)} />}
-      {type === 'hotspot' && <Draft label="Nome da área" value={String(e.label ?? '')} onCommit={(v) => set('label', v || undefined)} />}
-      {(type === 'button' || type === 'image') && <Draft label={type === 'image' ? 'Imagem' : 'Ícone'} value={String(e[type === 'image' ? 'asset' : 'icon'] ?? '')} list="me-assets" onCommit={(v) => set(type === 'image' ? 'asset' : 'icon', v || undefined)} />}
-      <Draft label="Dica (tooltip)" value={String(e.tooltip ?? '')} onCommit={(v) => set('tooltip', v || undefined)} />
-      {(type === 'button' || type === 'label') && <SelectField label="Estilo" value={String(e.style ?? '')} options={[{ value: '', label: '(padrão do tipo)' }, ...styles.map((s) => ({ value: s, label: s }))]} onChange={(v) => set('style', v || undefined)} />}
-      {(type === 'slider' || type === 'toggle' || type === 'select') && <Draft label="Configuração (bind)" value={String(e.bind ?? '')} onCommit={(v) => set('bind', v)} />}
+      {(type === 'button' || type === 'label') && <Draft label={t('studio/menu/text')} value={String(e.text ?? '')} onCommit={(v) => set('text', v || undefined)} />}
+      {type === 'hotspot' && <Draft label={t('studio/menu/area_name')} value={String(e.label ?? '')} onCommit={(v) => set('label', v || undefined)} />}
+      {(type === 'button' || type === 'image') && <Draft label={type === 'image' ? t('studio/menu/image') : t('studio/menu/icon')} value={String(e[type === 'image' ? 'asset' : 'icon'] ?? '')} list="me-assets" onCommit={(v) => set(type === 'image' ? 'asset' : 'icon', v || undefined)} />}
+      <Draft label={t('studio/menu/tooltip')} value={String(e.tooltip ?? '')} onCommit={(v) => set('tooltip', v || undefined)} />
+      {(type === 'button' || type === 'label') && <SelectField label={t('studio/menu/style')} value={String(e.style ?? '')} options={[{ value: '', label: t('studio/menu/type_default') }, ...styles.map((s) => ({ value: s, label: s }))]} onChange={(v) => set('style', v || undefined)} />}
+      {(type === 'slider' || type === 'toggle' || type === 'select') && <Draft label={t('studio/menu/bind')} value={String(e.bind ?? '')} onCommit={(v) => set('bind', v)} />}
       <div className="ps-inline">
-        <DraftNumber label="Posição X" value={pos[0]} step={0.01} min={0} max={1} onCommit={(v) => set('position', [v ?? 0.5, pos[1]])} />
-        <DraftNumber label="Posição Y" value={pos[1]} step={0.01} min={0} max={1} onCommit={(v) => set('position', [pos[0], v ?? 0.5])} />
-        <DraftNumber label="Largura (px)" value={size?.[0]} onCommit={(v) => set('size', v === undefined ? undefined : [v, size?.[1] ?? 64])} />
-        <DraftNumber label="Altura (px)" value={size?.[1]} onCommit={(v) => set('size', v === undefined ? undefined : [size?.[0] ?? 240, v])} />
-        <DraftNumber label="Camada (z)" value={typeof e.z === 'number' ? e.z : undefined} onCommit={(v) => set('z', v)} />
+        <DraftNumber label={t('studio/menu/pos_x')} value={pos[0]} step={0.01} min={0} max={1} onCommit={(v) => set('position', [v ?? 0.5, pos[1]])} />
+        <DraftNumber label={t('studio/menu/pos_y')} value={pos[1]} step={0.01} min={0} max={1} onCommit={(v) => set('position', [pos[0], v ?? 0.5])} />
+        <DraftNumber label={t('studio/menu/width_px')} value={size?.[0]} onCommit={(v) => set('size', v === undefined ? undefined : [v, size?.[1] ?? 64])} />
+        <DraftNumber label={t('studio/menu/height_px')} value={size?.[1]} onCommit={(v) => set('size', v === undefined ? undefined : [size?.[0] ?? 240, v])} />
+        <DraftNumber label={t('studio/menu/z')} value={typeof e.z === 'number' ? e.z : undefined} onCommit={(v) => set('z', v)} />
       </div>
-      <SelectField label="Ancoragem" value={String(e.anchor ?? 'stretch')} options={[{ value: 'stretch', label: 'Escala com a tela' }, { value: 'edge', label: 'Gruda na borda' }]} onChange={(v) => set('anchor', v === 'stretch' ? undefined : v)} />
-      <Draft label="Atalho de teclado" value={String(e.shortcut ?? '')} placeholder="vn_quick_save" onCommit={(v) => set('shortcut', v || undefined)} />
-      <ConditionSummary label="Aparece se" list={visible} onClear={() => set('visible_if', undefined)} />
-      <ConditionSummary label="Habilitado se" list={enabled} onClear={() => set('enabled_if', undefined)} />
+      <SelectField label={t('studio/menu/anchoring')} value={String(e.anchor ?? 'stretch')} options={[{ value: 'stretch', label: t('studio/menu/anchor_stretch') }, { value: 'edge', label: t('studio/menu/anchor_edge') }]} onChange={(v) => set('anchor', v === 'stretch' ? undefined : v)} />
+      <Draft label={t('studio/menu/shortcut')} value={String(e.shortcut ?? '')} placeholder="vn_quick_save" onCommit={(v) => set('shortcut', v || undefined)} />
+      <ConditionSummary label={t('studio/menu/appear_if')} list={visible} onClear={() => set('visible_if', undefined)} />
+      <ConditionSummary label={t('studio/menu/enabled_if')} list={enabled} onClear={() => set('enabled_if', undefined)} />
       <FocusNeighbors screen={screen} element={e} onChange={(f) => set('focus', f)} />
       <SelectField
-        label="Entrada (appear)"
+        label={t('studio/menu/appear')}
         value={String((e.appear as Json | undefined)?.kind ?? '')}
-        options={[{ value: '', label: '(sem animação)' }, ...['fade', 'slide', 'scale', 'pulse'].map((k) => ({ value: k, label: k }))]}
+        options={[{ value: '', label: t('studio/menu/no_anim') }, ...['fade', 'slide', 'scale', 'pulse'].map((k) => ({ value: k, label: k }))]}
         onChange={(v) => set('appear', v ? { ...(e.appear as Json | undefined), kind: v, duration: 0.4 } : undefined)}
       />
       {hasActions && <ActionBuilder doc={doc} owner={owner} list="actions" run={run} screen={screen} />}
       {hasActions && <ActionBuilder doc={doc} owner={owner} list="on_hover" run={run} screen={screen} />}
       <div className="ps-inline">
         <button type="button" disabled={index === 0} onClick={() => run(reorderElement, { screenId, elementId: id, toIndex: index - 1 })}>
-          Mover {id} para cima na ordem
+          {t('studio/menu/move_up', { id: id })}
         </button>
         <button type="button" disabled={index === count - 1} onClick={() => run(reorderElement, { screenId, elementId: id, toIndex: index + 1 })}>
-          Mover {id} para baixo na ordem
+          {t('studio/menu/move_down', { id: id })}
         </button>
         <button type="button" onClick={() => run(duplicateElement, { screenId, elementId: id })}>
-          Duplicar {id}
+          {t('studio/menu/duplicate', { id: id })}
         </button>
         <button type="button" onClick={() => run(deleteElement, { screenId, elementId: id }) && onDeleted()}>
-          Excluir {id}
+          {t('studio/menu/delete_el', { id: id })}
         </button>
       </div>
     </fieldset>
@@ -463,32 +454,33 @@ function ElementForm({ doc, screenId, screen, element: e, index, count, run, onD
 }
 
 function ConditionSummary({ label, list, onClear }: { label: string; list: Json[]; onClear: () => void }) {
+  const t = useT();
   if (!list.length) return null;
   return (
     <p className="ps-desc">
-      {label}: {list.map((c) => `${String(c.variable)} ${String(c.operator)} ${JSON.stringify(c.value)}`).join(' e ')}{' '}
+      {label}: {list.map((c) => `${String(c.variable)} ${String(c.operator)} ${JSON.stringify(c.value)}`).join(` ${t('studio/menu/and')} `)}{' '}
       <button type="button" onClick={onClear}>
-        Remover condição “{label}”
+        {t('studio/menu/remove_cond', { label: label })}
       </button>
     </p>
   );
 }
 
 function FocusNeighbors({ screen, element, onChange }: { screen: Json; element: Json; onChange: (v: Json | undefined) => void }) {
+  const t = useT();
   const focus = (element.focus ?? {}) as Record<string, string>;
   const others = ((screen.elements ?? []) as Json[]).flatMap(function walk(x): Json[] {
     return x.type === 'container' ? ((x.children ?? []) as Json[]).flatMap(walk) : [x];
   });
-  const options = [{ value: '', label: '(pela posição)' }, ...others.filter((o) => o.id !== element.id).map((o) => ({ value: String(o.id), label: String(o.id) }))];
-  const labels: Record<string, string> = { up: 'Acima', down: 'Abaixo', left: 'À esquerda', right: 'À direita' };
-  if (!['button', 'hotspot', 'slider', 'toggle', 'select'].includes(String(element.type))) return null;
+  const options = [{ value: '', label: t('studio/menu/by_position') }, ...others.filter((o) => o.id !== element.id).map((o) => ({ value: String(o.id), label: String(o.id) }))];
+    if (!['button', 'hotspot', 'slider', 'toggle', 'select'].includes(String(element.type))) return null;
   return (
     <details>
-      <summary>Vizinhos de foco</summary>
+      <summary>{t('studio/menu/focus_neighbors')}</summary>
       {(['up', 'down', 'left', 'right'] as const).map((d) => (
         <SelectField
           key={d}
-          label={`Foco ${labels[d]}`}
+          label={t('studio/menu/focus_dir', { dir: t(`studio/menu/dir_${d}`) })}
           value={focus[d] ?? ''}
           options={options}
           onChange={(v) => {
