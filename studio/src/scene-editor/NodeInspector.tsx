@@ -130,7 +130,7 @@ export function NodeInspector({ node }: { node: SceneNode }) {
       {node.type === 'end' && <EndThen node={node} />}
       {!TERMINAL_TYPES.has(node.type) && <Field node={node} spec={NEXT} />}
       {canCensor(node) && <Field node={node} spec={CENSOR} />}
-      {node.type === 'hide' && <small className="se-hint">Para esconder a personagem só no modo stream, marque o passo que a mostra.</small>}
+      {node.type === 'hide' && <small className="se-hint">{t('studio/nav/hide_hint')}</small>}
       <Field node={node} spec={NOTE} />
     </div>
   );

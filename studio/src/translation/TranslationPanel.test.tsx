@@ -8,6 +8,10 @@ import { useProjectSession } from '../project-manager/session';
 import type { SheetIo } from './io';
 import { TranslationPanel } from './TranslationPanel';
 import { decodeXlsx, encodeXlsx } from './xlsx';
+import { useI18n } from '../i18n';
+
+// Estas telas são testadas em português (o texto que o autor lê).
+useI18n.setState({ locale: 'pt-BR' });
 
 async function setup(io: SheetIo) {
   const fs = new MemoryFs();

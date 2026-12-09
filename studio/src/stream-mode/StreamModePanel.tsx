@@ -2,6 +2,7 @@ import './stream-mode.css';
 import { useId, useState, useSyncExternalStore } from 'react';
 import type { DocumentStore, LogicalDocument } from '../document';
 import { useDocumentSession } from '../document/session';
+import { useT } from '../i18n';
 import { useReveal } from '../navigation/reveal';
 import { clearStepMark, collectMarks, type StreamMark } from './model';
 import { useStreamView } from './view';
@@ -14,9 +15,9 @@ function useDoc(store: DocumentStore | null): LogicalDocument | undefined {
 }
 
 const SECTIONS = [
-  { key: 'assets', title: 'Assets', empty: 'Nenhum asset com versão censurada. No Asset Manager, escolha “Versão censurada” em uma imagem, sprite ou som.' },
-  { key: 'texts', title: 'Falas, perguntas e opções', empty: 'Nenhum texto com versão censurada. No editor de cenas, use “Adicionar versão censurada” numa fala, pergunta ou opção.' },
-  { key: 'steps', title: 'Passos', empty: 'Nenhum passo marcado como “Só sem censura” ou “Só com censura”.' },
+  { key: 'assets', title: 'studio/stream/assets_title', empty: 'studio/stream/assets_empty' },
+  { key: 'texts', title: 'studio/stream/texts_title', empty: 'studio/stream/texts_empty' },
+  { key: 'steps', title: 'studio/stream/steps_title', empty: 'studio/stream/steps_empty' },
 ] as const;
 
 export interface StreamModePanelProps {
@@ -25,6 +26,7 @@ export interface StreamModePanelProps {
 
 /** Painel "Modo stream" (Req §11.2): tudo que está marcado, com atalho para cada item, e o interruptor "Ver como modo stream". */
 export function StreamModePanel({ store: given }: StreamModePanelProps) {
+  const t = useT();
   const sessionStore = useDocumentSession((s) => s.store);
   const store = given ?? sessionStore;
   const doc = useDoc(store);
@@ -48,28 +50,26 @@ export function StreamModePanel({ store: given }: StreamModePanelProps) {
 
   return (
     <section className="stream-panel" aria-labelledby="sm-title">
-      <h2 id="sm-title">Modo stream</h2>
-      <p className="ps-desc">
-        O modo stream mostra a mesma cena com outra apresentação: a história, as escolhas e os efeitos não mudam. Aqui está tudo o que você marcou como versão censurada.
-      </p>
+      <h2 id="sm-title">{t('studio/stream/title')}</h2>
+      <p className="ps-desc">{t('studio/stream/intro')}</p>
       <label className="sm-switch" htmlFor={switchId}>
         <input id={switchId} type="checkbox" role="switch" checked={on} onChange={(e) => setOn(e.target.checked)} />
-        Ver como modo stream
+        {t('studio/stream/switch')}
       </label>
       <p role="status" className="ps-desc">
-        {on ? 'O roteiro, as miniaturas e o Menu Editor mostram a versão censurada. Nada do projeto é alterado por isso.' : 'Ligue para conferir como o jogo fica com o modo stream ligado.'}
+        {on ? t('studio/stream/on_note') : t('studio/stream/off_note')}
       </p>
       {error && <p role="alert">{error}</p>}
-      <p>{marks.total === 0 ? 'Nada está marcado ainda.' : `${marks.total} ${marks.total === 1 ? 'item marcado' : 'itens marcados'}.`}</p>
+      <p>{marks.total === 0 ? t('studio/stream/none') : t(marks.total === 1 ? 'studio/stream/count_one' : 'studio/stream/count_many', { count: marks.total })}</p>
       {SECTIONS.map((s) => {
         const items = marks[s.key];
         return (
-          <section key={s.key} aria-label={s.title} className="sm-section">
+          <section key={s.key} aria-label={t(s.title)} className="sm-section">
             <h3>
-              {s.title} <span className="sm-count">{items.length}</span>
+              {t(s.title)} <span className="sm-count">{items.length}</span>
             </h3>
             {items.length === 0 ? (
-              <p className="ps-desc">{s.empty}</p>
+              <p className="ps-desc">{t(s.empty)}</p>
             ) : (
               <ul>
                 {items.map((m) => (
@@ -77,12 +77,12 @@ export function StreamModePanel({ store: given }: StreamModePanelProps) {
                     <span className="sm-where">{m.where}</span>
                     <span className="sm-what">{m.what}</span>
                     <span className={`sm-effect${m.ignored ? ' sm-warn' : ''}`}>{m.effect}</span>
-                    <button type="button" aria-label={`Ir até ${m.where}: ${m.what}`} onClick={() => reveal(m.target)}>
-                      Ir até lá
+                    <button type="button" aria-label={t('studio/stream/go_label', { where: m.where, what: m.what })} onClick={() => reveal(m.target)}>
+                      {t('studio/stream/go')}
                     </button>
                     {m.ignored && (
-                      <button type="button" aria-label={`Tirar a marca de ${m.what}`} onClick={() => clear(m)}>
-                        Tirar a marca
+                      <button type="button" aria-label={t('studio/stream/clear_label', { what: m.what })} onClick={() => clear(m)}>
+                        {t('studio/stream/clear')}
                       </button>
                     )}
                   </li>

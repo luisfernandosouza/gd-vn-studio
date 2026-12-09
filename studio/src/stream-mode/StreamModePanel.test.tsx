@@ -9,6 +9,10 @@ import { SceneEditor } from '../scene-editor/SceneEditor';
 import { canCensor, collectMarks, stepView, viewAsset, viewText } from './model';
 import { StreamModePanel } from './StreamModePanel';
 import { useStreamView } from './view';
+import { useI18n } from '../i18n';
+
+// Estas telas são testadas em português (o texto que o autor lê).
+useI18n.setState({ locale: 'pt-BR' });
 
 beforeAll(() => {
   globalThis.ResizeObserver ??= class {
@@ -140,6 +144,8 @@ describe('StreamModePanel (M7-02)', () => {
 
 describe('editor de cenas com o modo stream (M7-02)', () => {
   it('aceite: o inspetor esconde a opção "Modo stream" nos passos que não a aceitam (R023)', () => {
+    // O rótulo do campo vem do catálogo do editor de cenas, que esta tela testa em inglês.
+    useI18n.setState({ locale: 'en' });
     const store = makeStore();
     const doc = store.getState().doc;
     const ctx = (nodeIds: string[]): EditorContext => ({ store, sceneId: 's1', nodeIds, nodeLabels: {}, characters: [], assets: [], sets: [], scenes: [], chapters: [], variables: [] });
@@ -159,7 +165,8 @@ describe('editor de cenas com o modo stream (M7-02)', () => {
       expect(screen.queryByLabelText('Stream mode')).toBeNull();
     }
     renderNode('n5');
-    expect(document.body.textContent).toMatch(/marque o passo que a mostra/);
+    expect(document.body.textContent).toMatch(/mark the step that shows it/);
+    useI18n.setState({ locale: 'pt-BR' });
   });
 
   it('com "Ver como modo stream", o roteiro mostra a versão censurada e esmaece o passo que não roda', () => {

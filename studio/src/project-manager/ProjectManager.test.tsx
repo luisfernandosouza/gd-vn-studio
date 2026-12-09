@@ -47,10 +47,10 @@ describe('Project Manager na janela', () => {
     render(<App io={{ fs, pickFolder: async () => '/jogos/nav' }} />);
     fireEvent.click(screen.getByRole('button', { name: 'Open project…' }));
     await screen.findByRole('heading', { name: 'Nav' });
-    for (const name of ['Editor de menus', 'Modo stream', 'Exportar o jogo']) {
+    for (const name of ['Menu Editor', 'Stream mode', 'Export the game']) {
       fireEvent.click(await screen.findByRole('button', { name }));
-      expect(await screen.findByRole('button', { name: 'Voltar ao resumo' })).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Voltar ao resumo' }));
+      expect(await screen.findByRole('button', { name: 'Back to summary' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Back to summary' }));
       await screen.findByRole('button', { name });
     }
   });
