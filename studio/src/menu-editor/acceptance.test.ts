@@ -25,6 +25,9 @@ import {
   type ElementType,
   type Json,
 } from './model';
+import { useI18n } from '../i18n';
+
+useI18n.setState({ locale: 'pt-BR' });
 
 /**
  * Aceite do M7-01: `ui/title.json` e `sets/beach_title.json` da demo, recriados só com os comandos do

@@ -7,6 +7,9 @@ import { openProject } from '../project-manager/open';
 import { useProjectSession } from '../project-manager/session';
 import { ExportWizard } from './ExportWizard';
 import type { BuildOutcome, ExportIo } from './io';
+import { useI18n } from '../i18n';
+
+useI18n.setState({ locale: 'pt-BR' });
 
 const manifest = (over: Record<string, unknown> = {}): NonNullable<BuildOutcome['manifest']> =>
   ({

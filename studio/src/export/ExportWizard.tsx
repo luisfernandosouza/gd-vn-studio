@@ -2,6 +2,7 @@ import '../settings/settings.css';
 import './export.css';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { DocumentStore, LogicalDocument } from '../document';
+import { useT } from '../i18n';
 import { useDocumentSession } from '../document/session';
 import { useReveal } from '../navigation/reveal';
 import type { ProjectFs } from '../project-manager/fs';
@@ -21,7 +22,7 @@ import {
   iconCandidates,
   iconFile,
   PLATFORMS,
-  SAVE_TAMPER_OPTIONS,
+  saveTamperOptions,
   saveKeyId,
   withSaveKeyId,
   type BuildDraft,
@@ -30,7 +31,7 @@ import { validateForExport } from './validate';
 
 type Json = Record<string, unknown>;
 
-const STEPS = ['Validação', 'Informações', 'Plataformas', 'Proteção', 'Arquivos de exportação', 'Gerar'] as const;
+const STEPS = ['validation', 'info', 'platforms', 'protection', 'templates', 'build'] as const;
 
 function useDoc(store: DocumentStore | null): LogicalDocument | undefined {
   return useSyncExternalStore(
@@ -54,6 +55,7 @@ export interface ExportWizardProps {
  * de exportação, e o build, que roda no mesmo motor da CLI (BS §1 princípio 5).
  */
 export function ExportWizard({ fs, store: given, io: givenIo, validate, onClose }: ExportWizardProps) {
+  const t = useT();
   const sessionStore = useDocumentSession((s) => s.store);
   const store = given ?? sessionStore;
   const doc = useDoc(store);
@@ -188,7 +190,7 @@ export function ExportWizard({ fs, store: given, io: givenIo, validate, onClose 
   const importKey = async () => {
     try {
       if (await io.importSaveKey(projectId, root)) setKeyResult({ keyId: keyId ?? '', ok: await io.saveKeyAvailable(projectId, keyId ?? '', root) });
-      else setError('A chave não foi importada. Escolha o arquivo .vnkey de quem fez o último build (também em Configurações do projeto › Chave de saves) e volte aqui.');
+      else setError(t('studio/export/key_not_imported'));
     } catch (e) {
       fail(e);
     }
@@ -229,7 +231,7 @@ export function ExportWizard({ fs, store: given, io: givenIo, validate, onClose 
           { projectRoot: root, platforms: draft.platforms, outDir: both ? `${outDir}/${ed === 'standard' ? 'completa' : 'censurada'}` : outDir, edition: ed, newSaveKey: newKey, ...(pckTemplatesDir() ? { pckTemplates: pckTemplatesDir() as string } : {}) },
           (l) => setLog((prev) => [...prev, l]),
         );
-        results.push({ ...(both ? { title: ed === 'standard' ? 'Edição completa' : 'Edição censurada' } : {}), outcome });
+        results.push({ ...(both ? { title: t(ed === 'standard' ? 'studio/export/edition_full' : 'studio/export/edition_censored') } : {}), outcome });
         // A impressão digital da chave vai para o project.json no primeiro build de release (BS §8.1); o Git a leva às outras máquinas.
         const id = outcome.manifest?.protection?.save_key_id;
         if (id && id !== saveKeyId(store.getState().doc.project)) {
@@ -250,36 +252,36 @@ export function ExportWizard({ fs, store: given, io: givenIo, validate, onClose 
 
   return (
     <section className="export-wizard" aria-labelledby="export-title">
-      <h2 id="export-title">Exportar</h2>
-      <ol className="export-steps" aria-label="Etapas">
+      <h2 id="export-title">{t('studio/export/title')}</h2>
+      <ol className="export-steps" aria-label={t('studio/export/steps_aria')}>
         {STEPS.map((name, i) => (
           <li key={name} aria-current={i === step ? 'step' : undefined} data-done={i < step}>
-            {name}
+            {t(`studio/export/step_${name}`)}
           </li>
         ))}
       </ol>
 
       {step === 0 && (
         <div className="export-step">
-          <h3>Validação</h3>
+          <h3>{t('studio/export/step_validation')}</h3>
           {problems === null ? (
-            <p role="status">Conferindo o projeto…</p>
+            <p role="status">{t('studio/export/checking_project')}</p>
           ) : blocking.length === 0 ? (
-            <p role="status">O projeto está pronto para exportar{warnings.length ? `, com ${warnings.length} aviso(s)` : ''}.</p>
+            <p role="status">{warnings.length ? t('studio/export/ready_warn', { count: warnings.length }) : t('studio/export/ready_plain')}</p>
           ) : (
-            <p role="alert">Corrija {blocking.length} erro(s) antes de exportar.</p>
+            <p role="alert">{t('studio/export/fix_errors', { count: blocking.length })}</p>
           )}
           {[...blocking, ...warnings].map((p) => (
             <div key={p.key} className="problem" data-severity={p.severity} data-code={p.code}>
               <p>
-                <strong>{p.severity === 'error' ? 'Erro' : 'Aviso'}:</strong> {p.message}
+                <strong>{t(p.severity === 'error' ? 'studio/export/sev_error' : 'studio/export/sev_warning')}:</strong> {p.message}
               </p>
-              <p className="ps-desc">Em {p.place}</p>
+              <p className="ps-desc">{t('studio/export/in_place', { place: p.place })}</p>
               <button type="button" onClick={() => reveal(p.target)}>
-                Ir até lá
+                {t('studio/export/go_there')}
               </button>
               <details>
-                <summary>Detalhes</summary>
+                <summary>{t('studio/export/details')}</summary>
                 <code>
                   [{p.code}] {p.detail}
                 </code>
@@ -288,7 +290,7 @@ export function ExportWizard({ fs, store: given, io: givenIo, validate, onClose 
           ))}
           {blocking.length > 0 && (
             <button type="button" onClick={() => void runValidation()}>
-              Conferir de novo
+              {t('studio/export/recheck')}
             </button>
           )}
         </div>
@@ -296,17 +298,17 @@ export function ExportWizard({ fs, store: given, io: givenIo, validate, onClose 
 
       {step === 1 && (
         <div className="export-step">
-          <h3>Informações do jogo</h3>
-          <TextField label="Versão do jogo" value={draft.version} onChange={(v) => set({ version: v.trim() })} placeholder="1.0.0" hint="Aparece no nome do arquivo gerado." />
-          <TextField label="Nome do executável" value={draft.executableName} onChange={(v) => set({ executableName: v })} hint="O nome do arquivo que o jogador abre, sem extensão." />
+          <h3>{t('studio/export/game_info')}</h3>
+          <TextField label={t('studio/export/game_version')} value={draft.version} onChange={(v) => set({ version: v.trim() })} placeholder="1.0.0" hint={t('studio/export/version_hint')} />
+          <TextField label={t('studio/export/exe_name')} value={draft.executableName} onChange={(v) => set({ executableName: v })} hint={t('studio/export/exe_hint')} />
           <SelectField
-            label="Ícone"
+            label={t('studio/export/icon')}
             value={draft.icon}
             onChange={(v) => set({ icon: v })}
-            options={[{ value: '', label: 'Escolher…' }, ...iconCandidates(doc.assets).map((a) => ({ value: a.id, label: `${a.id} (${a.path})` }))]}
-            hint="PNG quadrado de 512×512 ou maior. O Studio gera os formatos de cada sistema."
+            options={[{ value: '', label: t('studio/export/choose_ellipsis') }, ...iconCandidates(doc.assets).map((a) => ({ value: a.id, label: `${a.id} (${a.path})` }))]}
+            hint={t('studio/export/icon_hint')}
           />
-          <TextField label="Empresa" value={draft.company} onChange={(v) => set({ company: v })} hint="Opcional. Aparece nas propriedades do arquivo no Windows." />
+          <TextField label={t('studio/export/company')} value={draft.company} onChange={(v) => set({ company: v })} hint={t('studio/export/company_hint')} />
           {issues
             .filter((i) => ['version', 'executableName', 'icon'].includes(i.field))
             .map((i) => (
@@ -319,13 +321,13 @@ export function ExportWizard({ fs, store: given, io: givenIo, validate, onClose 
 
       {step === 2 && (
         <div className="export-step">
-          <h3>Plataformas</h3>
+          <h3>{t('studio/export/step_platforms')}</h3>
           <table className="export-platforms">
             <thead>
               <tr>
-                <th>Plataforma</th>
-                <th>O que é preciso</th>
-                <th>O que o jogador vê</th>
+                <th>{t('studio/export/col_platform')}</th>
+                <th>{t('studio/export/col_needs')}</th>
+                <th>{t('studio/export/col_player_sees')}</th>
               </tr>
             </thead>
             <tbody>
@@ -342,13 +344,13 @@ export function ExportWizard({ fs, store: given, io: givenIo, validate, onClose 
           </table>
           {censored && (
             <SelectField
-              label="Edição"
+              label={t('studio/export/edition')}
               value={edition}
               onChange={(v) => setEdition(v as EditionChoice)}
               options={[
-                { value: 'standard', label: 'Completa (o jogador escolhe)' },
-                { value: 'censored', label: 'Só a versão censurada' },
-                { value: 'both', label: 'As duas, em pastas separadas' },
+                { value: 'standard', label: t('studio/export/ed_standard') },
+                { value: 'censored', label: t('studio/export/ed_censored') },
+                { value: 'both', label: t('studio/export/ed_both') },
               ]}
             />
           )}
@@ -362,57 +364,56 @@ export function ExportWizard({ fs, store: given, io: givenIo, validate, onClose 
 
       {step === 3 && (
         <div className="export-step">
-          <h3>Proteção</h3>
+          <h3>{t('studio/export/protection')}</h3>
           <SelectField
-            label="Saves modificados"
+            label={t('studio/export/save_tamper')}
             value={draft.saveTamper}
             onChange={(v) => set({ saveTamper: v as BuildDraft['saveTamper'] })}
-            options={SAVE_TAMPER_OPTIONS.map(([value, label]) => ({ value, label }))}
-            hint="O que o jogo faz quando o jogador (ou outro programa) edita um arquivo de save."
+            options={saveTamperOptions().map(([value, label]) => ({ value, label }))}
+            hint={t('studio/export/save_tamper_hint')}
           />
           <details>
-            <summary>Avançado</summary>
+            <summary>{t('studio/export/advanced')}</summary>
             <CheckField
-              label="Criptografar o pacote do jogo (PCK)"
+              label={t('studio/export/encrypt_pck')}
               checked={draft.encryptPck}
               onChange={(v) => set({ encryptPck: v })}
-              hint="Exige os templates do Godot compilados com a sua chave (guia: docs/guias/templates-com-criptografia.md). Sem eles, o build para com B012."
+              hint={t('studio/export/encrypt_hint')}
             />
           </details>
-          {keyId && keyState === 'checking' && <p role="status">Conferindo a chave de saves…</p>}
+          {keyId && keyState === 'checking' && <p role="status">{t('studio/export/checking_key')}</p>}
           {keyMissing && (
             <div role="alert" className="export-stop" data-code="B017">
               <p>
-                <strong>A chave de saves deste projeto não está neste computador.</strong> Este projeto já gerou um jogo (chave {keyId}). Gerar outra chave faria os saves dos jogadores
-                aparecerem como modificados. Importe a chave de quem fez o último build.
+                <strong>{t('studio/export/key_missing_h')}</strong> {t('studio/export/key_missing_b', { keyId: keyId })}
               </p>
               <button type="button" onClick={() => void importKey()}>
-                Importar chave de saves
+                {t('studio/export/import_key')}
               </button>
-              <CheckField label="Gerar uma chave nova mesmo assim" checked={newKey} onChange={setNewKey} hint="Todos os saves de jogadores já existentes aparecerão como modificados." />
+              <CheckField label={t('studio/export/new_key')} checked={newKey} onChange={setNewKey} hint={t('studio/export/new_key_hint')} />
             </div>
           )}
-          {keyId && newKey && <p role="alert">Uma chave nova será gerada: os saves de jogadores já existentes aparecerão como modificados.</p>}
+          {keyId && newKey && <p role="alert">{t('studio/export/new_key_warn')}</p>}
         </div>
       )}
 
       {step === 4 && (
         <div className="export-step">
-          <h3>Arquivos de exportação do Godot</h3>
-          {templates === 'checking' && <p role="status">Conferindo…</p>}
-          {templates === 'ready' && <p role="status">Os arquivos de exportação estão instalados.</p>}
-          {templates === 'unknown' && <p role="status">O Studio confere os arquivos de exportação ao gerar e avisa se faltar algum.</p>}
+          <h3>{t('studio/export/templates_h')}</h3>
+          {templates === 'checking' && <p role="status">{t('studio/export/checking')}</p>}
+          {templates === 'ready' && <p role="status">{t('studio/export/templates_ready')}</p>}
+          {templates === 'unknown' && <p role="status">{t('studio/export/templates_unknown')}</p>}
           {templates === 'missing' && (
             <div role="alert" className="export-stop" data-code="B001">
-              <p>Faltam os arquivos de exportação do Godot 4.7.2. Eles são baixados uma vez (cerca de 1 GB) e conferidos por hash.</p>
+              <p>{t('studio/export/templates_missing')}</p>
               {io.installTemplates ? (
                 <button type="button" disabled={installing} onClick={() => void install()}>
-                  {installing ? 'Baixando…' : 'Baixar arquivos de exportação'}
+                  {installing ? t('studio/export/downloading') : t('studio/export/download_templates')}
                 </button>
               ) : (
-                <p>Instale-os pelo Godot (Editor › Gerenciar templates de exportação) e abra esta etapa de novo.</p>
+                <p>{t('studio/export/install_in_godot')}</p>
               )}
-              {templateLog.length > 0 && <pre aria-label="Andamento do download">{templateLog.slice(-8).join('\n')}</pre>}
+              {templateLog.length > 0 && <pre aria-label={t('studio/export/download_progress')}>{templateLog.slice(-8).join('\n')}</pre>}
             </div>
           )}
         </div>
@@ -420,11 +421,11 @@ export function ExportWizard({ fs, store: given, io: givenIo, validate, onClose 
 
       {step === 5 && (
         <div className="export-step">
-          <h3>Gerar o jogo</h3>
+          <h3>{t('studio/export/build_h')}</h3>
           <p>
-            Versão <strong>{draft.version}</strong> para {draft.platforms.map((p) => PLATFORMS.find((x) => x.id === p)!.name).join(', ')}.
+            {t('studio/export/build_summary', { version: draft.version, platforms: draft.platforms.map((p) => PLATFORMS.find((x) => x.id === p)!.name).join(', ') })}
           </p>
-          <TextField label="Pasta das entregas" value={outDir} onChange={(v) => (setOutDir(v), setOverwrite(false))} hint="“Escolher pasta…” muda a pasta-base desta máquina (preferência do Studio, não do projeto); dentro dela o jogo vai para <id do projeto>/<versão>." />
+          <TextField label={t('studio/export/out_dir')} value={outDir} onChange={(v) => (setOutDir(v), setOverwrite(false))} hint={t('studio/export/out_dir_hint')} />
           <button
             type="button"
             onClick={() =>
@@ -438,21 +439,21 @@ export function ExportWizard({ fs, store: given, io: givenIo, validate, onClose 
               })
             }
           >
-            Escolher pasta…
+            {t('studio/export/choose_folder')}
           </button>
-          {exists && !outcomes && <CheckField label="Já existe um jogo desta versão nessa pasta. Substituir." checked={overwrite} onChange={setOverwrite} />}
+          {exists && !outcomes && <CheckField label={t('studio/export/overwrite')} checked={overwrite} onChange={setOverwrite} />}
           <button type="button" disabled={running || (exists && !overwrite) || !outDir} onClick={() => void build()}>
-            {running ? 'Gerando…' : 'Gerar o jogo'}
+            {running ? t('studio/export/building') : t('studio/export/build_h')}
           </button>
           {(running || log.length > 0) && (
-            <pre className="export-log" aria-label="Andamento" aria-live="polite">
+            <pre className="export-log" aria-label={t('studio/export/progress')} aria-live="polite">
               {log.slice(-12).join('\n')}
             </pre>
           )}
           {outcomes?.map((o, i) => (
             <BuildReport key={i} {...(o.title ? { title: o.title } : {})} outcome={o.outcome} onReveal={(p) => void io.reveal(p)} onImportKey={() => void importKey()} />
           ))}
-          {stopped?.action === 'import-key' && <p className="ps-desc">Depois de importar a chave, gere o jogo de novo.</p>}
+          {stopped?.action === 'import-key' && <p className="ps-desc">{t('studio/export/after_import')}</p>}
         </div>
       )}
 
@@ -465,17 +466,17 @@ export function ExportWizard({ fs, store: given, io: givenIo, validate, onClose 
       <div className="export-nav">
         {step > 0 && step < 6 && (
           <button type="button" disabled={running} onClick={() => setStep(step - 1)}>
-            Voltar
+            {t('studio/export/back')}
           </button>
         )}
         {step < 5 && (
           <button type="button" disabled={!canNext} onClick={() => void next()}>
-            Continuar
+            {t('studio/export/next')}
           </button>
         )}
         {onClose && (
           <button type="button" onClick={onClose}>
-            Fechar
+            {t('studio/export/close')}
           </button>
         )}
       </div>

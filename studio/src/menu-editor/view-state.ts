@@ -2,15 +2,12 @@ import type { CSSProperties } from 'react';
 import type { LogicalDocument } from '../document';
 import { resolveStyle } from './checks';
 import type { Json } from './model';
+import { t } from '../i18n';
 
 export type ViewState = 'normal' | 'hover' | 'pressed' | 'disabled' | 'focus';
-export const VIEW_STATES: { id: ViewState; label: string }[] = [
-  { id: 'normal', label: 'Normal' },
-  { id: 'hover', label: 'Hover' },
-  { id: 'pressed', label: 'Pressionado' },
-  { id: 'disabled', label: 'Desabilitado' },
-  { id: 'focus', label: 'Foco' },
-];
+const VIEW_STATE_IDS: ViewState[] = ['normal', 'hover', 'pressed', 'disabled', 'focus'];
+/** Estados do botão no idioma da interface (lido a cada uso). */
+export const viewStates = (): { id: ViewState; label: string }[] => VIEW_STATE_IDS.map((id) => ({ id, label: t(`studio/menu/vs_${id}`) }));
 
 const DEFAULT_STYLE: Record<string, string> = { button: 'button', label: 'label', slider: 'slider', toggle: 'toggle', select: 'select' };
 

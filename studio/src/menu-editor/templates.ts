@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { Json } from './model';
 
 /**
@@ -14,11 +15,11 @@ export interface ScreenTemplate {
 const btn = (id: string, text: string, actions: Json[], extra: Json = {}): Json => ({ id, type: 'button', text, actions, ...extra });
 
 export const SCREEN_TEMPLATES: readonly ScreenTemplate[] = [
-  { id: 'blank', label: 'Em branco', description: 'Tela vazia.', build: () => ({ elements: [] }) },
+  { id: 'blank', get label() { return t('studio/menu/tpl_blank'); }, get description() { return t('studio/menu/tpl_blank_d'); }, build: () => ({ elements: [] }) },
   {
     id: 'classic',
-    label: 'Clássico',
-    description: 'Coluna de botões à esquerda.',
+    get label() { return t('studio/menu/tpl_classic'); },
+    get description() { return t('studio/menu/tpl_classic_d'); },
     build: () => ({
       focus_start: 'btn_new_game',
       elements: [
@@ -40,8 +41,8 @@ export const SCREEN_TEMPLATES: readonly ScreenTemplate[] = [
   },
   {
     id: 'bottom_bar',
-    label: 'Barra inferior',
-    description: 'Botões em linha no rodapé, cenário ocupando a tela toda.',
+    get label() { return t('studio/menu/tpl_bottom'); },
+    get description() { return t('studio/menu/tpl_bottom_d'); },
     build: () => ({
       focus_start: 'btn_new_game',
       elements: [
@@ -63,8 +64,8 @@ export const SCREEN_TEMPLATES: readonly ScreenTemplate[] = [
   },
   {
     id: 'diegetic',
-    label: 'Menu diegético',
-    description: 'Sem botões visíveis: os objetos do cenário são o menu.',
+    get label() { return t('studio/menu/tpl_diegetic'); },
+    get description() { return t('studio/menu/tpl_diegetic_d'); },
     build: () => ({
       focus_start: 'door',
       elements: [

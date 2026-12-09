@@ -3,6 +3,7 @@
  * as plataformas e o que cada uma pede, a etapa Proteção. Funções puras; a tela só as mostra.
  */
 import type { LogicalDocument } from '../document';
+import { t, useI18n } from '../i18n';
 import type { Platform } from './io';
 
 type Json = Record<string, unknown>;
@@ -20,21 +21,24 @@ export interface PlatformInfo {
   note: string;
 }
 
+const X = (key: string, params?: Record<string, string | number>): string => t(`studio/export/${key}`, params);
+
+const platform = (id: Platform, name: string, needs: string, note: string): PlatformInfo => ({
+  id,
+  name,
+  get needs() {
+    return X(needs);
+  },
+  get note() {
+    return X(note);
+  },
+});
+
 export const PLATFORMS: readonly PlatformInfo[] = [
-  {
-    id: 'windows',
-    name: 'Windows',
-    needs: 'Nada além dos arquivos de exportação.',
-    note: 'Sem assinatura, o Windows mostra “Editor desconhecido” ao abrir. O jogador pode clicar em “Mais informações” e depois em “Executar assim mesmo”. Para evitar o aviso, configure um certificado de assinatura (o Studio guarda só o nome do perfil; a senha fica no cofre do sistema).',
-  },
-  { id: 'linux', name: 'Linux', needs: 'Nada além dos arquivos de exportação.', note: 'Nenhuma.' },
-  {
-    id: 'macos',
-    name: 'macOS',
-    needs: 'Nada para gerar. Para assinar e notarizar, um Mac e uma conta Apple Developer.',
-    note: 'Sem notarização, o jogador precisa liberar o app em Ajustes do Sistema › Privacidade e Segurança.',
-  },
-  { id: 'web', name: 'Web', needs: 'Nada além dos arquivos de exportação.', note: 'Acima de 100 MB o carregamento pode ser lento.' },
+  platform('windows', 'Windows', 'plat_none', 'plat_windows_note'),
+  platform('linux', 'Linux', 'plat_none', 'plat_none_note'),
+  platform('macos', 'macOS', 'plat_macos_needs', 'plat_macos_note'),
+  platform('web', 'Web', 'plat_none', 'plat_web_note'),
 ];
 
 export const platformInfo = (id: string): PlatformInfo | undefined => PLATFORMS.find((p) => p.id === id);
@@ -83,18 +87,18 @@ export interface DraftIssue {
 /** O que falta ou está errado antes de gerar (Req §7.1 passo 2). `iconSize`: `undefined` = ainda não conferido. */
 export function draftIssues(d: BuildDraft, assets: Json, iconSize?: { width: number; height: number } | null): DraftIssue[] {
   const out: DraftIssue[] = [];
-  if (!d.version) out.push({ field: 'version', message: 'Informe a versão do jogo, por exemplo 1.0.0. Ela aparece no nome do arquivo gerado.' });
-  else if (!SEMVER.test(d.version)) out.push({ field: 'version', message: 'Use o formato 1.2.3 (maior.menor.correção).' });
+  if (!d.version) out.push({ field: 'version', message: X('issue_version_missing') });
+  else if (!SEMVER.test(d.version)) out.push({ field: 'version', message: X('issue_version_format') });
   if (!EXECUTABLE_NAME.test(d.executableName)) {
-    out.push({ field: 'executableName', message: 'Use letras, números, espaço, ponto, hífen ou sublinhado (até 64 caracteres), começando por letra ou número.' });
+    out.push({ field: 'executableName', message: X('issue_exe') });
   }
-  if (!d.icon) out.push({ field: 'icon', message: `Escolha o ícone do jogo (PNG quadrado de ${MIN_ICON}×${MIN_ICON} ou maior).` });
-  else if (!(d.icon in assets)) out.push({ field: 'icon', message: 'O ícone escolhido não está nos assets do projeto.' });
-  else if (iconSize === null) out.push({ field: 'icon', message: 'Não consegui ler o ícone. Ele precisa ser um arquivo PNG.' });
+  if (!d.icon) out.push({ field: 'icon', message: X('issue_icon_none', { min: MIN_ICON }) });
+  else if (!(d.icon in assets)) out.push({ field: 'icon', message: X('issue_icon_missing') });
+  else if (iconSize === null) out.push({ field: 'icon', message: X('issue_icon_unreadable') });
   else if (iconSize && (iconSize.width !== iconSize.height || iconSize.width < MIN_ICON)) {
-    out.push({ field: 'icon', message: `O ícone tem ${iconSize.width}×${iconSize.height}. Use um PNG quadrado de ${MIN_ICON}×${MIN_ICON} ou maior.` });
+    out.push({ field: 'icon', message: X('issue_icon_size', { w: iconSize.width, h: iconSize.height, min: MIN_ICON }) });
   }
-  if (d.platforms.length === 0) out.push({ field: 'platforms', message: 'Escolha pelo menos uma plataforma.' });
+  if (d.platforms.length === 0) out.push({ field: 'platforms', message: X('issue_platforms') });
   return out;
 }
 
@@ -148,14 +152,12 @@ export function hasCensoredContent(doc: Pick<LogicalDocument, 'project' | 'asset
   return Object.values(doc.assets).some((a) => (a as Json | undefined)?.censored !== undefined);
 }
 
-export const SAVE_TAMPER_OPTIONS = [
-  ['flag', 'Avisar: o jogo carrega o save e marca que ele foi modificado (recomendado)'],
-  ['ignore', 'Ignorar: carregar normalmente, sem conferir'],
-  ['reject', 'Recusar: o jogo não carrega saves modificados'],
-] as const;
+export const SAVE_TAMPER_OPTIONS = ['flag', 'ignore', 'reject'] as const;
+/** Opções de "Saves modificados" no idioma da interface. */
+export const saveTamperOptions = (): (readonly [(typeof SAVE_TAMPER_OPTIONS)[number], string])[] => SAVE_TAMPER_OPTIONS.map((v) => [v, X(`tamper_${v}`)] as const);
 
 /** Tamanho legível em MB. */
-export const megabytes = (bytes: number): string => `${(bytes / 1048576).toFixed(1).replace('.', ',')} MB`;
+export const megabytes = (bytes: number): string => `${(bytes / 1048576).toLocaleString(useI18n.getState().locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`;
 
 export function duration(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000));
