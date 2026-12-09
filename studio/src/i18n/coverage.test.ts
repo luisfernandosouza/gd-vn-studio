@@ -18,8 +18,6 @@ function tsxFiles(dir: string): string[] {
  * uma tela nova, ou uma tela migrada, que volte a ter texto fixo faz o teste falhar.
  */
 const PENDING = new Set<string>([
-  'export/BuildReport.tsx',
-  'export/ExportWizard.tsx',
   'settings/ProjectSettings.tsx',
 ]);
 

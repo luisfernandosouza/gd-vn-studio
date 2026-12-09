@@ -1,3 +1,4 @@
+import { useT } from '../i18n';
 import type { BuildOutcome } from './io';
 import { explainLine, explainStop, platformName } from './messages';
 import { duration, megabytes } from './model';
@@ -13,23 +14,24 @@ export interface BuildReportProps {
 
 /** Relatório do build (Req §7.2): por plataforma, resultado, tamanho, duração, local, versões usadas e avisos. */
 export function BuildReport({ outcome, title, onReveal, onImportKey }: BuildReportProps) {
+  const t = useT();
   const stop = explainStop(outcome);
   const m = outcome.manifest;
   return (
-    <section className="export-report" aria-label={title ? `Relatório: ${title}` : 'Relatório do build'}>
+    <section className="export-report" aria-label={title ? t('studio/export/report_titled', { title: title }) : t('studio/export/report')}>
       {title && <h3>{title}</h3>}
       {stop && (
         <div role="alert" className="export-stop" data-code={stop.code}>
           <p>
-            <strong>O build parou.</strong> {stop.text}
+            <strong>{t('studio/export/build_stopped')}</strong> {stop.text}
           </p>
           {stop.action === 'import-key' && onImportKey && (
             <button type="button" onClick={onImportKey}>
-              Importar chave de saves
+              {t('studio/export/import_key')}
             </button>
           )}
           <details>
-            <summary>Detalhes</summary>
+            <summary>{t('studio/export/details')}</summary>
             <pre>{stop.detail}</pre>
           </details>
         </div>
@@ -38,11 +40,11 @@ export function BuildReport({ outcome, title, onReveal, onImportKey }: BuildRepo
         <table className="export-platforms">
           <thead>
             <tr>
-              <th>Plataforma</th>
-              <th>Resultado</th>
-              <th>Tamanho</th>
-              <th>Duração</th>
-              <th>Arquivo</th>
+              <th>{t('studio/export/col_platform')}</th>
+              <th>{t('studio/export/col_result')}</th>
+              <th>{t('studio/export/col_size')}</th>
+              <th>{t('studio/export/col_duration')}</th>
+              <th>{t('studio/export/col_file')}</th>
             </tr>
           </thead>
           <tbody>
@@ -53,12 +55,12 @@ export function BuildReport({ outcome, title, onReveal, onImportKey }: BuildRepo
                   <th scope="row">{platformName(p.platform)}</th>
                   <td>
                     {p.ok ? (
-                      <span className="export-ok">Gerado{p.signed ? ' e assinado' : ''}</span>
+                      <span className="export-ok">{t(p.signed ? 'studio/export/built_signed' : 'studio/export/built')}</span>
                     ) : (
                       <span className="export-fail">
-                        Falhou: {failure!.text}
+                        {t('studio/export/failed', { text: failure!.text })}
                         <details>
-                          <summary>Detalhes</summary>
+                          <summary>{t('studio/export/details')}</summary>
                           <pre>{p.log || failure!.detail}</pre>
                         </details>
                       </span>
@@ -70,8 +72,8 @@ export function BuildReport({ outcome, title, onReveal, onImportKey }: BuildRepo
                     {p.ok && p.file ? (
                       <>
                         <span className="export-file">{p.file.split(/[\\/]/).pop()}</span>{' '}
-                        <button type="button" onClick={() => onReveal(p.file!)} aria-label={`Mostrar ${platformName(p.platform)} na pasta`}>
-                          Mostrar na pasta
+                        <button type="button" onClick={() => onReveal(p.file!)} aria-label={t('studio/export/reveal_platform', { platform: platformName(p.platform) })}>
+                          {t('studio/export/reveal')}
                         </button>
                       </>
                     ) : (
@@ -86,19 +88,19 @@ export function BuildReport({ outcome, title, onReveal, onImportKey }: BuildRepo
       )}
       {m && (
         <dl className="export-versions">
-          <dt>Versões usadas</dt>
+          <dt>{t('studio/export/versions_used')}</dt>
           <dd>
-            Studio {m.tools.studio}, runtime {m.tools.runtime}, Godot {m.tools.godot_label}
+            {t('studio/export/versions_line', { studio: m.tools.studio, runtime: m.tools.runtime, godot: m.tools.godot_label })}
           </dd>
-          <dt>Plugins</dt>
-          <dd>{m.plugins.length ? m.plugins.map((p) => `${p.id} ${p.version}`).join(', ') : 'nenhum'}</dd>
-          <dt>Duração total</dt>
+          <dt>{t('studio/export/plugins')}</dt>
+          <dd>{m.plugins.length ? m.plugins.map((p) => `${p.id} ${p.version}`).join(', ') : t('studio/export/none_m')}</dd>
+          <dt>{t('studio/export/total_duration')}</dt>
           <dd>{duration(outcome.durationMs)}</dd>
         </dl>
       )}
       {m && m.warnings.some((w) => !w.startsWith('grave build.protection.save_key_id')) && (
         <div className="export-warnings">
-          <h4>Avisos</h4>
+          <h4>{t('studio/export/warnings')}</h4>
           <ul>
             {m.warnings.filter((w) => !w.startsWith('grave build.protection.save_key_id')).map((w, i) => {
               const f = explainLine(w);
@@ -107,7 +109,7 @@ export function BuildReport({ outcome, title, onReveal, onImportKey }: BuildRepo
                   {f.text}
                   {f.code && !f.detail.endsWith(f.text) && (
                     <details>
-                      <summary>Detalhes</summary>
+                      <summary>{t('studio/export/details')}</summary>
                       <code>{f.detail}</code>
                     </details>
                   )}
