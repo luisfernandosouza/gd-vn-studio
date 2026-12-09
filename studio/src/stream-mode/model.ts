@@ -1,5 +1,6 @@
 import type { LogicalDocument, Command } from '../document';
 import { VNError } from '../document';
+import { t } from '../i18n';
 import type { RevealTarget } from '../navigation/reveal';
 
 /**
@@ -36,21 +37,11 @@ export function canCensor(node: Json): boolean {
   return type === 'line' || type === 'background' || type === 'show' || type === 'wait';
 }
 
-const STEP_NAMES: Record<string, string> = {
-  line: 'Fala',
-  choice: 'Escolha',
-  effects: 'Efeitos',
-  branch: 'Desvio',
-  jump: 'Salto',
-  background: 'Cenário',
-  interact: 'Interação',
-  show: 'Mostrar personagem',
-  hide: 'Esconder personagem',
-  audio: 'Áudio',
-  wait: 'Pausa',
-  emit: 'Evento',
-  plugin: 'Plugin',
-  end: 'Fim',
+/** Nome do passo, o mesmo do editor de cenas (`studio/scene/node/<tipo>`). */
+const stepName = (type: string): string => {
+  const key = `studio/scene/node/${type}`;
+  const name = t(key);
+  return name === key ? type : name;
 };
 const clip = (s: string, n = 60): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
@@ -69,7 +60,7 @@ export function collectMarks(doc: LogicalDocument): StreamMarks {
   for (const [id, raw] of Object.entries(doc.assets ?? {})) {
     if (!isObj(raw) || !isObj(raw.censored)) continue;
     const c = raw.censored;
-    const effect = c.hide === true ? 'Escondido no modo stream' : c.replace_with !== undefined ? `Trocado por ${str(c.replace_with)}` : null;
+    const effect = c.hide === true ? t('studio/stream/effect_hidden') : c.replace_with !== undefined ? t('studio/stream/effect_replaced', { name: str(c.replace_with) }) : null;
     if (!effect) continue;
     assets.push({ key: `asset/${id}`, kind: 'asset', where: id, what: str(raw.type) || 'asset', effect, target: { kind: 'asset', assetId: id } });
   }
@@ -89,16 +80,16 @@ export function collectMarks(doc: LogicalDocument): StreamMarks {
       const target: RevealTarget = { kind: 'scene', sceneId: sid, nodeId: nid };
       const text = (key: string, what: string, original: unknown, censored: unknown): void => {
         if (!str(censored).trim()) return;
-        texts.push({ key: `text/${sid}/${nid}/${key}`, kind: 'text', where, what: `${what}: “${clip(str(original))}”`, effect: `Mostra “${clip(str(censored))}”`, target });
+        texts.push({ key: `text/${sid}/${nid}/${key}`, kind: 'text', where, what: `${what}: “${clip(str(original))}”`, effect: t('studio/stream/shows', { text: clip(str(censored)) }), target });
       };
       const type = str(node.type);
-      if (type === 'line') text('line', characterName(node.speaker) || 'Narração', node.text, node.censored_text);
+      if (type === 'line') text('line', characterName(node.speaker) || t('studio/stream/narration'), node.text, node.censored_text);
       else if (type === 'choice' || type === 'interact') {
-        text('prompt', type === 'choice' ? 'Pergunta' : 'Pergunta da interação', node.prompt, node.censored_prompt);
-        for (const o of list(node.options)) text(`opt/${str(o.id)}`, 'Opção', o.text, o.censored_text);
-        for (const h of list(node.hotspots)) text(`hot/${str(h.id)}`, 'Ponto clicável', h.label, h.censored_label);
-        if (isObj(node.exit)) text('exit', 'Saída', node.exit.label, node.exit.censored_label);
-      } else if (type === 'audio') text('caption', 'Legenda de som', node.caption, node.censored_caption);
+        text('prompt', type === 'choice' ? t('studio/stream/prompt') : t('studio/stream/interact_prompt'), node.prompt, node.censored_prompt);
+        for (const o of list(node.options)) text(`opt/${str(o.id)}`, t('studio/stream/option'), o.text, o.censored_text);
+        for (const h of list(node.hotspots)) text(`hot/${str(h.id)}`, t('studio/stream/hotspot'), h.label, h.censored_label);
+        if (isObj(node.exit)) text('exit', t('studio/stream/exit'), node.exit.label, node.exit.censored_label);
+      } else if (type === 'audio') text('caption', t('studio/stream/caption'), node.caption, node.censored_caption);
 
       if (node.censor === 'skip' || node.censor === 'only') {
         const accepted = canCensor(node);
@@ -106,8 +97,8 @@ export function collectMarks(doc: LogicalDocument): StreamMarks {
           key: `step/${sid}/${nid}`,
           kind: 'step',
           where,
-          what: `${STEP_NAMES[type] ?? type}${type === 'line' ? `: “${clip(str(node.text), 40)}”` : ''}`,
-          effect: !accepted ? 'Este tipo de passo sempre roda; a marca não tem efeito' : node.censor === 'skip' ? 'Só sem censura' : 'Só com censura',
+          what: `${stepName(type)}${type === 'line' ? `: “${clip(str(node.text), 40)}”` : ''}`,
+          effect: !accepted ? t('studio/stream/ignored_effect') : node.censor === 'skip' ? t('studio/stream/only_uncensored') : t('studio/stream/only_censored'),
           target,
           ignored: accepted ? undefined : { sceneId: sid, nodeId: nid },
         });

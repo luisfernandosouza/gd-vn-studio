@@ -55,7 +55,7 @@ export function ScriptView({ nodes, selected, onSelect, onError }: { nodes: Scen
           <div className="se-row" onClick={() => onSelect(node.id)}>
             <span className="se-type">{t(`studio/scene/node/${node.type}`)}</span>
             {band && canCensor(node) && (
-              <span className={`sm-band sm-band-${node.censor as string}`} title="Marcado para o modo stream">
+              <span className={`sm-band sm-band-${node.censor as string}`} title={t('studio/nav/stream_mark')}>
                 {band}
               </span>
             )}

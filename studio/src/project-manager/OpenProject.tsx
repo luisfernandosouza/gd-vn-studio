@@ -61,7 +61,7 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
     return (
       <>
         <button type="button" onClick={() => setView('summary')}>
-          Voltar ao resumo
+          {t('studio/scene/back')}
         </button>
         <ProjectSettings fs={fs} />
       </>
@@ -71,7 +71,7 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
     return (
       <>
         <button type="button" onClick={() => setView('summary')}>
-          Voltar ao resumo
+          {t('studio/scene/back')}
         </button>
         <AssetManager key={revealSeq} fs={fs} pickFolder={pickFolder} pickFiles={pickFiles} />
       </>
@@ -81,7 +81,7 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
     return (
       <>
         <button type="button" onClick={() => setView('summary')}>
-          Voltar ao resumo
+          {t('studio/scene/back')}
         </button>
         <CharacterManager key={`${characterId}/${revealSeq}`} store={store} initialCharacterId={characterId} />
       </>
@@ -101,7 +101,7 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
     return (
       <>
         <button type="button" onClick={() => setView('summary')}>
-          Voltar ao resumo
+          {t('studio/scene/back')}
         </button>
         <PluginManagerScreen store={store} fs={fs} root={current.root} pickFiles={pickFiles} />
       </>
@@ -121,7 +121,7 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
     return (
       <>
         <button type="button" onClick={() => setView('summary')}>
-          Voltar ao resumo
+          {t('studio/scene/back')}
         </button>
         <TranslationPanel store={store} />
       </>
@@ -141,7 +141,7 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
     return (
       <>
         <button type="button" onClick={() => setView('summary')}>
-          Voltar ao resumo
+          {t('studio/scene/back')}
         </button>
         <MenuEditor key={`${screenId}/${revealSeq}`} store={store} initialScreenId={screenId} />
       </>
@@ -151,7 +151,7 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
     return (
       <>
         <button type="button" onClick={() => setView('summary')}>
-          Voltar ao resumo
+          {t('studio/scene/back')}
         </button>
         <ExportWizard fs={fs} store={store} onClose={() => setView('summary')} />
       </>
@@ -161,7 +161,7 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
     return (
       <>
         <button type="button" onClick={() => setView('summary')}>
-          Voltar ao resumo
+          {t('studio/scene/back')}
         </button>
         <StreamModePanel store={store} />
       </>
@@ -195,7 +195,7 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
       </ul>
       {fs && (
         <button type="button" onClick={() => setView('settings')}>
-          Configurações do projeto
+          {t('studio/nav/settings')}
         </button>
       )}
       {store && (
@@ -222,7 +222,7 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
             setView('characters');
           }}
         >
-          Personagens
+          {t('studio/nav/characters')}
         </button>
       )}
       {store && (
@@ -238,12 +238,12 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
       )}
       {store && (
         <button type="button" onClick={() => setView('translation')}>
-          Tradução por planilha
+          {t('studio/translation/title')}
         </button>
       )}
       {fs && store && (
         <button type="button" onClick={() => setView('plugins')}>
-          Plugins
+          {t('studio/nav/plugins')}
         </button>
       )}
       {fs && store && (
@@ -253,7 +253,7 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
       )}
       {fs && store && (
         <button type="button" onClick={() => setView('assets')}>
-          Asset Manager
+          {t('studio/nav/assets')}
         </button>
       )}
       {store && (
@@ -261,17 +261,17 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
             setScreenId(undefined);
             setView('menus');
           }}>
-          Editor de menus
+          {t('studio/nav/menus')}
         </button>
       )}
       {store && (
         <button type="button" onClick={() => setView('stream')}>
-          Modo stream
+          {t('studio/nav/stream')}
         </button>
       )}
       {fs && store && (
         <button type="button" onClick={() => setView('export')}>
-          Exportar o jogo
+          {t('studio/nav/export')}
         </button>
       )}
       <ProblemsPanel />
