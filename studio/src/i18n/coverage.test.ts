@@ -18,7 +18,6 @@ function tsxFiles(dir: string): string[] {
  * uma tela nova, ou uma tela migrada, que volte a ter texto fixo faz o teste falhar.
  */
 const PENDING = new Set<string>([
-  'settings/ProjectSettings.tsx',
 ]);
 
 describe('cobertura de tradução das telas (Req §9.1)', () => {

@@ -6,6 +6,9 @@ import { MemoryFs } from '../project-manager/memory-fs';
 import { openProject } from '../project-manager/open';
 import { useProjectSession } from '../project-manager/session';
 import { ProjectSettings } from './ProjectSettings';
+import { useI18n } from '../i18n';
+
+useI18n.setState({ locale: 'pt-BR' });
 
 const ROOT = '/jogos/verao';
 

@@ -6,7 +6,7 @@ import { useDocumentSession } from '../document/session';
 import type { DocumentStore } from '../document/store';
 import type { ProjectFs } from '../project-manager/fs';
 import { uniqueName } from '../project-manager/ids';
-import { UI_LOCALES } from '../i18n';
+import { UI_LOCALES, useI18n, useT } from '../i18n';
 import { LOCALE_PATTERN, PRODUCT_LOCALES } from '../project-manager/layout';
 import { useProjectSession } from '../project-manager/session';
 import { markAssets, suggestGallery } from '../gallery/model';
@@ -34,7 +34,7 @@ const PLATFORMS = [
 
 const LOCALE_NAMES: Record<string, string> = Object.fromEntries(UI_LOCALES.map((l) => [l.code, l.name]));
 const localeLabel = (l: string) => (LOCALE_NAMES[l] ? `${LOCALE_NAMES[l]} (${l})` : l);
-const ratioText = (r: number) => r.toFixed(1).replace('.', ',');
+const ratioText = (r: number) => r.toLocaleString(useI18n.getState().locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /**
  * Configurações do projeto (M7-10): todas as opções de `project.json` sem editar JSON. Edita uma cópia;
@@ -48,6 +48,7 @@ function useDocumentProject(store: DocumentStore | null): Project | undefined {
 }
 
 export function ProjectSettings({ fs }: { fs: ProjectFs }) {
+  const t = useT();
   const current = useProjectSession((s) => s.current);
   const setCurrent = useProjectSession((s) => s.setCurrent);
   const store = useDocumentSession((s) => s.store);
@@ -106,7 +107,7 @@ export function ProjectSettings({ fs }: { fs: ProjectFs }) {
 
   const save = async () => {
     if (!store) {
-      setStatus({ kind: 'error', text: 'O documento do projeto ainda está carregando; tente de novo em instantes.' });
+      setStatus({ kind: 'error', text: t('studio/settings/loading') });
       return;
     }
     setSaving(true);
@@ -114,9 +115,9 @@ export function ProjectSettings({ fs }: { fs: ProjectFs }) {
       const saved = await applyProjectSettings(store, draft);
       setCurrent({ ...current, project: saved });
       setDraft(saved);
-      setStatus({ kind: 'ok', text: 'Configurações salvas em project.json.' });
+      setStatus({ kind: 'ok', text: t('studio/settings/saved') });
     } catch (e) {
-      setStatus({ kind: 'error', text: `Não foi possível salvar: ${e instanceof Error ? e.message : String(e)}` });
+      setStatus({ kind: 'error', text: t('studio/settings/save_failed', { detail: e instanceof Error ? e.message : String(e) }) });
     } finally {
       setSaving(false);
     }
@@ -149,28 +150,28 @@ export function ProjectSettings({ fs }: { fs: ProjectFs }) {
   };
 
   const assetField = (label: string, value: string | undefined, onChange: (v: string | undefined) => void) => (
-    <TextField label={label} value={value} list="ps-assets" hint="ID de um asset do projeto (por exemplo ui/icon)." onChange={(v) => onChange(v.trim() || undefined)} />
+    <TextField label={label} value={value} list="ps-assets" hint={t('studio/settings/asset_hint')} onChange={(v) => onChange(v.trim() || undefined)} />
   );
 
   return (
     <section className="project-settings" aria-labelledby="ps-title">
-      <h2 id="ps-title">Configurações do projeto</h2>
+      <h2 id="ps-title">{t('studio/settings/title')}</h2>
       <datalist id="ps-assets">
         {assetList.map((a) => (
           <option key={a.id} value={a.id} />
         ))}
       </datalist>
 
-      <Section title="Jogo">
-        <TextField label="Título" value={draft.title} onChange={(v) => edit((d) => void (d.title = v))} />
-        <TextField label="Identificador do projeto" value={draft.id} hint="Fixado na criação: outros arquivos e saves dependem dele." onChange={() => {}} />
-        <TextField label="Versão do jogo" value={draft.version} placeholder="0.1.0" hint="Obrigatória para exportar." onChange={(v) => edit((d) => void (d.version = v.trim() || undefined))} />
-        <LinesField label="Autores (um por linha)" value={draft.authors ?? []} onChange={(v) => edit((d) => void (d.authors = v))} />
+      <Section title={t('studio/settings/sec_game')}>
+        <TextField label={t('studio/settings/game_title')} value={draft.title} onChange={(v) => edit((d) => void (d.title = v))} />
+        <TextField label={t('studio/settings/project_id')} value={draft.id} hint={t('studio/settings/project_id_hint')} onChange={() => {}} />
+        <TextField label={t('studio/settings/game_version')} value={draft.version} placeholder="0.1.0" hint={t('studio/settings/version_hint')} onChange={(v) => edit((d) => void (d.version = v.trim() || undefined))} />
+        <LinesField label={t('studio/settings/authors')} value={draft.authors ?? []} onChange={(v) => edit((d) => void (d.authors = v))} />
       </Section>
 
-      <Section title="Idiomas" description="O texto-fonte fica no idioma-fonte; as traduções ficam em locales/<idioma>/ e continuam no disco se você desmarcar um idioma.">
+      <Section title={t('studio/settings/sec_locales')} description={t('studio/settings/sec_locales_d')}>
         <SelectField
-          label="Idioma-fonte"
+          label={t('studio/settings/source_locale')}
           value={draft.default_locale}
           options={localeChoices.map((l) => ({ value: l, label: localeLabel(l) }))}
           onChange={(v) =>
@@ -180,13 +181,13 @@ export function ProjectSettings({ fs }: { fs: ProjectFs }) {
             })
           }
         />
-        <div role="group" aria-label="Idiomas do jogo" className="ps-checks">
+        <div role="group" aria-label={t('studio/settings/game_locales')} className="ps-checks">
           {localeChoices.map((l) => (
-            <CheckField key={l} label={localeLabel(l)} checked={locales.includes(l)} onChange={(on) => (l === draft.default_locale ? undefined : toggleLocale(l, on))} hint={l === draft.default_locale ? 'idioma-fonte' : undefined} />
+            <CheckField key={l} label={localeLabel(l)} checked={locales.includes(l)} onChange={(on) => (l === draft.default_locale ? undefined : toggleLocale(l, on))} hint={l === draft.default_locale ? t('studio/settings/source_tag') : undefined} />
           ))}
         </div>
         <div className="ps-inline">
-          <TextField label="Outro idioma (etiqueta BCP 47)" value={newLocale} placeholder="ko, pt-PT…" onChange={setNewLocale} />
+          <TextField label={t('studio/settings/other_locale')} value={newLocale} placeholder="ko, pt-PT…" onChange={setNewLocale} />
           <button
             type="button"
             disabled={!LOCALE_PATTERN.test(newLocale.trim()) || locales.includes(newLocale.trim())}
@@ -195,77 +196,77 @@ export function ProjectSettings({ fs }: { fs: ProjectFs }) {
               setNewLocale('');
             }}
           >
-            Adicionar idioma
+            {t('studio/settings/add_locale')}
           </button>
         </div>
       </Section>
 
-      <Section title="Tela e desempenho" description="Padrões do jogo; o jogador pode mudar o que a tela de configurações dele oferecer (UI Spec §8).">
+      <Section title={t('studio/settings/sec_display')} description={t('studio/settings/sec_display_d')}>
         <div className="ps-inline">
-          <NumberField label="Largura base (px)" min={1} value={resolution[0] || undefined} onChange={(v) => setResolutionPart(0, v)} />
-          <NumberField label="Altura base (px)" min={1} value={resolution[1] || undefined} onChange={(v) => setResolutionPart(1, v)} />
+          <NumberField label={t('studio/settings/base_w')} min={1} value={resolution[0] || undefined} onChange={(v) => setResolutionPart(0, v)} />
+          <NumberField label={t('studio/settings/base_h')} min={1} value={resolution[1] || undefined} onChange={(v) => setResolutionPart(1, v)} />
         </div>
-        <div role="group" aria-label="Tamanhos de janela oferecidos" className="ps-list">
-          <p>Tamanhos de janela oferecidos ao jogador {display.resolutions ? '' : '(em branco: 1280×720, 1600×900, 1920×1080 e 2560×1440 na proporção da resolução base)'}</p>
+        <div role="group" aria-label={t('studio/settings/window_sizes_aria')} className="ps-list">
+          <p>{t('studio/settings/window_sizes')} {display.resolutions ? '' : t('studio/settings/window_sizes_default')}</p>
           {(display.resolutions ?? []).map((r, i) => (
             <div className="ps-inline" key={i}>
-              <NumberField label={`Largura ${i + 1}`} min={1} value={r[0]} onChange={(v) => setDisplay('resolutions', display.resolutions?.map((x, j) => (j === i ? [v ?? 0, x[1] ?? 0] : x)))} />
-              <NumberField label={`Altura ${i + 1}`} min={1} value={r[1]} onChange={(v) => setDisplay('resolutions', display.resolutions?.map((x, j) => (j === i ? [x[0] ?? 0, v ?? 0] : x)))} />
+              <NumberField label={t('studio/settings/width_n', { n: i + 1 })} min={1} value={r[0]} onChange={(v) => setDisplay('resolutions', display.resolutions?.map((x, j) => (j === i ? [v ?? 0, x[1] ?? 0] : x)))} />
+              <NumberField label={t('studio/settings/height_n', { n: i + 1 })} min={1} value={r[1]} onChange={(v) => setDisplay('resolutions', display.resolutions?.map((x, j) => (j === i ? [x[0] ?? 0, v ?? 0] : x)))} />
               <button type="button" onClick={() => setDisplay('resolutions', display.resolutions?.filter((_, j) => j !== i))}>
-                Remover tamanho {i + 1}
+                {t('studio/settings/remove_size_n', { n: i + 1 })}
               </button>
             </div>
           ))}
           <button type="button" onClick={() => setDisplay('resolutions', [...(display.resolutions ?? []), [1280, 720]])}>
-            Adicionar tamanho de janela
+            {t('studio/settings/add_size')}
           </button>
         </div>
         <SelectField
-          label="Modo de tela"
+          label={t('studio/settings/display_mode')}
           value={display.display_mode ?? 'windowed'}
           options={[
-            { value: 'windowed', label: 'Janela' },
-            { value: 'fullscreen', label: 'Tela cheia' },
-            { value: 'borderless', label: 'Janela sem borda' },
+            { value: 'windowed', label: t('studio/settings/mode_windowed') },
+            { value: 'fullscreen', label: t('studio/settings/mode_fullscreen') },
+            { value: 'borderless', label: t('studio/settings/mode_borderless') },
           ]}
           onChange={(v) => setDisplay('display_mode', v as 'windowed')}
         />
-        <CheckField label="Sincronização vertical (vsync)" checked={display.vsync ?? true} onChange={(v) => setDisplay('vsync', v)} />
-        <NumberField label="Limite de FPS da novel" min={0} max={360} value={display.fps_limit_vn} hint="0 = sem limite. Em branco: 60." onChange={(v) => setDisplay('fps_limit_vn', v)} />
-        <NumberField label="Limite de FPS dos minijogos" min={0} max={360} value={display.fps_limit_activity} hint="0 = sem limite. Em branco: sem limite." onChange={(v) => setDisplay('fps_limit_activity', v)} />
+        <CheckField label={t('studio/settings/vsync')} checked={display.vsync ?? true} onChange={(v) => setDisplay('vsync', v)} />
+        <NumberField label={t('studio/settings/fps_vn')} min={0} max={360} value={display.fps_limit_vn} hint={t('studio/settings/fps_vn_hint')} onChange={(v) => setDisplay('fps_limit_vn', v)} />
+        <NumberField label={t('studio/settings/fps_act')} min={0} max={360} value={display.fps_limit_activity} hint={t('studio/settings/fps_act_hint')} onChange={(v) => setDisplay('fps_limit_activity', v)} />
       </Section>
 
-      <Section title="Texto, salvamento e sorteios">
-        <NumberField label="Velocidade do texto (caracteres por segundo)" min={0} value={settings.text_speed} hint="0 = instantâneo. Em branco: 40." onChange={(v) => setSetting('text_speed', v)} />
-        <NumberField label="Pausa do modo automático (segundos)" min={0} step={0.1} value={settings.auto_delay} hint="Em branco: 1,5." onChange={(v) => setSetting('auto_delay', v)} />
+      <Section title={t('studio/settings/sec_text')}>
+        <NumberField label={t('studio/settings/text_speed')} min={0} value={settings.text_speed} hint={t('studio/settings/text_speed_hint')} onChange={(v) => setSetting('text_speed', v)} />
+        <NumberField label={t('studio/settings/auto_delay')} min={0} step={0.1} value={settings.auto_delay} hint={t('studio/settings/auto_delay_hint')} onChange={(v) => setSetting('auto_delay', v)} />
         <SelectField
-          label="Salvamento automático"
+          label={t('studio/settings/autosave')}
           value={settings.autosave ?? ''}
           options={[
-            { value: '', label: 'Padrão do runtime' },
-            { value: 'off', label: 'Desligado' },
-            { value: 'scene_start', label: 'No início de cada cena' },
-            { value: 'selection_point', label: 'A cada ponto de seleção' },
+            { value: '', label: t('studio/settings/autosave_default') },
+            { value: 'off', label: t('studio/settings/autosave_off') },
+            { value: 'scene_start', label: t('studio/settings/autosave_scene') },
+            { value: 'selection_point', label: t('studio/settings/autosave_selection') },
           ]}
           onChange={(v) => setSetting('autosave', (v || undefined) as 'off' | undefined)}
         />
-        <NumberField label="Tempo máximo de uma atividade de plugin (segundos)" min={1} value={settings.activity_timeout_seconds} hint="Em branco: sem limite. Ao estourar, a atividade falha e segue o caminho de erro." onChange={(v) => setSetting('activity_timeout_seconds', v)} />
+        <NumberField label={t('studio/settings/activity_timeout')} min={1} value={settings.activity_timeout_seconds} hint={t('studio/settings/activity_timeout_hint')} onChange={(v) => setSetting('activity_timeout_seconds', v)} />
         <CheckField
-          label="Sorteios reproduzíveis"
+          label={t('studio/settings/rng')}
           checked={settings.reproducible_rng ?? false}
-          hint="Ligado, todo sorteio usa o gerador reproduzível: o estado entra no save e o Preview repete o mesmo traço do jogo exportado. Desligado, o sorteio é comum e não entra no save."
+          hint={t('studio/settings/rng_hint')}
           onChange={(v) => setSetting('reproducible_rng', v || undefined)}
         />
-        <div role="group" aria-label="Formato de números por idioma" className="ps-list">
-          <p>Formato de números por idioma (só para idiomas fora da tabela do runtime)</p>
+        <div role="group" aria-label={t('studio/settings/numfmt_aria')} className="ps-list">
+          <p>{t('studio/settings/numfmt')}</p>
           {Object.entries(settings.number_formats ?? {}).map(([loc, f]) => {
             const update = (patch: Partial<typeof f>) => setSetting('number_formats', { ...settings.number_formats, [loc]: { ...f, ...patch } });
             return (
               <div className="ps-inline" key={loc}>
                 <strong>{loc}</strong>
-                <TextField label={`Separador decimal (${loc})`} value={f.decimal} onChange={(v) => update({ decimal: v })} />
-                <TextField label={`Separador de milhar (${loc})`} value={f.group} hint="Vazio = sem separador." onChange={(v) => update({ group: v })} />
-                <NumberField label={`Mínimo de dígitos para agrupar (${loc})`} min={4} max={9} value={f.min_grouping} onChange={(v) => update({ min_grouping: v })} />
+                <TextField label={t('studio/settings/decimal_sep', { loc: loc })} value={f.decimal} onChange={(v) => update({ decimal: v })} />
+                <TextField label={t('studio/settings/group_sep', { loc: loc })} value={f.group} hint={t('studio/settings/group_sep_hint')} onChange={(v) => update({ group: v })} />
+                <NumberField label={t('studio/settings/min_grouping', { loc: loc })} min={4} max={9} value={f.min_grouping} onChange={(v) => update({ min_grouping: v })} />
                 <button
                   type="button"
                   onClick={() => {
@@ -274,28 +275,28 @@ export function ProjectSettings({ fs }: { fs: ProjectFs }) {
                     setSetting('number_formats', rest);
                   }}
                 >
-                  Remover formato de {loc}
+                  {t('studio/settings/remove_numfmt', { loc: loc })}
                 </button>
               </div>
             );
           })}
           {locales.filter((l) => !settings.number_formats?.[l]).map((l) => (
             <button key={l} type="button" onClick={() => setSetting('number_formats', { ...settings.number_formats, [l]: { decimal: ',', group: '.' } })}>
-              Definir formato de números para {l}
+              {t('studio/settings/set_numfmt', { loc: l })}
             </button>
           ))}
         </div>
       </Section>
 
-      <Section title="Capítulos e seleção de cenas">
+      <Section title={t('studio/settings/sec_chapters')}>
         <SelectField
-          label="Capítulo inicial"
+          label={t('studio/settings/start_chapter')}
           value={draft.start_chapter}
           options={ctx?.chapters.length ? ctx.chapters.map((c) => ({ value: c.id, label: c.title })) : [{ value: draft.start_chapter, label: draft.start_chapter }]}
           onChange={(v) => edit((d) => void (d.start_chapter = v))}
         />
-        <div role="group" aria-label="Ordem dos capítulos" className="ps-list">
-          <p>Ordem de autoria dos capítulos (desempate final da seleção)</p>
+        <div role="group" aria-label={t('studio/settings/chapter_order_aria')} className="ps-list">
+          <p>{t('studio/settings/chapter_order')}</p>
           <ol>
             {orderedChapters.map((c, i) => {
               const move = (by: -1 | 1) => {
@@ -307,10 +308,10 @@ export function ProjectSettings({ fs }: { fs: ProjectFs }) {
               return (
                 <li key={c.id}>
                   {c.title}{' '}
-                  <button type="button" disabled={i === 0} onClick={() => move(-1)} aria-label={`Subir ${c.title}`}>
+                  <button type="button" disabled={i === 0} onClick={() => move(-1)} aria-label={t('studio/settings/up_chapter', { title: c.title })}>
                     ↑
                   </button>
-                  <button type="button" disabled={i === orderedChapters.length - 1} onClick={() => move(1)} aria-label={`Descer ${c.title}`}>
+                  <button type="button" disabled={i === orderedChapters.length - 1} onClick={() => move(1)} aria-label={t('studio/settings/down_chapter', { title: c.title })}>
                     ↓
                   </button>
                 </li>
@@ -319,12 +320,12 @@ export function ProjectSettings({ fs }: { fs: ProjectFs }) {
           </ol>
         </div>
         <SelectField
-          label="Desempate entre cenas candidatas"
+          label={t('studio/settings/tie_breaker')}
           value={draft.scheduler?.tie_breaker ?? 'deterministic'}
-          hint="Com sorteio ponderado, só é reproduzível com “Sorteios reproduzíveis” ligado."
+          hint={t('studio/settings/tie_breaker_hint')}
           options={[
-            { value: 'deterministic', label: 'Determinístico (padrão)' },
-            { value: 'weighted_random', label: 'Sorteio ponderado' },
+            { value: 'deterministic', label: t('studio/settings/tie_det') },
+            { value: 'weighted_random', label: t('studio/settings/tie_weighted') },
           ]}
           onChange={(v) =>
             edit((d) => {
@@ -334,7 +335,7 @@ export function ProjectSettings({ fs }: { fs: ProjectFs }) {
           }
         />
         <CheckField
-          label="Cenas sem capítulo entram na seleção"
+          label={t('studio/settings/global_scenes')}
           checked={draft.scheduler?.include_global_scenes ?? true}
           onChange={(v) =>
             edit((d) => {
@@ -343,36 +344,36 @@ export function ProjectSettings({ fs }: { fs: ProjectFs }) {
             })
           }
         />
-        <div role="group" aria-label="Grupos de exclusividade" className="ps-list">
-          <p>Grupos de exclusividade (vivem o jogo inteiro)</p>
+        <div role="group" aria-label={t('studio/settings/groups_aria')} className="ps-list">
+          <p>{t('studio/settings/groups')}</p>
           {(draft.exclusive_groups ?? []).map((g, i) => (
             <div className="ps-inline" key={i}>
-              <TextField label={`Identificador do grupo ${i + 1}`} value={g.id} onChange={(v) => edit((d) => void (d.exclusive_groups![i]!.id = v))} />
-              <TextField label={`Descrição do grupo ${i + 1}`} value={g.description} onChange={(v) => edit((d) => void (d.exclusive_groups![i]!.description = v))} />
-              <NumberField label={`Máximo de execuções do grupo ${i + 1}`} min={1} value={g.max_plays} hint="Em branco: 1." onChange={(v) => edit((d) => void (d.exclusive_groups![i]!.max_plays = v))} />
+              <TextField label={t('studio/settings/group_id', { n: i + 1 })} value={g.id} onChange={(v) => edit((d) => void (d.exclusive_groups![i]!.id = v))} />
+              <TextField label={t('studio/settings/group_desc', { n: i + 1 })} value={g.description} onChange={(v) => edit((d) => void (d.exclusive_groups![i]!.description = v))} />
+              <NumberField label={t('studio/settings/group_max', { n: i + 1 })} min={1} value={g.max_plays} hint={t('studio/settings/blank_one')} onChange={(v) => edit((d) => void (d.exclusive_groups![i]!.max_plays = v))} />
               <button type="button" onClick={() => edit((d) => void d.exclusive_groups!.splice(i, 1))}>
-                Remover grupo {i + 1}
+                {t('studio/settings/remove_group', { n: i + 1 })}
               </button>
             </div>
           ))}
           <button type="button" onClick={() => edit((d) => void (d.exclusive_groups = [...(d.exclusive_groups ?? []), { id: uniqueName('grupo', (d.exclusive_groups ?? []).map((g) => g.id)) }]))}>
-            Adicionar grupo
+            {t('studio/settings/add_group')}
           </button>
         </div>
       </Section>
 
-      <Section title="Finais" description="Todo nó de fim de jogo escolhe um destes finais. Eles alimentam a galeria de finais.">
+      <Section title={t('studio/settings/sec_endings')} description={t('studio/settings/sec_endings_d')}>
         {(draft.endings ?? []).map((e, i) => {
           const used = ctx?.endingUsage[e.id]?.length ?? 0;
           return (
-            <div className="ps-ending" key={i} role="group" aria-label={`Final ${i + 1}`}>
-              <TextField label={`Título do final ${i + 1}`} value={e.title} onChange={(v) => edit((d) => void (d.endings![i]!.title = v))} />
-              <TextField label={`Identificador do final ${i + 1}`} value={e.id} hint={used ? `Usado em ${used} cena(s).` : undefined} onChange={(v) => edit((d) => void (d.endings![i]!.id = v))} />
-              <TextField label={`Descrição do final ${i + 1}`} value={e.description} onChange={(v) => edit((d) => void (d.endings![i]!.description = v))} />
-              {assetField(`Imagem do final ${i + 1}`, e.image, (v) => edit((d) => void (d.endings![i]!.image = v)))}
-              <NumberField label={`Ordem na galeria do final ${i + 1}`} value={e.order} onChange={(v) => edit((d) => void (d.endings![i]!.order = v))} />
+            <div className="ps-ending" key={i} role="group" aria-label={t('studio/settings/ending_aria', { n: i + 1 })}>
+              <TextField label={t('studio/settings/ending_title', { n: i + 1 })} value={e.title} onChange={(v) => edit((d) => void (d.endings![i]!.title = v))} />
+              <TextField label={t('studio/settings/ending_id', { n: i + 1 })} value={e.id} hint={used ? t('studio/settings/ending_used', { count: used }) : undefined} onChange={(v) => edit((d) => void (d.endings![i]!.id = v))} />
+              <TextField label={t('studio/settings/ending_desc', { n: i + 1 })} value={e.description} onChange={(v) => edit((d) => void (d.endings![i]!.description = v))} />
+              {assetField(t('studio/settings/ending_image', { n: i + 1 }), e.image, (v) => edit((d) => void (d.endings![i]!.image = v)))}
+              <NumberField label={t('studio/settings/ending_order', { n: i + 1 })} value={e.order} onChange={(v) => edit((d) => void (d.endings![i]!.order = v))} />
               <button type="button" onClick={() => edit((d) => void d.endings!.splice(i, 1))}>
-                Remover final {i + 1}
+                {t('studio/settings/remove_ending', { n: i + 1 })}
               </button>
             </div>
           );
@@ -382,44 +383,44 @@ export function ProjectSettings({ fs }: { fs: ProjectFs }) {
           onClick={() =>
             edit((d) => {
               const id = uniqueName('final', (d.endings ?? []).map((x) => x.id));
-              d.endings = [...(d.endings ?? []), { id, title: 'Novo final' }];
+              d.endings = [...(d.endings ?? []), { id, title: t('studio/settings/new_ending') }];
             })
           }
         >
-          Adicionar final
+          {t('studio/settings/add_ending')}
         </button>
       </Section>
 
-      <Section title="Modo stream (versão censurada)" description="O jogador liga o filtro na tela de configurações; o conteúdo é marcado nos assets e nas cenas.">
-        <CheckField label="Começar com o modo stream ligado" checked={draft.content_filter?.default ?? false} onChange={(v) => edit((d) => void ((d.content_filter ??= {}).default = v || undefined))} />
+      <Section title={t('studio/settings/sec_stream')} description={t('studio/settings/sec_stream_d')}>
+        <CheckField label={t('studio/settings/stream_default')} checked={draft.content_filter?.default ?? false} onChange={(v) => edit((d) => void ((d.content_filter ??= {}).default = v || undefined))} />
         <CheckField
-          label="Perguntar na primeira vez que o jogo abre"
+          label={t('studio/settings/stream_ask')}
           checked={draft.content_filter?.ask_on_first_launch ?? false}
-          hint="Sem este aviso, sem controle nas telas e sem “começar ligado”, o validador avisa que o modo stream não tem como ser ligado."
+          hint={t('studio/settings/stream_ask_hint')}
           onChange={(v) => edit((d) => void ((d.content_filter ??= {}).ask_on_first_launch = v || undefined))}
         />
-        {assetField('Imagem neutra no lugar de conteúdo escondido', draft.content_filter?.placeholder, (v) => edit((d) => void ((d.content_filter ??= {}).placeholder = v)))}
+        {assetField(t('studio/settings/stream_placeholder'), draft.content_filter?.placeholder, (v) => edit((d) => void ((d.content_filter ??= {}).placeholder = v)))}
       </Section>
 
-      <Section title="Galeria">
+      <Section title={t('studio/settings/sec_gallery')}>
         <CheckField
-          label="O jogo tem galeria"
+          label={t('studio/settings/has_gallery')}
           checked={!!draft.gallery}
-          hint="Sem galeria, a tela do preset não entra e o botão do título some."
+          hint={t('studio/settings/has_gallery_hint')}
           onChange={(on) => edit((d) => void (d.gallery = on ? { sections: ['endings', 'images', 'music'] } : undefined))}
         />
         {draft.gallery && (
-          <div role="group" aria-label="Seções da galeria" className="ps-checks">
+          <div role="group" aria-label={t('studio/settings/gallery_sections')} className="ps-checks">
             {(
               [
-                ['endings', 'Finais'],
-                ['images', 'Imagens'],
-                ['music', 'Músicas'],
+                'endings',
+                'images',
+                'music',
               ] as const
-            ).map(([key, label]) => (
+            ).map((key) => (
               <CheckField
                 key={key}
-                label={label}
+                label={t(key === 'endings' ? 'studio/settings/sec_endings_short' : `studio/settings/sec_${key}`)}
                 checked={draft.gallery!.sections.includes(key)}
                 onChange={(on) => edit((d) => void (d.gallery!.sections = (['endings', 'images', 'music'] as const).filter((k) => (k === key ? on : d.gallery!.sections.includes(k))) as NonNullable<typeof d.gallery>['sections']))}
               />
@@ -429,66 +430,66 @@ export function ProjectSettings({ fs }: { fs: ProjectFs }) {
         {draft.gallery && store && <GallerySuggestions store={store} sections={draft.gallery.sections} />}
       </Section>
 
-      <Section title="Eventos da história" description="Eventos story.* que as cenas emitem e testam; os não declarados geram aviso.">
+      <Section title={t('studio/settings/sec_events')} description={t('studio/settings/sec_events_d')}>
         {(draft.events ?? []).map((ev, i) => {
           const fields = payloadToFields(ev.payload);
           const setFields = (next: NonNullable<typeof fields>) => edit((d) => void (d.events![i]!.payload = fieldsToPayload(next)));
           return (
-            <div className="ps-ending" key={i} role="group" aria-label={`Evento ${i + 1}`}>
-              <TextField label={`Nome do evento ${i + 1}`} value={ev.name} placeholder="story.met_master" onChange={(v) => edit((d) => void (d.events![i]!.name = v))} />
-              <TextField label={`Descrição do evento ${i + 1}`} value={ev.description} onChange={(v) => edit((d) => void (d.events![i]!.description = v))} />
+            <div className="ps-ending" key={i} role="group" aria-label={t('studio/settings/event_aria', { n: i + 1 })}>
+              <TextField label={t('studio/settings/event_name', { n: i + 1 })} value={ev.name} placeholder="story.met_master" onChange={(v) => edit((d) => void (d.events![i]!.name = v))} />
+              <TextField label={t('studio/settings/event_desc', { n: i + 1 })} value={ev.description} onChange={(v) => edit((d) => void (d.events![i]!.description = v))} />
               {fields === null ? (
-                <p className="ps-desc">Este evento tem um payload avançado (JSON Schema além de campos simples). Ele é preservado ao salvar.</p>
+                <p className="ps-desc">{t('studio/settings/event_advanced')}</p>
               ) : (
                 <>
                   {fields.map((f, j) => (
                     <div className="ps-inline" key={j}>
-                      <TextField label={`Campo ${j + 1} do evento ${i + 1}`} value={f.name} onChange={(v) => setFields(fields.map((x, k) => (k === j ? { ...x, name: v } : x)))} />
+                      <TextField label={t('studio/settings/field_n', { j: j + 1, i: i + 1 })} value={f.name} onChange={(v) => setFields(fields.map((x, k) => (k === j ? { ...x, name: v } : x)))} />
                       <SelectField
-                        label={`Tipo do campo ${j + 1} do evento ${i + 1}`}
+                        label={t('studio/settings/field_type_n', { j: j + 1, i: i + 1 })}
                         value={f.type}
-                        options={PAYLOAD_TYPES.map((t) => ({ value: t, label: { string: 'Texto', integer: 'Inteiro', number: 'Número', boolean: 'Sim/não' }[t] }))}
+                        options={PAYLOAD_TYPES.map((pt) => ({ value: pt, label: t(`studio/settings/pt_${pt}`) }))}
                         onChange={(v) => setFields(fields.map((x, k) => (k === j ? { ...x, type: v as PayloadType } : x)))}
                       />
-                      <CheckField label={`Obrigatório (campo ${j + 1})`} checked={f.required} onChange={(v) => setFields(fields.map((x, k) => (k === j ? { ...x, required: v } : x)))} />
+                      <CheckField label={t('studio/settings/required_n', { j: j + 1 })} checked={f.required} onChange={(v) => setFields(fields.map((x, k) => (k === j ? { ...x, required: v } : x)))} />
                       <button type="button" onClick={() => setFields(fields.filter((_, k) => k !== j))}>
-                        Remover campo {j + 1}
+                        {t('studio/settings/remove_field', { j: j + 1 })}
                       </button>
                     </div>
                   ))}
                   <button type="button" onClick={() => setFields([...fields, { name: uniqueName('campo', fields.map((f) => f.name)), type: 'string', required: false }])}>
-                    Adicionar campo ao evento {i + 1}
+                    {t('studio/settings/add_field', { i: i + 1 })}
                   </button>
                 </>
               )}
               <button type="button" onClick={() => edit((d) => void d.events!.splice(i, 1))}>
-                Remover evento {i + 1}
+                {t('studio/settings/remove_event', { n: i + 1 })}
               </button>
             </div>
           );
         })}
         <button type="button" onClick={() => edit((d) => void (d.events = [...(d.events ?? []), { name: uniqueName('story.evento', (d.events ?? []).map((e) => e.name)) }]))}>
-          Adicionar evento
+          {t('studio/settings/add_event')}
         </button>
       </Section>
 
-      <Section title="Exportação">
-        <TextField label="Nome do executável" value={build.executable_name} hint="Em branco: derivado do título." onChange={(v) => setBuild('executable_name', v || undefined)} />
-        <TextField label="Empresa ou equipe" value={build.company} onChange={(v) => setBuild('company', v || undefined)} />
-        {assetField('Ícone do executável', build.icon, (v) => setBuild('icon', v))}
-        {assetField('Imagem de abertura', build.splash, (v) => setBuild('splash', v))}
-        <div role="group" aria-label="Plataformas" className="ps-checks">
+      <Section title={t('studio/settings/sec_export')}>
+        <TextField label={t('studio/settings/exe_name')} value={build.executable_name} hint={t('studio/settings/exe_hint')} onChange={(v) => setBuild('executable_name', v || undefined)} />
+        <TextField label={t('studio/settings/company')} value={build.company} onChange={(v) => setBuild('company', v || undefined)} />
+        {assetField(t('studio/settings/exe_icon'), build.icon, (v) => setBuild('icon', v))}
+        {assetField(t('studio/settings/splash'), build.splash, (v) => setBuild('splash', v))}
+        <div role="group" aria-label={t('studio/settings/platforms')} className="ps-checks">
           {PLATFORMS.map(([key, label]) => (
             <CheckField key={key} label={label} checked={build.platforms?.includes(key) ?? false} onChange={(on) => setBuild('platforms', PLATFORMS.map(([k]) => k).filter((k) => (k === key ? on : build.platforms?.includes(k))) as typeof build.platforms)} />
           ))}
         </div>
         <CheckField
-          label="Incluir todos os idiomas do jogo no build"
+          label={t('studio/settings/all_locales')}
           checked={!build.locales}
           onChange={(all) => setBuild('locales', all ? undefined : (locales as [string, ...string[]]))}
         />
         {build.locales && (
-          <div role="group" aria-label="Idiomas do build" className="ps-checks">
+          <div role="group" aria-label={t('studio/settings/build_locales')} className="ps-checks">
             {locales.map((l) => (
               <CheckField
                 key={l}
@@ -500,71 +501,71 @@ export function ProjectSettings({ fs }: { fs: ProjectFs }) {
           </div>
         )}
         <SelectField
-          label="Compressão das imagens"
+          label={t('studio/settings/textures')}
           value={build.textures ?? 'lossless'}
           options={[
-            { value: 'lossless', label: 'Sem perda (padrão)' },
-            { value: 'lossy', label: 'Com perda, WebP (menor; indicado para Web)' },
+            { value: 'lossless', label: t('studio/settings/tex_lossless') },
+            { value: 'lossy', label: t('studio/settings/tex_lossy') },
           ]}
           onChange={(v) => setBuild('textures', v === 'lossless' ? undefined : (v as 'lossy'))}
         />
         <SelectField
-          label="Edição"
+          label={t('studio/settings/edition')}
           value={build.edition ?? 'standard'}
-          hint="A censurada deixa o filtro sempre ligado, esconde o controle e não leva os originais no pacote."
+          hint={t('studio/settings/edition_hint')}
           options={[
-            { value: 'standard', label: 'Padrão' },
-            { value: 'censored', label: 'Censurada' },
+            { value: 'standard', label: t('studio/settings/ed_standard') },
+            { value: 'censored', label: t('studio/settings/ed_censored') },
           ]}
           onChange={(v) => setBuild('edition', v === 'standard' ? undefined : (v as 'censored'))}
         />
-        <CheckField label="Permitir abrir links (ação open_url)" checked={build.allow_urls ?? true} hint="Sempre pede confirmação ao jogador." onChange={(v) => setBuild('allow_urls', v ? undefined : false)} />
+        <CheckField label={t('studio/settings/allow_urls')} checked={build.allow_urls ?? true} hint={t('studio/settings/allow_urls_hint')} onChange={(v) => setBuild('allow_urls', v ? undefined : false)} />
         <CheckField
-          label="Cifrar o PCK (avançado)"
+          label={t('studio/settings/encrypt_pck')}
           checked={build.protection?.encrypt_pck ?? false}
           onChange={(v) => edit((d) => void (((d.build ??= {}).protection ??= {}).encrypt_pck = v || undefined))}
         />
         <SelectField
-          label="Save ou perfil com assinatura que não confere"
+          label={t('studio/settings/tamper')}
           value={build.protection?.save_tamper ?? 'flag'}
           options={[
-            { value: 'ignore', label: 'Ignorar' },
-            { value: 'flag', label: 'Marcar (padrão)' },
-            { value: 'reject', label: 'Rejeitar' },
+            { value: 'ignore', label: t('studio/settings/tamper_ignore') },
+            { value: 'flag', label: t('studio/settings/tamper_flag') },
+            { value: 'reject', label: t('studio/settings/tamper_reject') },
           ]}
           onChange={(v) => edit((d) => void (((d.build ??= {}).protection ??= {}).save_tamper = v === 'flag' ? undefined : (v as 'ignore')))}
         />
-        <TextField label="Perfil de assinatura no Windows" value={build.signing?.windows} hint="Nome de um perfil guardado no cofre do sistema; credenciais nunca ficam no projeto." onChange={(v) => edit((d) => void (((d.build ??= {}).signing ??= {}).windows = v || undefined))} />
-        <TextField label="Perfil de assinatura no macOS" value={build.signing?.macos} onChange={(v) => edit((d) => void (((d.build ??= {}).signing ??= {}).macos = v || undefined))} />
-        {build.protection?.save_key_id && <p className="ps-desc">Impressão digital da chave de saves: {build.protection.save_key_id} (gravada pelo Studio no primeiro build de release).</p>}
+        <TextField label={t('studio/settings/sign_windows')} value={build.signing?.windows} hint={t('studio/settings/sign_windows_hint')} onChange={(v) => edit((d) => void (((d.build ??= {}).signing ??= {}).windows = v || undefined))} />
+        <TextField label={t('studio/settings/sign_macos')} value={build.signing?.macos} onChange={(v) => edit((d) => void (((d.build ??= {}).signing ??= {}).macos = v || undefined))} />
+        {build.protection?.save_key_id && <p className="ps-desc">{t('studio/settings/key_fingerprint', { id: build.protection.save_key_id })}</p>}
       </Section>
 
-      <Section title="Versão do runtime">
-        <TextField label="Versão mínima do runtime" value={draft.runtime?.min_version} onChange={(v) => edit((d) => void ((d.runtime ??= {}).min_version = v.trim() || undefined))} />
-        <TextField label="Faixa de versões do Godot" value={draft.runtime?.godot} hint="Por exemplo >=4.7.0 <5.0.0. O build falha se o Godot do Studio estiver fora da faixa." onChange={(v) => edit((d) => void ((d.runtime ??= {}).godot = v.trim() || undefined))} />
-        <TextField label="Arquivo de tema" value={draft.theme} placeholder="theme.json" hint="Caminho relativo à pasta do projeto. Em branco: theme.json, ou o preset classic se não existir." onChange={(v) => edit((d) => void (d.theme = v.trim() || undefined))} />
+      <Section title={t('studio/settings/sec_runtime')}>
+        <TextField label={t('studio/settings/runtime_min')} value={draft.runtime?.min_version} onChange={(v) => edit((d) => void ((d.runtime ??= {}).min_version = v.trim() || undefined))} />
+        <TextField label={t('studio/settings/godot_range')} value={draft.runtime?.godot} hint={t('studio/settings/godot_range_hint')} onChange={(v) => edit((d) => void ((d.runtime ??= {}).godot = v.trim() || undefined))} />
+        <TextField label={t('studio/settings/theme_file')} value={draft.theme} placeholder="theme.json" hint={t('studio/settings/theme_file_hint')} onChange={(v) => edit((d) => void (d.theme = v.trim() || undefined))} />
       </Section>
 
-      <Section title="Acessibilidade" description="O jogo exportado já traz o mínimo do v1 (Req §12) sem trabalho seu: tamanho do texto de 80% a 200%, texto instantâneo, redução de movimento, legendas, menus por teclado ou gamepad e alto contraste na caixa de diálogo.">
+      <Section title={t('studio/settings/sec_a11y')} description={t('studio/settings/sec_a11y_d')}>
         {contrast ? (
           contrast.ok ? (
             <p role="status" className="ps-ok">
-              Contraste do texto ({contrast.text}) sobre o painel ({contrast.panel}): {ratioText(contrast.ratio)}:1, acima do mínimo de {ratioText(MIN_CONTRAST)}:1.
+              {t('studio/settings/contrast_ok', { text: contrast.text, panel: contrast.panel, ratio: ratioText(contrast.ratio), min: ratioText(MIN_CONTRAST) })}
             </p>
           ) : (
             <p role="alert" className="ps-warn">
-              Contraste baixo: o texto ({contrast.text}) sobre o painel ({contrast.panel}) dá {ratioText(contrast.ratio)}:1, abaixo do mínimo de {ratioText(MIN_CONTRAST)}:1. Escureça o painel ou clareie o texto no tema; com “alto contraste” ligado, o jogador recebe fundo opaco, mas o ideal é que o padrão já passe.
+              {t('studio/settings/contrast_low', { text: contrast.text, panel: contrast.panel, ratio: ratioText(contrast.ratio), min: ratioText(MIN_CONTRAST) })}
             </p>
           )
         ) : (
-          <p role="status">Não foi possível calcular o contraste: as cores do tema (colors.text e colors.panel) não estão no formato #rrggbb ou #rrggbbaa.</p>
+          <p role="status">{t('studio/settings/contrast_unknown')}</p>
         )}
-        <p className="ps-desc">A conta considera o painel translúcido sobre cena toda preta ou toda branca e usa o pior caso.</p>
+        <p className="ps-desc">{t('studio/settings/contrast_note')}</p>
       </Section>
 
       <SaveKeySection />
 
-      <div className="ps-actions" role="group" aria-label="Salvar">
+      <div className="ps-actions" role="group" aria-label={t('studio/settings/save_aria')}>
         {issues.length > 0 && (
           <ul role="alert" className="ps-issues">
             {issues.map((i, k) => (
@@ -575,7 +576,7 @@ export function ProjectSettings({ fs }: { fs: ProjectFs }) {
           </ul>
         )}
         <button type="button" onClick={() => void save()} disabled={!dirty || issues.length > 0 || saving || !ctx}>
-          Salvar configurações
+          {t('studio/settings/save_btn')}
         </button>
         <button
           type="button"
@@ -585,9 +586,9 @@ export function ProjectSettings({ fs }: { fs: ProjectFs }) {
             setStatus(null);
           }}
         >
-          Descartar mudanças
+          {t('studio/settings/discard')}
         </button>
-        {dirty && <span>Há mudanças não salvas.</span>}
+        {dirty && <span>{t('studio/settings/unsaved')}</span>}
         {status && <p role={status.kind === 'error' ? 'alert' : 'status'}>{status.text}</p>}
       </div>
     </section>
@@ -599,6 +600,7 @@ export function ProjectSettings({ fs }: { fs: ProjectFs }) {
  * com um final e as músicas já usadas nas cenas (Req §11.1).
  */
 function GallerySuggestions({ store, sections }: { store: DocumentStore; sections: readonly string[] }) {
+  const t = useT();
   const doc = useSyncExternalStore(
     (notify) => store.subscribe(notify),
     () => store.getState().doc,
@@ -606,18 +608,18 @@ function GallerySuggestions({ store, sections }: { store: DocumentStore; section
   const suggestion = useMemo(() => suggestGallery(doc), [doc]);
   const rows = (
     [
-      ['images', 'Imagens', suggestion.images],
-      ['music', 'Músicas', suggestion.music],
+      ['images', 'suggested_images', suggestion.images],
+      ['music', 'suggested_music', suggestion.music],
     ] as const
   ).filter(([key, , ids]) => sections.includes(key) && ids.length > 0);
   if (!rows.length) return null;
   return (
-    <div role="group" aria-label="Sugestões para a galeria" className="ps-suggest">
-      {rows.map(([key, label, ids]) => (
+    <div role="group" aria-label={t('studio/settings/suggestions_aria')} className="ps-suggest">
+      {rows.map(([key, msg, ids]) => (
         <p key={key} className="ps-desc">
-          {label} sugeridas: {ids.join(', ')}.{' '}
+          {t(`studio/settings/${msg}`, { list: ids.join(', ') })}{' '}
           <button type="button" onClick={() => store.applyEdit(markAssets.build(doc, { ids: [...ids], on: true }), { label: markAssets.label instanceof Function ? markAssets.label({ ids: [...ids], on: true }) : markAssets.label, autoTest: true })}>
-            Marcar {ids.length} na galeria
+            {t('studio/settings/mark_n', { count: ids.length })}
           </button>
         </p>
       ))}
