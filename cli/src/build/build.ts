@@ -18,6 +18,7 @@ import { ExportError, exportPlatforms, importStaging, spawnRunner, type ExportRu
 import { normalizePlatforms, PLATFORMS, type Platform } from './export-presets.js';
 import { buildManifest, formatReport, manifestIssues, type BuildManifest } from './manifest.js';
 import { signOutput } from './signing.js';
+import { systemVault, type SecretVault } from './vault.js';
 import { resolvePlugins } from './cli.js';
 import type { DependencyIssue } from '../plugins/errors.js';
 import type { PreparedPlugin } from '../plugins/dependencies.js';
@@ -51,6 +52,8 @@ export interface BuildOptions {
   run?: ExportRunner;
   now?: Date;
   env?: NodeJS.ProcessEnv;
+  /** Cofre do sistema (chaves de saves e perfis de assinatura); padrão: o cofre do SO. Testes passam um em memória. */
+  vault?: SecretVault;
   /** Bytes livres no disco da pasta de trabalho; padrão: `statfs`. */
   freeBytes?: (dir: string) => number;
   assetCache?: AssetCache | false;
@@ -174,6 +177,7 @@ export async function runBuildPipeline(o: BuildOptions): Promise<BuildResult> {
       newSaveKey: o.newSaveKey ?? false,
       ...(o.pckTemplatesDir ? { pckTemplatesDir: o.pckTemplatesDir } : {}),
       ...(o.env ? { env: o.env } : {}),
+      ...(o.vault ? { vault: o.vault } : {}),
     });
     warnings.push(...stage.warnings);
     if (stage.updateSaveKeyId) {
@@ -209,7 +213,7 @@ export async function runBuildPipeline(o: BuildOptions): Promise<BuildResult> {
     try {
       exports = await exportPlatforms({
         stagingDir, platforms, outDir: exportDir, deliveryDir: outRoot, godot, run, alreadyImported: true, assetCache: false,
-        sign: (p, dir, exe) => signOutput(p, dir, exe, title, { ...(o.env ? { env: o.env } : {}), run }),
+        sign: (p, dir, exe) => signOutput(p, dir, exe, title, { ...(o.env ? { env: o.env } : {}), run, profiles: signingProfiles(build), vault: o.vault ?? systemVault }),
       });
     } catch (e) {
       if (e instanceof ExportError) return { ...stop(e.stage === 'import' ? EXIT.platform : EXIT.prerequisite, e.message), stage };
@@ -243,3 +247,12 @@ export async function runBuildPipeline(o: BuildOptions): Promise<BuildResult> {
 }
 
 export { PLATFORMS };
+
+/** `build.signing` do `project.json`: o nome do perfil de cada plataforma (as credenciais ficam no cofre). */
+function signingProfiles(build: Record<string, unknown>): { windows?: string; macos?: string } {
+  const s = (build.signing ?? {}) as { windows?: unknown; macos?: unknown };
+  return {
+    ...(typeof s.windows === 'string' && s.windows ? { windows: s.windows } : {}),
+    ...(typeof s.macos === 'string' && s.macos ? { macos: s.macos } : {}),
+  };
+}

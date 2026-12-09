@@ -14,6 +14,8 @@ export interface SecretVault {
   get(account: string): Promise<string | undefined>;
   /** Guarda o segredo; lança se o cofre não estiver disponível. */
   set(account: string, value: string): Promise<void>;
+  /** Apaga a entrada; sem entrada não é erro. */
+  delete(account: string): Promise<void>;
 }
 
 /** Conta de um segredo do projeto no cofre: `<project_id>/save-key` (BS §8.1). */
@@ -58,6 +60,15 @@ export const systemVault: SecretVault = {
       await feed('secret-tool', ['store', `--label=VN Studio ${account}`, 'service', KEYCHAIN_SERVICE, 'account', account], value);
     }
   },
+  async delete(account) {
+    try {
+      if (process.platform === 'darwin') await run('security', ['delete-generic-password', '-s', KEYCHAIN_SERVICE, '-a', account]);
+      else if (process.platform === 'win32') await run('cmdkey', [`/delete:${KEYCHAIN_SERVICE}:${account}`], { windowsHide: true });
+      else await run('secret-tool', ['clear', 'service', KEYCHAIN_SERVICE, 'account', account]);
+    } catch {
+      // já não existia
+    }
+  },
 };
 
 /** Cofre em memória, para testes. */
@@ -68,6 +79,9 @@ export function memoryVault(initial: Record<string, string> = {}): SecretVault &
     get: async (a) => entries[a],
     set: async (a, v) => {
       entries[a] = v;
+    },
+    delete: async (a) => {
+      delete entries[a];
     },
   };
 }

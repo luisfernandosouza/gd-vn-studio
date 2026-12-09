@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { formatSummary, summarizeProject } from '../project/summary.js';
+import { runSignProfile, SIGN_PROFILE_USAGE } from '../build/signing-cli.js';
 import { runSaveKey, SAVE_KEY_USAGE } from '../build/savekey-cli.js';
 import { BUILD_USAGE, EXPORT_USAGE, runBuild, runExport, runStage, STAGE_USAGE } from '../build/cli.js';
 import { runCompile } from '../bundle/cli.js';
@@ -19,6 +20,8 @@ const USAGE = `uso: vnstudio <comando>
                                        gera o jogo de ponta a ponta, com manifesto e relatório (BS §3, §9, §11)
   save-key export|import|status ...
                                        exporta, importa ou confere a chave de saves (.vnkey, BS §8.1)
+  sign-profile set|list|remove ...
+                                       perfis de assinatura de código no cofre do sistema (BS §3 passo 9)
   compile [--edition standard|censored] [--stage] <pasta> <saída> [<plugin>...]
                                        gera o bundle (BS §5.1, §5.3, §5.4)
   --version                            versão da CLI
@@ -38,6 +41,8 @@ if (cmd === '--version' || cmd === '-v') {
   process.exitCode = args.includes('--help') ? (console.log(BUILD_USAGE), 0) : await runBuild(args);
 } else if (cmd === 'save-key') {
   process.exitCode = args.includes('--help') ? (console.log(SAVE_KEY_USAGE), 0) : await runSaveKey(args);
+} else if (cmd === 'sign-profile') {
+  process.exitCode = args.includes('--help') ? (console.log(SIGN_PROFILE_USAGE), 0) : await runSignProfile(args);
 } else if (cmd === 'validate') {
   process.exitCode = runValidate(args);
 } else if (cmd === 'compile') {

@@ -28,7 +28,7 @@ Este documento define **como um projeto do Studio vira um jogo distribuível**: 
 | Template do runtime | Embutido no Studio, por versão do runtime | Projeto Godot do runtime, já com `addons/vn_runtime_sdk/` |
 | Binário do Godot | Sidecar do Studio ou `~/.vnstudio/godot/<versão>/` | Versão **exata** fixada pelo runtime (SDK §2.4) |
 | Templates de exportação | `~/.vnstudio/godot/<versão>/templates/` | Baixados sob demanda, com hash conferido (B004) |
-| Perfis de assinatura | Cofre do sistema operacional | O projeto guarda só o nome do perfil (`build.signing`) |
+| Perfis de assinatura | Cofre do sistema operacional (`vnstudio/signing/<nome>`, §3.3) | O projeto guarda só o nome do perfil (`build.signing`) |
 
 ### 2.1. Versão do runtime e do Godot
 
@@ -63,6 +63,21 @@ Cada etapa pode falhar com um código `B0xx` (§13). Falhas que dependem de uma 
 2. Confere os pré-requisitos de cada plataforma pedida (Req §7.1). Faltando algo que impede gerar o arquivo, B001; faltando só a assinatura, B010 (aviso).
 3. Estima o espaço necessário (soma dos assets × 3, mais 500 MB por plataforma) e falha com B013 se não houver.
 4. Em builds de release, resolve a chave de saves (§8.1) e falha com B017 se `build.protection.save_key_id` existir e a chave disponível faltar ou não conferir.
+
+### 3.3. Assinatura de código (passo 9)
+
+`build.signing.windows` e `build.signing.macos` nomeiam um perfil. O perfil é um JSON no cofre do sistema (conta `signing/<nome>`, junto com a `save-key` do §8.1), lido igual pelo Studio e pela CLI, e tem estes campos de texto:
+
+| Plataforma | Campos | Ferramenta |
+|---|---|---|
+| Windows | `cert` (caminho do `.pfx`), `password`, `timestamp_url` (opcional) | `osslsigncode` assina o `.exe` |
+| macOS | `identity` (identidade do `codesign`); para notarizar, `apple_id`, `team_id` e `notary_password` (senha específica de app) | `codesign --options runtime`, `notarytool submit --wait` e `stapler staple`; só em hospedeiro macOS |
+
+As variáveis `VNSTUDIO_SIGN_<WINDOWS|MACOS>_<CAMPO>` (`CERT`, `PASSWORD`, `TIMESTAMP_URL`, `IDENTITY`, `APPLE_ID`, `TEAM_ID`, `NOTARY_PASSWORD`) sobrescrevem campo a campo o que veio do cofre, para a CI. Sem perfil, sem o campo obrigatório, sem a ferramenta ou fora do Mac, a plataforma sai sem assinatura com o aviso B010 (e o motivo no relatório); notarização recusada pela Apple também vira B010, sem derrubar o build. Linux e Web não têm assinatura no v1.
+
+`vnstudio sign-profile set|list|remove` cria e apaga perfis; o índice `~/.vnstudio/signing-profiles.json` guarda só nome e plataforma (para a tela de Preferências do Studio, Req §7.1 passo 4, listar sem abrir o cofre). As senhas vão por `VNSTUDIO_SIGN_PASSWORD` e `VNSTUDIO_SIGN_NOTARY_PASSWORD`, nunca na linha de comando. O certificado e a conta Apple Developer são do autor: o Studio e a CLI não os compram nem os criam.
+
+**Instaladores do próprio Studio.** A workflow `studio-installers.yml` assina o Windows (`WINDOWS_CERTIFICATE`, `.pfx` em base64, e `WINDOWS_CERTIFICATE_PASSWORD`) e assina e notariza o macOS (`APPLE_CERTIFICATE`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`) na release, quando os secrets existem; sem eles o instalador sai sem assinatura, com um aviso na CI.
 
 ### 3.2. Dependências
 
@@ -407,7 +422,7 @@ vnstudio build <pasta-do-projeto> \
 
 A CLI nunca gera chave de saves nova por conta própria quando `build.protection.save_key_id` existe: sem a chave no cofre nem em `VNSTUDIO_SAVE_KEY`, sai com B017 (código 2).
 
-Assinatura na CLI: os perfis são lidos do cofre como no Studio, ou de variáveis de ambiente `VNSTUDIO_SIGN_<PLATAFORMA>_*` para CI. O `.github/workflows` de exemplo fica para a próxima revisão.
+Assinatura na CLI: os perfis são lidos do cofre como no Studio, ou de variáveis de ambiente `VNSTUDIO_SIGN_<PLATAFORMA>_*` para CI (§3.3). O `.github/workflows` de exemplo fica para a próxima revisão.
 
 ### 11.1. Build de debug
 

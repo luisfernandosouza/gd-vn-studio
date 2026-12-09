@@ -15,3 +15,4 @@ export * from './build.js';
 export * from './result.js';
 export * from './savekey.js';
 export * from './savekey-cli.js';
+export * from './signing-cli.js';
