@@ -1,6 +1,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open } from '@tauri-apps/plugin-dialog';
+import { checkSaveKey, importSaveKeyFile } from './savekey';
 import type { BuildResultJson, BuildResultPlatform } from '../../../cli/src/build/result';
 
 export type Platform = 'windows' | 'linux' | 'macos' | 'web';
@@ -103,7 +104,7 @@ const tauriExportIo: ExportIo = {
     }
   },
   // O cofre do sistema é lido pela CLI (`vnstudio save-key status`); se não der para saber, o build para com B017 (BS §3.1 passo 4).
-  saveKeyAvailable: async (projectId, _keyId, projectRoot) => (projectRoot ? checkSaveKey(projectRoot) : null),
+  saveKeyAvailable: async (_projectId, _keyId, projectRoot) => (projectRoot ? checkSaveKey(projectRoot) : null),
   async importSaveKey(_projectId, projectRoot) {
     if (!projectRoot) return false;
     const r = await importSaveKeyFile(projectRoot);

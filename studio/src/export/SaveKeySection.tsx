@@ -48,7 +48,7 @@ export function SaveKeySection() {
           {t('studio/savekey/import')}
         </button>
       </div>
-      {outcome && <p role={outcome.kind === 'error' ? 'alert' : 'status'}>{outcome.kind === 'error' ? t('studio/savekey/error', { detail: outcome.text }) : outcome.text}</p>}
+      {outcome && <p role={outcome.kind === 'error' ? 'alert' : 'status'}>{outcome.kind === 'error' ? t('studio/savekey/error', { detail: outcome.text }) : outcome.kind === 'done' ? outcome.text : ''}</p>}
     </Section>
   );
 }
