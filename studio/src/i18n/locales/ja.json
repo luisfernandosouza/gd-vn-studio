@@ -258,6 +258,7 @@
     "studio/chapters/group_add": "グループを追加",
     "studio/chapters/scenes": "シーン",
     "studio/chapters/scene_new": "新しいシーン",
+    "studio/chapters/scene_delete": "シーンを削除",
     "studio/chapters/schedule": "スケジュール",
     "studio/chapters/preset_manual": "別のシーンから呼ばれたときだけ",
     "studio/chapters/preset_once": "一度きりのイベント",
