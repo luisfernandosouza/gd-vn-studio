@@ -1,6 +1,6 @@
 # Roadmap de conclusão do Studio
 
-- **Situação:** proposta, aguardando aprovação do Luis (decisão D0). Nenhuma tarefa abaixo foi iniciada.
+- **Situação:** aprovado pelo Luis em 10/12/2026 (decisão D0). Fase 1 em andamento.
 - **Base:** `main` em 2026-12-10 (commit `a822480`), Studio 1.0.1, auditoria de UX/UI do editor de cena de 2026-12-10, specs `specs-v1.0.0`, backlog da v1.1 (issues #230 a #248) e reteste da 1.0.1 no Windows.
 - **Documento mestre:** "GD VN Studio — Documento mestre de conclusão do editor" (Claude Doc do projeto). Este arquivo é a versão de trabalho do roadmap; o estado de cada módulo fica em [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
@@ -142,7 +142,7 @@ Sem dependência, podem começar a qualquer momento: F1.1 a F1.4, F1.8, F3.3, F3
 
 | # | Decisão | Recomendação | Antes de |
 |---|---|---|---|
-| D0 | Aprovar este roadmap | Aprovar e começar pela Fase 1 | Qualquer implementação |
+| D0 | Aprovar este roadmap | Aprovado em 10/12/2026: começar pela Fase 1 | Qualquer implementação |
 | D1 | Onde documentar a interface do Studio | Nova seção §15 na spec 04 | F2.3 |
 | D2 | O que abre ao carregar um projeto | Início; última cena depois, como preferência | F2.3 |
 | D3 | Regra de "mover passo" | Gravar `next` explícito onde a ligação implícita mudaria, com aviso | F1.5 |
