@@ -19,6 +19,7 @@ import { ProblemsPanel } from '../validation/ProblemsPanel';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import type { ProjectFs } from './fs';
 import { useProjectSession } from './session';
+import { SummaryCounts } from './SummaryCounts';
 
 /** Resumo do projeto aberto. Os editores (M6-02 em diante) ocupam este lugar. */
 export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: ProjectFs; pickFolder?: (title: string) => Promise<string | null>; pickFiles?: (title: string) => Promise<string[] | null> } = {}) {
@@ -213,11 +214,7 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
           {t('studio/project/newer_minor', { version: project.format_version })}
         </p>
       )}
-      <ul>
-        <li>{t('studio/project/chapters', { count: entities.chapters.length })}</li>
-        <li>{t('studio/project/scenes', { count: entities.scenes.length })}</li>
-        <li>{t('studio/project/characters', { count: entities.characters.length })}</li>
-      </ul>
+      <SummaryCounts store={store} fallback={{ chapters: entities.chapters.length, scenes: entities.scenes.length, characters: entities.characters.length }} />
       {fs && (
         <button type="button" onClick={() => setView('settings')}>
           {t('studio/nav/settings')}
