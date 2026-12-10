@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createDocumentStore, type DocumentStore, type LogicalDocument } from '../document';
+import { DocumentBar } from '../document/DocumentBar';
 import { MemoryFs } from '../project-manager/memory-fs';
 import { ChapterManager } from './ChapterManager';
 
@@ -23,13 +24,18 @@ const row = (id: string) => document.querySelector(`[data-scene="${id}"]`) as HT
 describe('ChapterManager', () => {
   it('lista as cenas do capítulo e aplica uma predefinição', () => {
     const store = makeStore();
-    render(<ChapterManager store={store} />);
+    render(
+      <>
+        <DocumentBar store={store} />
+        <ChapterManager store={store} />
+      </>,
+    );
     expect(document.querySelectorAll('[data-scene]')).toHaveLength(2);
     fireEvent.change(within(row('s1')).getByLabelText('Schedule'), { target: { value: 'manual' } });
     expect(scene(store, 's1').scheduling).toEqual({ mode: 'manual' });
     fireEvent.change(within(row('s2')).getByLabelText('Schedule'), { target: { value: 'important' } });
     expect(within(row('s2')).getByText('High')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Undo: / }));
     expect(scene(store, 's2').scheduling).toBeUndefined();
   });
 

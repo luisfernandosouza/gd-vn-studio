@@ -1419,6 +1419,11 @@
     "studio/scene/json_invalid_detail": "無効な JSON のため、まだ保存されていません: {detail}",
     "studio/scene/json_refused": "保存されていません: {detail}",
     "studio/scene/json_discard": "入力したテキストを破棄",
-    "studio/scene/json_pending": "まだ保存されていないテキストがある項目: {count}"
+    "studio/scene/json_pending": "まだ保存されていないテキストがある項目: {count}",
+    "studio/history_buttons/undo_action": "元に戻す: {action}",
+    "studio/history_buttons/redo_action": "やり直す: {action}",
+    "studio/history_buttons/nothing_undo": "元に戻す操作はありません",
+    "studio/history_buttons/nothing_redo": "やり直す操作はありません",
+    "studio/document_bar/label": "プロジェクト"
   }
 }

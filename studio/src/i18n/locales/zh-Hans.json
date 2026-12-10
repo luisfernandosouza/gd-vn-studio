@@ -1419,6 +1419,11 @@
     "studio/scene/json_invalid_detail": "JSON 无效，尚未保存：{detail}",
     "studio/scene/json_refused": "未保存：{detail}",
     "studio/scene/json_discard": "放弃我的文本",
-    "studio/scene/json_pending": "{count} 个字段的文本尚未保存："
+    "studio/scene/json_pending": "{count} 个字段的文本尚未保存：",
+    "studio/history_buttons/undo_action": "撤销：{action}",
+    "studio/history_buttons/redo_action": "重做：{action}",
+    "studio/history_buttons/nothing_undo": "没有可撤销的操作",
+    "studio/history_buttons/nothing_redo": "没有可重做的操作",
+    "studio/document_bar/label": "项目"
   }
 }

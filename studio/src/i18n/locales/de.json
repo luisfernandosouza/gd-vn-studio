@@ -1419,6 +1419,11 @@
     "studio/scene/json_invalid_detail": "Ungültiges JSON, noch nicht gespeichert: {detail}",
     "studio/scene/json_refused": "Nicht gespeichert: {detail}",
     "studio/scene/json_discard": "Meinen Text verwerfen",
-    "studio/scene/json_pending": "{count} Feld(er) mit noch nicht gespeichertem Text:"
+    "studio/scene/json_pending": "{count} Feld(er) mit noch nicht gespeichertem Text:",
+    "studio/history_buttons/undo_action": "Rückgängig: {action}",
+    "studio/history_buttons/redo_action": "Wiederholen: {action}",
+    "studio/history_buttons/nothing_undo": "Nichts rückgängig zu machen",
+    "studio/history_buttons/nothing_redo": "Nichts zu wiederholen",
+    "studio/document_bar/label": "Projekt"
   }
 }

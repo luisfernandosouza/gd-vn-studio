@@ -1419,6 +1419,11 @@
     "studio/scene/json_invalid_detail": "Invalid JSON, not saved yet: {detail}",
     "studio/scene/json_refused": "Not saved: {detail}",
     "studio/scene/json_discard": "Discard my text",
-    "studio/scene/json_pending": "{count} field(s) with text not saved yet:"
+    "studio/scene/json_pending": "{count} field(s) with text not saved yet:",
+    "studio/history_buttons/undo_action": "Undo: {action}",
+    "studio/history_buttons/redo_action": "Redo: {action}",
+    "studio/history_buttons/nothing_undo": "Nothing to undo",
+    "studio/history_buttons/nothing_redo": "Nothing to redo",
+    "studio/document_bar/label": "Project"
   }
 }

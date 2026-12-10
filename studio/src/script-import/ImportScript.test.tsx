@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createDocumentStore, type DocumentStore, type LogicalDocument } from '../document';
+import { DocumentBar } from '../document/DocumentBar';
 import { MemoryFs } from '../project-manager/memory-fs';
 import { SceneEditor } from '../scene-editor/SceneEditor';
 
@@ -28,7 +29,12 @@ function makeStore(): DocumentStore {
 describe('Importar roteiro no editor de cenas', () => {
   it('mostra a prévia, deixa recusar personagem novo e importa a cena', async () => {
     const store = makeStore();
-    render(<SceneEditor store={store} />);
+    render(
+      <>
+        <DocumentBar store={store} />
+        <SceneEditor store={store} />
+      </>,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Import script' }));
     fireEvent.change(screen.getByLabelText('Script text'), { target: { value: '# Praia\n[background: sol]\nBob: Oi\n? sim\n? não' } });
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
@@ -47,7 +53,7 @@ describe('Importar roteiro no editor de cenas', () => {
     expect(Object.values(characters).map((c) => c.name)).toEqual(['Bob']);
     expect((Object.values(scenes)[0] as { chapter: string }).chapter).toBe('c1');
     expect(screen.getByDisplayValue('Praia')).toBeInTheDocument(); // a cena importada abre no editor
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Undo: / }));
     expect(Object.keys(store.getState().doc.scenes)).toHaveLength(0);
   });
 

@@ -1419,6 +1419,11 @@
     "studio/scene/json_invalid_detail": "JSON non valido, non ancora salvato: {detail}",
     "studio/scene/json_refused": "Non salvato: {detail}",
     "studio/scene/json_discard": "Scarta il mio testo",
-    "studio/scene/json_pending": "{count} campo/i con testo non ancora salvato:"
+    "studio/scene/json_pending": "{count} campo/i con testo non ancora salvato:",
+    "studio/history_buttons/undo_action": "Annulla: {action}",
+    "studio/history_buttons/redo_action": "Ripeti: {action}",
+    "studio/history_buttons/nothing_undo": "Niente da annullare",
+    "studio/history_buttons/nothing_redo": "Niente da ripetere",
+    "studio/document_bar/label": "Progetto"
   }
 }

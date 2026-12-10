@@ -49,6 +49,7 @@ function JsonField({ value, onCommit, label, draftKey }: { value: unknown; onCom
     <>
       <textarea
         aria-label={label}
+        data-native-undo
         aria-invalid={!!draft?.error}
         className="se-json"
         rows={3}

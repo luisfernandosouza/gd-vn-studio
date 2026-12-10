@@ -21,8 +21,6 @@ const entries = (o: Record<string, Json> | undefined): Json[] => Object.values(o
 export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: DocumentStore; initialSceneId?: string; initialNodeId?: string }) {
   const t = useT();
   const doc = useStore(store, (s) => s.doc);
-  const canUndo = useStore(store, (s) => s.undoStack.length > 0);
-  const canRedo = useStore(store, (s) => s.redoStack.length > 0);
   const scenes = useMemo(
     () => entries(doc.scenes).map((s) => ({ id: String(s.id), title: String(s.title ?? s.id), chapter: (s.chapter as string | null) ?? null })),
     [doc.scenes],
@@ -86,13 +84,6 @@ export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: D
     <section
       className="scene-editor"
       aria-label={t('studio/scene/title')}
-      onKeyDown={(e) => {
-        const target = e.target as HTMLElement;
-        if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
-        e.preventDefault();
-        if (e.shiftKey) store.redo();
-        else store.undo();
-      }}
     >
       <aside className="se-scenes">
         <h2>{t('studio/scene/title')}</h2>
@@ -132,12 +123,6 @@ export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: D
                 value={String(scene.title ?? '')}
                 onChange={(e) => safe(() => runCommand(store, setSceneField, { sceneId, path: '/title', value: e.target.value }, `${sceneId}/title`))}
               />
-              <button type="button" disabled={!canUndo} onClick={() => store.undo()}>
-                {t('studio/scene/undo')}
-              </button>
-              <button type="button" disabled={!canRedo} onClick={() => store.redo()}>
-                {t('studio/scene/redo')}
-              </button>
               <div role="tablist">
                 {(['script', 'graph'] as const).map((v) => (
                   <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)}>
