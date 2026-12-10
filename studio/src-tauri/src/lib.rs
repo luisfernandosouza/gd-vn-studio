@@ -88,7 +88,20 @@ fn preview_window_open(
     state: tauri::State<'_, preview_window::WindowState>,
     options: preview_window::OpenOptions,
 ) -> Result<preview_window::OpenedWindow, String> {
-    preview_window::open(&state, &resource_dir(&app), &options)
+    // A janela do Preview abre no monitor do Studio, dentro da área útil (F1.9).
+    let work_area = app
+        .get_webview_window("main")
+        .and_then(|w| w.current_monitor().ok().flatten())
+        .map(|m| {
+            let area = m.work_area();
+            (
+                area.position.x,
+                area.position.y,
+                area.size.width,
+                area.size.height,
+            )
+        });
+    preview_window::open(&state, &resource_dir(&app), &options, work_area)
 }
 
 #[tauri::command]

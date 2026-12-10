@@ -36,7 +36,7 @@ Fase 1 Confiabilidade ──► Studio 1.0.2
 | F1.6 | JSON inválido nunca descartado em silêncio (paliativo até F3.12) | P1 | baixa | — | sim | Concluída (#266) |
 | F1.7 | Desfazer e refazer globais em qualquer foco, com rótulo no botão | P0 | baixa | — | não | Concluída (#267) |
 | F1.8 | Indicador de salvamento com "Tentar de novo" | P0 | baixa | — | sim | Concluída (#268) |
-| F1.9 | Barra de título da janela do Preview fora da tela: reproduzir e corrigir tamanho e posição | P1 | baixa a média | — | sim | Pendente |
+| F1.9 | Barra de título da janela do Preview fora da tela: reproduzir e corrigir tamanho e posição | P1 | baixa a média | — | sim | Concluída (#269); falta conferir no Windows |
 | F1.10 | Fechar #230, #231, #232, #234, #235; publicar a 1.0.2 (PRs 258, 259 e esta fase) | P0 | baixa | F1.1–F1.8 | — | Pendente |
 
 **Aceite:** editar e fechar em menos de 1 s mantém a edição (20/20); erro forçado num editor não derruba o app; mover qualquer passo da demo não muda o grafo de arestas sem aviso; o inspetor não grava `then: "scene"`.

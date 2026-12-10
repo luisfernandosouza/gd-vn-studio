@@ -38,7 +38,7 @@ Legenda: **Concluído** = funciona no caminho principal e tem teste; **Incomplet
 | Plugin Manager | `plugin-manager/` | Incompleto | Formulário de `config_schema`; token do GitHub (#237) | F4.4, F4.10 |
 | Extensões de editor | `extensions/` | Não integrado | Host testado, nunca montado no app | F4.3 |
 | Disponibilidade | `availability/` | Incompleto | Depende do Preview sem botão para abri-lo; falta "Tornar esta cena disponível" | F3.2, F4.8 |
-| Preview | `preview/`, `src-tauri/src/preview_window.rs` | Incompleto | Sem "começar daqui"; barra de título da janela fora da tela `[app]` | F4.7, F1.9 |
+| Preview | `preview/`, `src-tauri/src/preview_window.rs` | Incompleto | Sem "começar daqui" | F4.7 |
 | Exportação | `export/` | Concluído | — | — |
 | Modo stream | `stream-mode/` | Incompleto | Selos fixos em português; versão censurada só na fala | F3.3, F3.13 |
 | Galeria | `gallery/` | Concluído | — | — |
@@ -51,7 +51,7 @@ Legenda: **Concluído** = funciona no caminho principal e tem teste; **Incomplet
 | Achado | Causa | Tarefa |
 |---|---|---|
 | Imagens sem miniatura no Asset Manager | Não há componente de miniatura nem protocolo de mídia habilitado `[código]` | F2.1, F4.1 |
-| Barra de título do Preview em janela fora da tela | Provavelmente a janela nasce do tamanho da resolução base do jogo (hipótese) | F1.9 |
+| Barra de título do Preview em janela fora da tela | No modo Preview o runtime não aplica as configurações de tela, e o Godot abria a janela em 1920×1080 (`project.godot`). Corrigido na F1.9 (tamanho e posição pela área útil do monitor); falta conferir no Windows | F1.9 |
 | 4 erros de pesca falsos no validador da demo | Validação contínua sem o manifesto do plugin de catálogo `[código]` | F2.2 |
 
 Os defeitos da 1.0.1 corrigidos pelos PRs 258 e 259 (exportação no Windows, Preview no painel, CSP do catálogo, "Adicionar passo", apagar cena) estão na `main`, mas só chegam ao autor na 1.0.2 (F1.10).

@@ -39,6 +39,56 @@ pub struct OpenedWindow {
     pub pid: u32,
 }
 
+/// Onde a janela do Preview abre, em pixels físicos (F1.9, #269).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Placement {
+    pub width: u32,
+    pub height: u32,
+    pub x: i32,
+    pub y: i32,
+}
+
+/// Fração da área útil do monitor que a janela ocupa no máximo: sobra espaço para a barra de título.
+const FIT: f64 = 0.8;
+
+/// Resolução base usada quando `project.json` não diz outra (Data Model §2).
+pub const DEFAULT_RESOLUTION: (u32, u32) = (1920, 1080);
+
+/// Tamanho e posição da janela do Preview: a resolução do jogo, reduzida (sem distorcer) até caber em 80%
+/// da área útil do monitor do Studio, e centralizada nela. Sem isto, o Godot abre a janela com a resolução
+/// base (1920×1080) e, num monitor do mesmo tamanho, a barra de título fica fora da tela.
+pub fn placement(work: (i32, i32, u32, u32), resolution: (u32, u32)) -> Option<Placement> {
+    let (wx, wy, ww, wh) = work;
+    let (rw, rh) = resolution;
+    if ww == 0 || wh == 0 || rw == 0 || rh == 0 {
+        return None;
+    }
+    let scale = (f64::from(ww) * FIT / f64::from(rw))
+        .min(f64::from(wh) * FIT / f64::from(rh))
+        .min(1.0);
+    let width = ((f64::from(rw) * scale).floor() as u32).max(1);
+    let height = ((f64::from(rh) * scale).floor() as u32).max(1);
+    Some(Placement {
+        width,
+        height,
+        x: wx + ((ww - width) / 2) as i32,
+        y: wy + ((wh - height) / 2) as i32,
+    })
+}
+
+/// `settings.resolution` de `project.json`, ou a resolução padrão.
+pub fn project_resolution(root: &Path) -> (u32, u32) {
+    let read = || -> Option<(u32, u32)> {
+        let text = std::fs::read_to_string(root.join("project.json")).ok()?;
+        let json: serde_json::Value = serde_json::from_str(&text).ok()?;
+        let res = json.get("settings")?.get("resolution")?.as_array()?;
+        let w = u32::try_from(res.first()?.as_u64()?).ok()?;
+        let h = u32::try_from(res.get(1)?.as_u64()?).ok()?;
+        (w > 0 && h > 0).then_some((w, h))
+    };
+    read().unwrap_or(DEFAULT_RESOLUTION)
+}
+
 /// Argumentos do runtime nativo (PP §1.2, passo 2 e 6). Função pura, para testar sem abrir processo.
 pub fn runtime_args(
     pck: &Path,
@@ -47,11 +97,18 @@ pub fn runtime_args(
     token: &str,
     keep_saves: bool,
     debug_port: Option<u16>,
+    window: Option<Placement>,
 ) -> Vec<String> {
     let mut args = vec![
         "--main-pack".to_string(),
         pck.to_string_lossy().into_owned(),
     ];
+    if let Some(w) = window {
+        args.push("--resolution".into());
+        args.push(format!("{}x{}", w.width, w.height));
+        args.push("--position".into());
+        args.push(format!("{},{}", w.x, w.y));
+    }
     if let Some(debug) = debug_port {
         args.push("--remote-debug".into());
         args.push(format!("tcp://127.0.0.1:{debug}"));
@@ -141,10 +198,13 @@ pub fn kill(state: &WindowState) {
     }
 }
 
+/// Abre o runtime do Preview. `work_area` é a área útil (x, y, largura, altura em pixels físicos) do
+/// monitor onde está o Studio; sem ela, o Godot escolhe tamanho e posição.
 pub fn open(
     state: &WindowState,
     resource_dir: &Path,
     o: &OpenOptions,
+    work_area: Option<(i32, i32, u32, u32)>,
 ) -> Result<OpenedWindow, String> {
     let root = Path::new(&o.root);
     if !root.join("project.json").is_file() {
@@ -160,8 +220,17 @@ pub fn open(
     let debug = o
         .remote_debug
         .then(|| o.debug_port.unwrap_or(DEFAULT_DEBUG_PORT));
+    let window = work_area.and_then(|work| placement(work, project_resolution(root)));
     let child = Command::new(&godot)
-        .args(runtime_args(&pck, root, port, &token, o.keep_saves, debug))
+        .args(runtime_args(
+            &pck,
+            root,
+            port,
+            &token,
+            o.keep_saves,
+            debug,
+            window,
+        ))
         .stdin(Stdio::null())
         .spawn()
         .map_err(|e| format!("não foi possível abrir o runtime: {e}"))?;
@@ -198,6 +267,7 @@ mod tests {
             "ab",
             false,
             None,
+            None,
         );
         assert_eq!(
             a,
@@ -222,6 +292,7 @@ mod tests {
             "ab",
             true,
             Some(6007),
+            None,
         );
         assert!(a
             .windows(2)
@@ -236,6 +307,62 @@ mod tests {
         // o depurador vem antes do `--`
         let dash = a.iter().position(|x| x == "--").unwrap();
         assert!(a.iter().position(|x| x == "--remote-debug").unwrap() < dash);
+    }
+
+    #[test]
+    fn janela_cabe_no_monitor_e_fica_centralizada() {
+        // Monitor 1920×1080 com barra de tarefas de 40 px: 1920×1080 não cabe; vira 16:9 em 80% da área útil.
+        let p = placement((0, 0, 1920, 1040), (1920, 1080)).unwrap();
+        assert_eq!((p.width, p.height), (1479, 832));
+        assert_eq!((p.x, p.y), (220, 104));
+        assert!(p.y > 0, "a barra de título fica dentro da tela");
+        // Monitor à esquerda do principal (coordenadas negativas) e jogo pequeno: não amplia.
+        let p = placement((-2560, 0, 2560, 1400), (1280, 720)).unwrap();
+        assert_eq!((p.width, p.height), (1280, 720));
+        assert_eq!((p.x, p.y), (-1920, 340));
+        // Jogo vertical num monitor deitado.
+        let p = placement((0, 0, 1920, 1080), (1080, 1920)).unwrap();
+        assert_eq!(p.height, 864);
+        assert!(p.width < p.height);
+        assert!(placement((0, 0, 0, 0), (1920, 1080)).is_none());
+    }
+
+    #[test]
+    fn args_com_tamanho_e_posicao_antes_do_separador() {
+        let w = Placement {
+            width: 1479,
+            height: 832,
+            x: 220,
+            y: 104,
+        };
+        let a = runtime_args(
+            Path::new("r.pck"),
+            Path::new("/p"),
+            4000,
+            "ab",
+            false,
+            None,
+            Some(w),
+        );
+        assert!(a.windows(2).any(|x| x == ["--resolution", "1479x832"]));
+        assert!(a.windows(2).any(|x| x == ["--position", "220,104"]));
+        let dash = a.iter().position(|x| x == "--").unwrap();
+        assert!(a.iter().position(|x| x == "--position").unwrap() < dash);
+    }
+
+    #[test]
+    fn resolucao_do_projeto_ou_padrao() {
+        let dir = env::temp_dir().join(format!("vnstudio-res-proj-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(project_resolution(&dir), DEFAULT_RESOLUTION);
+        std::fs::write(
+            dir.join("project.json"),
+            r#"{"settings":{"resolution":[1280,720]}}"#,
+        )
+        .unwrap();
+        assert_eq!(project_resolution(&dir), (1280, 720));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
