@@ -1398,6 +1398,14 @@
     "studio/close/unsaved": "Não foi possível gravar o projeto: {error}\n\nSe sair agora, as últimas alterações podem se perder.",
     "studio/close/quit_anyway": "Sair mesmo assim",
     "studio/close/stay": "Manter o Studio aberto",
-    "studio/close/timeout": "a gravação está demorando demais."
+    "studio/close/timeout": "a gravação está demorando demais.",
+    "studio/error_boundary/title": "{scope} parou por causa de um erro.",
+    "studio/error_boundary/safe": "Seu projeto está seguro: as alterações que você já fez continuam na memória e seguem sendo gravadas automaticamente.",
+    "studio/error_boundary/reload_editor": "Recarregar este editor",
+    "studio/error_boundary/reload_app": "Recarregar o Studio",
+    "studio/error_boundary/copy": "Copiar detalhes",
+    "studio/error_boundary/copied": "Detalhes copiados. Cole no relato do defeito.",
+    "studio/error_boundary/copy_failed": "Não foi possível copiar. Selecione o texto abaixo e copie.",
+    "studio/error_boundary/details": "Detalhes técnicos"
   }
 }

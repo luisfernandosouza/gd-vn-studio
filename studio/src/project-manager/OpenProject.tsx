@@ -16,6 +16,7 @@ import { ProjectSettings } from '../settings/ProjectSettings';
 import { VariablesView } from '../variables/VariablesView';
 import { TranslationPanel } from '../translation/TranslationPanel';
 import { ProblemsPanel } from '../validation/ProblemsPanel';
+import { ErrorBoundary } from '../ui/ErrorBoundary';
 import type { ProjectFs } from './fs';
 import { useProjectSession } from './session';
 
@@ -63,7 +64,9 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
         <button type="button" onClick={() => setView('summary')}>
           {t('studio/scene/back')}
         </button>
-        <ProjectSettings fs={fs} />
+        <ErrorBoundary scope={t('studio/nav/settings')}>
+          <ProjectSettings fs={fs} />
+        </ErrorBoundary>
       </>
     );
   }
@@ -73,7 +76,9 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
         <button type="button" onClick={() => setView('summary')}>
           {t('studio/scene/back')}
         </button>
-        <AssetManager key={revealSeq} fs={fs} pickFolder={pickFolder} pickFiles={pickFiles} />
+        <ErrorBoundary scope={t('studio/nav/assets')}>
+          <AssetManager key={revealSeq} fs={fs} pickFolder={pickFolder} pickFiles={pickFiles} />
+        </ErrorBoundary>
       </>
     );
   }
@@ -83,7 +88,9 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
         <button type="button" onClick={() => setView('summary')}>
           {t('studio/scene/back')}
         </button>
-        <CharacterManager key={`${characterId}/${revealSeq}`} store={store} initialCharacterId={characterId} />
+        <ErrorBoundary scope={t('studio/nav/characters')}>
+          <CharacterManager key={`${characterId}/${revealSeq}`} store={store} initialCharacterId={characterId} />
+        </ErrorBoundary>
       </>
     );
   }
@@ -93,7 +100,9 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
         <button type="button" onClick={() => setView('summary')}>
           {t('studio/scene/back')}
         </button>
-        <SceneEditor key={`${sceneTarget?.sceneId}/${sceneTarget?.nodeId}/${revealSeq}`} store={store} initialSceneId={sceneTarget?.sceneId} initialNodeId={sceneTarget?.nodeId} />
+        <ErrorBoundary scope={t('studio/scene/open')}>
+          <SceneEditor key={`${sceneTarget?.sceneId}/${sceneTarget?.nodeId}/${revealSeq}`} store={store} initialSceneId={sceneTarget?.sceneId} initialNodeId={sceneTarget?.nodeId} />
+        </ErrorBoundary>
       </>
     );
   }
@@ -103,7 +112,9 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
         <button type="button" onClick={() => setView('summary')}>
           {t('studio/scene/back')}
         </button>
-        <PluginManagerScreen store={store} fs={fs} root={current.root} pickFiles={pickFiles} />
+        <ErrorBoundary scope={t('studio/nav/plugins')}>
+          <PluginManagerScreen store={store} fs={fs} root={current.root} pickFiles={pickFiles} />
+        </ErrorBoundary>
       </>
     );
   }
@@ -113,7 +124,9 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
         <button type="button" onClick={() => setView('summary')}>
           {t('studio/scene/back')}
         </button>
-        <HistoryPanel fs={fs} root={current.root} store={store} />
+        <ErrorBoundary scope={t('studio/history/open')}>
+          <HistoryPanel fs={fs} root={current.root} store={store} />
+        </ErrorBoundary>
       </>
     );
   }
@@ -123,7 +136,9 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
         <button type="button" onClick={() => setView('summary')}>
           {t('studio/scene/back')}
         </button>
-        <TranslationPanel store={store} />
+        <ErrorBoundary scope={t('studio/translation/title')}>
+          <TranslationPanel store={store} />
+        </ErrorBoundary>
       </>
     );
   }
@@ -133,7 +148,9 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
         <button type="button" onClick={() => setView('summary')}>
           {t('studio/scene/back')}
         </button>
-        <VariablesView key={`${variableKey}/${revealSeq}`} store={store} fs={fs} root={current.root} initialKey={variableKey} />
+        <ErrorBoundary scope={t('studio/vars/open')}>
+          <VariablesView key={`${variableKey}/${revealSeq}`} store={store} fs={fs} root={current.root} initialKey={variableKey} />
+        </ErrorBoundary>
       </>
     );
   }
@@ -143,7 +160,9 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
         <button type="button" onClick={() => setView('summary')}>
           {t('studio/scene/back')}
         </button>
-        <MenuEditor key={`${screenId}/${revealSeq}`} store={store} initialScreenId={screenId} />
+        <ErrorBoundary scope={t('studio/nav/menus')}>
+          <MenuEditor key={`${screenId}/${revealSeq}`} store={store} initialScreenId={screenId} />
+        </ErrorBoundary>
       </>
     );
   }
@@ -153,7 +172,9 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
         <button type="button" onClick={() => setView('summary')}>
           {t('studio/scene/back')}
         </button>
-        <ExportWizard fs={fs} store={store} onClose={() => setView('summary')} />
+        <ErrorBoundary scope={t('studio/nav/export')}>
+          <ExportWizard fs={fs} store={store} onClose={() => setView('summary')} />
+        </ErrorBoundary>
       </>
     );
   }
@@ -163,7 +184,9 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
         <button type="button" onClick={() => setView('summary')}>
           {t('studio/scene/back')}
         </button>
-        <StreamModePanel store={store} />
+        <ErrorBoundary scope={t('studio/nav/stream')}>
+          <StreamModePanel store={store} />
+        </ErrorBoundary>
       </>
     );
   }
@@ -173,7 +196,9 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
         <button type="button" onClick={() => setView('summary')}>
           {t('studio/scene/back')}
         </button>
-        <ChapterManager store={store} />
+        <ErrorBoundary scope={t('studio/chapters/open')}>
+          <ChapterManager store={store} />
+        </ErrorBoundary>
       </>
     );
   }
@@ -274,8 +299,14 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
           {t('studio/nav/export')}
         </button>
       )}
-      <ProblemsPanel />
-      {fs && <PreviewPanel fs={fs} root={current.root} />}
+      <ErrorBoundary scope={t('studio/validation/title')}>
+        <ProblemsPanel />
+      </ErrorBoundary>
+      {fs && (
+        <ErrorBoundary scope={t('studio/preview/panel')}>
+          <PreviewPanel fs={fs} root={current.root} />
+        </ErrorBoundary>
+      )}
       <button
         type="button"
         onClick={() => {

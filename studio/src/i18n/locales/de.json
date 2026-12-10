@@ -1398,6 +1398,14 @@
     "studio/close/unsaved": "Das Projekt konnte nicht gespeichert werden: {error}\n\nWenn du jetzt beendest, gehen die letzten Änderungen möglicherweise verloren.",
     "studio/close/quit_anyway": "Trotzdem beenden",
     "studio/close/stay": "Studio geöffnet lassen",
-    "studio/close/timeout": "das Speichern dauert zu lange."
+    "studio/close/timeout": "das Speichern dauert zu lange.",
+    "studio/error_boundary/title": "{scope} wurde wegen eines Fehlers angehalten.",
+    "studio/error_boundary/safe": "Dein Projekt ist sicher: Die bereits gemachten Änderungen bleiben im Speicher und werden weiterhin automatisch gespeichert.",
+    "studio/error_boundary/reload_editor": "Diesen Editor neu laden",
+    "studio/error_boundary/reload_app": "Studio neu laden",
+    "studio/error_boundary/copy": "Details kopieren",
+    "studio/error_boundary/copied": "Details kopiert. Füge sie in den Fehlerbericht ein.",
+    "studio/error_boundary/copy_failed": "Kopieren nicht möglich. Markiere den Text unten und kopiere ihn.",
+    "studio/error_boundary/details": "Technische Details"
   }
 }

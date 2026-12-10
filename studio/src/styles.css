@@ -40,3 +40,23 @@ body,
   gap: 8px;
   align-items: center;
 }
+
+/* Erro isolado num editor ou na raiz (F1.2) */
+.error-boundary {
+  max-width: 48rem;
+  padding: 16px;
+  border: 1px solid #c0392b;
+  border-radius: 6px;
+}
+
+.error-boundary-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.error-boundary-details {
+  max-height: 16rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  user-select: text;
+}

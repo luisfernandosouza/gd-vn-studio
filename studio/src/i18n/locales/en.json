@@ -1398,6 +1398,14 @@
     "studio/close/unsaved": "The project could not be saved: {error}\n\nIf you quit now, the latest changes may be lost.",
     "studio/close/quit_anyway": "Quit anyway",
     "studio/close/stay": "Keep the Studio open",
-    "studio/close/timeout": "saving is taking too long."
+    "studio/close/timeout": "saving is taking too long.",
+    "studio/error_boundary/title": "{scope} stopped because of an error.",
+    "studio/error_boundary/safe": "Your project is safe: the changes you already made stay in memory and keep being saved automatically.",
+    "studio/error_boundary/reload_editor": "Reload this editor",
+    "studio/error_boundary/reload_app": "Reload the Studio",
+    "studio/error_boundary/copy": "Copy details",
+    "studio/error_boundary/copied": "Details copied. Paste them in the bug report.",
+    "studio/error_boundary/copy_failed": "Could not copy. Select the text below and copy it.",
+    "studio/error_boundary/details": "Technical details"
   }
 }

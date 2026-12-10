@@ -1398,6 +1398,14 @@
     "studio/close/unsaved": "无法保存项目：{error}\n\n现在退出可能会丢失最近的更改。",
     "studio/close/quit_anyway": "仍然退出",
     "studio/close/stay": "保持 Studio 打开",
-    "studio/close/timeout": "保存耗时过长。"
+    "studio/close/timeout": "保存耗时过长。",
+    "studio/error_boundary/title": "{scope} 因错误而停止。",
+    "studio/error_boundary/safe": "你的项目是安全的：已做的更改仍保留在内存中，并会继续自动保存。",
+    "studio/error_boundary/reload_editor": "重新加载此编辑器",
+    "studio/error_boundary/reload_app": "重新加载 Studio",
+    "studio/error_boundary/copy": "复制详细信息",
+    "studio/error_boundary/copied": "已复制详细信息。请粘贴到错误报告中。",
+    "studio/error_boundary/copy_failed": "无法复制。请选中下方文本并复制。",
+    "studio/error_boundary/details": "技术细节"
   }
 }
