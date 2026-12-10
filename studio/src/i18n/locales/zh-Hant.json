@@ -1393,6 +1393,11 @@
     "studio/settings/save_aria": "儲存",
     "studio/settings/save_btn": "儲存設定",
     "studio/settings/discard": "捨棄變更",
-    "studio/settings/unsaved": "有未儲存的變更。"
+    "studio/settings/unsaved": "有未儲存的變更。",
+    "studio/close/title": "未儲存的變更",
+    "studio/close/unsaved": "無法儲存專案：{error}\n\n現在結束可能會遺失最近的變更。",
+    "studio/close/quit_anyway": "仍要結束",
+    "studio/close/stay": "保持 Studio 開啟",
+    "studio/close/timeout": "儲存耗時過長。"
   }
 }

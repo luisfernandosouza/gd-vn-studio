@@ -1393,6 +1393,11 @@
     "studio/settings/save_aria": "Salvar",
     "studio/settings/save_btn": "Salvar configurações",
     "studio/settings/discard": "Descartar mudanças",
-    "studio/settings/unsaved": "Há mudanças não salvas."
+    "studio/settings/unsaved": "Há mudanças não salvas.",
+    "studio/close/title": "Alterações não gravadas",
+    "studio/close/unsaved": "Não foi possível gravar o projeto: {error}\n\nSe sair agora, as últimas alterações podem se perder.",
+    "studio/close/quit_anyway": "Sair mesmo assim",
+    "studio/close/stay": "Manter o Studio aberto",
+    "studio/close/timeout": "a gravação está demorando demais."
   }
 }

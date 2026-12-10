@@ -1,4 +1,5 @@
 import { isTauri } from '@tauri-apps/api/core';
+import { flushPending } from '../document/close-guard';
 
 /** Uma versão nova encontrada no `latest.json` das Releases. Nada é baixado até `install()` ser chamado. */
 export interface PendingUpdate {
@@ -24,6 +25,9 @@ export function nativeUpdater(): UpdaterApi {
         return {
           version: update.version,
           async install(onProgress) {
+            // O instalador fecha o Studio sem passar pelo pedido de fechar: grava antes (F1.1).
+            const problem = await flushPending();
+            if (problem !== null) throw new Error(problem);
             let total = 0;
             let done = 0;
             await update.downloadAndInstall((event) => {

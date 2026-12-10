@@ -1393,6 +1393,11 @@
     "studio/settings/save_aria": "Enregistrer",
     "studio/settings/save_btn": "Enregistrer les paramètres",
     "studio/settings/discard": "Annuler les modifications",
-    "studio/settings/unsaved": "Il y a des modifications non enregistrées."
+    "studio/settings/unsaved": "Il y a des modifications non enregistrées.",
+    "studio/close/title": "Modifications non enregistrées",
+    "studio/close/unsaved": "Impossible d'enregistrer le projet : {error}\n\nSi vous quittez maintenant, les dernières modifications risquent d'être perdues.",
+    "studio/close/quit_anyway": "Quitter quand même",
+    "studio/close/stay": "Garder le Studio ouvert",
+    "studio/close/timeout": "l'enregistrement prend trop de temps."
   }
 }

@@ -1393,6 +1393,11 @@
     "studio/settings/save_aria": "Speichern",
     "studio/settings/save_btn": "Einstellungen speichern",
     "studio/settings/discard": "Änderungen verwerfen",
-    "studio/settings/unsaved": "Es gibt nicht gespeicherte Änderungen."
+    "studio/settings/unsaved": "Es gibt nicht gespeicherte Änderungen.",
+    "studio/close/title": "Nicht gespeicherte Änderungen",
+    "studio/close/unsaved": "Das Projekt konnte nicht gespeichert werden: {error}\n\nWenn du jetzt beendest, gehen die letzten Änderungen möglicherweise verloren.",
+    "studio/close/quit_anyway": "Trotzdem beenden",
+    "studio/close/stay": "Studio geöffnet lassen",
+    "studio/close/timeout": "das Speichern dauert zu lange."
   }
 }
