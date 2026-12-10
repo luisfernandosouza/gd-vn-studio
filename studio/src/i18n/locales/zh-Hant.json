@@ -258,6 +258,7 @@
     "studio/chapters/group_add": "新增群組",
     "studio/chapters/scenes": "場景",
     "studio/chapters/scene_new": "新場景",
+    "studio/chapters/scene_delete": "刪除場景",
     "studio/chapters/schedule": "排程",
     "studio/chapters/preset_manual": "僅在其他場景呼叫時",
     "studio/chapters/preset_once": "一次性事件",

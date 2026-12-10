@@ -258,6 +258,7 @@
     "studio/chapters/group_add": "添加分组",
     "studio/chapters/scenes": "场景",
     "studio/chapters/scene_new": "新场景",
+    "studio/chapters/scene_delete": "删除场景",
     "studio/chapters/schedule": "调度",
     "studio/chapters/preset_manual": "仅在其他场景调用时",
     "studio/chapters/preset_once": "一次性事件",

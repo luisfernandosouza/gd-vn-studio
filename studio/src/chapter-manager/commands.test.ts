@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createDocumentStore, type DocumentStore, type LogicalDocument } from '../document';
+import { planSave } from '../document/logical-document';
 import { MemoryFs } from '../project-manager/memory-fs';
 import { runCommand } from '../scene-editor/commands';
-import { addChapterGroup, applyPreset, createChapter, moveScene, removeChapterGroup, setChapterField, setOnExhausted, setSceneGroup, setSchedulingField } from './commands';
+import { addChapterGroup, applyPreset, createChapter, deleteScene, moveScene, removeChapterGroup, setChapterField, setOnExhausted, setSceneGroup, setSchedulingField } from './commands';
 import { detectPreset, priorityLevel, PRESETS } from './model';
 
 function makeStore(): DocumentStore {
@@ -94,5 +95,34 @@ describe('comandos do gerenciador', () => {
     const s = makeStore();
     runCommand(s, setChapterField, { chapterId: 'c2', path: '/completion/on_exhausted', value: 'end_game' });
     expect(s.getState().doc.chapters.c2).toMatchObject({ completion: { on_exhausted: 'end_game' } });
+  });
+});
+
+describe('apagar cena', () => {
+  it('remove a cena, desfaz o vínculo de entrada do capítulo e o undo traz tudo de volta', () => {
+    const s = makeStore();
+    runCommand(s, deleteScene, { sceneId: 's1' });
+    expect(s.getState().doc.scenes.s1).toBeUndefined();
+    expect(s.getState().doc.chapters.c1!.entry_scene).toBeUndefined();
+    s.undo();
+    expect(s.getState().doc.scenes.s1).toBeDefined();
+    expect(s.getState().doc.chapters.c1!.entry_scene).toBe('s1');
+  });
+
+  it('depois de gravada e reaberta, a cena apagada tem o arquivo removido do disco', () => {
+    const s = makeStore();
+    const doc0 = s.getState().doc;
+    const disk = { entityFiles: new Map(), savedRefs: new Map(), savedTexts: new Map(), localeFiles: new Map(), localeFileList: new Map() };
+    const first = planSave(doc0, disk as never);
+    expect([...first.writes.keys()].filter((k) => k.startsWith('scenes/'))).toHaveLength(2);
+    runCommand(s, deleteScene, { sceneId: 's2' });
+    const second = planSave(s.getState().doc, disk as never);
+    expect(second.deletes.filter((k) => k.startsWith('scenes/'))).toHaveLength(1);
+  });
+
+  it('recusa apagar enquanto outra cena termina indo para ela', () => {
+    const s = makeStore();
+    s.applyEdit([{ op: 'add', path: '/scenes/s1/nodes/0/then', value: { scene: 's2' } }] as never);
+    expect(() => runCommand(s, deleteScene, { sceneId: 's2' })).toThrow(/terminam indo/);
   });
 });

@@ -258,6 +258,7 @@
     "studio/chapters/group_add": "Gruppe hinzufügen",
     "studio/chapters/scenes": "Szenen",
     "studio/chapters/scene_new": "Neue Szene",
+    "studio/chapters/scene_delete": "Szene löschen",
     "studio/chapters/schedule": "Zeitplanung",
     "studio/chapters/preset_manual": "Nur wenn eine andere Szene sie aufruft",
     "studio/chapters/preset_once": "Einmaliges Ereignis",

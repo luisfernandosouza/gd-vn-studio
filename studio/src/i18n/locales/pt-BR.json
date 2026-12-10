@@ -258,6 +258,7 @@
     "studio/chapters/group_add": "Adicionar grupo",
     "studio/chapters/scenes": "Cenas",
     "studio/chapters/scene_new": "Nova cena",
+    "studio/chapters/scene_delete": "Apagar cena",
     "studio/chapters/schedule": "Agendamento",
     "studio/chapters/preset_manual": "Só quando outra cena chamar",
     "studio/chapters/preset_once": "Evento único",

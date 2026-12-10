@@ -12,6 +12,7 @@ import {
   addChapterGroup,
   applyPreset,
   createChapter,
+  deleteScene,
   moveScene,
   removeChapterGroup,
   setChapterField,
@@ -292,6 +293,7 @@ function SceneRow({ scene, open, toggle, chapters, groups, safe, store }: { scen
           </select>
         </label>
         {r.mode === 'scheduled' && <small>{levelText(t, r.priority)}</small>}
+        <button type="button" className="cm-delete" onClick={() => run(deleteScene, { sceneId: id })}>{t('studio/chapters/scene_delete')}</button>
       </div>
       {open && (
         <details open className="cm-advanced">

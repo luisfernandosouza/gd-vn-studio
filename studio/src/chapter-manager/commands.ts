@@ -150,6 +150,45 @@ export const moveScene: Command<MoveSceneArgs> = {
   },
 };
 
+/** Nós `end` de outras cenas que mandam para a cena (`then: { scene }`). */
+function endsPointingTo(doc: LogicalDocument, sceneId: string): string[] {
+  const found: string[] = [];
+  for (const s of Object.values(doc.scenes)) {
+    if (s.id === sceneId) continue;
+    for (const n of ((s.nodes ?? []) as Json[])) {
+      const then = n.then as Json | undefined;
+      if (n.type === 'end' && then && typeof then === 'object' && then.scene === sceneId) found.push(String(s.id));
+    }
+  }
+  return found;
+}
+
+/**
+ * Apaga a cena (o arquivo some no próximo salvamento). Se ela era `entry_scene` ou `fallback_scene` do
+ * capítulo, o vínculo é desfeito (senão seria R006). Se outra cena termina mandando para ela, recusa:
+ * quem escreve precisa decidir para onde essa cena vai agora.
+ */
+export const deleteScene: Command<{ sceneId: string }> = {
+  id: 'scene.delete',
+  label: 'Apagar cena',
+  build(doc, { sceneId }) {
+    sceneOf(doc, sceneId);
+    const from = endsPointingTo(doc, sceneId);
+    if (from.length > 0) throw new VNError('VALIDATION_FAILED', `Outras cenas terminam indo para esta (${from.join(', ')}). Mude o destino delas antes de apagar.`);
+    const ops: Operation[] = [];
+    for (const [cid, c] of Object.entries(doc.chapters)) {
+      if (c.entry_scene === sceneId) ops.push({ op: 'remove', path: `/chapters/${cid}/entry_scene` });
+      const comp = c.completion as Json | undefined;
+      if (comp?.fallback_scene === sceneId) {
+        ops.push({ op: 'remove', path: `/chapters/${cid}/completion/fallback_scene` });
+        if (comp.on_exhausted === 'scene') ops.push({ op: 'replace', path: `/chapters/${cid}/completion/on_exhausted`, value: 'advance' });
+      }
+    }
+    ops.push({ op: 'remove', path: `/scenes/${sceneId}` });
+    return ops;
+  },
+};
+
 export interface ChapterGroupArgs {
   chapterId: string;
   id: string;

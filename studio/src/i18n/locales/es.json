@@ -258,6 +258,7 @@
     "studio/chapters/group_add": "Añadir grupo",
     "studio/chapters/scenes": "Escenas",
     "studio/chapters/scene_new": "Nueva escena",
+    "studio/chapters/scene_delete": "Eliminar escena",
     "studio/chapters/schedule": "Programación",
     "studio/chapters/preset_manual": "Solo cuando otra escena la llame",
     "studio/chapters/preset_once": "Evento único",
