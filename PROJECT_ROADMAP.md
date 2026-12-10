@@ -29,7 +29,7 @@ Fase 1 Confiabilidade ──► Studio 1.0.2
 | ID | Tarefa | Prio | Compl. | Depende de | Paralelo | Status |
 |---|---|---|---|---|---|---|
 | F1.1 | Gravar pendências ao fechar a janela e ao sair (`onCloseRequested` → `store.flush()`) | P0 | baixa | — | sim | Concluída (#261) |
-| F1.2 | `ErrorBoundary` por editor e na raiz, com "Recarregar este editor" e "Copiar detalhes" | P0 | baixa | — | sim | Pendente |
+| F1.2 | `ErrorBoundary` por editor e na raiz, com "Recarregar este editor" e "Copiar detalhes" | P0 | baixa | — | sim | Concluída (#262) |
 | F1.3 | Contadores do resumo lidos do documento (hoje vêm de `current.entities`) | P0 | baixa | — | sim | Pendente |
 | F1.4 | Fim da cena: um só campo "Depois", sem gravar `"scene"` como texto, cena pedida e filtrada pelo capítulo | P0 | baixa | — | sim | Pendente |
 | F1.5 | Mover passo preservando o fluxo (regra D3) | P0 | média | D3 | sim | Pendente |

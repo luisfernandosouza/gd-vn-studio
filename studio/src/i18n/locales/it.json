@@ -1398,6 +1398,14 @@
     "studio/close/unsaved": "Impossibile salvare il progetto: {error}\n\nSe esci ora, le ultime modifiche potrebbero andare perse.",
     "studio/close/quit_anyway": "Esci comunque",
     "studio/close/stay": "Tieni aperto lo Studio",
-    "studio/close/timeout": "il salvataggio sta richiedendo troppo tempo."
+    "studio/close/timeout": "il salvataggio sta richiedendo troppo tempo.",
+    "studio/error_boundary/title": "{scope} si è interrotto a causa di un errore.",
+    "studio/error_boundary/safe": "Il tuo progetto è al sicuro: le modifiche già fatte restano in memoria e continuano a essere salvate automaticamente.",
+    "studio/error_boundary/reload_editor": "Ricarica questo editor",
+    "studio/error_boundary/reload_app": "Ricarica lo Studio",
+    "studio/error_boundary/copy": "Copia dettagli",
+    "studio/error_boundary/copied": "Dettagli copiati. Incollali nella segnalazione del bug.",
+    "studio/error_boundary/copy_failed": "Impossibile copiare. Seleziona il testo qui sotto e copialo.",
+    "studio/error_boundary/details": "Dettagli tecnici"
   }
 }

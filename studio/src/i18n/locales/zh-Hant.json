@@ -1398,6 +1398,14 @@
     "studio/close/unsaved": "無法儲存專案：{error}\n\n現在結束可能會遺失最近的變更。",
     "studio/close/quit_anyway": "仍要結束",
     "studio/close/stay": "保持 Studio 開啟",
-    "studio/close/timeout": "儲存耗時過長。"
+    "studio/close/timeout": "儲存耗時過長。",
+    "studio/error_boundary/title": "{scope} 因錯誤而停止。",
+    "studio/error_boundary/safe": "你的專案是安全的：已做的變更仍保留在記憶體中，並會繼續自動儲存。",
+    "studio/error_boundary/reload_editor": "重新載入此編輯器",
+    "studio/error_boundary/reload_app": "重新載入 Studio",
+    "studio/error_boundary/copy": "複製詳細資訊",
+    "studio/error_boundary/copied": "已複製詳細資訊。請貼到錯誤回報中。",
+    "studio/error_boundary/copy_failed": "無法複製。請選取下方文字並複製。",
+    "studio/error_boundary/details": "技術細節"
   }
 }

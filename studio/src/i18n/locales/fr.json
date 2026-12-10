@@ -1398,6 +1398,14 @@
     "studio/close/unsaved": "Impossible d'enregistrer le projet : {error}\n\nSi vous quittez maintenant, les dernières modifications risquent d'être perdues.",
     "studio/close/quit_anyway": "Quitter quand même",
     "studio/close/stay": "Garder le Studio ouvert",
-    "studio/close/timeout": "l'enregistrement prend trop de temps."
+    "studio/close/timeout": "l'enregistrement prend trop de temps.",
+    "studio/error_boundary/title": "{scope} s'est arrêté à cause d'une erreur.",
+    "studio/error_boundary/safe": "Votre projet est en sécurité : les modifications déjà faites restent en mémoire et continuent d'être enregistrées automatiquement.",
+    "studio/error_boundary/reload_editor": "Recharger cet éditeur",
+    "studio/error_boundary/reload_app": "Recharger le Studio",
+    "studio/error_boundary/copy": "Copier les détails",
+    "studio/error_boundary/copied": "Détails copiés. Collez-les dans le rapport de bug.",
+    "studio/error_boundary/copy_failed": "Impossible de copier. Sélectionnez le texte ci-dessous et copiez-le.",
+    "studio/error_boundary/details": "Détails techniques"
   }
 }

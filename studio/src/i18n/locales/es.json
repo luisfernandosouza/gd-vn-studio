@@ -1398,6 +1398,14 @@
     "studio/close/unsaved": "No se pudo guardar el proyecto: {error}\n\nSi sales ahora, los últimos cambios pueden perderse.",
     "studio/close/quit_anyway": "Salir de todos modos",
     "studio/close/stay": "Mantener el Studio abierto",
-    "studio/close/timeout": "el guardado está tardando demasiado."
+    "studio/close/timeout": "el guardado está tardando demasiado.",
+    "studio/error_boundary/title": "{scope} se detuvo por un error.",
+    "studio/error_boundary/safe": "Tu proyecto está a salvo: los cambios que ya hiciste siguen en memoria y se siguen guardando automáticamente.",
+    "studio/error_boundary/reload_editor": "Recargar este editor",
+    "studio/error_boundary/reload_app": "Recargar el Studio",
+    "studio/error_boundary/copy": "Copiar detalles",
+    "studio/error_boundary/copied": "Detalles copiados. Pégalos en el informe del error.",
+    "studio/error_boundary/copy_failed": "No se pudo copiar. Selecciona el texto de abajo y cópialo.",
+    "studio/error_boundary/details": "Detalles técnicos"
   }
 }

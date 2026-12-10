@@ -1398,6 +1398,14 @@
     "studio/close/unsaved": "プロジェクトを保存できませんでした: {error}\n\n今終了すると、最新の変更が失われる可能性があります。",
     "studio/close/quit_anyway": "それでも終了",
     "studio/close/stay": "Studio を開いたままにする",
-    "studio/close/timeout": "保存に時間がかかりすぎています。"
+    "studio/close/timeout": "保存に時間がかかりすぎています。",
+    "studio/error_boundary/title": "{scope} はエラーのため停止しました。",
+    "studio/error_boundary/safe": "プロジェクトは安全です。すでに行った変更はメモリに残り、自動的に保存され続けます。",
+    "studio/error_boundary/reload_editor": "このエディターを再読み込み",
+    "studio/error_boundary/reload_app": "Studio を再読み込み",
+    "studio/error_boundary/copy": "詳細をコピー",
+    "studio/error_boundary/copied": "詳細をコピーしました。不具合の報告に貼り付けてください。",
+    "studio/error_boundary/copy_failed": "コピーできませんでした。下のテキストを選択してコピーしてください。",
+    "studio/error_boundary/details": "技術的な詳細"
   }
 }
