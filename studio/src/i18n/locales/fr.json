@@ -1406,6 +1406,12 @@
     "studio/error_boundary/copy": "Copier les détails",
     "studio/error_boundary/copied": "Détails copiés. Collez-les dans le rapport de bug.",
     "studio/error_boundary/copy_failed": "Impossible de copier. Sélectionnez le texte ci-dessous et copiez-le.",
-    "studio/error_boundary/details": "Détails techniques"
+    "studio/error_boundary/details": "Détails techniques",
+    "studio/scene/then/schedule": "Revenir à la sélection des scènes",
+    "studio/scene/then/scene": "Demander une scène précise",
+    "studio/scene/then/end_chapter": "Terminer le chapitre",
+    "studio/scene/then/end_game": "Terminer le jeu",
+    "studio/scene/then/no_scene": "Aucune autre scène de ce chapitre ni scène globale ne peut être demandée.",
+    "studio/scene/then/other_chapter": "{scene} (autre chapitre : non autorisé)"
   }
 }

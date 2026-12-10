@@ -50,38 +50,59 @@ function BackgroundSource({ node }: { node: SceneNode }) {
   );
 }
 
+const THEN_OPTIONS = ['schedule', 'scene', 'end_chapter', 'end_game'] as const;
+
+/**
+ * Cenas que `then.scene` pode pedir (spec 01 §7, R014): do mesmo capítulo ou globais; uma cena global só
+ * pede outra global.
+ */
+function requestableScenes<S extends { id: string; chapter: string | null }>(scenes: readonly S[], chapter: string | null): S[] {
+  return scenes.filter((s) => s.chapter === null || (chapter !== null && s.chapter === chapter));
+}
+
+/** O campo "Depois" do passo Fim (F1.4, #264): um só campo, e a cena pedida vem do mesmo capítulo. */
 function EndThen({ node }: { node: SceneNode }) {
   const t = useT();
   const ctx = useEditor();
   const then = node.then;
   const scene = typeof then === 'object' && then !== null ? String((then as Json).scene ?? '') : null;
   const current = scene !== null ? 'scene' : typeof then === 'string' ? then : 'schedule';
+  const chapter = ctx.scenes.find((s) => s.id === ctx.sceneId)?.chapter ?? null;
+  const allowed = requestableScenes(ctx.scenes, chapter);
+  // Prefere outra cena: pedir a própria cena raramente é o que se quer.
+  const firstTarget = allowed.find((s) => s.id !== ctx.sceneId) ?? allowed[0];
+  const outside = scene !== null && scene !== '' && !allowed.some((s) => s.id === scene) ? scene : null;
   const set = (value: unknown): void => runCommand(ctx.store, setField, { sceneId: ctx.sceneId, nodeId: node.id, path: '/then', value });
+  const choose = (option: string): void => {
+    if (option !== 'scene') set(option);
+    else if (firstTarget) set({ scene: firstTarget.id });
+  };
+  const sceneTitle = (id: string): string => ctx.scenes.find((s) => s.id === id)?.title ?? id;
   return (
     <>
       <label className="se-field">
         <span>{t('studio/scene/f/then')}</span>
-        <select
-          aria-label={t('studio/scene/f/then')}
-          value={current}
-          onChange={(e) => set(e.target.value === 'scene' ? { scene: ctx.scenes[0]?.id ?? '' } : e.target.value)}
-        >
-          {['schedule', 'scene', 'end_chapter', 'end_game'].map((o) => (
-            <option key={o} value={o}>
-              {o}
+        <select aria-label={t('studio/scene/f/then')} value={current} onChange={(e) => choose(e.target.value)}>
+          {THEN_OPTIONS.map((o) => (
+            <option key={o} value={o} disabled={o === 'scene' && !firstTarget && current !== 'scene'}>
+              {t(`studio/scene/then/${o}`)}
             </option>
           ))}
+          {!THEN_OPTIONS.includes(current as (typeof THEN_OPTIONS)[number]) && <option value={current}>{current}</option>}
         </select>
       </label>
+      {!firstTarget && current !== 'scene' && <small className="se-hint">{t('studio/scene/then/no_scene')}</small>}
       {scene !== null && (
         <label className="se-field">
           <span>{t('studio/scene/f/then_scene')}</span>
           <select aria-label={t('studio/scene/f/then_scene')} value={scene} onChange={(e) => set({ scene: e.target.value })}>
-            {ctx.scenes.map((s) => (
+            {scene === '' && <option value="">—</option>}
+            {allowed.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.title}
               </option>
             ))}
+            {outside !== null && <option value={outside}>{t('studio/scene/then/other_chapter', { scene: sceneTitle(outside) })}</option>}
           </select>
         </label>
       )}

@@ -401,7 +401,7 @@ function LogicScope({ store, sceneId, chapterId, withoutSceneVars, children }: {
       characters: list(doc.characters).map((c) => ({ id: String(c.id), name: String(c.name ?? c.id) })),
       assets: [],
       sets: [],
-      scenes: list(doc.scenes).map((s) => ({ id: String(s.id), title: titleOf(s) })),
+      scenes: list(doc.scenes).map((s) => ({ id: String(s.id), title: titleOf(s), chapter: (s.chapter as string | null | undefined) ?? null })),
       chapters: list(doc.chapters).map((c) => ({ id: String(c.id), title: titleOf(c) })),
       variables,
     };

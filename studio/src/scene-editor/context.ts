@@ -11,7 +11,7 @@ export interface EditorContext {
   characters: { id: string; name: string }[];
   assets: string[];
   sets: string[];
-  scenes: { id: string; title: string }[];
+  scenes: { id: string; title: string; chapter: string | null }[];
   chapters: { id: string; title: string }[];
   /** Variáveis que condições e efeitos desta cena podem citar (Condition Editor, M6-06). */
   variables: VarInfo[];

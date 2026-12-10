@@ -1406,6 +1406,12 @@
     "studio/error_boundary/copy": "複製詳細資訊",
     "studio/error_boundary/copied": "已複製詳細資訊。請貼到錯誤回報中。",
     "studio/error_boundary/copy_failed": "無法複製。請選取下方文字並複製。",
-    "studio/error_boundary/details": "技術細節"
+    "studio/error_boundary/details": "技術細節",
+    "studio/scene/then/schedule": "返回場景選擇",
+    "studio/scene/then/scene": "要求特定場景",
+    "studio/scene/then/end_chapter": "結束本章",
+    "studio/scene/then/end_game": "結束遊戲",
+    "studio/scene/then/no_scene": "本章沒有其他場景，也沒有可要求的全域場景。",
+    "studio/scene/then/other_chapter": "{scene}（其他章節：不允許）"
   }
 }
