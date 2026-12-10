@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createDocumentStore, type DocumentStore, type LogicalDocument } from '../document';
 import { DocumentBar } from '../document/DocumentBar';
@@ -38,7 +38,7 @@ describe('Importar roteiro no editor de cenas', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Import script' }));
     fireEvent.change(screen.getByLabelText('Script text'), { target: { value: '# Praia\n[background: sol]\nBob: Oi\n? sim\n? não' } });
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
-    expect(screen.getByRole('status')).toHaveTextContent('1 scene(s) with 3 step(s)');
+    expect(within(screen.getByRole('region', { name: 'Import script' })).getByRole('status')).toHaveTextContent('1 scene(s) with 3 step(s)');
     expect(screen.getByRole('checkbox', { name: 'Bob' })).toBeChecked();
     expect(screen.getByRole('list', { name: /Incomplete steps: 1/ })).toHaveTextContent("Cenário 'sol' não encontrado");
 
