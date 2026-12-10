@@ -88,7 +88,6 @@
     "studio/scene/remove": "删除",
     "studio/scene/select_hint": "选择一个步骤进行编辑。",
     "studio/scene/empty": "此项目还没有场景。",
-    "studio/scene/json_invalid": "JSON 无效。修正后才会保存。",
     "studio/scene/list/options": "选项",
     "studio/scene/list/cases": "分支",
     "studio/scene/list/hotspots": "可点击区域",
@@ -1416,6 +1415,10 @@
     "studio/scene/move/rerouted": "“{step}”也可从 {from} 到达：该路径现在会从步骤的新位置继续。",
     "studio/scene/move/unreachable": "移动之后，游戏将不再到达：{steps}。",
     "studio/scene/move/undo_hint": "使用“撤销”即可恢复原样。",
-    "studio/scene/move/dismiss": "知道了"
+    "studio/scene/move/dismiss": "知道了",
+    "studio/scene/json_invalid_detail": "JSON 无效，尚未保存：{detail}",
+    "studio/scene/json_refused": "未保存：{detail}",
+    "studio/scene/json_discard": "放弃我的文本",
+    "studio/scene/json_pending": "{count} 个字段的文本尚未保存："
   }
 }

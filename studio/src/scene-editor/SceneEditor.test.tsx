@@ -175,3 +175,33 @@ describe('mover passo no Roteiro (F1.5, #265)', () => {
     expect(nodes(store).map((n) => n.id)).toEqual(['a', 'j', 'b', 'e']);
   });
 });
+
+describe('campo JSON nunca descarta texto em silêncio (F1.6, #266)', () => {
+  it('JSON inválido fica no campo com o motivo, sobrevive a trocar de passo e só some ao gravar ou descartar', () => {
+    const store = makeStore();
+    const scene = store.getState().doc.scenes.s1 as { nodes: unknown[] };
+    scene.nodes = [
+      { id: 'a', type: 'line', speaker: 'alice', text: 'Oi' },
+      { id: 'm', type: 'emit', event: 'story.peixe' },
+      { id: 'e', type: 'end' },
+    ];
+    render(<SceneEditor store={store} initialSceneId="s1" initialNodeId="m" />);
+    const payload = () => screen.getByRole('textbox', { name: 'Payload' }) as HTMLTextAreaElement;
+    fireEvent.change(payload(), { target: { value: '{"peso": 3' } });
+    fireEvent.blur(payload());
+    expect(screen.getByRole('alert').textContent).toMatch(/^Invalid JSON, not saved yet:/);
+    expect(nodes(store).find((n) => n.id === 'm')).not.toHaveProperty('payload');
+    // troca de passo e volta: o texto continua lá, e o editor avisa que há campo pendente
+    fireEvent.click(document.querySelector('[data-node="a"] .se-row') as HTMLElement);
+    expect(screen.getByRole('status').textContent).toMatch(/1 field\(s\) with text not saved yet/);
+    fireEvent.click(within(screen.getByRole('status')).getByRole('button'));
+    expect(payload().value).toBe('{"peso": 3');
+    fireEvent.change(payload(), { target: { value: '{"peso": 3}' } });
+    fireEvent.blur(payload());
+    expect(nodes(store).find((n) => n.id === 'm')).toMatchObject({ payload: { peso: 3 } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.change(payload(), { target: { value: 'lixo' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Discard my text' }));
+    expect(payload().value).toContain('"peso": 3');
+  });
+});

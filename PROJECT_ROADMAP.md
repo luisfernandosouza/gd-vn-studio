@@ -33,7 +33,7 @@ Fase 1 Confiabilidade ──► Studio 1.0.2
 | F1.3 | Contadores do resumo lidos do documento (antes vinham de `current.entities`) | P0 | baixa | — | sim | Concluída (#263) |
 | F1.4 | Fim da cena: um só campo "Depois", sem gravar `"scene"` como texto, cena pedida e filtrada pelo capítulo | P0 | baixa | — | sim | Concluída (#264) |
 | F1.5 | Mover passo preservando o fluxo (regra D3) | P0 | média | D3 | sim | Concluída (#265) |
-| F1.6 | JSON inválido nunca descartado em silêncio (paliativo até F3.12) | P1 | baixa | — | sim | Pendente |
+| F1.6 | JSON inválido nunca descartado em silêncio (paliativo até F3.12) | P1 | baixa | — | sim | Concluída (#266) |
 | F1.7 | Desfazer e refazer globais em qualquer foco, com rótulo no botão | P0 | baixa | — | não | Pendente |
 | F1.8 | Indicador de salvamento com "Tentar de novo" | P0 | baixa | — | sim | Pendente |
 | F1.9 | Barra de título da janela do Preview fora da tela: reproduzir e corrigir tamanho e posição | P1 | baixa a média | — | sim | Pendente |

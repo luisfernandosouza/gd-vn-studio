@@ -10,6 +10,7 @@ import { EditorCtx, type EditorContext } from './context';
 import { buildCatalog, entitySysVars } from './logic';
 import { GraphView } from './GraphView';
 import { NodeInspector } from './NodeInspector';
+import { pendingDrafts, useJsonDrafts } from './json-drafts';
 import { AddNodeMenu, ScriptView } from './ScriptView';
 import { summarizeNode, type Json, type SceneNode } from './nodes';
 import './scene-editor.css';
@@ -32,6 +33,7 @@ export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: D
   const [error, setError] = useState<string | null>(null);
   const [showAvailability, setShowAvailability] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const jsonDrafts = useJsonDrafts((s) => s.drafts);
   const sceneId = chosen && doc.scenes[chosen] ? chosen : scenes[0]?.id;
   const scene = sceneId ? doc.scenes[sceneId] : undefined;
   const nodes = useMemo(() => (scene?.nodes ?? []) as SceneNode[], [scene]);
@@ -66,6 +68,10 @@ export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: D
     }
   };
   const selectedNode = nodes.find((n) => n.id === selected) ?? null;
+  // Campos JSON com texto não gravado em outros passos desta cena (F1.6): nada some sem aviso.
+  const pendingJson = sceneId
+    ? [...new Set(pendingDrafts(jsonDrafts, sceneId).map((k) => k.slice(sceneId.length + 1).split('/')[0] as string))].filter((id) => id !== selected && nodes.some((n) => n.id === id))
+    : [];
 
   const newScene = (): void =>
     safe(() => {
@@ -145,6 +151,16 @@ export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: D
               <AddNodeMenu />
             </header>
             {error && <p role="alert">{error}</p>}
+            {pendingJson.length > 0 && (
+              <div className="se-draft-notice" role="status">
+                <span>{t('studio/scene/json_pending', { count: pendingJson.length })}</span>
+                {pendingJson.map((id) => (
+                  <button key={id} type="button" onClick={() => setSelected(id)}>
+                    {ctx.nodeLabels[id] ?? id}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="se-body">
               <div className="se-view">
                 {view === 'script' ? (
