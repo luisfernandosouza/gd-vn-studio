@@ -4,6 +4,17 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Studio 1.0.2: confiabilidade (Fase 1 do `PROJECT_ROADMAP.md`)
+- Fechar a janela grava o que estiver pendente; se a gravação falhar, o Studio pergunta antes de sair. A atualização automática também grava antes de instalar (#261).
+- Um erro num editor não derruba o app: o editor mostra "Recarregar este editor" e "Copiar detalhes" (#262).
+- Os contadores do resumo do projeto mudam na hora ao criar ou apagar capítulos, cenas e personagens (#263).
+- O passo Fim tem um só campo "Depois"; pedir uma cena grava `{ scene }` e só oferece cenas do mesmo capítulo ou globais (#264).
+- Mover um passo no Roteiro preserva as ligações dos outros passos e avisa quando um passo sai do fluxo (#265).
+- Texto de campo JSON que não grava fica no campo com o motivo, mesmo trocando de passo (#266).
+- Desfazer e Refazer ficam numa barra comum a todos os editores, com o nome da ação; Ctrl+Z, Ctrl+Shift+Z e Ctrl+Y valem em qualquer foco (#267).
+- A mesma barra mostra o estado da gravação, com "Tentar de novo" quando falha (#268).
+- A janela do Preview abre dentro da área útil do monitor do Studio, com a barra de título visível (#269).
+
 ### Schemas no GitHub Pages (issue #236)
 - Os schemas passam a ser publicados no GitHub Pages do repositório, em vez de `schemas.vnstudio.dev` (que não resolve). O `$id` e o `$schema` agora são `https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/<nome>.schema.json`; o workflow `pages.yml` publica o caminho de cada tag `specs-v*`. Ação única do dono: Settings → Pages → Source: GitHub Actions.
 - Projetos que ainda têm `$schema` com o domínio antigo continuam válidos: o validador resolve os schemas localmente.

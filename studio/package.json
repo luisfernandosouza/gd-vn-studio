@@ -1,7 +1,7 @@
 {
   "name": "@vnstudio/studio",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "type": "module",
   "description": "Visual Novel Studio: editor desktop (Tauri + React + TypeScript)",
   "license": "MIT",

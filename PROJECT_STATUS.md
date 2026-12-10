@@ -54,18 +54,18 @@ Legenda: **Concluído** = funciona no caminho principal e tem teste; **Incomplet
 | Barra de título do Preview em janela fora da tela | No modo Preview o runtime não aplica as configurações de tela, e o Godot abria a janela em 1920×1080 (`project.godot`). Corrigido na F1.9 (tamanho e posição pela área útil do monitor); falta conferir no Windows | F1.9 |
 | 4 erros de pesca falsos no validador da demo | Validação contínua sem o manifesto do plugin de catálogo `[código]` | F2.2 |
 
-Os defeitos da 1.0.1 corrigidos pelos PRs 258 e 259 (exportação no Windows, Preview no painel, CSP do catálogo, "Adicionar passo", apagar cena) estão na `main`, mas só chegam ao autor na 1.0.2 (F1.10).
+Os defeitos da 1.0.1 corrigidos pelos PRs 258 e 259 (exportação no Windows, Preview no painel, CSP do catálogo, "Adicionar passo", apagar cena) estão na `main`, e entram na 1.0.2 com a Fase 1 (versão 1.0.2 no código; falta a tag `studio-v1.0.2`).
 
 ## Backlog v1.1 (issues #230 a #248)
 
 | Issue | Estado no código | Estado no GitHub |
 |---|---|---|
-| #230 chave de saves | Concluído (PR 251) | Aberta, deve ser fechada |
-| #231 Preferências | Concluído (PR 253) | Aberta, deve ser fechada |
-| #232 assinatura de código | Concluído no código (PR 252); certificado e conta Apple dependem de compra | Aberta, deve ser fechada ou reduzida ao que depende de compra |
+| #230 chave de saves | Concluído (PR 251) | Fechada (F1.10) |
+| #231 Preferências | Concluído (PR 253) | Fechada (F1.10) |
+| #232 assinatura de código | Concluído no código (PR 252); certificado e conta Apple dependem de compra | Fechada (F1.10) |
 | #233 traduzir telas | Concluído (PRs 254 a 256), menos 4 textos | Fechada |
-| #234 `.exe` nas Releases | Workflow corrigido (PR 249); falta apagar os arquivos das Releases antigas (ação do Luis) | Aberta |
-| #235 plugin-schema | Concluído (PR 250); falta a tag `sdk-editor-v1.0.1` (ação do Luis) | Aberta |
+| #234 `.exe` nas Releases | Workflow corrigido (PR 249); falta apagar os arquivos das Releases antigas (ação do Luis) | Fechada (F1.10) |
+| #235 plugin-schema | Concluído (PR 250); falta a tag `sdk-editor-v1.0.1` (ação do Luis) | Fechada (F1.10) |
 | #236 domínio dos schemas | Concluído (PR 257); falta ligar o Pages (ação do Luis) | Fechada |
 | #237 a #248 | Não iniciadas | Abertas; mapeadas no roadmap (F4.10, F2.2, F4.9, F4.5, F7.3, #242, #243, #244, F7.3, F7.3, F7.4, #248) |
 

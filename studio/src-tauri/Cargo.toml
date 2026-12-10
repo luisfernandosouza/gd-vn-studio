@@ -1,6 +1,6 @@
 [package]
 name = "vn-studio"
-version = "1.0.1"
+version = "1.0.2"
 description = "Visual Novel Studio"
 license = "MIT"
 edition = "2021"
