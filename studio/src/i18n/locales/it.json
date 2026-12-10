@@ -1393,6 +1393,11 @@
     "studio/settings/save_aria": "Salva",
     "studio/settings/save_btn": "Salva impostazioni",
     "studio/settings/discard": "Scarta le modifiche",
-    "studio/settings/unsaved": "Ci sono modifiche non salvate."
+    "studio/settings/unsaved": "Ci sono modifiche non salvate.",
+    "studio/close/title": "Modifiche non salvate",
+    "studio/close/unsaved": "Impossibile salvare il progetto: {error}\n\nSe esci ora, le ultime modifiche potrebbero andare perse.",
+    "studio/close/quit_anyway": "Esci comunque",
+    "studio/close/stay": "Tieni aperto lo Studio",
+    "studio/close/timeout": "il salvataggio sta richiedendo troppo tempo."
   }
 }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { UI_LOCALES, useI18n, useT } from './i18n';
+import { installCloseGuard } from './document/close-guard';
 import { notifyAppReady } from './native';
 import { nativeProjectIo } from './project-manager/native-folder';
 import { OpenProjectSummary } from './project-manager/OpenProject';
@@ -25,6 +26,20 @@ export function App({ io }: { io?: ProjectManagerProps } = {}) {
     markReady();
     void notifyAppReady();
   }, [markReady]);
+
+  // Fechar a janela grava antes o que estiver pendente (F1.1).
+  useEffect(() => {
+    let off: (() => void) | null = null;
+    let alive = true;
+    void installCloseGuard().then((stop) => {
+      if (alive) off = stop;
+      else stop();
+    });
+    return () => {
+      alive = false;
+      off?.();
+    };
+  }, []);
 
   useEffect(() => {
     document.documentElement.lang = locale;

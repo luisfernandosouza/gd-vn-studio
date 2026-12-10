@@ -1393,6 +1393,11 @@
     "studio/settings/save_aria": "保存",
     "studio/settings/save_btn": "設定を保存",
     "studio/settings/discard": "変更を破棄",
-    "studio/settings/unsaved": "未保存の変更があります。"
+    "studio/settings/unsaved": "未保存の変更があります。",
+    "studio/close/title": "保存されていない変更",
+    "studio/close/unsaved": "プロジェクトを保存できませんでした: {error}\n\n今終了すると、最新の変更が失われる可能性があります。",
+    "studio/close/quit_anyway": "それでも終了",
+    "studio/close/stay": "Studio を開いたままにする",
+    "studio/close/timeout": "保存に時間がかかりすぎています。"
   }
 }

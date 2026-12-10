@@ -1393,6 +1393,11 @@
     "studio/settings/save_aria": "Guardar",
     "studio/settings/save_btn": "Guardar ajustes",
     "studio/settings/discard": "Descartar cambios",
-    "studio/settings/unsaved": "Hay cambios sin guardar."
+    "studio/settings/unsaved": "Hay cambios sin guardar.",
+    "studio/close/title": "Cambios sin guardar",
+    "studio/close/unsaved": "No se pudo guardar el proyecto: {error}\n\nSi sales ahora, los últimos cambios pueden perderse.",
+    "studio/close/quit_anyway": "Salir de todos modos",
+    "studio/close/stay": "Mantener el Studio abierto",
+    "studio/close/timeout": "el guardado está tardando demasiado."
   }
 }

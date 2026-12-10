@@ -1393,6 +1393,11 @@
     "studio/settings/save_aria": "保存",
     "studio/settings/save_btn": "保存设置",
     "studio/settings/discard": "放弃更改",
-    "studio/settings/unsaved": "有未保存的更改。"
+    "studio/settings/unsaved": "有未保存的更改。",
+    "studio/close/title": "未保存的更改",
+    "studio/close/unsaved": "无法保存项目：{error}\n\n现在退出可能会丢失最近的更改。",
+    "studio/close/quit_anyway": "仍然退出",
+    "studio/close/stay": "保持 Studio 打开",
+    "studio/close/timeout": "保存耗时过长。"
   }
 }

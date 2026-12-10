@@ -1393,6 +1393,11 @@
     "studio/settings/save_aria": "Save",
     "studio/settings/save_btn": "Save settings",
     "studio/settings/discard": "Discard changes",
-    "studio/settings/unsaved": "There are unsaved changes."
+    "studio/settings/unsaved": "There are unsaved changes.",
+    "studio/close/title": "Unsaved changes",
+    "studio/close/unsaved": "The project could not be saved: {error}\n\nIf you quit now, the latest changes may be lost.",
+    "studio/close/quit_anyway": "Quit anyway",
+    "studio/close/stay": "Keep the Studio open",
+    "studio/close/timeout": "saving is taking too long."
   }
 }
