@@ -1,4 +1,4 @@
-# Studio (Tauri + React + TypeScript): lint, typecheck, testes unitários e build nos três sistemas (M0-05).
+# Studio (Tauri + React + TypeScript): lint, typecheck, testes unitários e build no Linux e no Windows (M0-05).
 # O build de cada sistema abre o app com VNSTUDIO_SMOKE_TEST=1: a janela abre, a interface React
 # monta e avisa o processo nativo, que sai com 0. Sem esse aviso, o app sai com erro (src-tauri/src/smoke.rs).
 # Os ícones são gerados no build (scripts/gen-icons.mjs), porque o repositório não guarda imagens (spec 09 §1.1).
@@ -82,7 +82,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest, macos-latest]
+        os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -123,11 +123,6 @@ jobs:
         env:
           VNSTUDIO_SMOKE_TEST: '1'
         run: xvfb-run -a src-tauri/target/release/vn-studio
-      - name: Janela abre (macOS)
-        if: runner.os == 'macOS'
-        env:
-          VNSTUDIO_SMOKE_TEST: '1'
-        run: src-tauri/target/release/vn-studio
       - name: Janela abre (Windows)
         if: runner.os == 'Windows'
         shell: pwsh

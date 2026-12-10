@@ -97,7 +97,7 @@ jobs:
           PY
           fi
 
-  # Studio (M8-03): os instaladores dos três sistemas saem da workflow reutilizável, que só roda quando o componente
+  # Studio (M8-03): os instaladores do Windows e do Linux saem da workflow reutilizável, que só roda quando o componente
   # é o Studio (tag studio-v* ou workflow_dispatch com component=studio). `build` baixa os artefatos dela.
   installers:
     name: Instaladores do Studio
@@ -286,10 +286,9 @@ jobs:
             echo "::error title=Studio::Sem instaladores: a release do Studio não é publicada."
             exit 1
           fi
-          # Windows, macOS e Linux (M8-03): falta de um sistema derruba a release.
+          # Windows e Linux (M8-03; o macOS saiu da CI): falta de um sistema derruba a release.
           missing=()
           ls dist/*.msi dist/*.exe >/dev/null 2>&1 || missing+=(Windows)
-          ls dist/*.dmg >/dev/null 2>&1 || missing+=(macOS)
           ls dist/*.deb dist/*.AppImage >/dev/null 2>&1 || missing+=(Linux)
           if [ ${#missing[@]} -gt 0 ]; then
             echo "::error title=Studio::Faltam instaladores de: ${missing[*]}"

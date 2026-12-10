@@ -285,11 +285,10 @@ def lock_verify(lock: dict, catalog: dict, *, plugin_id: str) -> str:
 # ---------------------------------------------------------------- atualizador do Studio
 
 UPDATER_RELEASE_TAG = "studio-updater"
-# Padrão dos pacotes assinados do Tauri 2 → plataforma do `latest.json` (o runner macOS da CI é arm64).
+# Padrão dos pacotes assinados do Tauri 2 → plataforma do `latest.json` (sem macOS: o build do Mac saiu da CI).
 UPDATER_PLATFORMS = [
     ("linux-x86_64", re.compile(r"\.AppImage$")),
     ("windows-x86_64", re.compile(r"-setup\.exe$")),
-    ("darwin-aarch64", re.compile(r"\.app\.tar\.gz$")),
 ]
 
 
