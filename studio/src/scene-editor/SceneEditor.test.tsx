@@ -114,3 +114,45 @@ describe('SceneEditor', () => {
     expect(document.querySelectorAll('.se-card')).toHaveLength(3);
   });
 });
+
+describe('passo Fim: um só campo "Depois" (F1.4, #264)', () => {
+  function endStore(): DocumentStore {
+    const store = makeStore();
+    const doc = store.getState().doc as unknown as { scenes: Record<string, unknown>; chapters: Record<string, unknown> };
+    doc.chapters.c2 = { id: 'c2', title: 'D' };
+    doc.scenes.s2 = { id: 's2', chapter: 'c1', title: 'Farol', nodes: [{ id: 'm1', type: 'end' }] };
+    doc.scenes.s3 = { id: 's3', chapter: 'c2', title: 'Cidade', nodes: [{ id: 'k1', type: 'end' }] };
+    doc.scenes.s4 = { id: 's4', chapter: null, title: 'Sonho', nodes: [{ id: 'g1', type: 'end' }] };
+    return store;
+  }
+  const endNode = (s: DocumentStore) => nodes(s).find((n) => n.id === 'n3') as { then?: unknown };
+
+  it('mostra um só "Depois" e pedir cena grava { scene } do mesmo capítulo, nunca o texto "scene"', () => {
+    const store = endStore();
+    render(<SceneEditor store={store} initialSceneId="s1" initialNodeId="n3" />);
+    const inspector = document.querySelector('.se-inspector[data-node="n3"]') as HTMLElement;
+    expect(within(inspector).getAllByRole('combobox', { name: 'Then' })).toHaveLength(1);
+    fireEvent.change(within(inspector).getByRole('combobox', { name: 'Then' }), { target: { value: 'scene' } });
+    expect(endNode(store).then).toEqual({ scene: 's2' });
+    const target = within(document.querySelector('.se-inspector[data-node="n3"]') as HTMLElement).getByRole('combobox', { name: 'Requested scene' });
+    const offered = within(target).getAllByRole('option').map((o) => o.textContent);
+    expect(offered).toEqual(['Praia', 'Farol', 'Sonho']);
+    fireEvent.change(within(document.querySelector('.se-inspector[data-node="n3"]') as HTMLElement).getByRole('combobox', { name: 'Then' }), { target: { value: 'end_chapter' } });
+    expect(endNode(store).then).toBe('end_chapter');
+  });
+
+  it('cena global só pede cena global; pedido antigo para outro capítulo aparece marcado, sem ser trocado', () => {
+    const store = endStore();
+    render(<SceneEditor store={store} initialSceneId="s4" initialNodeId="g1" />);
+    const inspector = document.querySelector('.se-inspector[data-node="g1"]') as HTMLElement;
+    fireEvent.change(within(inspector).getByRole('combobox', { name: 'Then' }), { target: { value: 'scene' } });
+    const scene4 = (store.getState().doc.scenes.s4 as { nodes: { then?: unknown }[] }).nodes[0];
+    expect(scene4?.then).toEqual({ scene: 's4' });
+    act(() => {
+      store.applyEdit([{ op: 'replace', path: '/scenes/s4/nodes/0/then', value: { scene: 's3' } }], { autoTest: true });
+    });
+    const target = within(document.querySelector('.se-inspector[data-node="g1"]') as HTMLElement).getByRole('combobox', { name: 'Requested scene' }) as HTMLSelectElement;
+    expect(target.value).toBe('s3');
+    expect(within(target).getAllByRole('option').map((o) => o.textContent)).toEqual(['Sonho', 'Cidade (other chapter: not allowed)']);
+  });
+});

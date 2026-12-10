@@ -1406,6 +1406,12 @@
     "studio/error_boundary/copy": "詳細をコピー",
     "studio/error_boundary/copied": "詳細をコピーしました。不具合の報告に貼り付けてください。",
     "studio/error_boundary/copy_failed": "コピーできませんでした。下のテキストを選択してコピーしてください。",
-    "studio/error_boundary/details": "技術的な詳細"
+    "studio/error_boundary/details": "技術的な詳細",
+    "studio/scene/then/schedule": "シーン選択に戻る",
+    "studio/scene/then/scene": "特定のシーンを指定する",
+    "studio/scene/then/end_chapter": "章を終える",
+    "studio/scene/then/end_game": "ゲームを終える",
+    "studio/scene/then/no_scene": "この章のほかのシーンやグローバルシーンがないため、指定できません。",
+    "studio/scene/then/other_chapter": "{scene}（別の章: 指定できません）"
   }
 }

@@ -127,7 +127,7 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
   },
   end: {
     fields: [
-      { path: '/then', kind: 'enum', optional: true, options: ['schedule', 'end_chapter', 'end_game', 'scene'] },
+      // `then` tem editor próprio (`EndThen` em NodeInspector.tsx): grava `{ scene }`, nunca o texto "scene" (F1.4).
       { path: '/ending', kind: 'text', optional: true },
     ],
   },

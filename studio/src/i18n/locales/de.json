@@ -1406,6 +1406,12 @@
     "studio/error_boundary/copy": "Details kopieren",
     "studio/error_boundary/copied": "Details kopiert. Füge sie in den Fehlerbericht ein.",
     "studio/error_boundary/copy_failed": "Kopieren nicht möglich. Markiere den Text unten und kopiere ihn.",
-    "studio/error_boundary/details": "Technische Details"
+    "studio/error_boundary/details": "Technische Details",
+    "studio/scene/then/schedule": "Zur Szenenauswahl zurückkehren",
+    "studio/scene/then/scene": "Eine bestimmte Szene anfordern",
+    "studio/scene/then/end_chapter": "Kapitel beenden",
+    "studio/scene/then/end_game": "Spiel beenden",
+    "studio/scene/then/no_scene": "Es gibt keine andere Szene dieses Kapitels und keine globale Szene, die angefordert werden kann.",
+    "studio/scene/then/other_chapter": "{scene} (anderes Kapitel: nicht erlaubt)"
   }
 }

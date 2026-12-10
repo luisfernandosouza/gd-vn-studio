@@ -1406,6 +1406,12 @@
     "studio/error_boundary/copy": "复制详细信息",
     "studio/error_boundary/copied": "已复制详细信息。请粘贴到错误报告中。",
     "studio/error_boundary/copy_failed": "无法复制。请选中下方文本并复制。",
-    "studio/error_boundary/details": "技术细节"
+    "studio/error_boundary/details": "技术细节",
+    "studio/scene/then/schedule": "返回场景选择",
+    "studio/scene/then/scene": "请求特定场景",
+    "studio/scene/then/end_chapter": "结束本章",
+    "studio/scene/then/end_game": "结束游戏",
+    "studio/scene/then/no_scene": "本章没有其他场景，也没有可请求的全局场景。",
+    "studio/scene/then/other_chapter": "{scene}（其他章节：不允许）"
   }
 }
