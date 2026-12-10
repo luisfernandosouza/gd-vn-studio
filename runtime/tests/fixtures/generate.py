@@ -225,7 +225,7 @@ def check(out):
     for f in (SPECS / "schemas").glob("*.schema.json"):
         s = json.loads(f.read_text(encoding="utf-8")); schemas[s["$id"]] = s
     registry = Registry().with_resources((i, Resource.from_contents(s)) for i, s in schemas.items())
-    base = "https://schemas.vnstudio.dev/specs-v1.0.0/"
+    base = "https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/"
     validator = lambda n: Draft202012Validator(schemas[f"{base}{n}.schema.json"], registry=registry)
     errors = []
     for bdir in sorted(d for d in out.iterdir() if d.is_dir()):

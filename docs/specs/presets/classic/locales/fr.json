@@ -1,5 +1,5 @@
 {
-  "$schema": "https://schemas.vnstudio.dev/specs-v1.0.0/locale.schema.json",
+  "$schema": "https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/locale.schema.json",
   "locale": "fr",
   "strings": {
     "runtime/confirm/no": "Non",

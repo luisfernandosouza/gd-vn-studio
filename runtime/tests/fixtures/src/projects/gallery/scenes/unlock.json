@@ -1,5 +1,5 @@
 {
-  "$schema": "https://schemas.vnstudio.dev/specs-v1.0.0/scene.schema.json",
+  "$schema": "https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/scene.schema.json",
   "id": "01930004-0000-7000-8000-000000000200",
   "chapter": "01930004-0000-7000-8000-000000000100",
   "title": "unlock",

@@ -10,7 +10,7 @@ import type { ErrorObject as AjvError, ValidateFunction } from 'ajv';
 import addFormats from 'ajv-formats';
 import type { MessageValidator } from './types';
 
-const PROTOCOL_ID = 'https://schemas.vnstudio.dev/specs-v1.0.0/preview-protocol.schema.json';
+const PROTOCOL_ID = 'https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/preview-protocol.schema.json';
 
 const schemaModules = import.meta.glob<Record<string, unknown>>('../../../docs/specs/schemas/*.schema.json', {
   eager: true,

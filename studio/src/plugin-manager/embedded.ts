@@ -62,7 +62,7 @@ export async function createEmbeddedMinigame(store: DocumentStore, io: PluginMan
   if (clash) throw new PluginInstallError('invalid', `O nome interno "${namespace}" já é usado pelo plugin ${clash[0]}. Escolha outro.`);
 
   const manifest = {
-    $schema: 'https://schemas.vnstudio.dev/specs-v1.0.0/plugin.schema.json',
+    $schema: 'https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/plugin.schema.json',
     manifest_version: 1,
     id,
     namespace,

@@ -150,8 +150,8 @@ jobs:
           pkg=$(ls "$RUNNER_TEMP"/pkg/*.vnplugin)
           integrity=$(python .github/release/release_tools.py integrity "$pkg")
           echo "integrity do pacote: $integrity"
-          # O lock da demo guarda o hash provisório (spec 09 §3.1); a CI põe o do pacote e o cache o serve.
-          python .github/release/release_tools.py lock --file demo/plugin-lock.json --id "$PLUGIN_ID" --integrity "$integrity"
+          # O lock da demo guarda o integrity do pacote publicado (ou o provisório, spec 09 §3.1); a CI põe o do pacote do PR (--replace) e o cache o serve.
+          python .github/release/release_tools.py lock --file demo/plugin-lock.json --id "$PLUGIN_ID" --integrity "$integrity" --replace
           mkdir -p ~/.vnstudio/cache/plugins/"$PLUGIN_ID"/"$version"
           cp "$pkg" ~/.vnstudio/cache/plugins/"$PLUGIN_ID"/"$version"/"$PLUGIN_ID-$version.vnplugin"
           echo "OFFLINE=--offline" >> "$GITHUB_ENV"

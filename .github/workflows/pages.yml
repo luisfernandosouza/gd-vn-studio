@@ -1,0 +1,63 @@
+# Publica os JSON Schemas no GitHub Pages (spec 09 §1.2, D13).
+# O `$id` de cada schema é https://luisfernandosouza.github.io/gd-vn-studio/specs-v<versão>/<nome>.schema.json.
+# O site junta o caminho de cada tag `specs-v*` (um caminho publicado nunca muda nem sai do ar) e, para a versão atual
+# das specs, o conteúdo do main (assim o `$id` resolve já, e a tag antiga, com o domínio velho, não o sobrescreve).
+# Pré-requisito único (feito uma vez pelo dono do repositório): Settings > Pages > Source: GitHub Actions.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/specs/schemas/**
+      - .github/workflows/pages.yml
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Monta o site
+        run: |
+          set -euo pipefail
+          mkdir -p _site
+          for tag in $(git tag --list 'specs-v*'); do
+            mkdir -p "_site/$tag"
+            git archive "$tag" docs/specs/schemas | tar -x -C "_site/$tag" --strip-components=3
+          done
+          # Versão atual: o main vale (a tag specs-v1.0.0 é anterior à troca do domínio e ainda traz o `$id` antigo).
+          current=$(python3 -c "import json,re;print(re.search(r'/(specs-v[^/]+)/',json.load(open('docs/specs/schemas/project.schema.json'))['\$id']).group(1))")
+          mkdir -p "_site/$current"
+          cp docs/specs/schemas/*.json "_site/$current/"
+          printf '<!doctype html><meta charset="utf-8"><title>Visual Novel Studio: JSON Schemas</title><h1>Visual Novel Studio: JSON Schemas</h1><ul>%s</ul>' \
+            "$(for d in _site/specs-v*; do n=$(basename "$d"); printf '<li><a href="%s/">%s</a></li>' "$n" "$n"; done)" > _site/index.html
+          for d in _site/specs-v*; do
+            printf '<!doctype html><meta charset="utf-8"><title>%s</title><ul>%s</ul>' "$(basename "$d")" \
+              "$(for f in "$d"/*.json; do n=$(basename "$f"); printf '<li><a href="%s">%s</a></li>' "$n" "$n"; done)" > "$d/index.html"
+          done
+          touch _site/.nojekyll
+          ls -R _site | head -40
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

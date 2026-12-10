@@ -1,5 +1,5 @@
 {
-  "$schema": "https://schemas.vnstudio.dev/specs-v1.0.0/ui-screen.schema.json",
+  "$schema": "https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/ui-screen.schema.json",
   "id": "title",
   "kind": "title",
   "set": "beach_title",

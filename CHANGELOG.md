@@ -4,6 +4,10 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Schemas no GitHub Pages (issue #236)
+- Os schemas passam a ser publicados no GitHub Pages do repositório, em vez de `schemas.vnstudio.dev` (que não resolve). O `$id` e o `$schema` agora são `https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/<nome>.schema.json`; o workflow `pages.yml` publica o caminho de cada tag `specs-v*`. Ação única do dono: Settings → Pages → Source: GitHub Actions.
+- Projetos que ainda têm `$schema` com o domínio antigo continuam válidos: o validador resolve os schemas localmente.
+
 ### Studio: correções do reteste da 1.0.1 (Windows)
 - Exportar o jogo: o prefixo `\\?\` dos caminhos do Windows é removido antes de chamar o Node (erro `EISDIR ... 'C:'`).
 - Preview no painel: o export Web do runtime agora leva a página com a ponte `window.vnPreview` e a feature `vn_preview` (antes dava "conteúdo do jogo corrompido").
