@@ -1412,6 +1412,10 @@
     "studio/scene/then/end_chapter": "結束本章",
     "studio/scene/then/end_game": "結束遊戲",
     "studio/scene/then/no_scene": "本章沒有其他場景，也沒有可要求的全域場景。",
-    "studio/scene/then/other_chapter": "{scene}（其他章節：不允許）"
+    "studio/scene/then/other_chapter": "{scene}（其他章節：不允許）",
+    "studio/scene/move/rerouted": "「{step}」也可從 {from} 到達：該路徑現在會從步驟的新位置繼續。",
+    "studio/scene/move/unreachable": "移動之後，遊戲將不再到達：{steps}。",
+    "studio/scene/move/undo_hint": "使用「復原」即可恢復原狀。",
+    "studio/scene/move/dismiss": "知道了"
   }
 }

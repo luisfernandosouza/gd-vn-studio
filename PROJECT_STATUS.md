@@ -27,7 +27,7 @@ Legenda: **Concluído** = funciona no caminho principal e tem teste; **Incomplet
 | Documento, undo e autosave | `document/` | Concluído | Fechar a janela grava o pendente antes de sair (F1.1) `[teste]` | — |
 | Histórico e Git | `history/` | Incompleto | Pontos antes de build e de instalação de plugin | F4.5 |
 | Validação contínua | `validation/` | Incompleto | Não lê manifestos de plugins de catálogo, GitHub e `.vnplugin`; erros falsos da pesca na demo `[app]` `[código]` | F2.2 |
-| Editor de cenas | `scene-editor/` | Incompleto | Layout, Roteiro pelo fluxo, seletores por nome, passo inicial, mover que muda o fluxo, plugin em JSON, versão censurada parcial, teclado | Fases 1 e 3 |
+| Editor de cenas | `scene-editor/` | Incompleto | Layout, Roteiro pelo fluxo, seletores por nome, passo inicial, plugin em JSON, versão censurada parcial, teclado | Fases 1 e 3 |
 | Capítulos e cenas | `chapter-manager/` | Incompleto | Apagar capítulo; duplicar cena | F4.2, F3.11 |
 | Personagens | `characters/` | Concluído | Miniaturas das expressões (depende da mídia) | F2.1 |
 | Variáveis | `variables/` | Incompleto | Variáveis de plugins de catálogo fora das listas | F2.2 |

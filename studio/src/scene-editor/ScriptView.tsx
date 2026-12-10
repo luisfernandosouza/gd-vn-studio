@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { useT } from '../i18n';
 import { uuidv7 } from '../project-manager/ids';
 import { addNode, moveNode, removeNode, runCommand } from './commands';
 import { useEditor } from './context';
+import { planMoveNode } from './move';
 import { Field } from './fields';
 import { NODE_TYPES, summarizeNode, type NodeType, type SceneNode } from './nodes';
 import { NODE_SPECS } from './inspector-spec';
@@ -37,6 +39,7 @@ export function ScriptView({ nodes, selected, onSelect, onError }: { nodes: Scen
   const ctx = useEditor();
   const stream = useStreamView((s) => s.on);
   const name = (id: string): string => ctx.characters.find((c) => c.id === id)?.name ?? id;
+  const [moveNotice, setMoveNotice] = useState<string[]>([]);
   const act = (fn: () => void) => (): void => {
     try {
       fn();
@@ -44,7 +47,31 @@ export function ScriptView({ nodes, selected, onSelect, onError }: { nodes: Scen
       onError(e);
     }
   };
+  // Mover avisa o que muda no fluxo além da troca pedida (F1.5, regra D3); Ctrl+Z desfaz.
+  const move = (nodeId: string, toIndex: number) =>
+    act(() => {
+      const { warnings } = planMoveNode(ctx.store.getState().doc, { sceneId: ctx.sceneId, nodeId, toIndex });
+      runCommand(ctx.store, moveNode, { sceneId: ctx.sceneId, nodeId, toIndex });
+      const label = (id: string): string => (ctx.nodeLabels[id] ?? id).replace(/^\d+\.\s*/, '');
+      const moved = label(nodeId);
+      const notes: string[] = [];
+      if (warnings.rerouted.length) notes.push(t('studio/scene/move/rerouted', { step: moved, from: warnings.rerouted.map(label).join(', ') }));
+      if (warnings.unreachable.length) notes.push(t('studio/scene/move/unreachable', { steps: warnings.unreachable.map(label).join(', ') }));
+      setMoveNotice(notes);
+    });
   return (
+    <>
+    {moveNotice.length > 0 && (
+      <div className="se-move-notice" role="status">
+        {moveNotice.map((n) => (
+          <p key={n}>{n}</p>
+        ))}
+        <p>{t('studio/scene/move/undo_hint')}</p>
+        <button type="button" onClick={() => setMoveNotice([])}>
+          {t('studio/scene/move/dismiss')}
+        </button>
+      </div>
+    )}
     <ol className="se-script" aria-label={t('studio/scene/view_script')}>
       {nodes.map((node, i) => {
         const skipped = stepView(stream, node) === 'skipped';
@@ -73,10 +100,10 @@ export function ScriptView({ nodes, selected, onSelect, onError }: { nodes: Scen
               <span className="se-summary">{summarizeNode(node, name)}</span>
             )}
             <span className="se-actions" onClick={(e) => e.stopPropagation()}>
-              <button type="button" aria-label={t('studio/scene/move_up')} disabled={i === 0} onClick={act(() => runCommand(ctx.store, moveNode, { sceneId: ctx.sceneId, nodeId: node.id, toIndex: i - 1 }))}>
+              <button type="button" aria-label={t('studio/scene/move_up')} disabled={i === 0} onClick={move(node.id, i - 1)}>
                 ↑
               </button>
-              <button type="button" aria-label={t('studio/scene/move_down')} disabled={i === nodes.length - 1} onClick={act(() => runCommand(ctx.store, moveNode, { sceneId: ctx.sceneId, nodeId: node.id, toIndex: i + 1 }))}>
+              <button type="button" aria-label={t('studio/scene/move_down')} disabled={i === nodes.length - 1} onClick={move(node.id, i + 1)}>
                 ↓
               </button>
               <button type="button" aria-label={t('studio/scene/remove')} onClick={act(() => runCommand(ctx.store, removeNode, { sceneId: ctx.sceneId, nodeId: node.id }))}>
@@ -89,5 +116,6 @@ export function ScriptView({ nodes, selected, onSelect, onError }: { nodes: Scen
         );
       })}
     </ol>
+    </>
   );
 }

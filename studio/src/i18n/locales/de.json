@@ -1412,6 +1412,10 @@
     "studio/scene/then/end_chapter": "Kapitel beenden",
     "studio/scene/then/end_game": "Spiel beenden",
     "studio/scene/then/no_scene": "Es gibt keine andere Szene dieses Kapitels und keine globale Szene, die angefordert werden kann.",
-    "studio/scene/then/other_chapter": "{scene} (anderes Kapitel: nicht erlaubt)"
+    "studio/scene/then/other_chapter": "{scene} (anderes Kapitel: nicht erlaubt)",
+    "studio/scene/move/rerouted": "„{step}“ wird auch von {from} erreicht: Dieser Weg geht jetzt dort weiter, wo der Schritt platziert wurde.",
+    "studio/scene/move/unreachable": "Nach dieser Verschiebung erreicht das Spiel nicht mehr: {steps}.",
+    "studio/scene/move/undo_hint": "Mit Rückgängig stellst du den vorherigen Zustand wieder her.",
+    "studio/scene/move/dismiss": "Verstanden"
   }
 }

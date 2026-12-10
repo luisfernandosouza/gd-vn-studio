@@ -1412,6 +1412,10 @@
     "studio/scene/then/end_chapter": "结束本章",
     "studio/scene/then/end_game": "结束游戏",
     "studio/scene/then/no_scene": "本章没有其他场景，也没有可请求的全局场景。",
-    "studio/scene/then/other_chapter": "{scene}（其他章节：不允许）"
+    "studio/scene/then/other_chapter": "{scene}（其他章节：不允许）",
+    "studio/scene/move/rerouted": "“{step}”也可从 {from} 到达：该路径现在会从步骤的新位置继续。",
+    "studio/scene/move/unreachable": "移动之后，游戏将不再到达：{steps}。",
+    "studio/scene/move/undo_hint": "使用“撤销”即可恢复原样。",
+    "studio/scene/move/dismiss": "知道了"
   }
 }

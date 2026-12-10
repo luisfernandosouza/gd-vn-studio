@@ -1412,6 +1412,10 @@
     "studio/scene/then/end_chapter": "Concludere il capitolo",
     "studio/scene/then/end_game": "Concludere il gioco",
     "studio/scene/then/no_scene": "Non ci sono altre scene di questo capitolo né scene globali da richiedere.",
-    "studio/scene/then/other_chapter": "{scene} (altro capitolo: non consentito)"
+    "studio/scene/then/other_chapter": "{scene} (altro capitolo: non consentito)",
+    "studio/scene/move/rerouted": "“{step}” è raggiunto anche da {from}: quel percorso ora continua dove è stato messo il passo.",
+    "studio/scene/move/unreachable": "Dopo questo spostamento, il gioco non raggiunge più: {steps}.",
+    "studio/scene/move/undo_hint": "Usa Annulla per tornare com'era.",
+    "studio/scene/move/dismiss": "Ho capito"
   }
 }

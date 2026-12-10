@@ -1412,6 +1412,10 @@
     "studio/scene/then/end_chapter": "章を終える",
     "studio/scene/then/end_game": "ゲームを終える",
     "studio/scene/then/no_scene": "この章のほかのシーンやグローバルシーンがないため、指定できません。",
-    "studio/scene/then/other_chapter": "{scene}（別の章: 指定できません）"
+    "studio/scene/then/other_chapter": "{scene}（別の章: 指定できません）",
+    "studio/scene/move/rerouted": "「{step}」には {from} からも到達します。その流れは、ステップを置いた位置から続くようになりました。",
+    "studio/scene/move/unreachable": "この移動の後、ゲームは次のステップに到達しなくなります: {steps}。",
+    "studio/scene/move/undo_hint": "元に戻すには「元に戻す」を使います。",
+    "studio/scene/move/dismiss": "了解"
   }
 }
