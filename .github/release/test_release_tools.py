@@ -187,17 +187,17 @@ class Updater(unittest.TestCase):
     def _dist(self, tmp, with_sig=True):
         d = pathlib.Path(tmp)
         for name in ("Visual Novel Studio_1.0.1_amd64.AppImage", "Visual Novel Studio_1.0.1_x64-setup.exe",
-                     "Visual Novel Studio.app.tar.gz", "Visual Novel Studio_1.0.1_x64_en-US.msi"):
+                     "Visual Novel Studio_1.0.1_x64_en-US.msi"):
             (d / name).write_bytes(b"x")
             if with_sig and not name.endswith(".msi"):
                 (d / (name + ".sig")).write_text("SIG-" + name + "\n")
         return d
 
-    def test_manifest_has_the_three_platforms_with_final_asset_names(self):
+    def test_manifest_has_the_two_platforms_with_final_asset_names(self):
         with tempfile.TemporaryDirectory() as tmp:
             doc = rt.updater_manifest(self._dist(tmp), repo="o/r", tag="studio-v1.0.1", version="1.0.1", pub_date="2026-01-01T00:00:00Z")
         self.assertEqual(doc["version"], "1.0.1")
-        self.assertEqual(set(doc["platforms"]), {"linux-x86_64", "windows-x86_64", "darwin-aarch64"})
+        self.assertEqual(set(doc["platforms"]), {"linux-x86_64", "windows-x86_64"})
         win = doc["platforms"]["windows-x86_64"]
         self.assertEqual(win["url"], "https://github.com/o/r/releases/download/studio-v1.0.1/Visual.Novel.Studio_1.0.1_x64-setup.exe")
         self.assertEqual(win["signature"], "SIG-Visual Novel Studio_1.0.1_x64-setup.exe")
@@ -208,7 +208,7 @@ class Updater(unittest.TestCase):
                 rt.updater_manifest(self._dist(tmp, with_sig=False), repo="o/r", tag="studio-v1.0.1", version="1.0.1")
         with tempfile.TemporaryDirectory() as tmp:
             d = self._dist(tmp)
-            (d / "Visual Novel Studio.app.tar.gz").unlink()
+            (d / "Visual Novel Studio_1.0.1_x64-setup.exe").unlink()
             with self.assertRaises(rt.Fail):
                 rt.updater_manifest(d, repo="o/r", tag="studio-v1.0.1", version="1.0.1")
 
