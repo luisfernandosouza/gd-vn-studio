@@ -1,8 +1,8 @@
-import { useState } from 'react';
 import { getValue } from '../document';
 import { useT } from '../i18n';
 import { runCommand, setField } from './commands';
 import { useEditor } from './context';
+import { useJsonDrafts } from './json-drafts';
 import { ConditionsEditor, EffectsEditor } from './LogicEditor';
 import type { FieldSpec } from './inspector-spec';
 import type { Json, SceneNode } from './nodes';
@@ -20,34 +20,48 @@ function useWrite(node: SceneNode, base: string, spec: FieldSpec) {
   return { value: read(), write };
 }
 
-function JsonField({ value, onCommit, label }: { value: unknown; onCommit: (v: unknown) => void; label: string }) {
+/**
+ * Campo JSON (paliativo até os formulários da F3.12). O texto digitado só some quando grava ou quando o
+ * autor descarta (F1.6, #266): JSON inválido ou recusado fica no campo com o motivo, mesmo trocando de passo.
+ */
+function JsonField({ value, onCommit, label, draftKey }: { value: unknown; onCommit: (v: unknown) => void; label: string; draftKey: string }) {
   const t = useT();
   const shown = value === undefined ? '' : JSON.stringify(value, null, 2);
-  const [draft, setDraft] = useState<string | null>(null);
-  const [error, setError] = useState(false);
+  const draft = useJsonDrafts((s) => s.drafts[draftKey]);
+  const setDraft = useJsonDrafts((s) => s.set);
+  const commit = (): void => {
+    if (!draft) return;
+    let parsed: unknown;
+    try {
+      parsed = draft.text.trim() === '' ? undefined : JSON.parse(draft.text);
+    } catch (e) {
+      setDraft(draftKey, { text: draft.text, error: t('studio/scene/json_invalid_detail', { detail: e instanceof Error ? e.message : String(e) }) });
+      return;
+    }
+    try {
+      onCommit(parsed);
+      setDraft(draftKey, null);
+    } catch (e) {
+      setDraft(draftKey, { text: draft.text, error: t('studio/scene/json_refused', { detail: e instanceof Error ? e.message : String(e) }) });
+    }
+  };
   return (
     <>
       <textarea
         aria-label={label}
-        aria-invalid={error}
+        aria-invalid={!!draft?.error}
         className="se-json"
         rows={3}
-        value={draft ?? shown}
-        onChange={(e) => {
-          setDraft(e.target.value);
-          setError(false);
-        }}
-        onBlur={() => {
-          if (draft === null) return;
-          try {
-            onCommit(draft.trim() === '' ? undefined : JSON.parse(draft));
-            setDraft(null);
-          } catch {
-            setError(true);
-          }
-        }}
+        value={draft ? draft.text : shown}
+        onChange={(e) => setDraft(draftKey, { text: e.target.value, error: null })}
+        onBlur={commit}
       />
-      {error && <small role="alert">{t('studio/scene/json_invalid')}</small>}
+      {draft?.error && <small role="alert">{draft.error}</small>}
+      {draft && (
+        <button type="button" className="se-json-discard" onClick={() => setDraft(draftKey, null)}>
+          {t('studio/scene/json_discard')}
+        </button>
+      )}
     </>
   );
 }
@@ -143,7 +157,7 @@ export function Field({ node, spec, base = '' }: { node: SceneNode; spec: FieldS
       );
       break;
     case 'json':
-      control = <JsonField label={label} value={value} onCommit={(v) => write(v)} />;
+      control = <JsonField label={label} value={value} draftKey={`${ctx.sceneId}/${node.id}${base}${spec.path}`} onCommit={(v) => write(v)} />;
       break;
     case 'conditions':
       control = <ConditionsEditor value={value} onChange={(v, typing) => write(Array.isArray(v) && v.length === 0 && spec.optional ? undefined : v, typing)} />;
@@ -167,6 +181,7 @@ export function Field({ node, spec, base = '' }: { node: SceneNode; spec: FieldS
           />
           <JsonField
             label={t('studio/scene/f/outcomes')}
+            draftKey={`${ctx.sceneId}/${node.id}${base}${spec.path}/outcomes`}
             value={obj.outcomes}
             onCommit={(v) => {
               const { outcomes: _drop, ...rest } = obj;

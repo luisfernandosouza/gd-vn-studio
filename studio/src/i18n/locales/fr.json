@@ -88,7 +88,6 @@
     "studio/scene/remove": "Supprimer",
     "studio/scene/select_hint": "Sélectionnez une étape pour la modifier.",
     "studio/scene/empty": "Ce projet n'a pas encore de scènes.",
-    "studio/scene/json_invalid": "JSON invalide. Corrigez-le pour enregistrer.",
     "studio/scene/list/options": "Options",
     "studio/scene/list/cases": "Cas",
     "studio/scene/list/hotspots": "Zones cliquables",
@@ -1416,6 +1415,10 @@
     "studio/scene/move/rerouted": "« {step} » est aussi atteint depuis {from} : ce chemin continue maintenant là où l'étape a été placée.",
     "studio/scene/move/unreachable": "Après ce déplacement, le jeu n'atteint plus : {steps}.",
     "studio/scene/move/undo_hint": "Utilisez Annuler pour revenir en arrière.",
-    "studio/scene/move/dismiss": "Compris"
+    "studio/scene/move/dismiss": "Compris",
+    "studio/scene/json_invalid_detail": "JSON non valide, pas encore enregistré : {detail}",
+    "studio/scene/json_refused": "Non enregistré : {detail}",
+    "studio/scene/json_discard": "Abandonner mon texte",
+    "studio/scene/json_pending": "{count} champ(s) avec du texte pas encore enregistré :"
   }
 }

@@ -88,7 +88,6 @@
     "studio/scene/remove": "削除",
     "studio/scene/select_hint": "編集するステップを選択してください。",
     "studio/scene/empty": "このプロジェクトにはまだシーンがありません。",
-    "studio/scene/json_invalid": "JSON が正しくありません。修正すると保存されます。",
     "studio/scene/list/options": "選択肢",
     "studio/scene/list/cases": "ケース",
     "studio/scene/list/hotspots": "クリック領域",
@@ -1416,6 +1415,10 @@
     "studio/scene/move/rerouted": "「{step}」には {from} からも到達します。その流れは、ステップを置いた位置から続くようになりました。",
     "studio/scene/move/unreachable": "この移動の後、ゲームは次のステップに到達しなくなります: {steps}。",
     "studio/scene/move/undo_hint": "元に戻すには「元に戻す」を使います。",
-    "studio/scene/move/dismiss": "了解"
+    "studio/scene/move/dismiss": "了解",
+    "studio/scene/json_invalid_detail": "無効な JSON のため、まだ保存されていません: {detail}",
+    "studio/scene/json_refused": "保存されていません: {detail}",
+    "studio/scene/json_discard": "入力したテキストを破棄",
+    "studio/scene/json_pending": "まだ保存されていないテキストがある項目: {count}"
   }
 }

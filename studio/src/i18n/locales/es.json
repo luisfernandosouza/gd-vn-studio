@@ -88,7 +88,6 @@
     "studio/scene/remove": "Quitar",
     "studio/scene/select_hint": "Selecciona un paso para editarlo.",
     "studio/scene/empty": "Este proyecto aún no tiene escenas.",
-    "studio/scene/json_invalid": "JSON no válido. Corrígelo para guardar.",
     "studio/scene/list/options": "Opciones",
     "studio/scene/list/cases": "Casos",
     "studio/scene/list/hotspots": "Áreas pulsables",
@@ -1416,6 +1415,10 @@
     "studio/scene/move/rerouted": "“{step}” también se alcanza desde {from}: ese camino ahora continúa donde se colocó el paso.",
     "studio/scene/move/unreachable": "Después de este cambio, el juego ya no llega a: {steps}.",
     "studio/scene/move/undo_hint": "Usa Deshacer para dejarlo como estaba.",
-    "studio/scene/move/dismiss": "Entendido"
+    "studio/scene/move/dismiss": "Entendido",
+    "studio/scene/json_invalid_detail": "JSON no válido, aún sin guardar: {detail}",
+    "studio/scene/json_refused": "No guardado: {detail}",
+    "studio/scene/json_discard": "Descartar mi texto",
+    "studio/scene/json_pending": "{count} campo(s) con texto aún sin guardar:"
   }
 }
