@@ -17,4 +17,12 @@ describe('CSP do Studio empacotado', () => {
     expect(s).toContain("'self'");
     expect(s).not.toMatch(/'unsafe-inline'|https?:|\*/);
   });
+
+  it('libera por HTTPS só os hosts do catálogo e dos pacotes dos plugins (índice, releases e seus redirecionamentos)', () => {
+    const connect = directive('connect-src')!;
+    for (const host of ['raw.githubusercontent.com', 'api.github.com', 'github.com', 'objects.githubusercontent.com']) {
+      expect(connect).toContain(`https://${host}`);
+    }
+    expect(connect).not.toMatch(/https:(\s|$)|\*\.|https:\/\/\*/);
+  });
 });

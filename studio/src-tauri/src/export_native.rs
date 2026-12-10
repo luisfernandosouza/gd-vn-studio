@@ -38,22 +38,22 @@ pub struct CliRun {
 pub fn build_args(req: &BuildRequest, result: &Path) -> Vec<String> {
     let mut args = vec![
         "build".to_string(),
-        req.project_root.clone(),
+        embedded::strip_verbatim(&req.project_root),
         "--platform".to_string(),
         req.platforms.join(","),
         "--out".to_string(),
-        req.out_dir.clone(),
+        embedded::strip_verbatim(&req.out_dir),
         "--edition".to_string(),
         req.edition.clone(),
         "--result-json".to_string(),
-        result.to_string_lossy().into_owned(),
+        embedded::strip_verbatim(&result.to_string_lossy()),
     ];
     if req.new_save_key {
         args.push("--new-save-key".to_string());
     }
     if let Some(dir) = req.pck_templates.as_ref().filter(|d| !d.is_empty()) {
         args.push("--pck-templates".to_string());
-        args.push(dir.clone());
+        args.push(embedded::strip_verbatim(dir));
     }
     args
 }
@@ -91,7 +91,10 @@ fn godot_args(engine: Option<&embedded::Engine>) -> Vec<String> {
         return Vec::new();
     }
     match engine.and_then(|e| e.godot.as_ref()) {
-        Some(godot) => vec!["--godot".to_string(), godot.to_string_lossy().into_owned()],
+        Some(godot) => vec![
+            "--godot".to_string(),
+            embedded::strip_verbatim(&godot.to_string_lossy()),
+        ],
         None => Vec::new(),
     }
 }
@@ -106,6 +109,7 @@ pub async fn export_run_build(
     let resources = app
         .path()
         .resource_dir()
+        .map(|d| embedded::simplify_path(&d))
         .unwrap_or_else(|_| PathBuf::from("."));
     let engine = embedded::locate_engine(&resources, cfg!(windows));
     if engine.is_some() {
@@ -312,6 +316,21 @@ mod tests {
         assert!(sign_profile_args_ok(&v(&["remove", "loja"])));
         assert!(!sign_profile_args_ok(&v(&["remove"])));
         assert!(!sign_profile_args_ok(&v(&["show", "loja"])));
+    }
+
+    #[test]
+    fn argumentos_do_build_sem_prefixo_verbatim() {
+        let req = BuildRequest {
+            project_root: r"\\?\C:\jogos\verao".into(),
+            platforms: vec!["windows".into()],
+            out_dir: r"\\?\C:\saida".into(),
+            edition: "censored".into(),
+            new_save_key: false,
+            pck_templates: None,
+        };
+        let args = build_args(&req, Path::new("/tmp/r.json"));
+        assert_eq!(args[1], r"C:\jogos\verao");
+        assert_eq!(args[5], r"C:\saida");
     }
 
     #[test]

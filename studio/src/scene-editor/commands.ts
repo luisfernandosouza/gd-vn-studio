@@ -42,6 +42,8 @@ export interface AddNodeArgs {
   id: string;
   /** Depois de qual nó inserir; ausente = no fim da cena. */
   afterId?: string;
+  /** Com `afterId` ausente: entra antes do "Fim da cena" que fecha a lista, em vez de depois dele (botão "Adicionar passo"). */
+  beforeFinalEnd?: boolean;
   /** Campos a mesclar no nó novo (usado ao recriar ou colar nós). */
   fields?: Json;
 }
@@ -57,11 +59,22 @@ export const addNode: Command<AddNodeArgs> = {
     const nodes = sceneNodes(doc, a.sceneId);
     const node: SceneNode = { ...createNode(a.type, a.id), ...a.fields };
     const ops: Operation[] = [];
-    if (a.afterId === undefined) {
-      ops.push({ op: 'add', path: `/scenes/${a.sceneId}/nodes/-`, value: node });
-      return ops;
+    let afterId = a.afterId;
+    if (afterId === undefined) {
+      const last = nodes[nodes.length - 1];
+      if (a.beforeFinalEnd && last?.type === 'end') {
+        const before = nodes[nodes.length - 2];
+        if (before) afterId = before.id;
+        else {
+          ops.push({ op: 'add', path: `/scenes/${a.sceneId}/nodes/@${last.id}`, value: node });
+          return ops;
+        }
+      } else {
+        ops.push({ op: 'add', path: `/scenes/${a.sceneId}/nodes/-`, value: node });
+        return ops;
+      }
     }
-    const { node: prev, index } = findNode(doc, a.sceneId, a.afterId);
+    const { node: prev, index } = findNode(doc, a.sceneId, afterId);
     const following = nodes[index + 1];
     const explicit = typeof prev.next === 'string' ? prev.next : undefined;
     if (explicit && !TERMINAL_TYPES.has(prev.type)) {

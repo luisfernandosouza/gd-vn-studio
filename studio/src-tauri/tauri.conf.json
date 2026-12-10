@@ -20,7 +20,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: asset: http://asset.localhost; frame-src vnpreview: http://vnpreview.localhost; connect-src ipc: http://ipc.localhost ws://127.0.0.1:*"
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: asset: http://asset.localhost; frame-src vnpreview: http://vnpreview.localhost; connect-src ipc: http://ipc.localhost ws://127.0.0.1:* https://raw.githubusercontent.com https://api.github.com https://github.com https://objects.githubusercontent.com https://release-assets.githubusercontent.com"
     }
   },
   "bundle": {
