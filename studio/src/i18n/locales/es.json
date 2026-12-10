@@ -1424,6 +1424,10 @@
     "studio/history_buttons/redo_action": "Rehacer: {action}",
     "studio/history_buttons/nothing_undo": "Nada que deshacer",
     "studio/history_buttons/nothing_redo": "Nada que rehacer",
-    "studio/document_bar/label": "Proyecto"
+    "studio/document_bar/label": "Proyecto",
+    "studio/save/saved": "Todo guardado",
+    "studio/save/saving": "Guardando…",
+    "studio/save/error": "No se pudo guardar: {error}. El Studio sigue intentándolo.",
+    "studio/save/retry": "Intentar de nuevo"
   }
 }

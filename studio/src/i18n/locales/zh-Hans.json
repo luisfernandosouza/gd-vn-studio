@@ -1424,6 +1424,10 @@
     "studio/history_buttons/redo_action": "重做：{action}",
     "studio/history_buttons/nothing_undo": "没有可撤销的操作",
     "studio/history_buttons/nothing_redo": "没有可重做的操作",
-    "studio/document_bar/label": "项目"
+    "studio/document_bar/label": "项目",
+    "studio/save/saved": "已全部保存",
+    "studio/save/saving": "正在保存…",
+    "studio/save/error": "无法保存：{error}。Studio 会继续重试。",
+    "studio/save/retry": "重试"
   }
 }

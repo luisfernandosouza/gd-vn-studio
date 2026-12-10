@@ -24,7 +24,7 @@ Legenda: **Concluído** = funciona no caminho principal e tem teste; **Incomplet
 | Módulo | Pasta | Estado | O que falta | Tarefa |
 |---|---|---|---|---|
 | Janela e navegação | `App.tsx`, `project-manager/OpenProject.tsx` | Incompleto | Resumo com 12 botões em vez de barra do app; contadores lidos do documento (F1.3) `[teste]`; erros isolados por editor (F1.2) `[teste]` | F2.3 |
-| Documento, undo e autosave | `document/` | Concluído | Fechar a janela grava o pendente antes de sair (F1.1); desfazer e refazer globais, com o nome da ação (F1.7) `[teste]`. Os nomes das ações ainda não são traduzidos | — |
+| Documento, undo e autosave | `document/` | Concluído | Fechar a janela grava o pendente antes de sair (F1.1); desfazer e refazer globais, com o nome da ação (F1.7); estado da gravação com "Tentar de novo" (F1.8) `[teste]`. Os nomes das ações ainda não são traduzidos | — |
 | Histórico e Git | `history/` | Incompleto | Pontos antes de build e de instalação de plugin | F4.5 |
 | Validação contínua | `validation/` | Incompleto | Não lê manifestos de plugins de catálogo, GitHub e `.vnplugin`; erros falsos da pesca na demo `[app]` `[código]` | F2.2 |
 | Editor de cenas | `scene-editor/` | Incompleto | Layout, Roteiro pelo fluxo, seletores por nome, passo inicial, plugin em JSON, versão censurada parcial, teclado | Fases 1 e 3 |
