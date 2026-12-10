@@ -23,7 +23,7 @@ Legenda: **Concluído** = funciona no caminho principal e tem teste; **Incomplet
 
 | Módulo | Pasta | Estado | O que falta | Tarefa |
 |---|---|---|---|---|
-| Janela e navegação | `App.tsx`, `project-manager/OpenProject.tsx` | Incompleto | Resumo com 12 botões em vez de barra do app; contadores congelados `[código]`; erros isolados por editor (F1.2) `[teste]` | F1.3, F2.3 |
+| Janela e navegação | `App.tsx`, `project-manager/OpenProject.tsx` | Incompleto | Resumo com 12 botões em vez de barra do app; contadores lidos do documento (F1.3) `[teste]`; erros isolados por editor (F1.2) `[teste]` | F2.3 |
 | Documento, undo e autosave | `document/` | Concluído | Fechar a janela grava o pendente antes de sair (F1.1) `[teste]` | — |
 | Histórico e Git | `history/` | Incompleto | Pontos antes de build e de instalação de plugin | F4.5 |
 | Validação contínua | `validation/` | Incompleto | Não lê manifestos de plugins de catálogo, GitHub e `.vnplugin`; erros falsos da pesca na demo `[app]` `[código]` | F2.2 |
@@ -51,7 +51,6 @@ Legenda: **Concluído** = funciona no caminho principal e tem teste; **Incomplet
 | Achado | Causa | Tarefa |
 |---|---|---|
 | Imagens sem miniatura no Asset Manager | Não há componente de miniatura nem protocolo de mídia habilitado `[código]` | F2.1, F4.1 |
-| Contadores do resumo desatualizados | Leem o projeto como foi aberto, não o documento `[código]` | F1.3 |
 | Barra de título do Preview em janela fora da tela | Provavelmente a janela nasce do tamanho da resolução base do jogo (hipótese) | F1.9 |
 | 4 erros de pesca falsos no validador da demo | Validação contínua sem o manifesto do plugin de catálogo `[código]` | F2.2 |
 
