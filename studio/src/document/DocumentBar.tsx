@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 import { useT } from '../i18n';
 import { handleHistoryKey } from './history-keys';
@@ -35,6 +35,40 @@ export function HistoryButtons({ store }: { store: DocumentStore }) {
   );
 }
 
+/**
+ * Estado da gravação (F1.8, #268): "Tudo salvo", "Salvando…" (edição esperando o autosave ou gravando) e,
+ * quando a gravação falha, o motivo com "Tentar de novo". O autosave continua tentando sozinho a cada 2 s.
+ */
+export function SaveIndicator({ store }: { store: DocumentStore }) {
+  const t = useT();
+  const status = useStore(store, (s) => s.saveStatus);
+  const error = useStore(store, (s) => s.saveError);
+  const [retrying, setRetrying] = useState(false);
+  const retry = async () => {
+    setRetrying(true);
+    try {
+      await store.flush();
+    } finally {
+      setRetrying(false);
+    }
+  };
+  if (status === 'error') {
+    return (
+      <span className="save-indicator" data-status="error" role="alert">
+        {t('studio/save/error', { error: error ?? '' })}
+        <button type="button" disabled={retrying} onClick={() => void retry()}>
+          {t('studio/save/retry')}
+        </button>
+      </span>
+    );
+  }
+  return (
+    <span className="save-indicator" data-status={status} role="status" aria-live="polite">
+      {t(status === 'saved' ? 'studio/save/saved' : 'studio/save/saving')}
+    </span>
+  );
+}
+
 /** Barra do documento aberto, visível em todos os editores; liga os atalhos globais de desfazer. */
 export function DocumentBar({ store }: { store: DocumentStore }) {
   const t = useT();
@@ -48,6 +82,7 @@ export function DocumentBar({ store }: { store: DocumentStore }) {
   return (
     <div className="document-bar" role="toolbar" aria-label={t('studio/document_bar/label')}>
       <HistoryButtons store={store} />
+      <SaveIndicator store={store} />
     </div>
   );
 }

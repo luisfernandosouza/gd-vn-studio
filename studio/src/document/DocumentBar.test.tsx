@@ -67,3 +67,34 @@ describe('desfazer e refazer globais (F1.7, #267)', () => {
     expect(title(store)).toBe('A');
   });
 });
+
+describe('indicador de salvamento (F1.8, #268)', () => {
+  afterEach(cleanup);
+
+  it('mostra salvando, salvo, e o erro com "Tentar de novo" que grava na hora', async () => {
+    useI18n.getState().setLocale('pt-BR');
+    const fs = new MemoryFs();
+    const doc = { project: { title: 'A' }, variables: {}, assets: {}, theme: {}, plugins: {}, ui: {}, sets: {}, characters: {}, chapters: {}, scenes: {}, locales: {} } as unknown as LogicalDocument;
+    const disk = { entityFiles: new Map(), savedRefs: new Map(), savedTexts: new Map(), localeFiles: new Map(), localeFileList: new Map() };
+    const store = createDocumentStore({ fs, root: '/p', doc, disk, saveDelayMs: 1e9, retryDelayMs: 1e9 });
+    render(<DocumentBar store={store} />);
+    expect(screen.getByRole('status').textContent).toBe('Tudo salvo');
+    const realWrite = fs.writeText.bind(fs);
+    fs.writeText = async () => {
+      throw new Error('disco cheio');
+    };
+    act(() => {
+      store.applyEdit([{ op: 'replace', path: '/project/title', value: 'B' }], { autoTest: true });
+    });
+    expect(screen.getByRole('status').textContent).toBe('Salvando…');
+    await act(async () => {
+      await store.flush();
+    });
+    expect(screen.getByRole('alert').textContent).toContain('Não foi possível salvar: disco cheio.');
+    fs.writeText = realWrite;
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByText('Tudo salvo')).toBeInTheDocument();
+    expect(fs.files.get('/p/project.json')).toContain('"B"');
+    useI18n.getState().setLocale('en');
+  });
+});

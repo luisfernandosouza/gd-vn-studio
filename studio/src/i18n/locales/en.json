@@ -1424,6 +1424,10 @@
     "studio/history_buttons/redo_action": "Redo: {action}",
     "studio/history_buttons/nothing_undo": "Nothing to undo",
     "studio/history_buttons/nothing_redo": "Nothing to redo",
-    "studio/document_bar/label": "Project"
+    "studio/document_bar/label": "Project",
+    "studio/save/saved": "All changes saved",
+    "studio/save/saving": "Saving…",
+    "studio/save/error": "Could not save: {error}. The Studio keeps trying.",
+    "studio/save/retry": "Try again"
   }
 }
