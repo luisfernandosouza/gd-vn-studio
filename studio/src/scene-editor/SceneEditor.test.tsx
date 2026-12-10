@@ -156,3 +156,22 @@ describe('passo Fim: um só campo "Depois" (F1.4, #264)', () => {
     expect(within(target).getAllByRole('option').map((o) => o.textContent)).toEqual(['Sonho', 'Cidade (other chapter: not allowed)']);
   });
 });
+
+describe('mover passo no Roteiro (F1.5, #265)', () => {
+  it('avisa quando o passo movido sai do fluxo, e Desfazer volta', () => {
+    const store = makeStore();
+    const scene = store.getState().doc.scenes.s1 as { nodes: unknown[] };
+    scene.nodes = [
+      { id: 'a', type: 'line', speaker: 'alice', text: 'Antes' },
+      { id: 'j', type: 'jump', goto: 'e' },
+      { id: 'b', type: 'line', speaker: 'alice', text: 'Esquecida' },
+      { id: 'e', type: 'end' },
+    ];
+    render(<SceneEditor store={store} />);
+    fireEvent.click(within(document.querySelector('[data-node="a"]') as HTMLElement).getByRole('button', { name: 'Move down' }));
+    expect(nodes(store).map((n) => n.id)).toEqual(['j', 'a', 'b', 'e']);
+    expect(screen.getByRole('status').textContent).toMatch(/no longer reaches: Line — Alice: Antes/);
+    fireEvent.click(screen.getByRole('button', { name: /Undo|Desfazer/ }));
+    expect(nodes(store).map((n) => n.id)).toEqual(['a', 'j', 'b', 'e']);
+  });
+});

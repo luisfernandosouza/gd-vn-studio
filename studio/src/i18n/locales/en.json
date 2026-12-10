@@ -1412,6 +1412,10 @@
     "studio/scene/then/end_chapter": "End the chapter",
     "studio/scene/then/end_game": "End the game",
     "studio/scene/then/no_scene": "No other scene in this chapter or global scene can be requested.",
-    "studio/scene/then/other_chapter": "{scene} (other chapter: not allowed)"
+    "studio/scene/then/other_chapter": "{scene} (other chapter: not allowed)",
+    "studio/scene/move/rerouted": "“{step}” is also reached from {from}: that path now continues where the step was placed.",
+    "studio/scene/move/unreachable": "After this move, the game no longer reaches: {steps}.",
+    "studio/scene/move/undo_hint": "Press Undo to put it back.",
+    "studio/scene/move/dismiss": "OK"
   }
 }

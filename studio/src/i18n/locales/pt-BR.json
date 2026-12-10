@@ -1412,6 +1412,10 @@
     "studio/scene/then/end_chapter": "Encerrar o capítulo",
     "studio/scene/then/end_game": "Encerrar o jogo",
     "studio/scene/then/no_scene": "Não há outra cena deste capítulo nem cena global para pedir.",
-    "studio/scene/then/other_chapter": "{scene} (outro capítulo: não permitido)"
+    "studio/scene/then/other_chapter": "{scene} (outro capítulo: não permitido)",
+    "studio/scene/move/rerouted": "“{step}” também é alcançado por {from}: esse caminho agora continua onde o passo foi colocado.",
+    "studio/scene/move/unreachable": "Depois desta mudança, o jogo não chega mais a: {steps}.",
+    "studio/scene/move/undo_hint": "Use Desfazer para voltar como estava.",
+    "studio/scene/move/dismiss": "Entendi"
   }
 }

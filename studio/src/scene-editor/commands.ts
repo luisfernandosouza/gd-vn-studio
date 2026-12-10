@@ -1,6 +1,7 @@
 import type { Command, DocumentStore, LogicalDocument, Operation } from '../document';
 import { VNError } from '../document';
 import { followingNode, handlePath, type Handle } from './graph';
+import { planMoveNode } from './move';
 import { createNode, TERMINAL_TYPES, type Json, type NodeType, type SceneNode } from './nodes';
 
 /**
@@ -134,15 +135,13 @@ export const removeNode: Command<NodeRef> = {
   },
 };
 
+/** Move um passo no array preservando as ligações dos outros passos (regra D3, `move.ts`). */
 export const moveNode: Command<NodeRef & { toIndex: number }> = {
   id: 'scene.node.move',
   label: 'Mover nó',
-  build(doc, { sceneId, nodeId, toIndex }) {
-    const nodes = sceneNodes(doc, sceneId);
-    const { index } = findNode(doc, sceneId, nodeId);
-    const to = Math.max(0, Math.min(nodes.length - 1, toIndex));
-    if (to === index) return [];
-    return [{ op: 'move', from: `/scenes/${sceneId}/nodes/${index}`, path: `/scenes/${sceneId}/nodes/${to}` }];
+  build(doc, args) {
+    sceneNodes(doc, args.sceneId);
+    return planMoveNode(doc, args).ops;
   },
 };
 
