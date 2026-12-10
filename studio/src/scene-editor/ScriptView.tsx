@@ -18,7 +18,7 @@ export function AddNodeMenu({ afterId, label }: { afterId?: string; label?: stri
       aria-label={label ?? t('studio/scene/add_step')}
       value=""
       onChange={(e) => {
-        if (e.target.value) runCommand(store, addNode, { sceneId, type: e.target.value as NodeType, id: uuidv7(), afterId });
+        if (e.target.value) runCommand(store, addNode, { sceneId, type: e.target.value as NodeType, id: uuidv7(), afterId, beforeFinalEnd: afterId === undefined });
       }}
     >
       <option value="">＋ {label ?? t('studio/scene/add_step')}</option>
