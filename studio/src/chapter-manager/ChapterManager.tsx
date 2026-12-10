@@ -32,8 +32,6 @@ const titleOf = (e: Json): string => String(e.title ?? e.id);
 export function ChapterManager({ store, initialChapterId }: { store: DocumentStore; initialChapterId?: string }) {
   const t = useT();
   const doc = useStore(store, (s) => s.doc);
-  const canUndo = useStore(store, (s) => s.undoStack.length > 0);
-  const canRedo = useStore(store, (s) => s.redoStack.length > 0);
   const chapters = useMemo<Entity[]>(() => {
     const order = ((doc.project as Json).chapters as string[] | undefined) ?? [];
     const all = list(doc.chapters).map((c) => ({ id: String(c.id), title: titleOf(c) }));
@@ -83,13 +81,6 @@ export function ChapterManager({ store, initialChapterId }: { store: DocumentSto
     <section
       className="chapter-manager"
       aria-label={t('studio/chapters/title')}
-      onKeyDown={(e) => {
-        const target = e.target as HTMLElement;
-        if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
-        e.preventDefault();
-        if (e.shiftKey) store.redo();
-        else store.undo();
-      }}
     >
       <aside className="cm-chapters">
         <h2>{t('studio/chapters/chapters')}</h2>
@@ -111,10 +102,6 @@ export function ChapterManager({ store, initialChapterId }: { store: DocumentSto
         <button type="button" onClick={newChapter}>{t('studio/chapters/new_chapter')}</button>
       </aside>
       <div className="cm-main">
-        <header className="cm-toolbar">
-          <button type="button" disabled={!canUndo} onClick={() => store.undo()}>{t('studio/scene/undo')}</button>
-          <button type="button" disabled={!canRedo} onClick={() => store.redo()}>{t('studio/scene/redo')}</button>
-        </header>
         {error && <p role="alert">{error}</p>}
         {chapter && current && (
           <fieldset className="cm-chapter">

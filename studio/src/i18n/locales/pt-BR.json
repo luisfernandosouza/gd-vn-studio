@@ -1419,6 +1419,11 @@
     "studio/scene/json_invalid_detail": "JSON inválido, ainda não gravado: {detail}",
     "studio/scene/json_refused": "Não gravado: {detail}",
     "studio/scene/json_discard": "Descartar meu texto",
-    "studio/scene/json_pending": "{count} campo(s) com texto ainda não gravado:"
+    "studio/scene/json_pending": "{count} campo(s) com texto ainda não gravado:",
+    "studio/history_buttons/undo_action": "Desfazer: {action}",
+    "studio/history_buttons/redo_action": "Refazer: {action}",
+    "studio/history_buttons/nothing_undo": "Nada para desfazer",
+    "studio/history_buttons/nothing_redo": "Nada para refazer",
+    "studio/document_bar/label": "Projeto"
   }
 }

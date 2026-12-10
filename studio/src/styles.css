@@ -60,3 +60,21 @@ body,
   white-space: pre-wrap;
   user-select: text;
 }
+
+/* Barra do documento aberto: desfazer e refazer com o nome da ação (F1.7) */
+.document-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.history-buttons {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.history-action {
+  margin-left: 6px;
+  opacity: 0.7;
+  font-size: 0.85em;
+}

@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createDocumentStore, type DocumentStore, type LogicalDocument } from '../document';
 import { MemoryFs } from '../project-manager/memory-fs';
+import { DocumentBar } from '../document/DocumentBar';
 import { SceneEditor } from './SceneEditor';
 
 beforeAll(() => {
@@ -55,14 +56,23 @@ describe('SceneEditor', () => {
     expect(document.querySelector('[data-node="n2"]')).not.toBeNull();
   });
 
-  it('mostra o roteiro, edita a fala na linha e desfaz', () => {
+  it('mostra o roteiro, edita a fala na linha e desfaz com Ctrl+Z no próprio campo (F1.7)', () => {
     const store = makeStore();
-    render(<SceneEditor store={store} />);
+    render(
+      <>
+        <DocumentBar store={store} />
+        <SceneEditor store={store} />
+      </>,
+    );
     const row = document.querySelector('[data-node="n1"]') as HTMLElement;
-    fireEvent.change(within(row).getByLabelText('Text'), { target: { value: 'Olá!' } });
+    const text = within(row).getByLabelText('Text');
+    fireEvent.change(text, { target: { value: 'Olá!' } });
     expect(nodes(store)[0]?.text).toBe('Olá!');
-    fireEvent.click(screen.getByRole('button', { name: /Undo|Desfazer/ }));
+    expect(screen.getByRole('button', { name: /^Undo: / })).toBeEnabled();
+    fireEvent.keyDown(text, { key: 'z', ctrlKey: true });
     expect(nodes(store)[0]?.text).toBe('Oi!');
+    fireEvent.keyDown(text, { key: 'Z', ctrlKey: true, shiftKey: true });
+    expect(nodes(store)[0]?.text).toBe('Olá!');
   });
 
   it('adiciona um passo de qualquer tipo, remove e move', () => {
@@ -171,7 +181,9 @@ describe('mover passo no Roteiro (F1.5, #265)', () => {
     fireEvent.click(within(document.querySelector('[data-node="a"]') as HTMLElement).getByRole('button', { name: 'Move down' }));
     expect(nodes(store).map((n) => n.id)).toEqual(['j', 'a', 'b', 'e']);
     expect(screen.getByRole('status').textContent).toMatch(/no longer reaches: Line — Alice: Antes/);
-    fireEvent.click(screen.getByRole('button', { name: /Undo|Desfazer/ }));
+    act(() => {
+      store.undo();
+    });
     expect(nodes(store).map((n) => n.id)).toEqual(['a', 'j', 'b', 'e']);
   });
 });

@@ -1419,6 +1419,11 @@
     "studio/scene/json_invalid_detail": "JSON no válido, aún sin guardar: {detail}",
     "studio/scene/json_refused": "No guardado: {detail}",
     "studio/scene/json_discard": "Descartar mi texto",
-    "studio/scene/json_pending": "{count} campo(s) con texto aún sin guardar:"
+    "studio/scene/json_pending": "{count} campo(s) con texto aún sin guardar:",
+    "studio/history_buttons/undo_action": "Deshacer: {action}",
+    "studio/history_buttons/redo_action": "Rehacer: {action}",
+    "studio/history_buttons/nothing_undo": "Nada que deshacer",
+    "studio/history_buttons/nothing_redo": "Nada que rehacer",
+    "studio/document_bar/label": "Proyecto"
   }
 }

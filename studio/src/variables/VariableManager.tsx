@@ -93,8 +93,6 @@ const matches = (e: VariableEntry, key: string): boolean => e.rowId === key || e
 export function VariableManager({ store, plugins = [], initialKey }: { store: DocumentStore; plugins?: readonly PluginVariables[]; initialKey?: string }) {
   const t = useT();
   const doc = useStore(store, (s) => s.doc);
-  const canUndo = useStore(store, (s) => s.undoStack.length > 0);
-  const canRedo = useStore(store, (s) => s.redoStack.length > 0);
   const entries = useMemo(() => listVariables(doc, plugins), [doc, plugins]);
   const [chosen, setChosen] = useState<string | undefined>(() => (initialKey ? entries.find((e) => matches(e, initialKey))?.rowId : undefined));
   const [error, setError] = useState<string | null>(null);
@@ -118,25 +116,12 @@ export function VariableManager({ store, plugins = [], initialKey }: { store: Do
     <section
       className="variable-manager"
       aria-label={t('studio/vars/title')}
-      onKeyDown={(e) => {
-        const target = e.target as HTMLElement;
-        if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
-        e.preventDefault();
-        if (e.shiftKey) store.redo();
-        else store.undo();
-      }}
     >
       <aside className="vm-list">
         <h2>{t('studio/vars/title')}</h2>
         <div className="vm-toolbar">
           <button type="button" onClick={() => { setCreating(true); setChosen(undefined); }}>
             {t('studio/vars/new')}
-          </button>
-          <button type="button" disabled={!canUndo} onClick={() => store.undo()}>
-            {t('studio/scene/undo')}
-          </button>
-          <button type="button" disabled={!canRedo} onClick={() => store.redo()}>
-            {t('studio/scene/redo')}
           </button>
         </div>
         {SCOPE_ORDER.map((scope) => {

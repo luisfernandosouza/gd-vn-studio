@@ -1419,6 +1419,11 @@
     "studio/scene/json_invalid_detail": "JSON non valide, pas encore enregistré : {detail}",
     "studio/scene/json_refused": "Non enregistré : {detail}",
     "studio/scene/json_discard": "Abandonner mon texte",
-    "studio/scene/json_pending": "{count} champ(s) avec du texte pas encore enregistré :"
+    "studio/scene/json_pending": "{count} champ(s) avec du texte pas encore enregistré :",
+    "studio/history_buttons/undo_action": "Annuler : {action}",
+    "studio/history_buttons/redo_action": "Rétablir : {action}",
+    "studio/history_buttons/nothing_undo": "Rien à annuler",
+    "studio/history_buttons/nothing_redo": "Rien à rétablir",
+    "studio/document_bar/label": "Projet"
   }
 }

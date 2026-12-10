@@ -1419,6 +1419,11 @@
     "studio/scene/json_invalid_detail": "JSON 無效，尚未儲存：{detail}",
     "studio/scene/json_refused": "未儲存：{detail}",
     "studio/scene/json_discard": "捨棄我的文字",
-    "studio/scene/json_pending": "{count} 個欄位的文字尚未儲存："
+    "studio/scene/json_pending": "{count} 個欄位的文字尚未儲存：",
+    "studio/history_buttons/undo_action": "復原：{action}",
+    "studio/history_buttons/redo_action": "重做：{action}",
+    "studio/history_buttons/nothing_undo": "沒有可復原的操作",
+    "studio/history_buttons/nothing_redo": "沒有可重做的操作",
+    "studio/document_bar/label": "專案"
   }
 }

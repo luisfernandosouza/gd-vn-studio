@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { UI_LOCALES, useI18n, useT } from './i18n';
 import { installCloseGuard } from './document/close-guard';
+import { DocumentBar } from './document/DocumentBar';
+import { useDocumentSession } from './document/session';
 import { notifyAppReady } from './native';
 import { nativeProjectIo } from './project-manager/native-folder';
 import { OpenProjectSummary } from './project-manager/OpenProject';
@@ -19,6 +21,7 @@ export function App({ io }: { io?: ProjectManagerProps } = {}) {
   const ready = useStudioStore((s) => s.ready);
   const markReady = useStudioStore((s) => s.markReady);
   const current = useProjectSession((s) => s.current);
+  const documentStore = useDocumentSession((s) => s.store);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const projectIo = useMemo(() => io ?? nativeProjectIo(), [io]);
 
@@ -63,6 +66,7 @@ export function App({ io }: { io?: ProjectManagerProps } = {}) {
       <button type="button" aria-pressed={prefsOpen} onClick={() => setPrefsOpen((o) => !o)}>
         {t(prefsOpen ? 'studio/prefs/back' : 'studio/prefs/open')}
       </button>
+      {current && documentStore && <DocumentBar store={documentStore} />}
       {prefsOpen ? (
         <PreferencesScreen {...(current ? { project: { fs: projectIo.fs, root: current.root } } : {})} />
       ) : current ? (
