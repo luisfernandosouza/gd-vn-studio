@@ -4,6 +4,7 @@ import { uuidv7 } from '../project-manager/ids';
 import { addItem, removeItem, runCommand, setBackgroundSource, setField, setSceneField, type AddItemArgs } from './commands';
 import { useEditor } from './context';
 import { Field } from './fields';
+import { MiniStage } from './MiniStage';
 import { AssetPicker } from './pickers';
 import { canCensor } from '../stream-mode/model';
 import { NODE_SPECS, type FieldSpec } from './inspector-spec';
@@ -140,6 +141,7 @@ export function NodeInspector({ node, start }: { node: SceneNode; start?: string
     <div className="se-inspector" data-node={node.id}>
       <h3>{t(`studio/scene/node/${node.type}`)}</h3>
       <StartControl node={node} start={start} />
+      <MiniStage node={node} />
       {node.type === 'background' && <BackgroundSource node={node} />}
       {spec.fields.map((f) => (
         <Field key={f.path} node={node} spec={f} />
