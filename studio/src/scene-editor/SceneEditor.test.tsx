@@ -1002,3 +1002,61 @@ describe('efeito que pode falhar sugere Se falhar e Habilitada se (F3.14, #306)'
     expect(screen.queryByText(/This effect can fail/)).toBeNull();
   });
 });
+
+describe('texto com {variável} (F5.8, #322)', () => {
+  const setup = (text: string) => {
+    const store = makeStore();
+    const doc = store.getState().doc as unknown as { variables: unknown; scenes: Record<string, { nodes: unknown[] }> };
+    doc.variables = { global: [{ key: 'dinheiro', name: 'Dinheiro', type: 'integer', default: 50 }] };
+    doc.scenes.s1!.nodes = [{ id: 'd', type: 'line', text }];
+    render(<SceneEditor store={store} initialSceneId="s1" initialNodeId="d" />);
+    return store;
+  };
+
+  it('mostra {variável} como pastilha com o nome e alerta a que não existe', () => {
+    setup('Você tem {global.dinheiro} e {global.fantasma}, {{literal}}.');
+    const preview = screen.getAllByLabelText('Preview with variables')[0]!;
+    expect(within(preview).getByText('Dinheiro')).toHaveClass('interp-chip');
+    expect(within(preview).getByText('global.fantasma')).toHaveClass('interp-chip-missing');
+    expect(preview.textContent).toContain('{literal}');
+  });
+
+  it('digitar { abre a lista e escolher insere {id}', () => {
+    const store = setup('Tenho ');
+    const area = screen.getAllByLabelText('Text')[0] as HTMLTextAreaElement;
+    fireEvent.change(area, { target: { value: 'Tenho {', selectionStart: 7 } });
+    fireEvent.mouseDown(within(screen.getByRole('listbox', { name: 'Variables' })).getByText(/Dinheiro/));
+    expect((nodes(store)[0] as unknown as { text: string }).text).toBe('Tenho {global.dinheiro}');
+  });
+
+  it('teclado: ↓ + Enter insere sem criar passo (a lista ganha as teclas do Roteiro)', () => {
+    const store = setup('Tenho ');
+    const area = screen.getAllByLabelText('Text')[0] as HTMLTextAreaElement;
+    fireEvent.change(area, { target: { value: 'Tenho {', selectionStart: 7 } });
+    expect(area).toHaveAttribute('aria-controls');
+    const first = area.getAttribute('aria-activedescendant');
+    expect(first).toBeTruthy();
+    fireEvent.keyDown(area, { key: 'ArrowDown' });
+    fireEvent.keyDown(area, { key: 'ArrowUp' });
+    expect(area.getAttribute('aria-activedescendant')).toBe(first);
+    fireEvent.keyDown(area, { key: 'Enter' });
+    const list = nodes(store);
+    expect(list).toHaveLength(1);
+    expect((list[0] as unknown as { text: string }).text).toBe('Tenho {global.dinheiro}');
+    expect(screen.queryByRole('listbox', { name: 'Variables' })).toBeNull();
+  });
+
+  it('teclado: Tab insere e Esc fecha a lista sem sair do campo', () => {
+    const store = setup('Tenho ');
+    const area = screen.getAllByLabelText('Text')[0] as HTMLTextAreaElement;
+    fireEvent.change(area, { target: { value: 'Tenho {', selectionStart: 7 } });
+    fireEvent.keyDown(area, { key: 'Escape' });
+    expect(screen.queryByRole('listbox', { name: 'Variables' })).toBeNull();
+    expect(area).not.toHaveAttribute('aria-controls');
+    expect(area).not.toHaveAttribute('aria-activedescendant');
+    expect(nodes(store)).toHaveLength(1);
+    fireEvent.change(area, { target: { value: 'Tenho {d', selectionStart: 8 } });
+    fireEvent.keyDown(area, { key: 'Tab' });
+    expect((nodes(store)[0] as unknown as { text: string }).text).toBe('Tenho {global.dinheiro}');
+  });
+});

@@ -5,6 +5,7 @@ import { Notice, SchemaForm } from '../ui';
 import { runCommand, setField } from './commands';
 import { useEditor, useEditorLite, type EditorContext, type EditorLiteContext } from './context';
 import { useJsonDrafts } from './json-drafts';
+import { InterpolatedTextarea } from './InterpolatedText';
 import { effectMayFail, guardsFor } from './failure-hints';
 import { FormatField, PluginOutcomes } from './PluginForm';
 import { ConditionsEditor, EffectsEditor } from './LogicEditor';
@@ -124,7 +125,7 @@ function LightField(props: { node: SceneNode; spec: FieldSpec; base?: string }) 
 
 function FullField(props: { node: SceneNode; spec: FieldSpec; base?: string }) {
   const ctx = useEditor();
-  return <FieldBody {...props} ctx={ctx} />;
+  return <FieldBody {...props} ctx={{ ...ctx, interpVars: ctx.variables }} />;
 }
 
 type FieldCtx = EditorLiteContext & Partial<Omit<EditorContext, keyof EditorLiteContext>>;
@@ -145,7 +146,7 @@ function FieldBody({ node, spec, base = '', ctx }: { node: SceneNode; spec: Fiel
       );
       break;
     case 'textarea':
-      control = <textarea aria-label={label} rows={3} value={str} onChange={(e) => write(e.target.value, true)} />;
+      control = <InterpolatedTextarea label={label} value={str} variables={ctx.interpVars} onChange={write} />;
       break;
     case 'number':
       control = (
