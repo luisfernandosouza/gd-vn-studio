@@ -1628,6 +1628,10 @@
     "studio/chapters/delete_with": "{count}個のシーンも削除",
     "studio/chapters/delete_yes": "章を削除",
     "studio/chapters/delete_cancel": "キャンセル",
-    "studio/hist/chapter_delete": "章を削除"
+    "studio/hist/chapter_delete": "章を削除",
+    "studio/menu/group": "グループ {id}",
+    "studio/menu/gallery_unlocked": "{source}：すべて解放済み",
+    "studio/menu/gallery_locked": "{source}：プレイヤーが見るまでロック",
+    "studio/menu/image_hidden": "非表示の画像"
   }
 }

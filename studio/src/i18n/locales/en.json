@@ -973,7 +973,7 @@
     "studio/menu/element_aria": "Element {id}",
     "studio/menu/text": "Text",
     "studio/menu/area_name": "Area name",
-    "studio/menu/image": "Image",
+    "studio/menu/image": "image",
     "studio/menu/icon": "Icon",
     "studio/menu/tooltip": "Hint (tooltip)",
     "studio/menu/style": "Style",
@@ -1628,6 +1628,10 @@
     "studio/chapters/delete_with": "Delete the {count} scene(s) too",
     "studio/chapters/delete_yes": "Delete chapter",
     "studio/chapters/delete_cancel": "Cancel",
-    "studio/hist/chapter_delete": "Delete chapter"
+    "studio/hist/chapter_delete": "Delete chapter",
+    "studio/menu/group": "Group {id}",
+    "studio/menu/gallery_unlocked": "{source}: everything unlocked",
+    "studio/menu/gallery_locked": "{source}: locked until the player sees it",
+    "studio/menu/image_hidden": "hidden image"
   }
 }

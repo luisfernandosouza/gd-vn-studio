@@ -973,7 +973,7 @@
     "studio/menu/element_aria": "元素 {id}",
     "studio/menu/text": "文字",
     "studio/menu/area_name": "區域名稱",
-    "studio/menu/image": "圖像",
+    "studio/menu/image": "圖片",
     "studio/menu/icon": "圖示",
     "studio/menu/tooltip": "提示（tooltip）",
     "studio/menu/style": "樣式",
@@ -1628,6 +1628,10 @@
     "studio/chapters/delete_with": "同時刪除這 {count} 個場景",
     "studio/chapters/delete_yes": "刪除章節",
     "studio/chapters/delete_cancel": "取消",
-    "studio/hist/chapter_delete": "刪除章節"
+    "studio/hist/chapter_delete": "刪除章節",
+    "studio/menu/group": "群組 {id}",
+    "studio/menu/gallery_unlocked": "{source}：全部已解鎖",
+    "studio/menu/gallery_locked": "{source}：玩家看到之前保持鎖定",
+    "studio/menu/image_hidden": "已隱藏的圖片"
   }
 }

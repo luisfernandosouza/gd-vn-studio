@@ -973,7 +973,7 @@
     "studio/menu/element_aria": "元素 {id}",
     "studio/menu/text": "文本",
     "studio/menu/area_name": "区域名称",
-    "studio/menu/image": "图像",
+    "studio/menu/image": "图片",
     "studio/menu/icon": "图标",
     "studio/menu/tooltip": "提示（tooltip）",
     "studio/menu/style": "样式",
@@ -1628,6 +1628,10 @@
     "studio/chapters/delete_with": "同时删除这 {count} 个场景",
     "studio/chapters/delete_yes": "删除章节",
     "studio/chapters/delete_cancel": "取消",
-    "studio/hist/chapter_delete": "删除章节"
+    "studio/hist/chapter_delete": "删除章节",
+    "studio/menu/group": "分组 {id}",
+    "studio/menu/gallery_unlocked": "{source}：全部已解锁",
+    "studio/menu/gallery_locked": "{source}：玩家看到之前保持锁定",
+    "studio/menu/image_hidden": "已隐藏的图片"
   }
 }

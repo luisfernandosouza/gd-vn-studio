@@ -1628,6 +1628,10 @@
     "studio/chapters/delete_with": "Die {count} Szene(n) ebenfalls löschen",
     "studio/chapters/delete_yes": "Kapitel löschen",
     "studio/chapters/delete_cancel": "Abbrechen",
-    "studio/hist/chapter_delete": "Kapitel löschen"
+    "studio/hist/chapter_delete": "Kapitel löschen",
+    "studio/menu/group": "Gruppe {id}",
+    "studio/menu/gallery_unlocked": "{source}: alles freigeschaltet",
+    "studio/menu/gallery_locked": "{source}: gesperrt, bis der Spieler es sieht",
+    "studio/menu/image_hidden": "verborgenes Bild"
   }
 }

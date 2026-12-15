@@ -973,7 +973,7 @@
     "studio/menu/element_aria": "Elemento {id}",
     "studio/menu/text": "Texto",
     "studio/menu/area_name": "Nombre del área",
-    "studio/menu/image": "Imagen",
+    "studio/menu/image": "imagen",
     "studio/menu/icon": "Icono",
     "studio/menu/tooltip": "Sugerencia (tooltip)",
     "studio/menu/style": "Estilo",
@@ -1628,6 +1628,10 @@
     "studio/chapters/delete_with": "Eliminar también las {count} escena(s)",
     "studio/chapters/delete_yes": "Eliminar capítulo",
     "studio/chapters/delete_cancel": "Cancelar",
-    "studio/hist/chapter_delete": "Eliminar capítulo"
+    "studio/hist/chapter_delete": "Eliminar capítulo",
+    "studio/menu/group": "Grupo {id}",
+    "studio/menu/gallery_unlocked": "{source}: todo desbloqueado",
+    "studio/menu/gallery_locked": "{source}: bloqueado hasta que el jugador lo vea",
+    "studio/menu/image_hidden": "imagen oculta"
   }
 }
