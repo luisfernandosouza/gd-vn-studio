@@ -86,7 +86,7 @@ Fase 1 Confiabilidade ──► Studio 1.0.2
 | F4.6 | Menu Editor com imagens reais no canvas; textos fixos pelo i18n | P1 | média | F2.1 | sim | Pendente |
 | F4.7 | Testar desta cena e deste passo (`preview.start { scene, node }`), F5 | P1 | média | F2.5 | sim | Pendente |
 | F4.8 | "Tornar esta cena disponível" (Req §4) | P2 | média | F3.2 | sim | Pendente |
-| F4.9 | W020 e aproximação de W005 (#239) | P2 | média | — | sim | Pendente |
+| F4.9 | W020 e aproximação de W005 (#239) | P2 | média | — | sim | Em PR |
 | F4.10 | Token do GitHub lido do chaveiro (#237) | P2 | baixa | — | sim | Pendente |
 | F4.11 | Renomear arquivo da entidade quando título ou capítulo muda (D6) | P2 | média | D6 | sim | Pendente |
 

@@ -1,7 +1,10 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { DocumentGuard, DocumentStore, LogicalDocument } from '../document';
 import type { ProjectFs } from '../project-manager/fs';
+import { checkChapterScenes } from './approx';
 import { validateDocument, type Problem } from './engine';
+import { normalizeRoot } from './files';
+import { checkFontCoverage, fontCheckKey } from './fonts';
 import { readExternalFiles } from './external';
 import { loadValidatorSpecs, type ValidatorSpecs } from './specs';
 import type { PluginManagerIo } from '../plugin-manager/io';
@@ -73,9 +76,19 @@ export function createValidationController(options: ValidationOptions): Validati
     return ready;
   };
 
+  // W020 lê os arquivos de fonte (assíncrono): o resultado fica guardado até o tema, as fontes ou os idiomas mudarem.
+  let fontProblems: { key: string; problems: Problem[] } = { key: '', problems: [] };
+  const readFonts = async (doc: LogicalDocument): Promise<void> => {
+    const bytes = manifestIo?.bytes;
+    const key = fontCheckKey(doc);
+    if (!bytes || fontProblems.key === key) return;
+    fontProblems = { key, problems: await checkFontCoverage(doc, normalizeRoot(root), (p) => bytes.readBytes(p)) };
+    cache = null;
+  };
+
   const compute = (doc: LogicalDocument): Problem[] => {
     if (cache?.doc === doc) return cache.problems;
-    const problems = validateDocument(specs!, { doc, root, external });
+    const problems = [...validateDocument(specs!, { doc, root, external }), ...checkChapterScenes(doc), ...fontProblems.problems];
     cache = { doc, problems };
     return problems;
   };
@@ -91,6 +104,7 @@ export function createValidationController(options: ValidationOptions): Validati
         externalKey = pluginsKey(doc);
         cache = null;
       }
+      await readFonts(doc);
       if (disposed) return store.getState().problems;
       const current = docStore.getState();
       // o autor seguiu digitando durante a leitura: a rodada da edição mais nova já está agendada
@@ -132,6 +146,7 @@ export function createValidationController(options: ValidationOptions): Validati
     },
     async refreshExternal() {
       externalKey = '\0';
+      fontProblems = { key: '', problems: [] };
       cache = null;
       await this.validateNow();
     },

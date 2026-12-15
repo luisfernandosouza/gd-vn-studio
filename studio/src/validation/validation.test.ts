@@ -9,6 +9,8 @@ import { createDocumentStore } from '../document';
 import { MemoryFs } from '../project-manager/memory-fs';
 import { openProject } from '../project-manager/open';
 import { createValidationController } from './controller';
+import { codes as codePoints, makeFont } from './font-fixtures';
+import { requiredCharacters } from './fonts';
 import { validateDocument } from './engine';
 import { readExternalFiles } from './external';
 import { loadValidatorSpecs } from './specs';
@@ -98,6 +100,40 @@ describe('validação do documento em memória', () => {
         { source: 'plugin' },
       ),
     ).toThrowError(/recusou/);
+    validation.dispose();
+  });
+
+  it('o controlador junta o W020, que lê os arquivos de fonte, e o W005 aproximado à lista', async () => {
+    const { fs, doc: loaded, disk } = await openDemo();
+    const doc = structuredClone(loaded);
+    doc.project.locales = [...(doc.project.locales as string[]), 'ja'];
+    const latin = makeFont([...requiredCharacters('pt-BR'), ...requiredCharacters('en')], 12);
+    const files = new Map([
+      [`${ROOT}/assets/fonts/Nunito-Regular.ttf`, latin],
+      [`${ROOT}/assets/fonts/Lobster-Regular.ttf`, latin],
+      [`${ROOT}/assets/fonts/NotoSansJP-Regular.ttf`, latin],
+    ]);
+    const bytes = {
+      readBytes: async (p: string) => {
+        const f = files.get(p);
+        if (!f) throw new Error(`sem ${p}`);
+        return f;
+      },
+      writeBytes: async () => {},
+    };
+    const manifestIo = { bytes } as unknown as Parameters<typeof createValidationController>[0]['manifestIo'];
+    const validation = createValidationController({ fs, root: ROOT, debounceMs: 5, manifestIo });
+    const store = createDocumentStore({ fs, root: ROOT, doc, disk });
+    validation.attach(store);
+    const problems = await validation.validateNow();
+    const jaPath = (doc.assets['font/noto_sans_jp'] as { path: string }).path;
+    expect(jaPath).toBe('fonts/NotoSansJP-Regular.ttf');
+    expect(problems.filter((p) => p.code === 'W020').map((p) => p.message)).toEqual([expect.stringContaining('ja')]);
+    // a reserva japonesa passa a cobrir o idioma: o aviso some
+    files.set(`${ROOT}/assets/fonts/NotoSansJP-Regular.ttf`, makeFont([...codePoints('abc'), ...requiredCharacters('ja')], 12));
+    store.applyEdit([{ op: 'replace', path: '/theme/fonts/dialogue_size', value: 30 }], { autoTest: true, label: 'tamanho' });
+    await validation.validateNow();
+    expect(validation.store.getState().problems.some((p) => p.code === 'W020')).toBe(false);
     validation.dispose();
   });
 });
