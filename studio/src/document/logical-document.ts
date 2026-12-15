@@ -290,7 +290,10 @@ export function planSave(doc: LogicalDocument, disk: DiskState): SavePlan {
     if (strings) disk.savedRefs.set(`locales/${lang}`, strings);
     else disk.savedRefs.delete(`locales/${lang}`);
   }
-  return { writes, deletes };
+  // nenhum caminho pode estar em writes e deletes ao mesmo tempo: um arquivo liberado por uma entidade
+  // (renomeada ou apagada) pode ser reaproveitado por outra do mesmo lote, e commitSave grava antes de apagar
+  const live = new Set<string>([...disk.entityFiles.values(), ...writes.keys()]);
+  return { writes, deletes: [...new Set(deletes)].filter((rel) => !live.has(rel)) };
 }
 
 /** Grava o plano: primeiro o diário (o lote inteiro, atômico), depois os arquivos, por fim apaga o diário. */

@@ -308,6 +308,67 @@ describe('renomear o arquivo com o título e o capítulo (F4.11, #314)', () => {
     const names = [...plan.writes.keys()].map((k) => k.split('/').pop());
     expect(names.sort()).toEqual(['igual.json', 'igual_2.json']);
   });
+
+  it('um nome liberado por uma cena é reaproveitado por outra no mesmo lote sem apagar o arquivo novo', async () => {
+    const { fs, doc, disk } = await demo();
+    const store = createDocumentStore({ fs, root: '/demo', doc, disk });
+    const same = Object.keys(doc.scenes).filter((id) => (doc.scenes[id] as unknown as { chapter: string }).chapter === chapterOfScene(doc));
+    const [a, b] = same;
+    if (!a || !b) throw new Error('a demo deveria ter duas cenas no capítulo');
+    store.applyEdit([{ op: 'add', path: `/scenes/${a}/title`, value: 'Alfa' }]);
+    await store.flush();
+    store.applyEdit([
+      { op: 'add', path: `/scenes/${a}/title`, value: 'Beta' },
+      { op: 'add', path: `/scenes/${b}/title`, value: 'Alfa' },
+    ]);
+    const plan = planSave(store.getState().doc, cloneDiskState(disk));
+    for (const rel of plan.deletes) expect(plan.writes.has(rel)).toBe(false);
+    await store.flush();
+    const reopened = await loadLogicalDocument(fs, await reopen(fs));
+    expect(Object.keys(reopened.doc.scenes).sort()).toEqual(Object.keys(doc.scenes).sort());
+    expect((reopened.doc.scenes[a] as unknown as { title: string }).title).toBe('Beta');
+    expect((reopened.doc.scenes[b] as unknown as { title: string }).title).toBe('Alfa');
+  });
+
+  it('cena apagada cujo nome é reaproveitado por outra no mesmo lote mantém o arquivo novo', async () => {
+    const { fs, doc, disk } = await demo();
+    const store = createDocumentStore({ fs, root: '/demo', doc, disk });
+    const same = Object.keys(doc.scenes).filter((id) => (doc.scenes[id] as unknown as { chapter: string }).chapter === chapterOfScene(doc));
+    const [a, b] = same;
+    if (!a || !b) throw new Error('a demo deveria ter duas cenas no capítulo');
+    store.applyEdit([{ op: 'add', path: `/scenes/${a}/title`, value: 'Alfa' }]);
+    await store.flush();
+    store.applyEdit([
+      { op: 'test', path: `/scenes/${a}`, value: store.getState().doc.scenes[a] },
+      { op: 'remove', path: `/scenes/${a}` },
+      { op: 'add', path: `/scenes/${b}/title`, value: 'Alfa' },
+    ]);
+    const plan = planSave(store.getState().doc, cloneDiskState(disk));
+    for (const rel of plan.deletes) expect(plan.writes.has(rel)).toBe(false);
+    await store.flush();
+    const reopened = await loadLogicalDocument(fs, await reopen(fs));
+    expect(reopened.doc.scenes[a]).toBeUndefined();
+    expect((reopened.doc.scenes[b] as unknown as { title: string }).title).toBe('Alfa');
+  });
+
+  it('capítulo renomeado para o nome de outro capítulo liberado no lote não perde arquivos', async () => {
+    const { fs, doc, disk } = await demo();
+    const store = createDocumentStore({ fs, root: '/demo', doc, disk });
+    const [c1, c2] = Object.keys(doc.chapters);
+    if (!c1 || !c2) throw new Error('a demo deveria ter dois capítulos');
+    store.applyEdit([{ op: 'add', path: `/chapters/${c1}/title`, value: 'Alfa' }]);
+    await store.flush();
+    store.applyEdit([
+      { op: 'add', path: `/chapters/${c1}/title`, value: 'Beta' },
+      { op: 'add', path: `/chapters/${c2}/title`, value: 'Alfa' },
+    ]);
+    const plan = planSave(store.getState().doc, cloneDiskState(disk));
+    for (const rel of plan.deletes) expect(plan.writes.has(rel)).toBe(false);
+    await store.flush();
+    const reopened = await loadLogicalDocument(fs, await reopen(fs));
+    expect(Object.keys(reopened.doc.scenes).sort()).toEqual(Object.keys(doc.scenes).sort());
+    expect(Object.keys(reopened.doc.chapters).sort()).toEqual(Object.keys(doc.chapters).sort());
+  });
 });
 
 describe('undo/redo e autosave', () => {
