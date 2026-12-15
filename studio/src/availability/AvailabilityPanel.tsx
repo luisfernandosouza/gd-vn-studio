@@ -6,8 +6,8 @@ import { useT } from '../i18n';
 import { usePreviewStore } from '../../preview/store';
 import { useExplainEnv } from './env';
 import { explainScene, formatValue } from './explain';
-import { planMakeAvailable, type Adjustment } from './make-available';
-import { restartWithVariables, type RestartSession } from './restart';
+import { planMakeAvailable, type Adjustment, type MakePlan } from './make-available';
+import { makeSceneAvailable, type MakeResult, type RestartSession } from './restart';
 import { useSchedulerFeed, type SchedulerFeed, type SchedulerSource } from './feed';
 import './availability.css';
 
@@ -21,7 +21,7 @@ export interface AvailabilityPanelProps {
   /** Abre outra cena (as candidatas descartadas da linha do tempo). */
   onOpenScene?: (sceneId: string) => void;
   /** Recomeça o Preview na cena com as variáveis ajustadas (F4.8). Sem isto, o botão não aparece. */
-  onMakeAvailable?: (sceneId: string, adjustments: Adjustment[]) => Promise<void>;
+  onMakeAvailable?: (sceneId: string, adjustments: Adjustment[], replan: (ev: SchedulerEvaluation) => MakePlan) => Promise<MakeResult>;
 }
 
 /**
@@ -42,16 +42,21 @@ export function AvailabilityPanel({ store, sceneId, feed, connected, onOpenScene
   const focus = sel.focus ?? sceneId;
   const verdict = ev ? explainScene(ev, focus, env) : null;
   const plan = ev && verdict?.verdict === 'blocked' ? planMakeAvailable(ev.candidates.find((c) => c.scene === focus), env) : null;
-  const [making, setMaking] = useState<'idle' | 'busy' | 'failed'>('idle');
+  const [making, setMaking] = useState<'idle' | 'busy' | 'failed' | 'not_running'>('idle');
+  const [left, setLeft] = useState<string[]>([]);
   const make = (adjustments: Adjustment[]): void => {
     if (!onMakeAvailable) return;
     setMaking('busy');
-    onMakeAvailable(focus, adjustments).then(
-      () => {
+    setLeft([]);
+    const replan = (e: SchedulerEvaluation): MakePlan => planMakeAvailable(e.candidates.find((c) => c.scene === focus), env);
+    onMakeAvailable(focus, adjustments, replan).then(
+      (r) => {
         setMaking('idle');
+        // o Preview recusou-se a dar a cena como disponível: mostra o que ainda falta, sem recomeçar
+        if (r.status === 'remaining') setLeft(r.plan.unfixable.length > 0 ? r.plan.unfixable : explainScene(r.evaluation, focus, env).reasons);
         void feed.refresh(focus).then(() => choose('current', sel.focus));
       },
-      () => setMaking('failed'),
+      (e: unknown) => setMaking(e instanceof Error && e.message === 'not_running' ? 'not_running' : 'failed'),
     );
   };
   const choose = (i: number | 'current', f: string | null = null): void => setPicked({ base: sceneId, index: i, focus: f });
@@ -93,6 +98,17 @@ export function AvailabilityPanel({ store, sceneId, feed, connected, onOpenScene
                     {t('studio/avail/make')}
                   </button>
                   {making === 'failed' && <p role="alert">{t('studio/avail/make_failed')}</p>}
+                  {making === 'not_running' && <p role="alert">{t('studio/avail/make_not_running')}</p>}
+                  {left.length > 0 && (
+                    <>
+                      <p role="alert">{t('studio/avail/make_remaining')}</p>
+                      <ul>
+                        {left.map((r, i) => (
+                          <li key={i}>{r}</li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
                 </>
               )}
               {plan.unfixable.length > 0 && (
@@ -165,6 +181,6 @@ export function ConnectedAvailabilityPanel({ store, sceneId, onOpenScene, source
   const session = usePreviewStore((s) => s.session);
   const src = source !== undefined ? source : (session as unknown as SchedulerSource | null);
   const feed = useSchedulerFeed(src);
-  const makeAvailable = session ? (scene: string, adjustments: Adjustment[]) => restartWithVariables(session as unknown as RestartSession, scene, adjustments) : undefined;
+  const makeAvailable = session ? (scene: string, adjustments: Adjustment[], replan: (ev: SchedulerEvaluation) => MakePlan) => makeSceneAvailable(session as unknown as RestartSession, scene, adjustments, replan) : undefined;
   return <AvailabilityPanel store={store} sceneId={sceneId} feed={feed} connected={src !== null} {...(onOpenScene ? { onOpenScene } : {})} {...(makeAvailable && source === undefined ? { onMakeAvailable: makeAvailable } : {})} />;
 }

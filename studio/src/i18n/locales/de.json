@@ -1736,6 +1736,8 @@
     "studio/avail/make_set": "{variable} wird {value}",
     "studio/avail/make_cannot": "Mit Variablen allein wird diese Szene nicht verfügbar:",
     "studio/avail/make_conflict": "Die Bedingungen für {variable} verlangen gleichzeitig verschiedene Werte.",
-    "studio/avail/make_failed": "Die Vorschau konnte mit diesen Werten nicht neu starten."
+    "studio/avail/make_failed": "Die Vorschau konnte mit diesen Werten nicht neu starten.",
+    "studio/avail/make_not_running": "Das Spiel läuft nicht in der Vorschau. Starten Sie es zuerst.",
+    "studio/avail/make_remaining": "Auch mit den Änderungen ist die Szene noch nicht verfügbar:"
   }
 }

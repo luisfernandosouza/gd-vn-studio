@@ -1736,6 +1736,8 @@
     "studio/avail/make_set": "{variable} becomes {value}",
     "studio/avail/make_cannot": "Variables alone cannot make this scene available:",
     "studio/avail/make_conflict": "The conditions on {variable} ask for different values at the same time.",
-    "studio/avail/make_failed": "The Preview could not restart with these values."
+    "studio/avail/make_failed": "The Preview could not restart with these values.",
+    "studio/avail/make_not_running": "The game is not running in the Preview. Start it first.",
+    "studio/avail/make_remaining": "Even after the changes, the scene is still not available:"
   }
 }

@@ -1736,6 +1736,8 @@
     "studio/avail/make_set": "{variable} 設為 {value}",
     "studio/avail/make_cannot": "僅靠變數無法讓此場景可用：",
     "studio/avail/make_conflict": "關於 {variable} 的條件同時要求不同的值。",
-    "studio/avail/make_failed": "預覽無法用這些值重新開始。"
+    "studio/avail/make_failed": "預覽無法用這些值重新開始。",
+    "studio/avail/make_not_running": "預覽中遊戲未執行。請先開始遊戲。",
+    "studio/avail/make_remaining": "即使做了變更，該場景仍不可用："
   }
 }

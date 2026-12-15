@@ -1736,6 +1736,8 @@
     "studio/avail/make_set": "{variable} 设为 {value}",
     "studio/avail/make_cannot": "仅靠变量无法让此场景可用：",
     "studio/avail/make_conflict": "关于 {variable} 的条件同时要求不同的值。",
-    "studio/avail/make_failed": "预览无法用这些值重新开始。"
+    "studio/avail/make_failed": "预览无法用这些值重新开始。",
+    "studio/avail/make_not_running": "预览中游戏未运行。请先开始游戏。",
+    "studio/avail/make_remaining": "即使做了更改，该场景仍不可用："
   }
 }

@@ -1736,6 +1736,8 @@
     "studio/avail/make_set": "{variable} pasa a ser {value}",
     "studio/avail/make_cannot": "Solo con variables no se puede hacer disponible esta escena:",
     "studio/avail/make_conflict": "Las condiciones sobre {variable} piden valores distintos a la vez.",
-    "studio/avail/make_failed": "La vista previa no pudo reiniciarse con estos valores."
+    "studio/avail/make_failed": "La vista previa no pudo reiniciarse con estos valores.",
+    "studio/avail/make_not_running": "El juego no se está ejecutando en la vista previa. Inícielo primero.",
+    "studio/avail/make_remaining": "Incluso con los cambios, la escena sigue sin estar disponible:"
   }
 }
