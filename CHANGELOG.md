@@ -4,6 +4,21 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Studio 1.1.0: editor reformulado (Fases 2 a 7 do `PROJECT_ROADMAP.md`)
+- Interface: editor em 3 colunas com painel direito em abas, navegação por abas, doca Problemas/Preview/Extensões, rodapé de status, paleta de comandos (Ctrl+K) e erros do editor em linguagem simples (F2.3, F2.5, F3.1, F3.2, F3.7, F5.7, F5.9; #290, #292, #323).
+- Roteiro: guiado pelo fluxo, teclado, "+" entre linhas e menu de passos agrupado com busca, multi-seleção com copiar, colar, duplicar e apagar, cor e ícone por tipo, anotações e filtro, resumos de todos os tipos de passo e passo inicial editável (F3.5, F3.6, F3.8, F3.9, F3.10, F5.1, F5.4, F5.11, #317, #321).
+- Cenas e capítulos: coluna de cenas por capítulo com busca, renomear, duplicar, mover e apagar; apagar capítulo; "Testar desta cena"; o arquivo acompanha o título (F3.11, F4.2, F4.7, F4.11; #308, #312, #314).
+- Edição: seletores por nome no inspetor, `{variável}` como pastilha, passo de plugin por formulário, sugestão de "Se falhar" e "Habilitada se", mini-palco e área clicável dos hotspots desenhada sobre o cenário (F3.4, F3.12, F3.14, F5.5, F5.6, F5.8; #306, #319, #320, #322).
+- Busca de texto na cena e no projeto (com japonês e acento decomposto) e grafo que apaga passos, com botão Organizar (F5.2, F5.3; #316).
+- Assets e mídia: gestão de assets, imagens no Menu Editor, componentes de UI e mídia (F2.1, F2.4, F4.1, F4.6; #289, #291, #307, #311).
+- Plugins: formulário de `config_schema` no Plugin Manager, host de extensões de editor e leitura de manifestos de catálogo, GitHub e pacote; token do GitHub lido do chaveiro (F2.2, F4.3, F4.4; #238, #309).
+- Validação e disponibilidade: W020 lê as fontes do tema, W005 aproximado e "Tornar esta cena disponível" no painel Disponibilidade (F4.8, F4.9; #239, #313).
+- Histórico: painel do histórico de desfazer e ponto automático antes de cada build (#240).
+- Desempenho e qualidade: metas medidas, roteiro de 500 passos fluido, arquivos pelo IPC como corpo cru, log de erros em arquivo, auditoria de acessibilidade e resoluções, E2E do app empacotado com `tauri-driver` (F6.1 a F6.6, F7.1; #329, #333).
+- Correções: autosave que ficava em "Salvando…" (#282) e os defeitos #285–#288 abaixo.
+- Documentação e exemplos: manual do autor, SECURITY.md, glossário, plano de testes, ADD v0.2, READMEs, spec 04 §15 (interface do Studio), roteiro de teste manual de aceite no Windows e exemplo de CI do autor (`vnstudio build`); a demo foi sincronizada (#241, #245, #246, #248, #335).
+- Instaladores: Windows e Linux. O macOS não é construído nesta versão. O teste manual de aceite no Windows (#334) segue pendente e não bloqueia a publicação.
+
 ### Studio: defeitos da revisão de 15/12/2026 (#285–#288)
 - Preview no painel: música, efeitos e voz, fontes e imagens de tela, e assets pedidos por plugins também esperam o arquivo chegar (`asset_ready`) em vez de falhar no primeiro pedido; o Plugin SDK ganha o sinal `ctx.assets.asset_ready` (#285).
 - O inspetor só grava texto no formato que o schema aceita (valor da opção, expressão, final e `record`) e não cria efeito sem variável gravável (#286).
