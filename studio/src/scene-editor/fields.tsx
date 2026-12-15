@@ -5,7 +5,7 @@ import { Notice, SchemaForm } from '../ui';
 import { runCommand, setField } from './commands';
 import { useEditor, useEditorLite, type EditorContext, type EditorLiteContext } from './context';
 import { useJsonDrafts } from './json-drafts';
-import { effectMayFail, guardFor } from './failure-hints';
+import { effectMayFail, guardsFor } from './failure-hints';
 import { FormatField, PluginOutcomes } from './PluginForm';
 import { ConditionsEditor, EffectsEditor } from './LogicEditor';
 import type { FieldSpec } from './inspector-spec';
@@ -252,7 +252,7 @@ function FieldBody({ node, spec, base = '', ctx }: { node: SceneNode; spec: Fiel
     case 'effects': {
       const risky = (Array.isArray(value) ? (value as Json[]) : []).filter((e) => effectMayFail(e, ctx.variables ?? []));
       const inItem = base.startsWith('/options') || base.startsWith('/hotspots');
-      const guards = risky.map((e) => guardFor(e, ctx.variables ?? [])).filter((g): g is Json => g !== undefined);
+      const guards = risky.flatMap((e) => guardsFor(e, ctx.variables ?? []));
       control = (
         <>
           <EffectsEditor value={value} onChange={(v, typing) => write(v.length === 0 && spec.optional ? undefined : v, typing)} />
