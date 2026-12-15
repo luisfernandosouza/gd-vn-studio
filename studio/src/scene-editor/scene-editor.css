@@ -1,8 +1,8 @@
-.scene-editor { display: grid; grid-template-columns: 14rem 1fr; gap: 1rem; text-align: left; }
+.scene-editor { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: 1rem; text-align: left; min-height: calc(100vh - 12rem); }
 .se-scenes ul { list-style: none; padding: 0; margin: 0 0 .5rem; }
 .se-scenes button[aria-current='true'] { font-weight: 700; }
 .se-toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .5rem; }
-.se-body { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; gap: 1rem; }
+.se-body { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; gap: 1rem; }
 .se-script { list-style: none; padding: 0; margin: 0; }
 .se-script li { border-bottom: 1px solid #8884; padding: .25rem 0; }
 .se-script li.selected { background: #4a90e222; }
@@ -16,7 +16,7 @@
 .se-field textarea, .se-field input, .se-field select { font: inherit; }
 .se-json { font-family: monospace; }
 .se-item { border: 1px solid #8884; padding: .5rem; margin-bottom: .5rem; }
-.se-graph { height: 32rem; border: 1px solid #8884; }
+.se-graph { height: max(32rem, calc(100vh - 16rem)); border: 1px solid #8884; }
 .se-card { background: Canvas; color: CanvasText; border: 1px solid #888; border-radius: .4rem; padding: .4rem .6rem; min-width: 11rem; font-size: .8rem; }
 .se-card.selected { border-color: #4a90e2; box-shadow: 0 0 0 2px #4a90e255; }
 .se-card p { margin: .2rem 0; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -64,6 +64,12 @@
 .se-picker-pop [role='option'] { padding: .2rem .5rem; border-radius: .25rem; cursor: pointer; }
 .se-picker-pop [role='option'][aria-selected='true'] { background: #4a90e233; }
 .se-picker-empty { padding: .3rem .5rem; opacity: .7; }
+
+.se-side-tabs { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: .5rem; border-bottom: 1px solid #8884; }
+.se-side-tabs [role='tab'] { border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; background: transparent; color: inherit; cursor: pointer; padding: .3rem .6rem; }
+.se-side-tabs [role='tab'][aria-selected='true'] { border-color: #8886; background: #8882; font-weight: 600; }
+.se-problems { list-style: none; padding: 0; margin: 0; }
+.se-problems li { border-bottom: 1px solid #8884; padding: .4rem 0; }
 
 /* F3.11: coluna de cenas por capítulo */
 .se-scene-list input[type='search'] { width: 100%; box-sizing: border-box; margin-bottom: .4rem; }

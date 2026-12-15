@@ -1,3 +1,4 @@
+import { useDockRequest } from '../navigation/dock';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
@@ -74,7 +75,7 @@ describe('Project Manager na janela', () => {
     for (const name of ['Menu Editor', 'Stream mode', 'Export the game', 'Scene editor', 'Home']) {
       fireEvent.click(await screen.findByRole('tab', { name }));
       expect(await screen.findByRole('tab', { name, selected: true })).toBeInTheDocument();
-      expect(screen.getByRole('tabpanel')).toBeInTheDocument();
+      expect(document.getElementById('editor-panel')).toBeInTheDocument();
     }
     // o idioma da interface não fica mais no topo de toda tela: só nas Preferências
     expect(screen.queryByLabelText('Interface language')).toBeNull();
@@ -119,6 +120,17 @@ describe('Project Manager na janela', () => {
     expect(panel).not.toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Problems', pressed: true }));
     expect(screen.queryByRole('region', { name: 'Problems' })).toBeNull();
+  });
+
+  it('"Abrir Preview" da aba Disponibilidade abre a doca do Preview (F3.2, #294)', async () => {
+    const fs = new MemoryFs();
+    await createProject(fs, { root: '/jogos/abrir', title: 'Abrir', defaultLocale: 'en' });
+    render(<App io={{ fs, pickFolder: async () => '/jogos/abrir' }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open project…' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Scene editor' }));
+    expect(screen.getByRole('button', { name: 'Preview', pressed: false })).toBeInTheDocument();
+    useDockRequest.getState().open('preview');
+    expect(await screen.findByRole('button', { name: 'Preview', pressed: true })).toBeInTheDocument();
   });
 
   it('mostra a mensagem quando a pasta não é um projeto', async () => {
