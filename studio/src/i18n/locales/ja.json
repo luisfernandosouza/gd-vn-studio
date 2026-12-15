@@ -1582,6 +1582,9 @@
     "studio/media/stop": "{name}を停止",
     "studio/nav/home": "ホーム",
     "studio/nav/tabs": "エディタ",
-    "studio/app/menu": "メニュー"
+    "studio/app/menu": "メニュー",
+    "studio/dock/bar": "パネル",
+    "studio/dock/resize": "パネルの大きさを調整",
+    "studio/dock/counts": "エラー{errors}件、警告{warnings}件"
   }
 }

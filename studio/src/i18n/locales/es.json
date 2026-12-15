@@ -1582,6 +1582,9 @@
     "studio/media/stop": "Detener {name}",
     "studio/nav/home": "Inicio",
     "studio/nav/tabs": "Editores",
-    "studio/app/menu": "Menú"
+    "studio/app/menu": "Menú",
+    "studio/dock/bar": "Paneles",
+    "studio/dock/resize": "Ajustar el tamaño de los paneles",
+    "studio/dock/counts": "{errors} errores, {warnings} avisos"
   }
 }

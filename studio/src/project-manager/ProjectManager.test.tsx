@@ -99,6 +99,28 @@ describe('Project Manager na janela', () => {
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('Problemas e Preview ficam numa doca de qualquer editor, e o Preview não desmonta ao trocar de editor (F2.5, #292)', async () => {
+    const fs = new MemoryFs();
+    await createProject(fs, { root: '/jogos/doca', title: 'Doca', defaultLocale: 'en' });
+    render(<App io={{ fs, pickFolder: async () => '/jogos/doca' }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open project…' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Scene editor' }));
+    const preview = screen.getByRole('button', { name: 'Preview', pressed: false });
+    fireEvent.click(preview);
+    const panel = screen.getByRole('region', { name: 'Preview' });
+    expect(panel).toBeVisible();
+    for (const name of ['Characters', 'Menu Editor', 'Home']) {
+      fireEvent.click(screen.getByRole('tab', { name }));
+      expect(screen.getByRole('region', { name: 'Preview' })).toBe(panel);
+      expect(panel).toBeVisible();
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Problems' }));
+    expect(await screen.findByRole('region', { name: 'Problems' })).toBeVisible();
+    expect(panel).not.toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Problems', pressed: true }));
+    expect(screen.queryByRole('region', { name: 'Problems' })).toBeNull();
+  });
+
   it('mostra a mensagem quando a pasta não é um projeto', async () => {
     const fs = new MemoryFs();
     await fs.createDir('/vazia');

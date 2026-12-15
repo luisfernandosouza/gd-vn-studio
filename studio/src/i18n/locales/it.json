@@ -1582,6 +1582,9 @@
     "studio/media/stop": "Ferma {name}",
     "studio/nav/home": "Home",
     "studio/nav/tabs": "Editor",
-    "studio/app/menu": "Menu"
+    "studio/app/menu": "Menu",
+    "studio/dock/bar": "Pannelli",
+    "studio/dock/resize": "Ridimensiona i pannelli",
+    "studio/dock/counts": "{errors} errori, {warnings} avvisi"
   }
 }

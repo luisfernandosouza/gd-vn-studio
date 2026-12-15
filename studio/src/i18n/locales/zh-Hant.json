@@ -1582,6 +1582,9 @@
     "studio/media/stop": "停止 {name}",
     "studio/nav/home": "首頁",
     "studio/nav/tabs": "編輯器",
-    "studio/app/menu": "選單"
+    "studio/app/menu": "選單",
+    "studio/dock/bar": "面板",
+    "studio/dock/resize": "調整面板大小",
+    "studio/dock/counts": "{errors} 個錯誤，{warnings} 個警告"
   }
 }
