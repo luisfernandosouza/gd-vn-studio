@@ -82,3 +82,8 @@
 .se-schema-form { display: grid; gap: .4rem; }
 .se-hint { opacity: .7; }
 .se-outcomes { border: 1px solid #8884; margin: 0 0 .5rem; }
+
+/* F5.4: cor e ícone por tipo de passo */
+.se-type { border-left: .25rem solid hsl(var(--step-hue, 0) 65% 55%); padding-left: .4rem; }
+.se-type-icon { display: inline-block; width: 1.3em; text-align: center; }
+.se-card { border-left: .3rem solid hsl(var(--step-hue, 0) 65% 55%); }

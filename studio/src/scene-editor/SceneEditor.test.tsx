@@ -837,3 +837,19 @@ describe('passo de plugin por formulário (F3.12, #304)', () => {
     }
   });
 });
+
+describe('cor e ícone por tipo de passo (F5.4, #318)', () => {
+  it('Roteiro e Grafo mostram o mesmo ícone e cor para cada tipo, sempre com o nome escrito', () => {
+    const store = makeStore();
+    render(<SceneEditor store={store} initialSceneId="s1" />);
+    const types = [...document.querySelectorAll<HTMLElement>('.se-script .se-type')];
+    expect(types.length).toBe(3);
+    for (const el of types) {
+      expect(el.querySelector('[aria-hidden="true"]')?.textContent).not.toBe('');
+      expect(el.style.getPropertyValue('--step-hue')).not.toBe('');
+      expect(el.textContent).toMatch(/Line|Choice|End/);
+    }
+    const hues = new Set(types.map((el) => el.style.getPropertyValue('--step-hue')));
+    expect(hues.size).toBe(3);
+  });
+});

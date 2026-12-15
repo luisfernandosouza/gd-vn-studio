@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { useT } from '../i18n';
 import { connect, runCommand, setPosition } from './commands';
 import { useEditor } from './context';
+import { stepIcon, stepStyle } from './step-style';
 import { layoutNodes, nodeHandles, sceneEdges, type Handle as HandleId } from './graph';
 import '../stream-mode/stream-mode.css';
 import { canCensor } from '../stream-mode/model';
@@ -15,9 +16,11 @@ function SceneNodeCard({ data, selected }: NodeProps<Node<CardData>>) {
   const t = useT();
   const handles = data.handles;
   return (
-    <div className={`se-card${selected ? ' selected' : ''}`} data-type={data.node.type}>
+    <div className={`se-card${selected ? ' selected' : ''}`} data-type={data.node.type} style={stepStyle(data.node.type)}>
       <Handle type="target" position={Position.Left} />
-      <strong>{data.typeLabel}</strong>
+      <strong>
+        <span aria-hidden="true">{stepIcon(data.node.type)}</span> {data.typeLabel}
+      </strong>
       {data.isStart && <span className="se-start">{t('studio/scene/start_badge')}</span>}
       {canCensor(data.node) && (data.node.censor === 'only' || data.node.censor === 'skip') && (
         <span className={`sm-band sm-band-${data.node.censor as string}`}>{data.band}</span>
