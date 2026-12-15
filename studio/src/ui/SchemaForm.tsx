@@ -129,7 +129,7 @@ export function SchemaForm({ schema, value, onChange, renderFormat }: { schema: 
         if (custom) control = custom;
         else if (Array.isArray(p.enum))
           control = (
-            <select aria-label={label} value={p.enum.map(String).includes(str) ? str : ''} onChange={(e) => set(key, e.target.value)}>
+            <select aria-label={label} value={cur !== undefined && p.enum.map(String).includes(String(cur)) ? String(cur) : ''} onChange={(e) => set(key, p.enum?.find((v) => String(v) === e.target.value) ?? e.target.value)}>
               <option value="">{p.default !== undefined ? t('studio/form/default_is', { value: String(p.default) }) : '—'}</option>
               {p.enum.map((v) => (
                 <option key={String(v)} value={String(v)}>

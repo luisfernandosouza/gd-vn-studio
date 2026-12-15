@@ -4,7 +4,8 @@ import { testFrom } from '../../preview/test-from';
 import { ConnectedAvailabilityPanel } from '../availability/AvailabilityPanel';
 import { useStore } from 'zustand';
 import { type DocumentStore } from '../document';
-import { useT } from '../i18n';
+import { useI18n, useT } from '../i18n';
+import { localizeParams, pluginText } from '../plugin-manager/locale';
 import { Notice } from '../ui';
 import { uuidv7 } from '../project-manager/ids';
 import { ImportScript } from '../script-import/ImportScript';
@@ -25,6 +26,7 @@ const entries = (o: Record<string, Json> | undefined): Json[] => Object.values(o
 /** Editor de cenas (M6-05): roteiro e grafo sobre o mesmo documento, com undo/redo do M6-02. */
 export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }: { store: DocumentStore; initialSceneId?: string; initialNodeId?: string; manifests?: ReadonlyMap<string, PluginManifest> }) {
   const t = useT();
+  const locale = useI18n((x) => x.locale);
   const doc = useStore(store, (s) => s.doc);
   const scenes = useMemo(
     () => entries(doc.scenes).map((s) => ({ id: String(s.id), title: String(s.title ?? s.id), chapter: (s.chapter as string | null) ?? null })),
@@ -66,7 +68,7 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
         return [String(c.id), { expressions: Object.keys(sprites), sprites, defaultExpression: typeof c.default_expression === 'string' ? c.default_expression : undefined }];
       }),
     );
-    const activities = [...(manifests ?? new Map<string, PluginManifest>()).values()].flatMap((m) => (m.activities ?? []).map((a) => ({ value: `${m.namespace}.${a.id}`, label: a.name || a.id, plugin: m.name || m.id })));
+    const activities = [...(manifests ?? new Map<string, PluginManifest>()).values()].flatMap((m) => (m.activities ?? []).map((a) => ({ value: `${m.namespace}.${a.id}`, label: pluginText(m, locale, `activity/${a.id}/name`, a.name || a.id), plugin: m.name || m.id })));
     return {
       store, sceneId, nodeIds: nodes.map((n) => n.id), nodeLabels: labels, characters, assets: Object.keys(doc.assets), sets: Object.keys(doc.sets), scenes, chapters, variables,
       assetInfo: Object.entries(doc.assets).map(([id, a]) => ({ id, type: String((a as Json).type ?? ''), path: String((a as Json).path ?? '') })),
@@ -79,11 +81,11 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
           (m.activities ?? []).map((a) => [
             `${m.namespace}.${a.id}`,
             {
-              name: a.name || a.id,
-              params_schema: a.params_schema as FormSchema | undefined,
+              name: pluginText(m, locale, `activity/${a.id}/name`, a.name || a.id),
+              params_schema: localizeParams(m, locale, a.id, a.params_schema as FormSchema | undefined),
               outcomes: [...(a.outcomes ?? [])],
-              outcome_labels: { ...(a.outcome_labels ?? {}) },
-              suggested_effects: (a.suggested_effects ?? []).map((e) => ({ id: e.id, label: e.label, op: e.op, variable_type: e.variable_type, value: e.value })),
+              outcome_labels: Object.fromEntries((a.outcomes ?? []).map((o) => [o, pluginText(m, locale, `activity/${a.id}/outcome/${o}`, a.outcome_labels?.[o] ?? o)])),
+              suggested_effects: (a.suggested_effects ?? []).map((e) => ({ id: e.id, label: pluginText(m, locale, `activity/${a.id}/suggested/${e.id}`, e.label), op: e.op, variable_type: e.variable_type, value: e.value })),
               skippable: a.skippable === true,
               default_outcome: a.default_outcome,
             } satisfies ActivityDef,
@@ -92,7 +94,7 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
       ),
       pluginEvents: [...(manifests ?? new Map<string, PluginManifest>()).values()].flatMap((m) => (m.events?.emits ?? []).map((e) => ({ name: e.name, plugin: m.name || m.id }))),
     };
-  }, [store, sceneId, nodes, characters, doc, scenes, t, manifests]);
+  }, [store, sceneId, nodes, characters, doc, scenes, t, manifests, locale]);
 
   const fail = (e: unknown): void => setError(friendlyError(e));
   const safe = (fn: () => void): void => {

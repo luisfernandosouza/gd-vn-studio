@@ -55,7 +55,7 @@ export function PluginOutcomes({
 }) {
   const t = useT();
   const ctx = useEditor();
-  const [missing, setMissing] = useState<string | null>(null);
+  const [pending, setPending] = useState<string | null>(null);
   const outcomes = (value.outcomes ?? {}) as Record<string, unknown>;
   const labelOf = (o: string): string => def.outcome_labels[o] ?? o;
   const setOutcome = (o: string, target: string): void => {
@@ -68,18 +68,14 @@ export function PluginOutcomes({
   };
   const skipTarget = def.default_outcome;
   const effects = Array.isArray(value.effects) ? (value.effects as Json[]) : [];
-  const addSuggestion = (id: string): void => {
-    const s = def.suggested_effects.find((e) => e.id === id);
-    if (!s) return;
-    const variable = ctx.variables.find((v) => v.writable && v.type === s.variable_type);
-    if (!variable) {
-      setMissing(id);
-      return;
-    }
-    setMissing(null);
-    onChange({ ...value, effects: [...effects, { op: s.op, variable: variable.id, value: s.value }] });
+  // A sugestão traz a conta pronta; quem escolhe a variável é o autor (plugin.schema: "o autor só escolhe a variável").
+  const pendingDef = def.suggested_effects.find((e) => e.id === pending);
+  const candidates = pendingDef ? ctx.variables.filter((v) => v.writable && (v.type === pendingDef.variable_type || (pendingDef.variable_type === 'number' && v.type === 'integer'))) : [];
+  const addSuggestion = (variable: string): void => {
+    if (!pendingDef || !variable) return;
+    onChange({ ...value, effects: [...effects, { op: pendingDef.op, variable, value: pendingDef.value }] });
+    setPending(null);
   };
-  const missingDef = def.suggested_effects.find((e) => e.id === missing);
   return (
     <>
       <fieldset className="se-outcomes">
@@ -109,21 +105,30 @@ export function PluginOutcomes({
       )}
       {def.suggested_effects.length > 0 && (
         <>
-          <select
-            aria-label={t('studio/scene/outcome/suggestions')}
-            value=""
-            onChange={(e) => {
-              if (e.target.value) addSuggestion(e.target.value);
-            }}
-          >
+          <select aria-label={t('studio/scene/outcome/suggestions')} value={pending ?? ''} onChange={(e) => setPending(e.target.value || null)}>
             <option value="">{t('studio/scene/outcome/suggestions')}</option>
-            {def.suggested_effects.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.label}
+            {def.suggested_effects.map((sg) => (
+              <option key={sg.id} value={sg.id}>
+                {sg.label}
               </option>
             ))}
           </select>
-          {missingDef && <Notice tone="warning">{t('studio/scene/outcome/no_variable', { type: missingDef.variable_type, label: missingDef.label })}</Notice>}
+          {pendingDef &&
+            (candidates.length === 0 ? (
+              <Notice tone="warning">{t('studio/scene/outcome/no_variable', { type: pendingDef.variable_type, label: pendingDef.label })}</Notice>
+            ) : (
+              <label className="se-field">
+                <span>{t('studio/scene/outcome/pick_variable', { label: pendingDef.label })}</span>
+                <select aria-label={t('studio/scene/outcome/pick_variable', { label: pendingDef.label })} value="" onChange={(e) => addSuggestion(e.target.value)}>
+                  <option value="">—</option>
+                  {candidates.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
         </>
       )}
     </>

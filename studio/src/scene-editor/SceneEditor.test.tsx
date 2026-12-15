@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { nodeHandles } from './graph';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { useI18n } from '../i18n';
 import { createDocumentStore, type DocumentStore, type LogicalDocument } from '../document';
 import { MemoryFs } from '../project-manager/memory-fs';
 import { DocumentBar } from '../document/DocumentBar';
@@ -679,16 +680,22 @@ describe('passo de plugin por formulário (F3.12, #304)', () => {
 
   it('avisa que pular vale como o desfecho padrão e se ele não tem destino', () => {
     setup();
-    expect(screen.getByText('Skipping counts as “Lost”, but that outcome has no destination, so the story just continues.')).toBeVisible();
+    expect(screen.getByText('If the player skips, the result counts as “Lost”, but that outcome has no destination, so the story just continues and none of the effects above are applied.')).toBeVisible();
     fireEvent.change(screen.getByLabelText('Lost'), { target: { value: 'b' } });
-    expect(screen.getByText('The player can skip this activity. When skipped, the result is “Lost”.')).toBeVisible();
+    expect(screen.getByText('If the player skips, the story goes to “Lost” and none of the effects above are applied.')).toBeVisible();
   });
 
-  it('oferece os efeitos sugeridos como frases e o autor só escolhe a variável', () => {
+  it('oferece os efeitos sugeridos como frases e é o autor quem escolhe a variável', () => {
     const store = setup();
     fireEvent.change(screen.getByLabelText('Add a suggested effect…'), { target: { value: 'won_flag' } });
+    // nada é gravado até o autor escolher a variável
+    expect(node(store).on_result).toBeUndefined();
+    fireEvent.change(screen.getByLabelText('Variable for “Store whether the player won”'), { target: { value: 'scene.won' } });
     expect(node(store).on_result?.effects).toEqual([{ op: 'set', variable: 'scene.won', value: { result: 'won' } }]);
     fireEvent.change(screen.getByLabelText('Add a suggested effect…'), { target: { value: 'fish_count' } });
+    const pick = screen.getByLabelText('Variable for “Add fish caught”') as HTMLSelectElement;
+    expect([...pick.options].map((o) => o.textContent)).toEqual(['—', 'Peixes']);
+    fireEvent.change(pick, { target: { value: 'scene.caught' } });
     expect(node(store).on_result?.effects?.[1]).toEqual({ op: 'add', variable: 'scene.caught', value: { result: 'fish_count' } });
   });
 
@@ -703,5 +710,28 @@ describe('passo de plugin por formulário (F3.12, #304)', () => {
     const labels = nodeHandles({ id: 'p', type: 'plugin', activity: 'fishing.fishing_game' } as never, undefined, () => ({ outcomes: ['won', 'lost'], labels: { won: 'Won', lost: 'Lost' } })).map((h) => `${h.handle}=${h.label}`);
     expect(labels).toContain('outcome:won=Won');
     expect(labels).toContain('outcome:lost=Lost');
+  });
+
+  it('aceite em pt-BR: textos do manifesto vêm de plugin_locales e o efeito sugerido pede a variável', () => {
+    useI18n.getState().setLocale('pt-BR');
+    try {
+      const store = setup();
+      expect([...(screen.getByLabelText('Dificuldade *') as HTMLSelectElement).options].map((o) => o.textContent)).toEqual(['—', 'easy', 'normal', 'hard']);
+      expect(screen.getByLabelText('Duração (segundos)')).toBeVisible();
+      expect(screen.getByText('Quão rápido os peixes escapam.')).toBeVisible();
+      fireEvent.change(screen.getByLabelText('Dificuldade *'), { target: { value: 'hard' } });
+      fireEvent.change(screen.getByLabelText('Ganhou'), { target: { value: 'a' } });
+      fireEvent.change(screen.getByLabelText('Perdeu'), { target: { value: 'b' } });
+      fireEvent.change(screen.getByLabelText('Adicionar um efeito sugerido…'), { target: { value: 'won_flag' } });
+      expect([...(screen.getByLabelText('Adicionar um efeito sugerido…') as HTMLSelectElement).options].map((o) => o.textContent)).toContain('Guardar se venceu');
+      fireEvent.change(screen.getByLabelText('Variável para “Guardar se venceu”'), { target: { value: 'scene.won' } });
+      expect(node(store).params).toEqual({ difficulty: 'hard' });
+      expect(node(store).on_result).toEqual({ outcomes: { won: 'a', lost: 'b' }, effects: [{ op: 'set', variable: 'scene.won', value: { result: 'won' } }] });
+      expect(screen.getByText('Se o jogador pular, a história vai para “Perdeu” e nenhum dos efeitos acima é aplicado.')).toBeVisible();
+      // o nome da atividade também vem traduzido
+      expect(screen.getByLabelText('Atividade')).toHaveDisplayValue('Sessão de pesca');
+    } finally {
+      useI18n.getState().setLocale('en');
+    }
   });
 });
