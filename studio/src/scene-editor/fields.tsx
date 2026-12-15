@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { getValue } from '../document';
 import { useT } from '../i18n';
+import { Notice } from '../ui';
 import { runCommand, setField } from './commands';
 import { useEditor } from './context';
 import { useJsonDrafts } from './json-drafts';
@@ -37,7 +38,7 @@ function FormatInput({ label, value, format, onWrite }: { label: string; value: 
         }}
         onBlur={() => setDraft(null)}
       />
-      {bad && <small role="alert">{t(`studio/scene/format_${format}`)}</small>}
+      {bad && <Notice tone="warning">{t(`studio/scene/format_${format}`)}</Notice>}
     </>
   );
 }
