@@ -178,4 +178,69 @@ describe('AssetManager (M6-09)', () => {
     await screen.findByRole('article', { name: 'Asset ui/icon' });
     expect(useDocumentSession.getState().store).toBe(store);
   });
+
+  describe('gestão do asset (F4.1)', () => {
+    async function withAssets() {
+      const ctx = await setup();
+      ctx.store.applyEdit(
+        [
+          { op: 'add', path: '/assets/sfx~1waves', value: { path: 'audio/sfx/waves.ogg', type: 'audio_sfx' } },
+          { op: 'add', path: '/assets/bg~1praia', value: { path: 'backgrounds/praia.png', type: 'background' } },
+          { op: 'add', path: '/scenes/s1', value: { id: 's1', chapter: 'c1', title: 'A', nodes: [{ id: 'n1', type: 'background', asset: 'bg/praia' }, { id: 'n2', type: 'end' }] } },
+        ],
+        { label: 'x' },
+      );
+      return ctx;
+    }
+
+    it('mostra onde o asset é usado e renomeia o ID em todo o projeto, seguindo a seleção', async () => {
+      const { store } = await withAssets();
+      fireEvent.click(screen.getByRole('button', { name: /bg\/praia/ }));
+      const usages = screen.getByRole('region', { name: 'Onde é usado' });
+      expect(within(usages).getByText('scenes/s1')).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText('Novo ID'), { target: { value: 'Praia Bonita' } });
+      expect(screen.getByRole('button', { name: 'Renomear ID' })).toBeDisabled();
+      expect(screen.getByRole('alert')).toHaveTextContent('letra minúscula');
+      fireEvent.change(screen.getByLabelText('Novo ID'), { target: { value: 'bg/praia_bonita' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Renomear ID' }));
+      await screen.findByRole('article', { name: 'Asset bg/praia_bonita' });
+      const d = store.getState().doc;
+      expect(assetsOf(d)['bg/praia']).toBeUndefined();
+      expect((d.scenes.s1 as { nodes: { asset?: string }[] }).nodes[0]?.asset).toBe('bg/praia_bonita');
+    });
+
+    it('troca o tipo (música guardada como efeito) com o prefixo do ID', async () => {
+      const { store } = await withAssets();
+      fireEvent.click(screen.getByRole('button', { name: /sfx\/waves/ }));
+      fireEvent.change(within(screen.getByRole('article', { name: 'Asset sfx/waves' })).getByLabelText('Tipo'), { target: { value: 'audio_music' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Trocar tipo' }));
+      await screen.findByRole('article', { name: 'Asset music/waves' });
+      expect(assetsOf(store.getState().doc)['music/waves']?.type).toBe('audio_music');
+    });
+
+    it('apagar pede confirmação, avisa dos usos e o desfazer devolve', async () => {
+      const { store } = await withAssets();
+      fireEvent.click(screen.getByRole('button', { name: /bg\/praia/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Apagar asset…' }));
+      expect(screen.getByRole('alert')).toHaveTextContent('é usado 1 vez');
+      fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+      expect(assetsOf(store.getState().doc)['bg/praia']).toBeDefined();
+      fireEvent.click(screen.getByRole('button', { name: 'Apagar asset…' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Apagar mesmo assim' }));
+      expect(assetsOf(store.getState().doc)['bg/praia']).toBeUndefined();
+      expect(screen.queryByRole('article', { name: 'Asset bg/praia' })).toBeNull();
+      store.undo();
+      expect(assetsOf(store.getState().doc)['bg/praia']).toBeDefined();
+    });
+
+    it('substitui o arquivo mantendo o ID', async () => {
+      const { fs, store } = await withAssets();
+      await fs.writeText(`${ROOT}/assets/backgrounds/praia.png`, 'velho');
+      fireEvent.click(screen.getByRole('button', { name: /bg\/praia/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Substituir arquivo…' }));
+      await screen.findByText('Arquivo de bg/praia substituído.');
+      expect(await fs.readText(`${ROOT}/assets/backgrounds/praia.png`)).toBe('safe');
+      expect(assetsOf(store.getState().doc)['bg/praia']?.path).toBe('backgrounds/praia.png');
+    });
+  });
 });
