@@ -1730,6 +1730,12 @@
     "studio/ext/panels": "Paneles de los plugins",
     "studio/ext/run": "Ejecutar {id}",
     "studio/ext/show_panel": "Mostrar el panel {id}",
-    "studio/ext/message": "{name}: {message}"
+    "studio/ext/message": "{name}: {message}",
+    "studio/avail/make": "Hacer disponible esta escena",
+    "studio/avail/make_intro": "La vista previa se reiniciará en esta escena con:",
+    "studio/avail/make_set": "{variable} pasa a ser {value}",
+    "studio/avail/make_cannot": "Solo con variables no se puede hacer disponible esta escena:",
+    "studio/avail/make_conflict": "Las condiciones sobre {variable} piden valores distintos a la vez.",
+    "studio/avail/make_failed": "La vista previa no pudo reiniciarse con estos valores."
   }
 }

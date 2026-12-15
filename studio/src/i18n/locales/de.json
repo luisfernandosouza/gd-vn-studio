@@ -1730,6 +1730,12 @@
     "studio/ext/panels": "Plugin-Bereiche",
     "studio/ext/run": "{id} ausführen",
     "studio/ext/show_panel": "Bereich {id} anzeigen",
-    "studio/ext/message": "{name}: {message}"
+    "studio/ext/message": "{name}: {message}",
+    "studio/avail/make": "Diese Szene verfügbar machen",
+    "studio/avail/make_intro": "Die Vorschau startet an dieser Szene neu mit:",
+    "studio/avail/make_set": "{variable} wird {value}",
+    "studio/avail/make_cannot": "Mit Variablen allein wird diese Szene nicht verfügbar:",
+    "studio/avail/make_conflict": "Die Bedingungen für {variable} verlangen gleichzeitig verschiedene Werte.",
+    "studio/avail/make_failed": "Die Vorschau konnte mit diesen Werten nicht neu starten."
   }
 }

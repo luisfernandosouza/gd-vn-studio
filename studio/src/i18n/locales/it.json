@@ -1730,6 +1730,12 @@
     "studio/ext/panels": "Pannelli dei plugin",
     "studio/ext/run": "Esegui {id}",
     "studio/ext/show_panel": "Mostra il pannello {id}",
-    "studio/ext/message": "{name}: {message}"
+    "studio/ext/message": "{name}: {message}",
+    "studio/avail/make": "Rendi disponibile questa scena",
+    "studio/avail/make_intro": "L’anteprima ripartirà da questa scena con:",
+    "studio/avail/make_set": "{variable} diventa {value}",
+    "studio/avail/make_cannot": "Con le sole variabili non si può rendere disponibile questa scena:",
+    "studio/avail/make_conflict": "Le condizioni su {variable} chiedono valori diversi allo stesso tempo.",
+    "studio/avail/make_failed": "L’anteprima non è riuscita a ripartire con questi valori."
   }
 }

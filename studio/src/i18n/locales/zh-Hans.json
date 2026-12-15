@@ -1730,6 +1730,12 @@
     "studio/ext/panels": "插件面板",
     "studio/ext/run": "运行 {id}",
     "studio/ext/show_panel": "显示面板 {id}",
-    "studio/ext/message": "{name}：{message}"
+    "studio/ext/message": "{name}：{message}",
+    "studio/avail/make": "让此场景可用",
+    "studio/avail/make_intro": "预览将从此场景重新开始，并设置：",
+    "studio/avail/make_set": "{variable} 设为 {value}",
+    "studio/avail/make_cannot": "仅靠变量无法让此场景可用：",
+    "studio/avail/make_conflict": "关于 {variable} 的条件同时要求不同的值。",
+    "studio/avail/make_failed": "预览无法用这些值重新开始。"
   }
 }

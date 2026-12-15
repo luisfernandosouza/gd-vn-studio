@@ -1730,6 +1730,12 @@
     "studio/ext/panels": "外掛面板",
     "studio/ext/run": "執行 {id}",
     "studio/ext/show_panel": "顯示面板 {id}",
-    "studio/ext/message": "{name}：{message}"
+    "studio/ext/message": "{name}：{message}",
+    "studio/avail/make": "讓此場景可用",
+    "studio/avail/make_intro": "預覽將從此場景重新開始，並設定：",
+    "studio/avail/make_set": "{variable} 設為 {value}",
+    "studio/avail/make_cannot": "僅靠變數無法讓此場景可用：",
+    "studio/avail/make_conflict": "關於 {variable} 的條件同時要求不同的值。",
+    "studio/avail/make_failed": "預覽無法用這些值重新開始。"
   }
 }

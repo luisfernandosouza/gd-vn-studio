@@ -1730,6 +1730,12 @@
     "studio/ext/panels": "プラグインのパネル",
     "studio/ext/run": "{id} を実行",
     "studio/ext/show_panel": "パネル {id} を表示",
-    "studio/ext/message": "{name}: {message}"
+    "studio/ext/message": "{name}: {message}",
+    "studio/avail/make": "このシーンを選ばれる状態にする",
+    "studio/avail/make_intro": "プレビューはこのシーンから次の値で再開します:",
+    "studio/avail/make_set": "{variable} を {value} にする",
+    "studio/avail/make_cannot": "変数だけではこのシーンを選ばれる状態にできません:",
+    "studio/avail/make_conflict": "{variable} の条件が同時に異なる値を求めています。",
+    "studio/avail/make_failed": "これらの値ではプレビューを再開できませんでした。"
   }
 }
