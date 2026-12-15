@@ -1491,6 +1491,8 @@
     "studio/history_list/empty": "Noch keine Aktionen.",
     "studio/document_bar/label": "Projekt",
     "studio/save/saved": "Alles gespeichert",
+    "studio/status/step": "Szene „{scene}“ · Schritt {n} von {total} ({type})",
+    "studio/status/scene": "Szene „{scene}“",
     "studio/save/saving": "Wird gespeichert…",
     "studio/save/timeout": "die Festplatte hat {seconds} s lang nicht geantwortet",
     "studio/save/error": "Speichern nicht möglich: {error}. Das Studio versucht es weiter.",

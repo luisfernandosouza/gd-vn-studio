@@ -2,7 +2,7 @@ import { act, within, cleanup, fireEvent, render, screen } from '@testing-librar
 import { afterEach, describe, expect, it } from 'vitest';
 import { MemoryFs } from '../project-manager/memory-fs';
 import { useI18n } from '../i18n';
-import { DocumentBar } from './DocumentBar';
+import { DocumentBar, SaveIndicator } from './DocumentBar';
 import { lab } from './label';
 import { handleHistoryKey } from './history-keys';
 import { createDocumentStore, type DocumentStore } from './store';
@@ -128,7 +128,12 @@ describe('indicador de salvamento (F1.8, #268)', () => {
     const doc = { project: { title: 'A' }, variables: {}, assets: {}, theme: {}, plugins: {}, ui: {}, sets: {}, characters: {}, chapters: {}, scenes: {}, locales: {} } as unknown as LogicalDocument;
     const disk = { entityFiles: new Map(), savedRefs: new Map(), savedTexts: new Map(), localeFiles: new Map(), localeFileList: new Map() };
     const store = createDocumentStore({ fs, root: '/p', doc, disk, saveDelayMs: 1e9, retryDelayMs: 1e9 });
-    render(<DocumentBar store={store} />);
+    render(
+      <>
+        <DocumentBar store={store} />
+        <SaveIndicator store={store} />
+      </>,
+    );
     expect(screen.getByRole('status').textContent).toBe('Tudo salvo');
     const realWrite = fs.writeText.bind(fs);
     fs.writeText = async () => {

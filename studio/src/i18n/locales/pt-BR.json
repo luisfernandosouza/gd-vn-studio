@@ -1491,6 +1491,8 @@
     "studio/history_list/empty": "Nenhuma ação ainda.",
     "studio/document_bar/label": "Projeto",
     "studio/save/saved": "Tudo salvo",
+    "studio/status/step": "Cena “{scene}” · passo {n} de {total} ({type})",
+    "studio/status/scene": "Cena “{scene}”",
     "studio/save/saving": "Salvando…",
     "studio/save/timeout": "o disco não respondeu em {seconds} s",
     "studio/save/error": "Não foi possível salvar: {error}. O Studio continua tentando.",

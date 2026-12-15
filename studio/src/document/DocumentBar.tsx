@@ -87,7 +87,6 @@ export function DocumentBar({ store }: { store: DocumentStore }) {
     <div className="document-bar" role="toolbar" aria-label={t('studio/document_bar/label')}>
       <HistoryButtons store={store} />
       <HistoryList store={store} />
-      <SaveIndicator store={store} />
     </div>
   );
 }

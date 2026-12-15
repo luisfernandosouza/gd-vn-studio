@@ -1491,6 +1491,8 @@
     "studio/history_list/empty": "Aún no hay acciones.",
     "studio/document_bar/label": "Proyecto",
     "studio/save/saved": "Todo guardado",
+    "studio/status/step": "Escena «{scene}» · paso {n} de {total} ({type})",
+    "studio/status/scene": "Escena «{scene}»",
     "studio/save/saving": "Guardando…",
     "studio/save/timeout": "el disco no respondió en {seconds} s",
     "studio/save/error": "No se pudo guardar: {error}. El Studio sigue intentándolo.",
