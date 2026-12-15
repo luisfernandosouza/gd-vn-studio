@@ -95,3 +95,12 @@
 .se-card { border-left: .3rem solid hsl(var(--step-hue, 0) 65% 55%); }
 .se-graph { position: relative; }
 .se-graph-organize { position: absolute; z-index: 5; top: .4rem; right: .4rem; }
+
+/* Texto com {variável} (F5.8, #322) */
+.interp-list { list-style: none; margin: 0.25rem 0; padding: 0.25rem; border: 1px solid var(--border, #888); border-radius: 0.375rem; background: var(--surface, Canvas); max-height: 12rem; overflow: auto; }
+.interp-list li { padding: 0.25rem 0.5rem; cursor: pointer; border-radius: 0.25rem; }
+.interp-list li:hover { background: var(--hover, rgb(128 128 128 / 0.2)); }
+.interp-list code { opacity: 0.7; margin-left: 0.5rem; }
+.interp-preview { margin: 0.25rem 0 0; line-height: 1.8; }
+.interp-chip { display: inline-block; padding: 0 0.5rem; border-radius: 999px; background: rgb(80 140 255 / 0.2); border: 1px solid rgb(80 140 255 / 0.5); font-size: 0.9em; }
+.interp-chip-missing { background: rgb(255 170 0 / 0.2); border-color: rgb(255 170 0 / 0.7); }

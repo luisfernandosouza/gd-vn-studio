@@ -58,6 +58,8 @@ export interface EditorLiteContext {
   store: DocumentStore;
   sceneId: string;
   characters: { id: string; name: string }[];
+  /** Variáveis que um texto pode interpolar (F5.8, #322): só id e nome. */
+  interpVars: { id: string; label: string }[];
 }
 
 export const EditorLiteCtx = createContext<EditorLiteContext | null>(null);
@@ -71,9 +73,15 @@ export function useEditorLite(): EditorLiteContext {
 /** Provê o contexto completo e o leve; o leve só muda de identidade quando o conteúdo muda de fato. */
 export function EditorProvider({ value, children }: { value: EditorContext; children: ReactNode }) {
   const charactersKey = JSON.stringify(value.characters);
+  const variablesKey = JSON.stringify(value.variables.map((v) => ({ id: v.id, label: v.label })));
   const lite = useMemo<EditorLiteContext>(
-    () => ({ store: value.store, sceneId: value.sceneId, characters: JSON.parse(charactersKey) as EditorLiteContext['characters'] }),
-    [value.store, value.sceneId, charactersKey],
+    () => ({
+      store: value.store,
+      sceneId: value.sceneId,
+      characters: JSON.parse(charactersKey) as EditorLiteContext['characters'],
+      interpVars: JSON.parse(variablesKey) as EditorLiteContext['interpVars'],
+    }),
+    [value.store, value.sceneId, charactersKey, variablesKey],
   );
   return createElement(EditorCtx.Provider, { value }, createElement(EditorLiteCtx.Provider, { value: lite }, children));
 }
