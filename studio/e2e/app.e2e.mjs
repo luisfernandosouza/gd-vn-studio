@@ -35,7 +35,12 @@ describe('Studio empacotado', { timeout: 180000 }, () => {
     work = await mkdtemp(join(tmpdir(), 'vnstudio-e2e-'));
     project = join(work, 'demo');
     await cp(example, project, { recursive: true });
-    s = await Session.start(exe);
+    try {
+      s = await Session.start(exe);
+    } catch (e) {
+      console.error(`falha ao iniciar a sessão WebDriver: ${e.message}`);
+      throw e;
+    }
   });
 
   after(async () => {

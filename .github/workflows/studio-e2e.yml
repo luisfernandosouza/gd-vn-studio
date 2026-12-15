@@ -72,12 +72,18 @@ jobs:
         run: |
           $d = Start-Process tauri-driver -PassThru -RedirectStandardOutput ..\tauri-driver.log -RedirectStandardError ..\tauri-driver.err
           Start-Sleep -Seconds 2
-          try { npm run test:e2e } finally {
-            Stop-Process -Id $d.Id -ErrorAction SilentlyContinue
-            Write-Output '--- tauri-driver (saída)'; Get-Content ..\tauri-driver.log -ErrorAction SilentlyContinue
-            Write-Output '--- tauri-driver (erro)'; Get-Content ..\tauri-driver.err -ErrorAction SilentlyContinue
-            Write-Output '--- msedgedriver'; (Get-Command msedgedriver -ErrorAction SilentlyContinue | Format-List | Out-String)
-          }
+          npm run test:e2e
+          $code = $LASTEXITCODE
+          Stop-Process -Id $d.Id -ErrorAction SilentlyContinue
+          exit $code
+      - name: Logs do tauri-driver (Windows)
+        if: failure() && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Write-Output '--- tauri-driver (saída)'; Get-Content tauri-driver.log -ErrorAction SilentlyContinue
+          Write-Output '--- tauri-driver (erro)'; Get-Content tauri-driver.err -ErrorAction SilentlyContinue
+          Write-Output '--- msedgedriver'; Get-Command msedgedriver -ErrorAction SilentlyContinue | Format-List | Out-String
+          Get-Process | Where-Object { $_.Name -match 'vn-studio|msedge|webview|driver' } | Format-Table Name, Id | Out-String
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
