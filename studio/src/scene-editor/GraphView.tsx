@@ -9,18 +9,18 @@ import '../stream-mode/stream-mode.css';
 import { canCensor } from '../stream-mode/model';
 import { summarizeNode, type SceneNode } from './nodes';
 
-type CardData = { node: SceneNode; summary: string; typeLabel: string; isStart?: boolean };
+type CardData = { node: SceneNode; summary: string; typeLabel: string; handles: ReturnType<typeof nodeHandles>; band?: string; isStart?: boolean };
 
 function SceneNodeCard({ data, selected }: NodeProps<Node<CardData>>) {
   const t = useT();
-  const handles = nodeHandles(data.node);
+  const handles = data.handles;
   return (
     <div className={`se-card${selected ? ' selected' : ''}`} data-type={data.node.type}>
       <Handle type="target" position={Position.Left} />
       <strong>{data.typeLabel}</strong>
       {data.isStart && <span className="se-start">{t('studio/scene/start_badge')}</span>}
       {canCensor(data.node) && (data.node.censor === 'only' || data.node.censor === 'skip') && (
-        <span className={`sm-band sm-band-${data.node.censor as string}`}>{data.node.censor === 'only' ? 'Só com censura' : 'Só sem censura'}</span>
+        <span className={`sm-band sm-band-${data.node.censor as string}`}>{data.band}</span>
       )}
       <p>{data.summary}</p>
       <ul>
@@ -42,6 +42,7 @@ export function GraphView({ nodes, start, selected, onSelect, onError }: { nodes
   const t = useT();
   const ctx = useEditor();
   const name = (id: string): string => ctx.characters.find((c) => c.id === id)?.name ?? id;
+  const sceneTitle = (id: string): string => ctx.scenes.find((s) => s.id === id)?.title ?? id;
   const flowNodes = useMemo<Node<CardData>[]>(() => {
     const pos = layoutNodes(nodes, start);
     return nodes.map((node) => ({
@@ -49,11 +50,18 @@ export function GraphView({ nodes, start, selected, onSelect, onError }: { nodes
       type: 'scene',
       position: pos.get(node.id) ?? { x: 0, y: 0 },
       selected: node.id === selected,
-      data: { node, summary: summarizeNode(node, name), typeLabel: t(`studio/scene/node/${node.type}`), isStart: node.id === start },
+      data: {
+        node,
+        summary: summarizeNode(node, name, { t, sceneTitle }),
+        typeLabel: t(`studio/scene/node/${node.type}`),
+        handles: nodeHandles(node, t),
+        isStart: node.id === start,
+        band: node.censor === 'only' ? t('studio/stream/only_censored') : t('studio/stream/only_uncensored'),
+      },
     }));
     // `name` e `t` mudam de identidade a cada render sem mudar o resultado
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nodes, start, selected, ctx.characters]);
+  }, [nodes, start, selected, ctx.characters, ctx.scenes]);
   const flowEdges = useMemo<Edge[]>(
     () => sceneEdges(nodes).map((e) => ({ id: e.id, source: e.source, target: e.target, sourceHandle: e.handle, deletable: !e.implicit, animated: !e.implicit, data: { handle: e.handle } })),
     [nodes],
