@@ -272,7 +272,10 @@ pub async fn github_token_read(app: tauri::AppHandle) -> Result<Option<String>, 
         .unwrap_or_else(|_| PathBuf::from("."));
     let engine = embedded::locate_engine(&resources, cfg!(windows));
     tauri::async_runtime::spawn_blocking(move || -> Option<String> {
-        let out = cli_command(engine.as_ref()).arg("github-token").output().ok()?;
+        let out = cli_command(engine.as_ref())
+            .arg("github-token")
+            .output()
+            .ok()?;
         parse_token_output(out.status.code(), &out.stdout)
     })
     .await
@@ -327,7 +330,10 @@ mod tests {
 
     #[test]
     fn token_do_github_so_vale_com_codigo_zero_e_texto() {
-        assert_eq!(parse_token_output(Some(0), b"ghp_abc\n"), Some("ghp_abc".into()));
+        assert_eq!(
+            parse_token_output(Some(0), b"ghp_abc\n"),
+            Some("ghp_abc".into())
+        );
         assert_eq!(parse_token_output(Some(0), b"  \n"), None);
         assert_eq!(parse_token_output(Some(1), b"ghp_abc"), None);
         assert_eq!(parse_token_output(None, b"ghp_abc"), None);
