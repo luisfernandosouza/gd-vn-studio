@@ -62,3 +62,11 @@
 .se-picker-pop [role='option'] { padding: .2rem .5rem; border-radius: .25rem; cursor: pointer; }
 .se-picker-pop [role='option'][aria-selected='true'] { background: #4a90e233; }
 .se-picker-empty { padding: .3rem .5rem; opacity: .7; }
+
+/* F3.11: coluna de cenas por capítulo */
+.se-scene-list input[type='search'] { width: 100%; box-sizing: border-box; margin-bottom: .4rem; }
+.se-scene-list h3 { margin: .6rem 0 .2rem; font-size: .75em; text-transform: uppercase; opacity: .65; }
+.se-scene-list ul { list-style: none; margin: 0; padding: 0; }
+.se-scene-row { display: flex; align-items: center; justify-content: space-between; gap: .25rem; }
+.se-scene-row > button:first-child { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.se-scene-none { opacity: .7; font-size: .9em; }

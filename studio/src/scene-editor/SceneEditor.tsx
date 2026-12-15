@@ -8,6 +8,7 @@ import { uuidv7 } from '../project-manager/ids';
 import { ImportScript } from '../script-import/ImportScript';
 import { createScene, runCommand, setSceneField } from './commands';
 import { EditorCtx, type EditorContext } from './context';
+import { SceneList } from './SceneList';
 import { friendlyError, type FriendlyError } from './friendly-error';
 import { buildCatalog, entitySysVars } from './logic';
 import { GraphView } from './GraphView';
@@ -91,15 +92,17 @@ export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: D
     >
       <aside className="se-scenes">
         <h2>{t('studio/scene/title')}</h2>
-        <ul>
-          {scenes.map((s) => (
-            <li key={s.id}>
-              <button type="button" aria-current={s.id === sceneId} onClick={() => { setChosen(s.id); setSelected(null); }}>
-                {s.title}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <SceneList
+          store={store}
+          scenes={scenes}
+          chapters={entries(doc.chapters).map((c) => ({ id: String(c.id), title: String(c.title ?? c.id) }))}
+          current={sceneId}
+          onChoose={(id) => {
+            setChosen(id);
+            setSelected(null);
+          }}
+          run={safe}
+        />
         <button type="button" onClick={newScene}>
           {t('studio/scene/new')}
         </button>

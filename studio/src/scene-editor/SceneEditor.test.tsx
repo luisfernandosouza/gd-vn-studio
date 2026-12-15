@@ -495,3 +495,72 @@ describe('erros do editor em linguagem simples e fecháveis (F3.7, #299)', () =>
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
+
+describe('coluna de cenas por capítulo (F3.11, #303)', () => {
+  const setup = () => {
+    const store = makeStore();
+    const doc = store.getState().doc as unknown as Record<string, Record<string, unknown>>;
+    doc.chapters = { c1: { id: 'c1', title: 'Capítulo um' }, c2: { id: 'c2', title: 'Capítulo dois' } };
+    doc.scenes = {
+      s1: { id: 's1', chapter: 'c1', title: 'Praia', nodes: [{ id: 'n1', type: 'line', text: 'Oi' }, { id: 'n2', type: 'end' }] },
+      s2: { id: 's2', chapter: 'c2', title: 'Cais', nodes: [{ id: 'm1', type: 'end' }] },
+      s3: { id: 's3', chapter: null, title: 'Menu', nodes: [{ id: 'g1', type: 'end' }] },
+    };
+    render(<SceneEditor store={store} initialSceneId="s1" />);
+    return store;
+  };
+  const scenesOf = (store: DocumentStore) => Object.values(store.getState().doc.scenes as Record<string, { id: string; title: string; chapter: string | null }>);
+  const act = (title: string, item: string | RegExp) => {
+    fireEvent.click(screen.getByRole('button', { name: `Actions for ${title}` }));
+    fireEvent.click(screen.getByRole('menuitem', { name: item }));
+  };
+
+  it('agrupa por capítulo, com as cenas globais à parte, e a busca filtra', () => {
+    setup();
+    const names = [...document.querySelectorAll('.se-scene-list section')].map((s) => `${s.getAttribute('aria-label')}: ${[...s.querySelectorAll('li')].map((li) => li.textContent?.replace('⋯', '')).join(',')}`);
+    expect(names).toEqual(['Capítulo um: Praia', 'Capítulo dois: Cais', 'Global scenes: Menu']);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search scenes' }), { target: { value: 'CAIS' } });
+    expect(document.querySelectorAll('.se-scene-list li')).toHaveLength(1);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search scenes' }), { target: { value: 'zzz' } });
+    expect(screen.getByText('No scene matches.')).toBeVisible();
+  });
+
+  it('renomeia pelo menu: Enter grava, Esc cancela', () => {
+    const store = setup();
+    act('Praia', 'Rename');
+    const box = screen.getByRole('textbox', { name: 'New scene name' });
+    fireEvent.change(box, { target: { value: 'Praia ao pôr do sol' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(scenesOf(store).find((s) => s.id === 's1')?.title).toBe('Praia ao pôr do sol');
+    act('Cais', 'Rename');
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'New scene name' }), { key: 'Escape' });
+    expect(scenesOf(store).find((s) => s.id === 's2')?.title).toBe('Cais');
+  });
+
+  it('duplica a cena (cópia no mesmo capítulo, já aberta) e Ctrl+Z desfaz', () => {
+    const store = setup();
+    act('Praia', 'Duplicate');
+    const copy = scenesOf(store).find((s) => s.title === 'Praia (copy)');
+    expect(copy).toMatchObject({ chapter: 'c1' });
+    expect(document.querySelector(`.se-scene-list li[data-scene="${copy!.id}"] button[aria-current="true"]`)).not.toBeNull();
+    store.undo();
+    expect(scenesOf(store)).toHaveLength(3);
+  });
+
+  it('move entre capítulos e para global; apaga; e avisa em linguagem simples quando outra cena aponta para ela', () => {
+    const store = setup();
+    act('Praia', /Move to chapter: Capítulo dois/);
+    expect(scenesOf(store).find((s) => s.id === 's1')?.chapter).toBe('c2');
+    act('Praia', 'Make it a global scene');
+    expect(scenesOf(store).find((s) => s.id === 's1')?.chapter).toBeNull();
+    act('Cais', 'Delete');
+    expect(scenesOf(store).map((s) => s.id).sort()).toEqual(['s1', 's3']);
+    store.undo();
+    expect(scenesOf(store)).toHaveLength(3);
+    // uma cena que termina indo para s3 impede apagá-la
+    store.applyEdit([{ op: 'replace', path: '/scenes/s2/nodes/@m1/then', value: { scene: 's3' } }].map((o) => ({ ...o, op: 'add' }) as never), { label: 'x', autoTest: true });
+    act('Menu', 'Delete');
+    expect(screen.getByRole('alert')).toHaveTextContent('Other scenes end by going to this one. Change where they go before deleting it.');
+    expect(scenesOf(store)).toHaveLength(3);
+  });
+});
