@@ -5,7 +5,7 @@ import type { NodeType } from './nodes';
  * então um campo novo do schema entra aqui e não em código de interface. Condições e efeitos viram
  * frases (Condition Editor, M6-06); só o que não tem editor próprio ainda aparece como JSON.
  */
-export type FieldKind = 'text' | 'textarea' | 'number' | 'bool' | 'enum' | 'character' | 'asset' | 'set' | 'node' | 'json' | 'conditions' | 'effects' | 'onresult';
+export type FieldKind = 'text' | 'textarea' | 'number' | 'bool' | 'enum' | 'character' | 'asset' | 'set' | 'expression' | 'ending' | 'event' | 'cursor' | 'activity' | 'variable' | 'node' | 'json' | 'conditions' | 'effects' | 'onresult';
 
 export interface FieldSpec {
   /** Caminho dentro do nó (ou do item da lista), ex.: `/text`, `/transition/kind`. */
@@ -19,6 +19,10 @@ export interface FieldSpec {
    * `_`), `varref` é uma variável completa (`global.dinheiro`). O inspetor só grava o que o schema aceita.
    */
   format?: 'id' | 'varref';
+  /** Para `asset`: que tipo de asset a lista oferece (imagem ou áudio). */
+  assets?: 'image' | 'audio' | 'any';
+  /** Para `expression`: caminho do campo (no mesmo nó) que guarda o personagem dono da expressão. */
+  owner?: string;
   /** Tipo de variável aceito, para `record` (só informação). */
   min?: number;
   max?: number;
@@ -46,7 +50,7 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
     fields: [
       { path: '/speaker', kind: 'character', optional: true },
       { path: '/text', kind: 'textarea' },
-      { path: '/expression', kind: 'text', optional: true, format: 'id' },
+      { path: '/expression', kind: 'expression', optional: true, owner: '/speaker' },
       { path: '/censored_text', kind: 'textarea', optional: true },
     ],
   },
@@ -55,7 +59,7 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
       { path: '/prompt', kind: 'textarea', optional: true },
       { path: '/censored_prompt', kind: 'textarea', optional: true },
       { path: '/speaker', kind: 'character', optional: true },
-      { path: '/record', kind: 'text', optional: true, format: 'varref' },
+      { path: '/record', kind: 'variable', optional: true },
     ],
     list: {
       key: 'options',
@@ -82,7 +86,7 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
     fields: [
       { path: '/prompt', kind: 'textarea', optional: true },
       { path: '/censored_prompt', kind: 'textarea', optional: true },
-      { path: '/record', kind: 'text', optional: true, format: 'varref' },
+      { path: '/record', kind: 'variable', optional: true },
     ],
     list: {
       key: 'hotspots',
@@ -91,7 +95,7 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
         { path: '/censored_label', kind: 'text', optional: true },
         { path: '/value', kind: 'text', optional: true, format: 'id' },
         { path: '/area', kind: 'json' },
-        { path: '/cursor', kind: 'text', optional: true },
+        { path: '/cursor', kind: 'cursor', optional: true },
         { path: '/once', kind: 'bool', optional: true },
         { path: '/goto', kind: 'node', optional: true },
         { path: '/visible_if', kind: 'conditions', optional: true },
@@ -108,7 +112,7 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
   show: {
     fields: [
       { path: '/character', kind: 'character' },
-      { path: '/expression', kind: 'text', optional: true, format: 'id' },
+      { path: '/expression', kind: 'expression', optional: true, owner: '/character' },
       { path: '/position', kind: 'enum', optional: true, options: ['far_left', 'left', 'center', 'right', 'far_right'] },
       ...TRANSITION,
     ],
@@ -118,7 +122,7 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
     fields: [
       { path: '/action', kind: 'enum', options: ['play', 'stop'] },
       { path: '/channel', kind: 'enum', options: ['music', 'ambient', 'sfx', 'voice'] },
-      { path: '/asset', kind: 'asset', optional: true },
+      { path: '/asset', kind: 'asset', optional: true, assets: 'audio' },
       { path: '/loop', kind: 'bool', optional: true },
       { path: '/volume', kind: 'number', optional: true, min: 0, max: 1 },
       { path: '/fade', kind: 'number', optional: true, min: 0 },
@@ -127,10 +131,10 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
     ],
   },
   wait: { fields: [{ path: '/seconds', kind: 'number', min: 0 }, { path: '/skippable', kind: 'bool', optional: true }] },
-  emit: { fields: [{ path: '/event', kind: 'text' }, { path: '/payload', kind: 'json', optional: true }] },
+  emit: { fields: [{ path: '/event', kind: 'event' }, { path: '/payload', kind: 'json', optional: true }] },
   plugin: {
     fields: [
-      { path: '/activity', kind: 'text' },
+      { path: '/activity', kind: 'activity' },
       { path: '/params', kind: 'json', optional: true },
       { path: '/on_result', kind: 'onresult', optional: true },
       { path: '/on_error', kind: 'node', optional: true },
@@ -139,7 +143,7 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
   end: {
     fields: [
       // `then` tem editor próprio (`EndThen` em NodeInspector.tsx): grava `{ scene }`, nunca o texto "scene" (F1.4).
-      { path: '/ending', kind: 'text', optional: true, format: 'id' },
+      { path: '/ending', kind: 'ending', optional: true },
     ],
   },
 };
