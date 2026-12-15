@@ -1700,6 +1700,8 @@
     "studio/error_boundary/logged": "El error también se guardó en {path}.",
     "studio/plugins/config/title": "Configurar {name}",
     "studio/plugins/config/no_variables": "Aún no hay variables compatibles (cree una en Variables)",
-    "studio/plugins/config/no_assets": "Aún no hay assets compatibles (importe uno en Assets)"
+    "studio/plugins/config/no_assets": "Aún no hay assets compatibles (importe uno en Assets)",
+    "studio/plugins/config/perm_intro": "{name} necesita acceso a la variable que eligió.",
+    "studio/plugins/config/save": "Guardar y permitir"
   }
 }

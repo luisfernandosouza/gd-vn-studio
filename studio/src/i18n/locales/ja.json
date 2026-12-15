@@ -1700,6 +1700,8 @@
     "studio/error_boundary/logged": "このエラーは {path} にも保存されました。",
     "studio/plugins/config/title": "{name} を設定",
     "studio/plugins/config/no_variables": "該当する変数がありません（「変数」で作成してください）",
-    "studio/plugins/config/no_assets": "該当するアセットがありません（「アセット」で取り込んでください）"
+    "studio/plugins/config/no_assets": "該当するアセットがありません（「アセット」で取り込んでください）",
+    "studio/plugins/config/perm_intro": "{name} は選んだ変数へのアクセスが必要です。",
+    "studio/plugins/config/save": "保存して許可"
   }
 }

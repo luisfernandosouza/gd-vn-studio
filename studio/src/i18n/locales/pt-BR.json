@@ -1700,6 +1700,8 @@
     "studio/error_boundary/logged": "O erro também foi gravado em {path}.",
     "studio/plugins/config/title": "Configurar {name}",
     "studio/plugins/config/no_variables": "Ainda não há variável compatível (crie uma em Variáveis)",
-    "studio/plugins/config/no_assets": "Ainda não há asset compatível (importe um em Assets)"
+    "studio/plugins/config/no_assets": "Ainda não há asset compatível (importe um em Assets)",
+    "studio/plugins/config/perm_intro": "{name} precisa de acesso à variável que você escolheu.",
+    "studio/plugins/config/save": "Salvar e permitir"
   }
 }

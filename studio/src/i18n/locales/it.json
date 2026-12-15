@@ -1700,6 +1700,8 @@
     "studio/error_boundary/logged": "L'errore è stato salvato anche in {path}.",
     "studio/plugins/config/title": "Configura {name}",
     "studio/plugins/config/no_variables": "Nessuna variabile compatibile (creane una in Variabili)",
-    "studio/plugins/config/no_assets": "Nessun asset compatibile (importane uno in Asset)"
+    "studio/plugins/config/no_assets": "Nessun asset compatibile (importane uno in Asset)",
+    "studio/plugins/config/perm_intro": "{name} ha bisogno di accedere alla variabile scelta.",
+    "studio/plugins/config/save": "Salva e consenti"
   }
 }

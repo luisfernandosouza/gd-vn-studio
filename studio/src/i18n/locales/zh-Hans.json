@@ -1700,6 +1700,8 @@
     "studio/error_boundary/logged": "该错误也已保存到 {path}。",
     "studio/plugins/config/title": "配置 {name}",
     "studio/plugins/config/no_variables": "还没有匹配的变量（请在“变量”中创建）",
-    "studio/plugins/config/no_assets": "还没有匹配的素材（请在“素材”中导入）"
+    "studio/plugins/config/no_assets": "还没有匹配的素材（请在“素材”中导入）",
+    "studio/plugins/config/perm_intro": "{name} 需要访问你所选的变量。",
+    "studio/plugins/config/save": "保存并允许"
   }
 }

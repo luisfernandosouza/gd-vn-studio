@@ -1700,6 +1700,8 @@
     "studio/error_boundary/logged": "The error was also saved to {path}.",
     "studio/plugins/config/title": "Configure {name}",
     "studio/plugins/config/no_variables": "No matching variables yet (create one in Variables)",
-    "studio/plugins/config/no_assets": "No matching assets yet (import one in Assets)"
+    "studio/plugins/config/no_assets": "No matching assets yet (import one in Assets)",
+    "studio/plugins/config/perm_intro": "{name} needs access to the variable you chose.",
+    "studio/plugins/config/save": "Save and allow"
   }
 }

@@ -1700,6 +1700,8 @@
     "studio/error_boundary/logged": "Der Fehler wurde auch in {path} gespeichert.",
     "studio/plugins/config/title": "{name} konfigurieren",
     "studio/plugins/config/no_variables": "Noch keine passende Variable (in Variablen anlegen)",
-    "studio/plugins/config/no_assets": "Noch kein passendes Asset (in Assets importieren)"
+    "studio/plugins/config/no_assets": "Noch kein passendes Asset (in Assets importieren)",
+    "studio/plugins/config/perm_intro": "{name} braucht Zugriff auf die gewählte Variable.",
+    "studio/plugins/config/save": "Speichern und erlauben"
   }
 }

@@ -1700,6 +1700,8 @@
     "studio/error_boundary/logged": "該錯誤也已儲存到 {path}。",
     "studio/plugins/config/title": "設定 {name}",
     "studio/plugins/config/no_variables": "還沒有符合的變數（請在「變數」中建立）",
-    "studio/plugins/config/no_assets": "還沒有符合的素材（請在「素材」中匯入）"
+    "studio/plugins/config/no_assets": "還沒有符合的素材（請在「素材」中匯入）",
+    "studio/plugins/config/perm_intro": "{name} 需要存取你所選的變數。",
+    "studio/plugins/config/save": "儲存並允許"
   }
 }

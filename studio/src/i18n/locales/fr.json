@@ -1700,6 +1700,8 @@
     "studio/error_boundary/logged": "L'erreur a aussi été enregistrée dans {path}.",
     "studio/plugins/config/title": "Configurer {name}",
     "studio/plugins/config/no_variables": "Aucune variable compatible (créez-en une dans Variables)",
-    "studio/plugins/config/no_assets": "Aucun asset compatible (importez-en un dans Assets)"
+    "studio/plugins/config/no_assets": "Aucun asset compatible (importez-en un dans Assets)",
+    "studio/plugins/config/perm_intro": "{name} a besoin d’accéder à la variable choisie.",
+    "studio/plugins/config/save": "Enregistrer et autoriser"
   }
 }
