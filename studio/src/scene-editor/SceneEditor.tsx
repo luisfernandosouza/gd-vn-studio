@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
 import { ConnectedAvailabilityPanel } from '../availability/AvailabilityPanel';
 import { useStore } from 'zustand';
-import { VNError, type DocumentStore } from '../document';
+import { type DocumentStore } from '../document';
 import { useT } from '../i18n';
+import { Notice } from '../ui';
 import { uuidv7 } from '../project-manager/ids';
 import { ImportScript } from '../script-import/ImportScript';
 import { createScene, runCommand, setSceneField } from './commands';
 import { EditorCtx, type EditorContext } from './context';
+import { friendlyError, type FriendlyError } from './friendly-error';
 import { buildCatalog, entitySysVars } from './logic';
 import { GraphView } from './GraphView';
 import { NodeInspector } from './NodeInspector';
@@ -28,7 +30,7 @@ export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: D
   const [chosen, setChosen] = useState<string | undefined>(initialSceneId);
   const [view, setView] = useState<'script' | 'graph'>('script');
   const [selected, setSelected] = useState<string | null>(initialNodeId ?? null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<FriendlyError | null>(null);
   const [showAvailability, setShowAvailability] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const jsonDrafts = useJsonDrafts((s) => s.drafts);
@@ -58,7 +60,7 @@ export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: D
     return { store, sceneId, nodeIds: nodes.map((n) => n.id), nodeLabels: labels, characters, assets: Object.keys(doc.assets), sets: Object.keys(doc.sets), scenes, chapters, variables };
   }, [store, sceneId, nodes, characters, doc, scenes, t]);
 
-  const fail = (e: unknown): void => setError(e instanceof VNError || e instanceof Error ? e.message : String(e));
+  const fail = (e: unknown): void => setError(friendlyError(e));
   const safe = (fn: () => void): void => {
     setError(null);
     try {
@@ -137,7 +139,15 @@ export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: D
               </button>
               <AddNodeMenu />
             </header>
-            {error && <p role="alert">{error}</p>}
+            {error && (
+              <Notice tone="error" closeLabel={t('studio/scene/err/close')} onClose={() => setError(null)}>
+                <p>{t(error.key)}</p>
+                <details>
+                  <summary>{t('studio/scene/err/details')}</summary>
+                  <code>{error.detail}</code>
+                </details>
+              </Notice>
+            )}
             {pendingJson.length > 0 && (
               <div className="se-draft-notice" role="status">
                 <span>{t('studio/scene/json_pending', { count: pendingJson.length })}</span>
