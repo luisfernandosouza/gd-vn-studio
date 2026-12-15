@@ -22,10 +22,46 @@
       "text": "Você veio ao festival das termas!"
     },
     {
+      "id": "019a7b01-df6e-73a8-bfb2-de38ff5788e7",
+      "type": "choice",
+      "prompt": "A noite é longa. O que você faz?",
+      "options": [
+        {
+          "id": "019a7b02-85e6-7edd-834f-6119488b267e",
+          "text": "Dançar com Alice",
+          "value": "dance",
+          "goto": "019a7a00-9c40-72a0-9205-fb64389c9644"
+        },
+        {
+          "id": "019a7b03-5d05-7122-8b26-4edb3a060dd7",
+          "text": "Subir ao farol",
+          "value": "lighthouse",
+          "goto": "019a7b04-ec7c-7380-8bb7-f9c3cb3bbe5e"
+        }
+      ]
+    },
+    {
       "id": "019a7a00-9c40-72a0-9205-fb64389c9644",
       "type": "end",
       "then": "end_game",
       "ending": "festival_ending"
+    },
+    {
+      "id": "019a7b04-ec7c-7380-8bb7-f9c3cb3bbe5e",
+      "type": "effects",
+      "effects": [
+        {
+          "op": "set",
+          "variable": "global.lighthouse_route",
+          "value": true
+        }
+      ],
+      "next": "019a7b05-76b0-713a-aaae-c1e11f60ea58"
+    },
+    {
+      "id": "019a7b05-76b0-713a-aaae-c1e11f60ea58",
+      "type": "end",
+      "then": "schedule"
     }
   ]
 }

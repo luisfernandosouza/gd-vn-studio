@@ -1,0 +1,9 @@
+{
+  "$schema": "https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/locale.schema.json",
+  "locale": "en",
+  "strings": {
+    "019a7a00-1f40-7bda-a77e-3d949dc6efb2/019a7b01-df6e-73a8-bfb2-de38ff5788e7": "The night is long. What do you do?",
+    "019a7a00-1f40-7bda-a77e-3d949dc6efb2/019a7b01-df6e-73a8-bfb2-de38ff5788e7/019a7b02-85e6-7edd-834f-6119488b267e": "Dance with Alice",
+    "019a7a00-1f40-7bda-a77e-3d949dc6efb2/019a7b01-df6e-73a8-bfb2-de38ff5788e7/019a7b03-5d05-7122-8b26-4edb3a060dd7": "Climb the lighthouse"
+  }
+}

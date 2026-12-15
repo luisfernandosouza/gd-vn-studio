@@ -914,8 +914,12 @@ func test_acoes_elementos() -> String:
 	if slots.get_child_count() != 2 or not (slots.get_child(0) as Button).disabled:
 		return "slot_grid: slot vazio no modo load fica desabilitado"
 	var gal: GridContainer = s.elements["gal"]
-	if gal.get_child_count() != 1 or not (gal.get_child(0) as Button).disabled or gal.get_child(0).text != "???":
-		return "gallery_grid: final não visto aparece bloqueado"
+	# a demo tem três finais (festival_ending, lighthouse_ending, lighthouse_quiet_ending); nenhum foi visto
+	if gal.get_child_count() != 3:
+		return "gallery_grid: um item por final da demo (%d)" % gal.get_child_count()
+	for i in gal.get_child_count():
+		if not (gal.get_child(i) as Button).disabled or gal.get_child(i).text != "???":
+			return "gallery_grid: final não visto aparece bloqueado"
 	var hs: VNUIHotspot = s.elements["hs"]
 	if not hs.has_area() or not hs._has_point(Vector2(0.05 * 1920, 0.05 * 1080)):
 		return "hotspot com polígono: %s %s" % [hs.position, hs.size]

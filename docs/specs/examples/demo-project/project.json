@@ -58,6 +58,18 @@
       "title": "Noite de festival",
       "description": "Você foi ao festival com Alice.",
       "image": "bg/onsen_night"
+    },
+    {
+      "id": "lighthouse_ending",
+      "title": "A luz do farol",
+      "description": "Você subiu ao farol e dividiu a noite com o faroleiro.",
+      "image": "bg/sky_night"
+    },
+    {
+      "id": "lighthouse_quiet_ending",
+      "title": "Silêncio no farol",
+      "description": "Você subiu ao farol sozinho e ficou com o mar.",
+      "image": "bg/sea"
     }
   ],
   "content_filter": {

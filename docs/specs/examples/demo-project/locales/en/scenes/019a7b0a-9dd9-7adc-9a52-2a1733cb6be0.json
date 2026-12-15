@@ -1,0 +1,10 @@
+{
+  "$schema": "https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/locale.schema.json",
+  "locale": "en",
+  "strings": {
+    "019a7b0a-9dd9-7adc-9a52-2a1733cb6be0/019a7b15-58f3-7a08-9e68-e876fffde4f3": "The festival music fades behind you, and only the wind keeps you company on the path to the lighthouse.",
+    "019a7b0a-9dd9-7adc-9a52-2a1733cb6be0/019a7b16-afab-7b13-8220-c843330e74ee": "Every step creaks. At the top, a yellow light turns slowly over the sea.",
+    "019a7b0a-9dd9-7adc-9a52-2a1733cb6be0/019a7b18-1327-7fc8-b2dc-4726ea58f51a": "Down on the pier, the master fisherman tips his hat to you.",
+    "019a7b0a-9dd9-7adc-9a52-2a1733cb6be0/019a7b19-649e-7dff-bb9a-c44e00fc3dd0": "Down below, the pier is empty. You think of the fish you did not catch."
+  }
+}
