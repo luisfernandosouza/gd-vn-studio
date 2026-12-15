@@ -438,6 +438,8 @@ describe('erros do editor em linguagem simples e fecháveis (F3.7, #299)', () =>
     expect(alert.querySelector('details')?.open).toBe(false);
     expect(within(alert).getByText('Technical details')).toBeInTheDocument();
     expect(nodes(store)).toHaveLength(1);
+    // a edição que falhou não entra no histórico: o que desfazer continua sendo só o que já havia
+    expect(store.getState().undoStack).toHaveLength(0);
     fireEvent.click(within(alert).getByRole('button', { name: 'Dismiss message' }));
     expect(screen.queryByRole('alert')).toBeNull();
   });

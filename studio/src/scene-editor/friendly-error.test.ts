@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { VNError } from '../document';
+import { readFileSync } from 'node:fs';
 import { friendlyError } from './friendly-error';
 
 describe('erros do editor em linguagem simples (F3.7)', () => {
@@ -18,5 +19,12 @@ describe('erros do editor em linguagem simples (F3.7)', () => {
 
   it('guarda o texto técnico à parte', () => {
     expect(friendlyError(new VNError('NOT_FOUND', '/scenes/abc: cena não existe.')).detail).toBe('/scenes/abc: cena não existe.');
+  });
+
+  it('nenhuma mensagem manda desfazer: o comando que falhou não aplicou nada, então Ctrl+Z desfaria outra edição', () => {
+    for (const code of ['en', 'pt-BR', 'es', 'fr', 'it', 'de', 'ja', 'zh-Hans', 'zh-Hant']) {
+      const strings = (JSON.parse(readFileSync(`src/i18n/locales/${code}.json`, 'utf8')) as { strings: Record<string, string> }).strings;
+      for (const [key, text] of Object.entries(strings)) if (key.startsWith('studio/scene/err/')) expect(text, `${code} ${key}`).not.toMatch(/ctrl|strg|⌘|undo|desfaz/i);
+    }
   });
 });
