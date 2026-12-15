@@ -28,7 +28,7 @@ async function typeIn(size: number): Promise<number[]> {
   const store = createDocumentStore({ fs: new MemoryFs(), root: '/p', doc, disk, saveDelayMs: 1e9 });
   const { sceneId, nodeId } = bigSceneOf(doc);
   render(<SceneEditor store={store} initialSceneId={sceneId} initialNodeId={nodeId} />);
-  const box = (await screen.findAllByRole('textbox')).find((e) => (e as HTMLTextAreaElement).value?.startsWith('O vento') || (e as HTMLTextAreaElement).value?.startsWith('Você') || (e as HTMLTextAreaElement).value?.startsWith('Ninguém') || (e as HTMLTextAreaElement).value?.startsWith('Ela') || (e as HTMLTextAreaElement).value?.startsWith('Preciso'));
+  const box = (await screen.findAllByRole('combobox')).find((e) => (e as HTMLTextAreaElement).value?.startsWith('O vento') || (e as HTMLTextAreaElement).value?.startsWith('Você') || (e as HTMLTextAreaElement).value?.startsWith('Ninguém') || (e as HTMLTextAreaElement).value?.startsWith('Ela') || (e as HTMLTextAreaElement).value?.startsWith('Preciso'));
   if (!box) throw new Error('não achei o campo de texto da fala');
   const samples: number[] = [];
   rowRenders.count = 0;
