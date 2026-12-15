@@ -1,7 +1,6 @@
 import type { PluginManifest } from '@vnstudio/plugin-schema';
 import { useEffect, useMemo, useState } from 'react';
 import { testFrom } from '../../preview/test-from';
-import { ConnectedAvailabilityPanel } from '../availability/AvailabilityPanel';
 import { useStore } from 'zustand';
 import { type DocumentStore } from '../document';
 import { useT } from '../i18n';
@@ -13,7 +12,7 @@ import { EditorCtx, type EditorContext } from './context';
 import { friendlyError, type FriendlyError } from './friendly-error';
 import { buildCatalog, entitySysVars } from './logic';
 import { GraphView } from './GraphView';
-import { NodeInspector } from './NodeInspector';
+import { SidePanel } from './SidePanel';
 import { pendingDrafts, useJsonDrafts } from './json-drafts';
 import { AddNodeMenu, ScriptView } from './ScriptView';
 import { summarizeNode, type Json, type SceneNode } from './nodes';
@@ -33,7 +32,6 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
   const [view, setView] = useState<'script' | 'graph'>('script');
   const [selected, setSelected] = useState<string | null>(initialNodeId ?? null);
   const [error, setError] = useState<FriendlyError | null>(null);
-  const [showAvailability, setShowAvailability] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const jsonDrafts = useJsonDrafts((s) => s.drafts);
   const sceneId = chosen && doc.scenes[chosen] ? chosen : scenes[0]?.id;
@@ -151,9 +149,6 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
                   </button>
                 ))}
               </div>
-              <button type="button" aria-pressed={showAvailability} onClick={() => setShowAvailability((v) => !v)}>
-                {t('studio/avail/title')}
-              </button>
               <TestFromButtons sceneId={sceneId} nodeId={selectedNode?.id ?? null} />
               <AddNodeMenu />
             </header>
@@ -184,11 +179,7 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
                   <GraphView nodes={nodes} start={startId} selected={selected} onSelect={setSelected} onError={fail} />
                 )}
               </div>
-              <div className="se-side">{selectedNode ? <NodeInspector key={selectedNode.id} node={selectedNode} start={startId} /> : <p>{t('studio/scene/select_hint')}</p>}
-                <div hidden={!showAvailability}>
-                  <ConnectedAvailabilityPanel store={store} sceneId={sceneId} onOpenScene={(id) => { setChosen(id); setSelected(null); }} />
-                </div>
-              </div>
+              <SidePanel store={store} sceneId={sceneId} selectedNode={selectedNode ?? null} start={startId} onGoNode={setSelected} onOpenScene={(id) => { setChosen(id); setSelected(null); }} emptyHint={t('studio/scene/select_hint')} />
             </div>
           </EditorCtx.Provider>
         ) : (

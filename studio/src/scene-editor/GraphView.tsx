@@ -81,8 +81,9 @@ export function GraphView({ nodes, start, selected, onSelect, onError }: { nodes
   };
   return (
     <div className="se-graph" aria-label={t('studio/scene/view_graph')}>
-      <ReactFlowProvider>
+      <ReactFlowProvider key={ctx.sceneId}>
         <ReactFlow
+          minZoom={0.1}
           nodes={flowNodes}
           edges={flowEdges}
           nodeTypes={nodeTypes}

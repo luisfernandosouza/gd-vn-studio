@@ -13,6 +13,7 @@ import { ChapterManager } from '../chapter-manager/ChapterManager';
 import { usePluginManifests } from '../plugin-manager/use-manifests';
 import { SceneEditor } from '../scene-editor/SceneEditor';
 import { useT } from '../i18n';
+import { useDockRequest } from '../navigation/dock';
 import { useReveal } from '../navigation/reveal';
 import { PluginManagerScreen } from '../plugin-manager/PluginManagerScreen';
 import { ProjectSettings } from '../settings/ProjectSettings';
@@ -111,6 +112,14 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
   const [seenReveal, setSeenReveal] = useState(revealSeq);
   const [variableKey, setVariableKey] = useState<string | undefined>(undefined);
   const [dock, setDock] = useState<Dock>(null);
+  // a aba Disponibilidade do editor de cena pede "Abrir Preview" (F3.2)
+  const dockSeq = useDockRequest((r) => r.seq);
+  const [seenDock, setSeenDock] = useState(dockSeq);
+  if (seenDock !== dockSeq) {
+    setSeenDock(dockSeq);
+    const want = useDockRequest.getState().dock;
+    if (want) setDock(want);
+  }
   const [characterId, setCharacterId] = useState<string | undefined>();
   const [screenId, setScreenId] = useState<string | undefined>();
   const [sceneTarget, setSceneTarget] = useState<{ sceneId: string; nodeId?: string } | null>(null);
