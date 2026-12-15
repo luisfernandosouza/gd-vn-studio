@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { testFrom } from '../../preview/test-from';
 import { ConnectedAvailabilityPanel } from '../availability/AvailabilityPanel';
 import { useStore } from 'zustand';
 import { type DocumentStore } from '../document';
@@ -137,6 +138,7 @@ export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: D
               <button type="button" aria-pressed={showAvailability} onClick={() => setShowAvailability((v) => !v)}>
                 {t('studio/avail/title')}
               </button>
+              <TestFromButtons sceneId={sceneId} nodeId={selectedNode?.id ?? null} />
               <AddNodeMenu />
             </header>
             {error && (
@@ -178,5 +180,47 @@ export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: D
         )}
       </div>
     </section>
+  );
+}
+
+/**
+ * "Testar desta cena" (F5) e "Testar deste passo" (Shift+F5) (F4.7, #312): começam o Preview na cena ou no nó
+ * selecionado. O F5 é tomado aqui para o webview não recarregar a página.
+ */
+function TestFromButtons({ sceneId, nodeId }: { sceneId: string; nodeId: string | null }) {
+  const t = useT();
+  const [note, setNote] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
+  const run = async (withNode: boolean): Promise<void> => {
+    const r = await testFrom({ scene: sceneId, node: withNode ? nodeId : null });
+    setNote(
+      r.result === 'started'
+        ? null
+        : { tone: r.result === 'failed' ? 'error' : 'info', text: r.result === 'failed' ? t('studio/scene/test_failed', { detail: r.detail ?? '' }) : t(r.result === 'no_preview' ? 'studio/scene/test_no_preview' : 'studio/scene/test_not_ready') },
+    );
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'F5' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault();
+      void run(e.shiftKey && nodeId !== null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sceneId, nodeId]);
+  return (
+    <>
+      <button type="button" title={t('studio/scene/test_scene_hint')} onClick={() => void run(false)}>
+        {t('studio/scene/test_scene')}
+      </button>
+      <button type="button" disabled={nodeId === null} title={t('studio/scene/test_node_hint')} onClick={() => void run(true)}>
+        {t('studio/scene/test_node')}
+      </button>
+      {note && (
+        <span role={note.tone === 'error' ? 'alert' : 'status'} className="se-test-note">
+          {note.text}
+        </span>
+      )}
+    </>
   );
 }

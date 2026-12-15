@@ -16,6 +16,15 @@ export interface OpenedProject {
   gitignoreUpdated: boolean;
 }
 
+/** Arquivos de cada pasta de entidades, relativos à raiz. */
+export async function listEntityFiles(fs: ProjectFs, root: string): Promise<Record<EntityKind, string[]>> {
+  const entities = {} as Record<EntityKind, string[]>;
+  for (const [kind, dir] of Object.entries(ENTITY_DIRS) as [EntityKind, string][]) {
+    entities[kind] = (await listFilesRecursive(fs, joinPath(root, dir))).filter((f) => f.endsWith('.json')).map((f) => `${dir}/${f}`);
+  }
+  return entities;
+}
+
 export type OpenResult =
   | { status: 'opened'; project: OpenedProject }
   | { status: 'needs_migration'; plan: MigrationPlan }
@@ -56,10 +65,7 @@ export async function openProject(fs: ProjectFs, root: string, options: OpenOpti
   const updated = applyGitignoreBlock(existing);
   if (updated !== existing) await fs.writeText(gitignorePath, updated);
 
-  const entities = {} as Record<EntityKind, string[]>;
-  for (const [kind, dir] of Object.entries(ENTITY_DIRS) as [EntityKind, string][]) {
-    entities[kind] = (await listFilesRecursive(fs, joinPath(root, dir))).filter((f) => f.endsWith('.json')).map((f) => `${dir}/${f}`);
-  }
+  const entities = await listEntityFiles(fs, root);
   const newerMinor = version.minor > studioVersion.minor;
   return { status: 'opened', project: { root, project, newerMinor, entities, gitignoreUpdated: updated !== existing } };
 }

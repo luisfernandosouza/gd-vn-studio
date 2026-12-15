@@ -1650,6 +1650,13 @@
     "studio/menu/group": "Groupe {id}",
     "studio/menu/gallery_unlocked": "{source} : tout est débloqué",
     "studio/menu/gallery_locked": "{source} : verrouillé tant que le joueur ne l’a pas vu",
-    "studio/menu/image_hidden": "image masquée"
+    "studio/menu/image_hidden": "image masquée",
+    "studio/scene/test_scene": "Tester depuis cette scène",
+    "studio/scene/test_scene_hint": "Lance l’aperçu au début de cette scène (F5)",
+    "studio/scene/test_node": "Tester depuis cette étape",
+    "studio/scene/test_node_hint": "Lance l’aperçu à l’étape sélectionnée (Maj+F5)",
+    "studio/scene/test_no_preview": "Ouvrez d’abord l’aperçu (panneau Aperçu → Ouvrir), puis réessayez.",
+    "studio/scene/test_not_ready": "L’aperçu démarre encore. Réessayez dans un instant.",
+    "studio/scene/test_failed": "Impossible de lancer le test : {detail}"
   }
 }

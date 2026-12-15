@@ -1650,6 +1650,13 @@
     "studio/menu/group": "Gruppo {id}",
     "studio/menu/gallery_unlocked": "{source}: tutto sbloccato",
     "studio/menu/gallery_locked": "{source}: bloccato finché il giocatore non lo vede",
-    "studio/menu/image_hidden": "immagine nascosta"
+    "studio/menu/image_hidden": "immagine nascosta",
+    "studio/scene/test_scene": "Prova da questa scena",
+    "studio/scene/test_scene_hint": "Avvia l’anteprima dall’inizio di questa scena (F5)",
+    "studio/scene/test_node": "Prova da questo passo",
+    "studio/scene/test_node_hint": "Avvia l’anteprima dal passo selezionato (Maiusc+F5)",
+    "studio/scene/test_no_preview": "Apri prima l’anteprima (pannello Anteprima → Apri) e riprova.",
+    "studio/scene/test_not_ready": "L’anteprima si sta ancora avviando. Riprova tra un attimo.",
+    "studio/scene/test_failed": "Impossibile avviare il test: {detail}"
   }
 }

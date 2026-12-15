@@ -1650,6 +1650,13 @@
     "studio/menu/group": "Group {id}",
     "studio/menu/gallery_unlocked": "{source}: everything unlocked",
     "studio/menu/gallery_locked": "{source}: locked until the player sees it",
-    "studio/menu/image_hidden": "hidden image"
+    "studio/menu/image_hidden": "hidden image",
+    "studio/scene/test_scene": "Test from this scene",
+    "studio/scene/test_scene_hint": "Starts the Preview at the start of this scene (F5)",
+    "studio/scene/test_node": "Test from this step",
+    "studio/scene/test_node_hint": "Starts the Preview at the selected step (Shift+F5)",
+    "studio/scene/test_no_preview": "Open the Preview first (Preview panel → Open), then try again.",
+    "studio/scene/test_not_ready": "The Preview is still starting. Try again in a moment.",
+    "studio/scene/test_failed": "Could not start the test: {detail}"
   }
 }
