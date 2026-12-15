@@ -4,7 +4,7 @@ Marco da seção 16 do ADD: definir e congelar as três especificações que ser
 
 | # | Documento | Conteúdo |
 |---|---|---|
-| 0 | [Architecture Design Document v0.1](00-architecture-design-document-v0.1.md) | Documento original, só formatado |
+| 0 | [Architecture Design Document v0.2](00-architecture-design-document-v0.2.md) | Documento de arquitetura vigente, com os desvios e as decisões de novembro incorporados. O [v0.1](00-architecture-design-document-v0.1.md) é o original, só formatado, e fica como registro |
 | 1 | [Narrative Data Model](01-narrative-data-model.md) | Estrutura do projeto, variáveis e escopos, condições, efeitos, capítulos, cenas e nós, i18n, regras de validação |
 | 2 | [Narrative Runtime Specification](02-narrative-runtime-specification.md) | Ciclo de vida, algoritmo do Scene Scheduler, execução de nós, State Manager, eventos, saves, erros, preview |
 | 3 | [Plugin SDK Specification](03-plugin-sdk-specification.md) | Pacote, manifesto, permissões, Runtime SDK (GDScript), Editor SDK (TS), dependências, publicação |
