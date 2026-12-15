@@ -1,7 +1,7 @@
 name: Studio E2E (app empacotado)
 
 # F7.1 (#333): abre o binário do Studio com `tauri-driver` (WebDriver) e percorre o caminho do autor: projeto recente, editor de
-# cenas, edição de fala gravada em disco, paleta Ctrl+K e doca. Windows e Linux.
+# cenas, edição de fala gravada em disco, paleta Ctrl+K e doca. Linux em todo PR; Windows só por workflow_dispatch (ver #333).
 on:
   pull_request:
     paths:
@@ -27,8 +27,8 @@ jobs:
         os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
-    # Windows: o msedgedriver abre o vn-studio.exe mas a sessão não conclui (ver #333); fica como diagnóstico, sem bloquear, até resolver.
-    continue-on-error: ${{ matrix.os == 'windows-latest' }}
+    # Windows: o msedgedriver abre o vn-studio.exe mas a sessão não conclui (ver #333). Só roda a mão (workflow_dispatch), como diagnóstico, até resolver.
+    if: matrix.os != 'windows-latest' || github.event_name == 'workflow_dispatch'
     steps:
       - uses: actions/checkout@v5
       - name: Dependências no Linux (Tauri, WebKitWebDriver, Xvfb)
