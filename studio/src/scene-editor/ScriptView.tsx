@@ -20,7 +20,7 @@ export function AddNodeMenu({ afterId, label }: { afterId?: string; label?: stri
       aria-label={label ?? t('studio/scene/add_step')}
       value=""
       onChange={(e) => {
-        if (e.target.value) runCommand(store, addNode, { sceneId, type: e.target.value as NodeType, id: uuidv7(), afterId, beforeFinalEnd: afterId === undefined });
+        if (e.target.value) runCommand(store, addNode, { sceneId, type: e.target.value as NodeType, id: uuidv7(), itemId: uuidv7(), companionId: uuidv7(), afterId, beforeFinalEnd: afterId === undefined });
       }}
     >
       <option value="">＋ {label ?? t('studio/scene/add_step')}</option>
@@ -40,7 +40,7 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
   const stream = useStreamView((s) => s.on);
   const name = (id: string): string => ctx.characters.find((c) => c.id === id)?.name ?? id;
   const sceneTitle = (id: string): string => ctx.scenes.find((s) => s.id === id)?.title ?? id;
-  const tr = { t, sceneTitle };
+  const tr = { t, sceneTitle, stepName: (id: string) => ctx.nodeLabels[id] ?? id };
   const [moveNotice, setMoveNotice] = useState<string[]>([]);
   // F5.11: o filtro mostra só os passos com anotação do autor (a anotação em si aparece sob cada passo).
   const [onlyNotes, setOnlyNotes] = useState(false);

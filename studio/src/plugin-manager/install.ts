@@ -15,6 +15,7 @@ import {
   type PermissionRequest,
 } from './permissions';
 import { loadOfficialCatalog, prepareFromCatalog, prepareSource, type InstallSource, type PreparedPlugin } from './sources';
+import { lab } from '../document/label';
 
 const ptr = (id: string): string => `/plugins/${id.replace(/~/g, '~0').replace(/\//g, '~1')}`;
 
@@ -140,7 +141,7 @@ export async function commitInstall(store: DocumentStore, io: PluginManagerIo, r
   }
   const first = plan.items[0]!;
   const title = String(first.prepared.manifest.name ?? first.prepared.id);
-  store.applyEdit(ops, { label: `${first.update ? 'Atualizar' : 'Instalar'} o plugin ${title}` });
+  store.applyEdit(ops, { label: lab(first.update ? 'plugin_update' : 'plugin_install', { title }) });
   await updateLock(io.fs, root, (plugins) => {
     for (const { prepared, requiredBy } of plan.items) {
       const deps: Record<string, string> = {};

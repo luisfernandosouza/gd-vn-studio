@@ -14,6 +14,11 @@ export interface FieldSpec {
   /** Apagar o campo (vazio) o remove do JSON em vez de gravar `""`. */
   optional?: boolean;
   options?: readonly string[];
+  /**
+   * Formato que o schema exige de um campo de texto (#286): `id` é um identificador legível (`Id`, minúsculas, dígitos e
+   * `_`), `varref` é uma variável completa (`global.dinheiro`). O inspetor só grava o que o schema aceita.
+   */
+  format?: 'id' | 'varref';
   /** Tipo de variável aceito, para `record` (só informação). */
   min?: number;
   max?: number;
@@ -41,7 +46,7 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
     fields: [
       { path: '/speaker', kind: 'character', optional: true },
       { path: '/text', kind: 'textarea' },
-      { path: '/expression', kind: 'text', optional: true },
+      { path: '/expression', kind: 'text', optional: true, format: 'id' },
       { path: '/censored_text', kind: 'textarea', optional: true },
     ],
   },
@@ -50,14 +55,14 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
       { path: '/prompt', kind: 'textarea', optional: true },
       { path: '/censored_prompt', kind: 'textarea', optional: true },
       { path: '/speaker', kind: 'character', optional: true },
-      { path: '/record', kind: 'text', optional: true },
+      { path: '/record', kind: 'text', optional: true, format: 'varref' },
     ],
     list: {
       key: 'options',
       fields: [
         { path: '/text', kind: 'text' },
         { path: '/censored_text', kind: 'text', optional: true },
-        { path: '/value', kind: 'text', optional: true },
+        { path: '/value', kind: 'text', optional: true, format: 'id' },
         { path: '/goto', kind: 'node', optional: true },
         { path: '/visible_if', kind: 'conditions', optional: true },
         { path: '/enabled_if', kind: 'conditions', optional: true },
@@ -77,14 +82,14 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
     fields: [
       { path: '/prompt', kind: 'textarea', optional: true },
       { path: '/censored_prompt', kind: 'textarea', optional: true },
-      { path: '/record', kind: 'text', optional: true },
+      { path: '/record', kind: 'text', optional: true, format: 'varref' },
     ],
     list: {
       key: 'hotspots',
       fields: [
         { path: '/label', kind: 'text', optional: true },
         { path: '/censored_label', kind: 'text', optional: true },
-        { path: '/value', kind: 'text', optional: true },
+        { path: '/value', kind: 'text', optional: true, format: 'id' },
         { path: '/area', kind: 'json' },
         { path: '/cursor', kind: 'text', optional: true },
         { path: '/once', kind: 'bool', optional: true },
@@ -103,7 +108,7 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
   show: {
     fields: [
       { path: '/character', kind: 'character' },
-      { path: '/expression', kind: 'text', optional: true },
+      { path: '/expression', kind: 'text', optional: true, format: 'id' },
       { path: '/position', kind: 'enum', optional: true, options: ['far_left', 'left', 'center', 'right', 'far_right'] },
       ...TRANSITION,
     ],
@@ -134,7 +139,7 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
   end: {
     fields: [
       // `then` tem editor próprio (`EndThen` em NodeInspector.tsx): grava `{ scene }`, nunca o texto "scene" (F1.4).
-      { path: '/ending', kind: 'text', optional: true },
+      { path: '/ending', kind: 'text', optional: true, format: 'id' },
     ],
   },
 };

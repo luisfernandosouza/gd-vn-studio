@@ -2,6 +2,7 @@ import type { Command, LogicalDocument, Operation } from '../document';
 import { keyFromName } from '../characters/model';
 import { uuidv7 } from '../project-manager/ids';
 import { norm, parseScript, type ParsedScript, type ScriptItem, type TagKind } from './parse';
+import { lab } from '../document/label';
 
 type Json = Record<string, unknown>;
 
@@ -224,7 +225,7 @@ export interface ImportArgs {
 /** Comando de importação: cria os personagens confirmados e as cenas num único passo de undo. */
 export const importScript: Command<ImportArgs> = {
   id: 'scene.import_script',
-  label: 'Importar roteiro',
+  label: lab('import_script'),
   build: (doc, a) => planImport(doc, structuredClone(a.script), a.options).operations,
 };
 

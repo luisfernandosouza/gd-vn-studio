@@ -3,6 +3,7 @@ import { VNError } from '../document';
 import { followingNode, handlePath, type Handle } from './graph';
 import { planMoveNode } from './move';
 import { createNode, TERMINAL_TYPES, type Json, type NodeType, type SceneNode } from './nodes';
+import { lab } from '../document/label';
 
 /**
  * Comandos do editor de cenas (M6-05). Cada um devolve operações JSON Patch sobre o documento lógico
@@ -33,7 +34,7 @@ export interface CreateSceneArgs {
 
 export const createScene: Command<CreateSceneArgs> = {
   id: 'scene.create',
-  label: 'Criar cena',
+  label: lab('create_scene'),
   build: (_doc, a) => [{ op: 'add', path: `/scenes/${a.id}`, value: { id: a.id, chapter: a.chapter, title: a.title, nodes: [createNode('line', a.firstNodeId)] } }],
 };
 
@@ -45,6 +46,10 @@ export interface AddNodeArgs {
   afterId?: string;
   /** Com `afterId` ausente: entra antes do "Fim da cena" que fecha a lista, em vez de depois dele (botão "Adicionar passo"). */
   beforeFinalEnd?: boolean;
+  /** Id do primeiro item de Escolha, Desvio ou Interação: com ele o nó nasce válido (o schema exige ao menos um item). */
+  itemId?: string;
+  /** Com `itemId` num Desvio sem passo seguinte: id do "Fim da cena" criado logo depois dele e alvo do primeiro caso. */
+  companionId?: string;
   /** Campos a mesclar no nó novo (usado ao recriar ou colar nós). */
   fields?: Json;
 }
@@ -55,23 +60,37 @@ export interface AddNodeArgs {
  */
 export const addNode: Command<AddNodeArgs> = {
   id: 'scene.node.add',
-  label: 'Adicionar nó',
+  label: lab('add_node'),
   build(doc, a) {
     const nodes = sceneNodes(doc, a.sceneId);
-    const node: SceneNode = { ...createNode(a.type, a.id), ...a.fields };
     const ops: Operation[] = [];
     let afterId = a.afterId;
+    // O primeiro caso de um Desvio precisa de destino, e nunca pode apontar para trás nem para o próprio Desvio (laço infinito).
+    // Aponta para o passo que vem depois do ponto de inserção; só se não houver nenhum (cena vazia ou fim da lista sem "Fim
+    // da cena") cria junto um "Fim da cena", no mesmo passo de desfazer.
+    const last = nodes[nodes.length - 1];
+    const followingId =
+      afterId !== undefined ? nodes[nodes.findIndex((n) => n.id === afterId) + 1]?.id : a.beforeFinalEnd && last?.type === 'end' ? last.id : undefined;
+    const born = a.itemId !== undefined && a.type === 'branch';
+    const needsCompanion = born && followingId === undefined;
+    if (needsCompanion && !a.companionId) throw new VNError('VALIDATION_FAILED', 'Um Desvio novo no fim da cena precisa do id do "Fim da cena" que o acompanha.');
+    const node: SceneNode = { ...createNode(a.type, a.id, a.itemId ? { itemId: a.itemId, target: followingId ?? a.companionId ?? a.id } : undefined), ...a.fields };
+    const companion: SceneNode | null = needsCompanion ? createNode('end', a.companionId as string) : null;
+    /** Insere o nó (e o companheiro logo depois) antes de `path`. */
+    const place = (path: string): void => {
+      ops.push({ op: 'add', path, value: node });
+      if (companion) ops.push({ op: 'add', path, value: companion });
+    };
     if (afterId === undefined) {
-      const last = nodes[nodes.length - 1];
       if (a.beforeFinalEnd && last?.type === 'end') {
         const before = nodes[nodes.length - 2];
         if (before) afterId = before.id;
         else {
-          ops.push({ op: 'add', path: `/scenes/${a.sceneId}/nodes/@${last.id}`, value: node });
+          place(`/scenes/${a.sceneId}/nodes/@${last.id}`);
           return ops;
         }
       } else {
-        ops.push({ op: 'add', path: `/scenes/${a.sceneId}/nodes/-`, value: node });
+        place(`/scenes/${a.sceneId}/nodes/-`);
         return ops;
       }
     }
@@ -82,7 +101,7 @@ export const addNode: Command<AddNodeArgs> = {
       node.next ??= explicit;
       ops.push({ op: 'replace', path: `${nodeBase(a.sceneId, prev.id)}/next`, value: a.id });
     }
-    ops.push(following ? { op: 'add', path: `/scenes/${a.sceneId}/nodes/@${following.id}`, value: node } : { op: 'add', path: `/scenes/${a.sceneId}/nodes/-`, value: node });
+    place(following ? `/scenes/${a.sceneId}/nodes/@${following.id}` : `/scenes/${a.sceneId}/nodes/-`);
     return ops;
   },
 };
@@ -113,7 +132,7 @@ function retarget(value: unknown, removed: string, successor: string | undefined
 
 export const removeNode: Command<NodeRef> = {
   id: 'scene.node.remove',
-  label: 'Remover nó',
+  label: lab('remove_node'),
   build(doc, { sceneId, nodeId }) {
     const nodes = sceneNodes(doc, sceneId);
     const { node, index } = findNode(doc, sceneId, nodeId);
@@ -138,7 +157,7 @@ export const removeNode: Command<NodeRef> = {
 /** Move um passo no array preservando as ligações dos outros passos (regra D3, `move.ts`). */
 export const moveNode: Command<NodeRef & { toIndex: number }> = {
   id: 'scene.node.move',
-  label: 'Mover nó',
+  label: lab('move_node'),
   build(doc, args) {
     sceneNodes(doc, args.sceneId);
     return planMoveNode(doc, args).ops;
@@ -176,7 +195,10 @@ function missingParents(root: unknown, path: string, base: string): Operation[] 
 
 export const setField: Command<SetFieldArgs> = {
   id: 'scene.node.set',
-  label: ({ path }) => `Editar ${path.split('/').filter((s) => s && !s.startsWith('@')).pop() ?? 'nó'}`,
+  label: ({ path }) => {
+    const field = path.split('/').filter((s) => s && !s.startsWith('@')).pop();
+    return field ? lab('edit_node_field', { field }) : lab('edit_node');
+  },
   build(doc, { sceneId, nodeId, path, value }) {
     const { node } = findNode(doc, sceneId, nodeId);
     const full = `${nodeBase(sceneId, nodeId)}${path}`;
@@ -196,7 +218,10 @@ export interface SetSceneFieldArgs {
 /** Edita um campo da própria cena (título, agendamento, nó inicial…); `undefined` apaga. */
 export const setSceneField: Command<SetSceneFieldArgs> = {
   id: 'scene.set',
-  label: ({ path }) => `Editar ${path.split('/').filter(Boolean).pop() ?? 'cena'}`,
+  label: ({ path }) => {
+    const field = path.split('/').filter(Boolean).pop();
+    return field ? lab('edit_node_field', { field }) : lab('edit_scene');
+  },
   build(doc, { sceneId, path, value }) {
     const scene = doc.scenes[sceneId];
     if (!scene) throw new VNError('NOT_FOUND', `/scenes/${sceneId}: cena não existe.`);
@@ -210,7 +235,7 @@ export const setSceneField: Command<SetSceneFieldArgs> = {
 /** Troca a origem do cenário: `asset` e `set` são excludentes (`oneOf` no schema do nó `background`). */
 export const setBackgroundSource: Command<NodeRef & { source: 'asset' | 'set'; value: string }> = {
   id: 'scene.node.background.source',
-  label: 'Trocar cenário',
+  label: lab('change_background'),
   build(doc, { sceneId, nodeId, source, value }) {
     const { node } = findNode(doc, sceneId, nodeId);
     const other = source === 'asset' ? 'set' : 'asset';
@@ -229,13 +254,13 @@ export interface AddItemArgs extends NodeRef {
 
 export const addItem: Command<AddItemArgs> = {
   id: 'scene.node.item.add',
-  label: ({ list }) => (list === 'options' ? 'Adicionar opção' : list === 'cases' ? 'Adicionar caso' : 'Adicionar área clicável'),
+  label: ({ list }) => lab(list === 'options' ? 'add_option' : list === 'cases' ? 'add_case' : 'add_hotspot_area'),
   build: (_doc, { sceneId, nodeId, list, item }) => [{ op: 'add', path: `${nodeBase(sceneId, nodeId)}/${list}/-`, value: item }],
 };
 
 export const removeItem: Command<Omit<AddItemArgs, 'item'> & { itemId: string }> = {
   id: 'scene.node.item.remove',
-  label: 'Remover item',
+  label: lab('remove_item'),
   build: (_doc, { sceneId, nodeId, list, itemId }) => [{ op: 'remove', path: `${nodeBase(sceneId, nodeId)}/${list}/@${itemId}` }],
 };
 
@@ -251,7 +276,7 @@ export interface ConnectArgs extends NodeRef {
  */
 export const connect: Command<ConnectArgs> = {
   id: 'scene.node.connect',
-  label: 'Ligar nós',
+  label: lab('link_nodes'),
   build(doc, { sceneId, nodeId, handle, target }) {
     const nodes = sceneNodes(doc, sceneId);
     const { node, index } = findNode(doc, sceneId, nodeId);
@@ -289,7 +314,7 @@ export const connect: Command<ConnectArgs> = {
 
 export const setPosition: Command<NodeRef & { x: number; y: number }> = {
   id: 'scene.node.position',
-  label: 'Mover no grafo',
+  label: lab('move_in_graph'),
   build(doc, { sceneId, nodeId, x, y }) {
     const { node } = findNode(doc, sceneId, nodeId);
     const base = nodeBase(sceneId, nodeId);

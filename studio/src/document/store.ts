@@ -1,13 +1,15 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { ProjectFs } from '../project-manager/fs';
+import { t } from '../i18n';
 import { VNError } from './errors';
 import { applyPatch, withTests, type EditSource, type Operation } from './patch';
 import { cloneDiskState, commitSave, planSave, type DiskState, type LogicalDocument } from './logical-document';
 import { getValue, parsePointer } from './pointer';
+import { lab, type Label } from './label';
 
 /** Um passo de undo: o patch aplicado, o inverso e o que o autor vê no menu ("Desfazer <label>"). */
 export interface HistoryEntry {
-  label: string;
+  label: Label;
   source: EditSource;
   forward: Operation[];
   inverse: Operation[];
@@ -28,7 +30,7 @@ export interface DocumentState {
 }
 
 export interface EditOptions {
-  label?: string;
+  label?: Label;
   source?: EditSource;
   /**
    * Edições seguidas com a mesma chave em até `coalesceWindowMs` viram um passo só (digitar numa fala
@@ -42,7 +44,7 @@ export interface EditOptions {
 /** Comando do Studio: recebe o documento e devolve operações; o inverso vem do patch aplicado. */
 export interface Command<A = void> {
   id: string;
-  label: string | ((args: A) => string);
+  label: Label | ((args: A) => Label);
   build(doc: LogicalDocument, args: A): Operation[];
 }
 
@@ -58,6 +60,8 @@ export interface DocumentStoreOptions {
   saveDelayMs?: number;
   /** Tempo até tentar de novo depois de uma gravação que falhou. */
   retryDelayMs?: number;
+  /** Quanto esperar por uma gravação antes de tratá-la como travada e mostrar o erro com "Tentar de novo" (#282). */
+  saveTimeoutMs?: number;
   coalesceWindowMs?: number;
   maxHistory?: number;
   guard?: DocumentGuard;
@@ -99,10 +103,18 @@ function redact(pointer: string, value: unknown): unknown {
   return copy;
 }
 
+const STALE = Symbol('stale');
+/** Esquece o que se sabe do disco: o próximo `planSave` regrava todas as seções, entidades e traduções. */
+function forgetDisk(disk: DiskState): void {
+  disk.savedTexts.clear();
+  for (const key of disk.savedRefs.keys()) disk.savedRefs.set(key, STALE);
+}
+
 export function createDocumentStore(options: DocumentStoreOptions): DocumentStore {
   const { fs, root } = options;
   const saveDelay = options.saveDelayMs ?? 1000;
   const retryDelay = options.retryDelayMs ?? 2000;
+  const saveTimeout = options.saveTimeoutMs ?? 30_000;
   const coalesceWindow = options.coalesceWindowMs ?? 1000;
   const maxHistory = options.maxHistory ?? 1000;
   const now = options.now ?? Date.now;
@@ -111,6 +123,8 @@ export function createDocumentStore(options: DocumentStoreOptions): DocumentStor
   let timer: ReturnType<typeof setTimeout> | null = null;
   let inFlight: Promise<void> | null = null;
   let disposed = false;
+  /** Uma gravação que estourou o tempo terminou depois: o que se sabe do disco não vale mais e tudo é regravado (#282). */
+  let needsFullRewrite = false;
 
   const store = createStore<DocumentState>()(() => ({
     doc: options.doc,
@@ -129,6 +143,41 @@ export function createDocumentStore(options: DocumentStoreOptions): DocumentStor
     }, delay);
   };
 
+  /**
+   * Espera `work`, mas desiste depois de `saveTimeout`: uma gravação que nunca responde não pode prender o autosave (#282).
+   * Se a gravação abandonada terminar mais tarde (com sucesso ou erro), ela pode ter escrito arquivos antigos por cima dos novos
+   * e apagado o diário da gravação nova; por isso marca o disco como desconhecido e agenda uma regravação completa.
+   */
+  const withTimeout = <T,>(work: Promise<T>): Promise<T> =>
+    new Promise<T>((resolve, reject) => {
+      let abandoned = false;
+      const handle = setTimeout(() => {
+        abandoned = true;
+        reject(new Error(t('studio/save/timeout', { seconds: Math.round(saveTimeout / 1000) })));
+      }, saveTimeout);
+      const late = (): void => {
+        if (!abandoned || disposed) return;
+        needsFullRewrite = true;
+        if (!inFlight) {
+          savedRevision = -1;
+          store.setState((s) => (s.saveStatus === 'error' ? s : { saveStatus: 'dirty' }));
+        }
+        schedule(saveDelay);
+      };
+      work.then(
+        (v) => {
+          clearTimeout(handle);
+          resolve(v);
+          late();
+        },
+        (e: unknown) => {
+          clearTimeout(handle);
+          reject(e);
+          late();
+        },
+      );
+    });
+
   /** Grava em laço até alcançar a revisão atual; uma gravação por vez. */
   const save = (): Promise<void> => {
     if (inFlight) return inFlight;
@@ -137,20 +186,29 @@ export function createDocumentStore(options: DocumentStoreOptions): DocumentStor
         while (savedRevision !== store.getState().revision) {
           const { doc, revision } = store.getState();
           store.setState({ saveStatus: 'saving' });
-          const trial = cloneDiskState(disk);
+          let trial: DiskState;
+          const full = needsFullRewrite;
+          needsFullRewrite = false;
           try {
-            await commitSave(fs, root, planSave(doc, trial), trial);
+            trial = cloneDiskState(disk);
+            if (full) forgetDisk(trial);
+            await withTimeout(commitSave(fs, root, planSave(doc, trial), trial));
           } catch (e) {
+            // A volta falhou: a regravação completa continua pendente para a próxima tentativa.
+            needsFullRewrite ||= full;
             store.setState({ saveStatus: 'error', saveError: e instanceof Error ? e.message : String(e) });
             schedule(retryDelay);
             return;
           }
           disk = trial;
-          savedRevision = revision;
+          // Uma gravação abandonada terminou durante esta: mais uma volta, regravando tudo.
+          savedRevision = needsFullRewrite ? -1 : revision;
           store.setState({ saveStatus: savedRevision === store.getState().revision ? 'saved' : 'dirty', saveError: null });
         }
       } finally {
         inFlight = null;
+        // Nunca deixa uma edição sem gravação agendada (nem "Salvando…" para sempre).
+        if (!disposed && savedRevision !== store.getState().revision && store.getState().saveStatus !== 'error') schedule(saveDelay);
       }
     })();
     return inFlight;
@@ -168,7 +226,7 @@ export function createDocumentStore(options: DocumentStoreOptions): DocumentStor
     const result = applyPatch(prev.doc, input, { source });
     const refusal = options.guard?.(result.doc, prev.doc, source);
     if (refusal) throw new VNError('VALIDATION_FAILED', refusal);
-    let entry: HistoryEntry = { label: edit.label ?? 'Edição', source, forward: result.forward, inverse: result.inverse, at: now(), coalesceKey: edit.coalesceKey };
+    let entry: HistoryEntry = { label: edit.label ?? lab('edit'), source, forward: result.forward, inverse: result.inverse, at: now(), coalesceKey: edit.coalesceKey };
     if (result.forward.every((op) => op.op === 'test')) return entry;
     const top = prev.undoStack[prev.undoStack.length - 1];
     let undoStack = [...prev.undoStack];

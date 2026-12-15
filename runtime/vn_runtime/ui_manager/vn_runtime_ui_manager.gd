@@ -65,6 +65,11 @@ var _hud_visible: bool = false
 var _dialogs: Array[VNUIDialog] = []
 var _connected: bool = false
 var _free_play_screen: String = ""
+var _assets_connected: Object = null
+## Painel (assets em modo URL, issue #285): ids que a interface já pediu e se o
+## pedido ainda espera o arquivo (true).
+var _requested_assets: Dictionary = {}
+var _assets_rebuild_pending := false
 
 
 func _init() -> void:
@@ -574,10 +579,7 @@ func _rebuild_open_screens() -> void:
 
 ## Fonte do bundle (TTF/OTF) ou [code]null[/code].
 func load_font(asset_id: String) -> Font:
-	var m := modules()
-	if asset_id.is_empty() or m == null or m.assets == null or not m.assets.has_asset(asset_id):
-		return null
-	return m.assets.load_asset(asset_id) as Font
+	return _request_asset(asset_id) as Font
 
 
 ## Toca um som de interface (hover, clique) no canal sfx; o modo stream vale
@@ -599,10 +601,64 @@ func _apply_global_cursor() -> void:
 
 
 func load_texture(asset_id: String) -> Texture2D:
+	return _request_asset(asset_id) as Texture2D
+
+
+## Pede o asset ao Assets. No painel o primeiro pedido pode devolver
+## [code]null[/code] até o arquivo chegar ([signal VNAssets.asset_ready]); então a
+## interface é refeita ([method _on_asset_arrived]).
+func _request_asset(asset_id: String) -> Resource:
 	var m := modules()
 	if asset_id.is_empty() or m == null or m.assets == null or not m.assets.has_asset(asset_id):
 		return null
-	return m.assets.load_asset(asset_id) as Texture2D
+	_connect_assets()
+	var res := m.assets.load_asset(asset_id)
+	_requested_assets[asset_id] = res == null
+	return res
+
+
+func _connect_assets() -> void:
+	var m := modules()
+	if m == null or m.assets == null or _assets_connected == m.assets:
+		return
+	if _assets_connected != null and is_instance_valid(_assets_connected):
+		var old := _assets_connected as VNAssets
+		if old.asset_ready.is_connected(_on_asset_ready):
+			old.asset_ready.disconnect(_on_asset_ready)
+		if old.asset_changed.is_connected(_on_asset_changed):
+			old.asset_changed.disconnect(_on_asset_changed)
+	_assets_connected = m.assets
+	m.assets.asset_ready.connect(_on_asset_ready)
+	m.assets.asset_changed.connect(_on_asset_changed)
+
+
+func _on_asset_ready(asset_id: String) -> void:
+	if _requested_assets.get(asset_id, false):
+		_schedule_assets_rebuild()
+
+
+func _on_asset_changed(asset_id: String) -> void:
+	if _requested_assets.has(asset_id):
+		_schedule_assets_rebuild()
+
+
+## Refaz as telas abertas, o cursor e as fontes uma vez por quadro, mesmo que
+## vários assets cheguem juntos.
+func _schedule_assets_rebuild() -> void:
+	if _assets_rebuild_pending:
+		return
+	_assets_rebuild_pending = true
+	_flush_assets_rebuild.call_deferred()
+
+
+func _flush_assets_rebuild() -> void:
+	if not _assets_rebuild_pending:
+		return
+	_assets_rebuild_pending = false
+	for id: String in _requested_assets:
+		_requested_assets[id] = false
+	_apply_global_cursor()
+	_rebuild_open_screens()
 
 
 ## Miniatura do slot; com o modo stream, a de [code]thumbnail_sensitive[/code]
@@ -984,11 +1040,7 @@ func make_set_view(set_id: String, base: Vector2, view: Vector2) -> VNSetView:
 	v.reduce_motion = bool(get_setting(&"reduce_motion"))
 	v.show_hotspots = bool(get_setting(&"show_hotspots"))
 	v.keyboard_focus = true
-	v.asset_loader = func(asset_id: String) -> Resource:
-		var m := modules()
-		if asset_id.is_empty() or m == null or m.assets == null or not m.assets.has_asset(asset_id):
-			return null
-		return m.assets.load_asset(asset_id)
+	v.asset_loader = func(asset_id: String) -> Resource: return _request_asset(asset_id)
 	v.text_fn = func(path: String, fallback: String) -> String: return text(path, fallback)
 	v.check_fn = func(conditions: Array) -> bool: return check(conditions)
 	v.sfx_fn = func(asset_id: String):

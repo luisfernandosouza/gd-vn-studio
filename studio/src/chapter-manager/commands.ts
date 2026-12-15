@@ -2,6 +2,7 @@ import type { Command, LogicalDocument, Operation } from '../document';
 import { VNError } from '../document';
 import type { Json } from '../scene-editor/nodes';
 import { PRESETS, type PresetId, type Scheduling } from './model';
+import { lab } from '../document/label';
 
 /**
  * Comandos do gerenciador de capítulos e cenas (M6-04). Como os do editor de cenas, devolvem JSON Patch
@@ -34,7 +35,7 @@ export interface CreateChapterArgs {
 /** Cria um capítulo vazio e o põe no fim da ordem de autoria de `project.json`. */
 export const createChapter: Command<CreateChapterArgs> = {
   id: 'chapter.create',
-  label: 'Criar capítulo',
+  label: lab('chapter_create'),
   build(doc, a) {
     const ops: Operation[] = [{ op: 'add', path: `/chapters/${a.id}`, value: { id: a.id, title: a.title } }];
     const order = (doc.project as Json).chapters;
@@ -53,7 +54,10 @@ export interface SetChapterFieldArgs {
 /** Edita um campo do capítulo; `undefined` apaga. Cria `completion` quando falta. */
 export const setChapterField: Command<SetChapterFieldArgs> = {
   id: 'chapter.set',
-  label: ({ path }) => `Editar ${path.split('/').filter(Boolean).pop() ?? 'capítulo'}`,
+  label: ({ path }) => {
+    const field = path.split('/').filter(Boolean).pop();
+    return field ? lab('edit_chapter_field', { field }) : lab('edit_chapter');
+  },
   build(doc, { chapterId, path, value }) {
     const chapter = chapterOf(doc, chapterId);
     const segs = path.split('/').slice(1);
@@ -82,7 +86,7 @@ export interface SetSchedulingArgs {
 /** Edita um campo de `scheduling` (painel "Avançado"). */
 export const setSchedulingField: Command<SetSchedulingArgs> = {
   id: 'scene.scheduling.set',
-  label: ({ field }) => `Editar agendamento (${field})`,
+  label: ({ field }) => lab('schedule_field', { field }),
   build(doc, { sceneId, field, value }) {
     const scene = sceneOf(doc, sceneId);
     if (!has(scene, 'scheduling')) {
@@ -104,7 +108,7 @@ export interface ApplyPresetArgs {
  */
 export const applyPreset: Command<ApplyPresetArgs> = {
   id: 'scene.scheduling.preset',
-  label: ({ preset }) => `Predefinição de agendamento (${preset})`,
+  label: ({ preset }) => lab('schedule_preset', { preset }),
   build(doc, { sceneId, preset }) {
     const scene = sceneOf(doc, sceneId);
     const base = `/scenes/${sceneId}/scheduling`;
@@ -123,7 +127,7 @@ export interface MoveSceneArgs {
 /** Muda a cena de capítulo. Se ela era `entry_scene` ou `fallback_scene` do capítulo antigo, o vínculo é desfeito. */
 export const moveScene: Command<MoveSceneArgs> = {
   id: 'scene.move',
-  label: 'Mover cena de capítulo',
+  label: lab('move_scene'),
   build(doc, { sceneId, chapter }) {
     const scene = sceneOf(doc, sceneId);
     if (chapter !== null) chapterOf(doc, chapter);
@@ -170,7 +174,7 @@ function endsPointingTo(doc: LogicalDocument, sceneId: string): string[] {
  */
 export const deleteScene: Command<{ sceneId: string }> = {
   id: 'scene.delete',
-  label: 'Apagar cena',
+  label: lab('delete_scene'),
   build(doc, { sceneId }) {
     sceneOf(doc, sceneId);
     const from = endsPointingTo(doc, sceneId);
@@ -198,7 +202,7 @@ export interface ChapterGroupArgs {
 /** Cria um grupo de exclusividade do capítulo (Data Model §7). O id é único no capítulo e no projeto (R015). */
 export const addChapterGroup: Command<ChapterGroupArgs> = {
   id: 'chapter.group.add',
-  label: 'Criar grupo de exclusividade',
+  label: lab('excl_create'),
   build(doc, { chapterId, id, description }) {
     const chapter = chapterOf(doc, chapterId);
     if (!/^[a-z][a-z0-9_]{0,63}$/.test(id)) throw new VNError('INVALID_PATCH', `Nome de grupo inválido: ${id}`);
@@ -215,7 +219,7 @@ export const addChapterGroup: Command<ChapterGroupArgs> = {
 /** Apaga o grupo e o tira de todas as cenas que o usavam (senão seria R008). */
 export const removeChapterGroup: Command<{ chapterId: string; id: string }> = {
   id: 'chapter.group.remove',
-  label: 'Apagar grupo de exclusividade',
+  label: lab('excl_delete'),
   build(doc, { chapterId, id }) {
     const chapter = chapterOf(doc, chapterId);
     const groups = (chapter.exclusive_groups ?? []) as { id: string }[];
@@ -242,7 +246,7 @@ export interface SceneGroupArgs {
 /** Põe ou tira a cena de um grupo de exclusividade. */
 export const setSceneGroup: Command<SceneGroupArgs> = {
   id: 'scene.group.set',
-  label: 'Grupo de exclusividade da cena',
+  label: lab('excl_scene'),
   build(doc, { sceneId, group, member }) {
     const scene = sceneOf(doc, sceneId);
     const sched = scene.scheduling as Scheduling | undefined;
@@ -263,7 +267,7 @@ export interface SetExhaustedArgs {
 /** Muda `completion.on_exhausted`; com `scene` garante `fallback_scene`, sem `scene` apaga a cena de reserva. */
 export const setOnExhausted: Command<SetExhaustedArgs> = {
   id: 'chapter.on_exhausted',
-  label: 'Editar on_exhausted',
+  label: lab('edit_on_exhausted'),
   build(doc, { chapterId, value, fallbackScene }) {
     const chapter = chapterOf(doc, chapterId);
     const base = `/chapters/${chapterId}/completion`;

@@ -22,6 +22,7 @@ import {
 } from './commands';
 import { detectPreset, PRESET_IDS, priorityLevel, resolveScheduling, type Scheduling } from './model';
 import './chapter-manager.css';
+import { lab } from '../document/label';
 
 const GLOBAL = '__global__';
 type Entity = { id: string; title: string };
@@ -164,7 +165,7 @@ export function ChapterManager({ store, initialChapterId }: { store: DocumentSto
                   <LogicScope store={store} chapterId={current}>
                     <ConditionsEditor value={n.conditions} onChange={(v, typing) => set(`/next/${i}/conditions`, emptyToUndefined(v), typing)} />
                   </LogicScope>
-                  <button type="button" onClick={() => safe(() => store.applyEdit([{ op: 'remove', path: `/chapters/${current}/next/${i}` }], { label: 'Remover próximo capítulo', autoTest: true }))}>
+                  <button type="button" onClick={() => safe(() => store.applyEdit([{ op: 'remove', path: `/chapters/${current}/next/${i}` }], { label: lab('chapter_remove_next'), autoTest: true }))}>
                     {t('studio/chapters/remove')}
                   </button>
                 </li>
@@ -179,7 +180,7 @@ export function ChapterManager({ store, initialChapterId }: { store: DocumentSto
                   if (!target) return;
                   store.applyEdit(
                     chapter.next === undefined ? [{ op: 'add', path: `/chapters/${current}/next`, value: [{ chapter: target, priority: 100 }] }] : [{ op: 'add', path: `/chapters/${current}/next/-`, value: { chapter: target, priority: 100 } }],
-                    { label: 'Adicionar próximo capítulo', autoTest: true },
+                    { label: lab('chapter_add_next'), autoTest: true },
                   );
                 })
               }

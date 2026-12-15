@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { getValue } from '../document';
 import { useT } from '../i18n';
 import { runCommand, setField } from './commands';
@@ -6,6 +7,40 @@ import { useJsonDrafts } from './json-drafts';
 import { ConditionsEditor, EffectsEditor } from './LogicEditor';
 import type { FieldSpec } from './inspector-spec';
 import type { Json, SceneNode } from './nodes';
+
+const FORMATS = {
+  id: /^[a-z][a-z0-9_]{0,63}$/,
+  varref: /^(global\.[a-z][a-z0-9_]*|character\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*|chapter\.[a-z][a-z0-9_]*|scene\.[a-z][a-z0-9_]*|plugin\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*)$/,
+} as const;
+
+/**
+ * Campo de texto que o schema só aceita num formato (#286). Enquanto o que foi digitado não vale, fica só no
+ * campo (com o aviso) e nada é gravado: o documento nunca recebe um valor que o validador recusa.
+ */
+function FormatInput({ label, value, format, onWrite }: { label: string; value: string; format: 'id' | 'varref'; onWrite: (v: string) => void }) {
+  const t = useT();
+  const [draft, setDraft] = useState<string | null>(null);
+  const shown = draft ?? value;
+  const bad = draft !== null && draft !== '';
+  return (
+    <>
+      <input
+        aria-label={label}
+        aria-invalid={bad || undefined}
+        value={shown}
+        onChange={(e) => {
+          const v = e.target.value;
+          if (v === '' || FORMATS[format].test(v)) {
+            setDraft(null);
+            onWrite(v);
+          } else setDraft(v);
+        }}
+        onBlur={() => setDraft(null)}
+      />
+      {bad && <small role="alert">{t(`studio/scene/format_${format}`)}</small>}
+    </>
+  );
+}
 
 const labelKey = (path: string): string => `studio/scene/f/${path.slice(1).replace(/\//g, '_').replace(/[@]/g, '')}`;
 
@@ -81,7 +116,11 @@ export function Field({ node, spec, base = '' }: { node: SceneNode; spec: FieldS
   let control;
   switch (spec.kind) {
     case 'text':
-      control = <input aria-label={label} value={str} onChange={(e) => write(e.target.value, true)} />;
+      control = spec.format ? (
+        <FormatInput key={`${node.id}${base}${spec.path}`} label={label} value={str} format={spec.format} onWrite={(v) => write(v, true)} />
+      ) : (
+        <input aria-label={label} value={str} onChange={(e) => write(e.target.value, true)} />
+      );
       break;
     case 'textarea':
       control = <textarea aria-label={label} rows={3} value={str} onChange={(e) => write(e.target.value, true)} />;

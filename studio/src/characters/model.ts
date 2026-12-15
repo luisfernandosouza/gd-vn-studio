@@ -2,6 +2,7 @@ import type { Command, LogicalDocument, Operation } from '../document';
 import { VNError } from '../document';
 import { t } from '../i18n';
 import { ID_PATTERN, slugify, uniqueName, uuidv7 } from '../project-manager/ids';
+import { lab } from '../document/label';
 
 /**
  * Modelo do gerenciador de personagens (M6-08; Data Model §3, Req §2). Cada ação vira operações JSON
@@ -92,7 +93,7 @@ export interface CreateCharacterArgs {
 
 export const createCharacter: Command<CreateCharacterArgs> = {
   id: 'characters.create',
-  label: (a) => `Criar personagem ${a.name}`,
+  label: (a) => lab('char_create', { name: a.name }),
   build(doc, a) {
     const name = a.name.trim();
     if (!name) throw new VNError('VALIDATION_FAILED', t('studio/characters/err_name'));
@@ -109,7 +110,7 @@ export const createCharacter: Command<CreateCharacterArgs> = {
 
 export const deleteCharacter: Command<{ id: string }> = {
   id: 'characters.delete',
-  label: (a) => `Excluir personagem ${a.id}`,
+  label: (a) => lab('char_delete', { id: a.id }),
   build(doc, a) {
     need(doc, a.id);
     if (characterReferences(doc, a.id) > 0) throw new VNError('VALIDATION_FAILED', t('studio/characters/err_refs'));
@@ -120,7 +121,7 @@ export const deleteCharacter: Command<{ id: string }> = {
 /** Grava (ou apaga, com `undefined`) um campo simples: name, display_name, color. */
 export const setCharacterField: Command<{ id: string; field: 'name' | 'display_name' | 'color'; value: string | undefined }> = {
   id: 'characters.field.set',
-  label: (a) => `Alterar ${a.field} do personagem`,
+  label: (a) => lab('char_field', { field: a.field }),
   build(doc, a) {
     const rec = need(doc, a.id);
     if (a.field === 'name' && !a.value?.trim()) throw new VNError('VALIDATION_FAILED', t('studio/characters/err_name'));
@@ -134,7 +135,7 @@ export const setCharacterField: Command<{ id: string; field: 'name' | 'display_n
 /** Muda a key. Só vale enquanto ela não foi usada; depois, o caminho é "Renomear em todo o projeto". */
 export const setCharacterKey: Command<{ id: string; key: string }> = {
   id: 'characters.key.set',
-  label: () => 'Alterar nome interno do personagem',
+  label: () => lab('char_key'),
   build(doc, a) {
     const rec = need(doc, a.id);
     if (a.key === rec.key) return [];
@@ -148,7 +149,7 @@ export const setCharacterKey: Command<{ id: string; key: string }> = {
 /** Acrescenta (ou troca o asset de) uma expressão; a primeira vira a padrão. */
 export const setExpression: Command<{ id: string; expression: string; asset: string }> = {
   id: 'characters.expression.set',
-  label: (a) => `Expressão ${a.expression}`,
+  label: (a) => lab('expr_set', { expression: a.expression }),
   build(doc, a) {
     const rec = need(doc, a.id);
     if (!ID_PATTERN.test(a.expression)) throw new VNError('VALIDATION_FAILED', t('studio/characters/err_expr_name'));
@@ -163,7 +164,7 @@ export const setExpression: Command<{ id: string; expression: string; asset: str
 /** Tira uma expressão; se era a padrão, a padrão passa para a primeira que sobrar (ou some). */
 export const removeExpression: Command<{ id: string; expression: string }> = {
   id: 'characters.expression.remove',
-  label: (a) => `Tirar expressão ${a.expression}`,
+  label: (a) => lab('expr_remove', { expression: a.expression }),
   build(doc, a) {
     const rec = need(doc, a.id);
     const exprs = rec.expressions ?? {};
@@ -179,7 +180,7 @@ export const removeExpression: Command<{ id: string; expression: string }> = {
 
 export const setDefaultExpression: Command<{ id: string; expression: string }> = {
   id: 'characters.expression.default',
-  label: (a) => `Expressão padrão ${a.expression}`,
+  label: (a) => lab('expr_default', { expression: a.expression }),
   build(doc, a) {
     const rec = need(doc, a.id);
     if (!rec.expressions || !(a.expression in rec.expressions)) throw new VNError('VALIDATION_FAILED', t('studio/characters/err_default_expr'));
@@ -190,7 +191,7 @@ export const setDefaultExpression: Command<{ id: string; expression: string }> =
 /** Valor inicial de uma variável de personagem só para este personagem; `undefined` volta ao padrão. */
 export const setInitialValue: Command<{ id: string; variable: string; value: string | number | boolean | undefined }> = {
   id: 'characters.initial.set',
-  label: (a) => `Valor inicial de ${a.variable}`,
+  label: (a) => lab('char_initial', { variable: a.variable }),
   build(doc, a) {
     const rec = need(doc, a.id);
     const has = rec.initial_values && a.variable in rec.initial_values;

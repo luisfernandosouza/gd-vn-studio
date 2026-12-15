@@ -110,6 +110,9 @@ var _core
 func _bind(core) -> void:
 	_core = core
 	_core.state_changed.connect(func(c): state_changed.emit(c))
+	# Por nome: um addon mais antigo, sem o sinal, continua compilando.
+	if has_signal(&"asset_ready"):
+		_core.asset_ready.connect(func(id): emit_signal(&"asset_ready", id))
 func has_capability(capability: StringName) -> bool: return _core.has_capability(capability)
 func can_read_variable(variable: String) -> bool: return _core.can_read_variable(variable)
 func can_emit(event_name: String) -> bool: return _core.can_emit(event_name)

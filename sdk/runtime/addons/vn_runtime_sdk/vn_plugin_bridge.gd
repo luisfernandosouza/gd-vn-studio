@@ -25,6 +25,10 @@ signal state_changed(changes: Array[Dictionary])
 ## O jogador trocou o idioma do jogo (Plugin SDK §5.7). [VNI18nAPI] repassa.
 signal locale_changed(locale: String)
 
+## Um asset do projeto que [method load_asset] ainda não devolveu (arquivo em
+## leitura, como no painel do Studio) chegou, ou foi trocado. [VNAssetAPI] repassa.
+signal asset_ready(asset_id: String)
+
 
 # --- Permissões (Plugin SDK §4) ----------------------------------------------
 

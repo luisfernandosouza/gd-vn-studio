@@ -1,6 +1,6 @@
 import './project-manager.css';
 import { useState } from 'react';
-import { UI_LOCALES, useT, type Params } from '../i18n';
+import { UI_LOCALES, useI18n, useT, type Params } from '../i18n';
 import { createProject } from './create';
 import { ProjectManagerError } from './errors';
 import { joinPath, type ProjectFs } from './fs';
@@ -21,15 +21,6 @@ export interface ProjectManagerProps {
 
 const LOCALE_NAMES: Record<string, string> = Object.fromEntries(UI_LOCALES.map((l) => [l.code, l.name]));
 
-function guessLocale(): string {
-  const lang = typeof navigator === 'undefined' ? 'en' : navigator.language;
-  if ((PRODUCT_LOCALES as readonly string[]).includes(lang)) return lang;
-  if (lang.startsWith('pt')) return 'pt-BR';
-  if (lang.startsWith('zh')) return /TW|HK|Hant/i.test(lang) ? 'zh-Hant' : 'zh-Hans';
-  const base = lang.split('-')[0] ?? 'en';
-  return (PRODUCT_LOCALES as readonly string[]).includes(base) ? base : 'en';
-}
-
 function describeError(e: unknown, t: (key: string, params?: Params) => string): string {
   if (e instanceof ProjectManagerError) return t(e.key, e.params);
   return t('studio/pm/error/generic', { detail: e instanceof Error ? e.message : String(e) });
@@ -40,7 +31,10 @@ export function ProjectManager({ fs, pickFolder }: ProjectManagerProps) {
   const t = useT();
   const setCurrent = useProjectSession((s) => s.setCurrent);
   const [title, setTitle] = useState('');
-  const [locale, setLocale] = useState(guessLocale);
+  // Idioma do jogo (#287): acompanha o idioma da interface do Studio até o autor escolher outro no seletor.
+  const uiLocale = useI18n((s) => s.locale);
+  const [chosenLocale, setLocale] = useState<string | null>(null);
+  const locale = chosenLocale ?? uiLocale;
   const [parent, setParent] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

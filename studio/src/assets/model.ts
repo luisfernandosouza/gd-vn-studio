@@ -3,6 +3,7 @@ import { VNError, formatPointer } from '../document';
 import { joinPath, type ProjectFs } from '../project-manager/fs';
 import { slugify, uniqueName } from '../project-manager/ids';
 import { t } from '../i18n';
+import { lab } from '../document/label';
 
 /**
  * Modelo do Asset Manager (M6-09): importação (Data Model §10.1), palco (§10.2), galeria (§10.5), versão
@@ -276,7 +277,7 @@ const assetPtr = (id: string, ...rest: (string | number)[]) => formatPointer(['a
 /** Registra os arquivos já copiados. O crédito vale para todos, como na importação de uma pasta (Req §11.3). */
 export const importAssets: Command<ImportArgs> = {
   id: 'assets.import',
-  label: (a) => (a.candidates.length === 1 ? 'Importar asset' : `Importar ${a.candidates.length} assets`),
+  label: (a) => (a.candidates.length === 1 ? lab('import_asset') : lab('import_assets', { count: a.candidates.length })),
   build(doc, a) {
     const taken = new Set(Object.keys(assetsOf(doc)));
     return a.candidates.map((c): Operation => {
@@ -340,7 +341,7 @@ const need = (doc: LogicalDocument, id: string): AssetRecord => {
 /** Grava (ou apaga, com `undefined`) um campo do asset. */
 export const setAssetField: Command<{ id: string; key: string; value: unknown }> = {
   id: 'assets.field.set',
-  label: (a) => `Alterar ${a.key} de ${a.id}`,
+  label: (a) => lab('asset_field', { key: a.key, id: a.id }),
   build(doc, a) {
     const rec = need(doc, a.id);
     const path = assetPtr(a.id, a.key);
@@ -351,7 +352,7 @@ export const setAssetField: Command<{ id: string; key: string; value: unknown }>
 
 export const setCredit: Command<{ id: string; credit: AssetCredit | null }> = {
   id: 'assets.credit.set',
-  label: (a) => (a.credit ? `Crédito de ${a.id}` : `Tirar crédito de ${a.id}`),
+  label: (a) => lab(a.credit ? 'credit_set' : 'credit_clear', { id: a.id }),
   build(doc, a) {
     const rec = need(doc, a.id);
     const path = assetPtr(a.id, 'credit');
@@ -363,7 +364,7 @@ export const setCredit: Command<{ id: string; credit: AssetCredit | null }> = {
 /** Marca ou desmarca "Mostrar na galeria". Desmarcar tira também a ordem. */
 export const setGallery: Command<{ id: string; on: boolean }> = {
   id: 'assets.gallery.set',
-  label: (a) => (a.on ? `Pôr ${a.id} na galeria` : `Tirar ${a.id} da galeria`),
+  label: (a) => lab(a.on ? 'gallery_add' : 'gallery_remove', { id: a.id }),
   build(doc, a) {
     const rec = need(doc, a.id);
     const ops: Operation[] = [];
@@ -400,7 +401,7 @@ export function galleryOrder(doc: LogicalDocument, section: 'images' | 'music'):
 /** Move um asset na ordem da galeria e renumera a seção inteira (0, 1, 2…), para a ordem ficar explícita. */
 export const moveInGallery: Command<{ id: string; to: number }> = {
   id: 'assets.gallery.move',
-  label: (a) => `Mudar a ordem de ${a.id} na galeria`,
+  label: (a) => lab('gallery_reorder', { id: a.id }),
   build(doc, a) {
     const rec = need(doc, a.id);
     const section = gallerySectionOf(rec.type);
@@ -419,7 +420,7 @@ export const moveInGallery: Command<{ id: string; to: number }> = {
 /** Âncora e escala do sprite (Data Model §10.2); `undefined` volta ao padrão. */
 export const setStage: Command<{ id: string; anchor?: [number, number]; scale?: number }> = {
   id: 'assets.stage.set',
-  label: (a) => `Palco de ${a.id}`,
+  label: (a) => lab('asset_stage', { id: a.id }),
   build(doc, a) {
     const rec = need(doc, a.id);
     if (rec.type !== 'sprite') throw new VNError('INVALID_PATCH', t('studio/assets/err_sprite_only', { id: a.id }));
@@ -448,7 +449,7 @@ export function validateStage(anchor: [number, number], scale: number): string[]
  */
 export const setCensored: Command<{ id: string; censored: AssetCensored | null }> = {
   id: 'assets.censored.set',
-  label: (a) => (a.censored ? `Versão censurada de ${a.id}` : `Tirar a versão censurada de ${a.id}`),
+  label: (a) => lab(a.censored ? 'censored_set' : 'censored_clear', { id: a.id }),
   build(doc, a) {
     const rec = need(doc, a.id);
     const path = assetPtr(a.id, 'censored');
