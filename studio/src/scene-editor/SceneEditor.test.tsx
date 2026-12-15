@@ -425,3 +425,20 @@ describe('teclado no Roteiro (F3.10, #302)', () => {
     expect(document.activeElement).toBe(textarea(created.id));
   });
 });
+
+describe('erros do editor em linguagem simples e fecháveis (F3.7, #299)', () => {
+  it('apagar o único passo explica o que fazer, deixa o caminho técnico só nos detalhes e pode ser fechado', () => {
+    const store = makeStore();
+    (store.getState().doc.scenes.s1 as { nodes: unknown[] }).nodes = [{ id: 'only', type: 'line', text: 'sozinho' }];
+    render(<SceneEditor store={store} initialSceneId="s1" />);
+    fireEvent.click(within(document.querySelector('[data-node="only"]') as HTMLElement).getByRole('button', { name: 'Remove' }));
+    const alert = screen.getByRole('alert');
+    expect(within(alert).getByText('A scene needs at least one step. Add another step before deleting this one.')).toBeVisible();
+    // o texto técnico existe, mas dentro de "Detalhes técnicos" (recolhido)
+    expect(alert.querySelector('details')?.open).toBe(false);
+    expect(within(alert).getByText('Technical details')).toBeInTheDocument();
+    expect(nodes(store)).toHaveLength(1);
+    fireEvent.click(within(alert).getByRole('button', { name: 'Dismiss message' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
