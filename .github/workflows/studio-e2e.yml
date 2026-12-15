@@ -83,7 +83,8 @@ jobs:
           Write-Output '--- tauri-driver (saída)'; Get-Content tauri-driver.log -ErrorAction SilentlyContinue
           Write-Output '--- tauri-driver (erro)'; Get-Content tauri-driver.err -ErrorAction SilentlyContinue
           Write-Output '--- msedgedriver'; Get-Command msedgedriver -ErrorAction SilentlyContinue | Format-List | Out-String
-          Get-Process | Where-Object { $_.Name -match 'vn-studio|msedge|webview|driver' } | Format-Table Name, Id | Out-String
+          Write-Output ('--- processos: ' + ((Get-Process | Where-Object { $_.Name -match 'vn-studio|msedge|webview|driver' } | ForEach-Object { "$($_.Name)#$($_.Id)" }) -join ', '))
+          Write-Output ('--- WebView2 runtime: ' + (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue).pv)
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
