@@ -11,7 +11,25 @@ export interface SearchHit {
   snippet: string;
 }
 
-const fold = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+/** Tira só as marcas latinas (U+0300–036F) e recompõe o resto: `é` e `e`+´ viram `e`, mas `が` continua `が` e `か` não o encontra. */
+const foldCluster = (c: string): string => c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase();
+const fold = (s: string): string => [...s.matchAll(/\P{M}\p{M}*|\p{M}+/gu)].map((m) => foldCluster(m[0])).join('');
+
+/** Texto sem acento e sem caixa, com a posição de cada trecho dele no texto original (o tamanho muda com a normalização). */
+function foldWithMap(s: string): { folded: string; start: number[]; end: number[] } {
+  let folded = '';
+  const start: number[] = [];
+  const end: number[] = [];
+  for (const m of s.matchAll(/\P{M}\p{M}*|\p{M}+/gu)) {
+    const f = foldCluster(m[0]);
+    for (let i = 0; i < f.length; i++) {
+      start.push(m.index);
+      end.push(m.index + m[0].length);
+    }
+    folded += f;
+  }
+  return { folded, start, end };
+}
 
 /** Textos que o autor escreve num passo: falas, perguntas, opções, rótulos, legendas e anotações (inclusive as versões censuradas). */
 export function stepTexts(node: SceneNode): string[] {
@@ -35,11 +53,20 @@ export function searchSteps(doc: LogicalDocument, query: string, sceneId?: strin
   for (const scene of scenes) {
     const nodes = (scene.nodes ?? []) as SceneNode[];
     for (const [i, node] of nodes.entries()) {
-      const text = stepTexts(node).find((t) => fold(t).includes(q));
-      if (text === undefined) continue;
-      const at = fold(text).indexOf(q);
-      const from = Math.max(0, at - 20);
-      hits.push({ sceneId: String(scene.id), sceneTitle: String(scene.title ?? scene.id), nodeId: node.id, step: i + 1, snippet: `${from > 0 ? '…' : ''}${text.slice(from, at + q.length + 40)}${at + q.length + 40 < text.length ? '…' : ''}` });
+      let found: { text: string; from: number; to: number } | undefined;
+      for (const text of stepTexts(node)) {
+        const { folded, start, end } = foldWithMap(text);
+        const at = folded.indexOf(q);
+        if (at >= 0) {
+          found = { text, from: start[at]!, to: end[at + q.length - 1]! };
+          break;
+        }
+      }
+      if (!found) continue;
+      const { text } = found;
+      const from = Math.max(0, found.from - 20);
+      const to = Math.min(text.length, found.to + 40);
+      hits.push({ sceneId: String(scene.id), sceneTitle: String(scene.title ?? scene.id), nodeId: node.id, step: i + 1, snippet: `${from > 0 ? '…' : ''}${text.slice(from, to)}${to < text.length ? '…' : ''}` });
       if (hits.length >= limit) return hits;
     }
   }
