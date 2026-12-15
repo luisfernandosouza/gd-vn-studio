@@ -1727,6 +1727,17 @@
     "studio/plugins/config/no_variables": "還沒有符合的變數（請在「變數」中建立）",
     "studio/plugins/config/no_assets": "還沒有符合的素材（請在「素材」中匯入）",
     "studio/plugins/config/perm_intro": "{name} 需要存取你所選的變數。",
-    "studio/plugins/config/save": "儲存並允許"
+    "studio/plugins/config/save": "儲存並允許",
+    "studio/ext/title": "擴充功能",
+    "studio/ext/none": "此專案中沒有可執行編輯器擴充功能的外掛。",
+    "studio/ext/status_loading": "啟動中…",
+    "studio/ext/status_ready": "執行中",
+    "studio/ext/status_failed": "啟動失敗",
+    "studio/ext/status_unavailable": "未執行（已關閉、未確認、無權限或此電腦上沒有程式碼）",
+    "studio/ext/commands": "外掛指令",
+    "studio/ext/panels": "外掛面板",
+    "studio/ext/run": "執行 {id}",
+    "studio/ext/show_panel": "顯示面板 {id}",
+    "studio/ext/message": "{name}：{message}"
   }
 }

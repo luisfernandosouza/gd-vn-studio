@@ -1,0 +1,4 @@
+.ext-dock { padding: 0.5rem 0.75rem; display: grid; gap: 0.5rem; }
+.ext-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.25rem; }
+.ext-commands, .ext-panels { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.ext-frame iframe { width: 100%; min-height: 16rem; border: 1px solid currentColor; border-radius: 6px; background: transparent; }

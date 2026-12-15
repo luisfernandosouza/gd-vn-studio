@@ -1727,6 +1727,17 @@
     "studio/plugins/config/no_variables": "Ainda não há variável compatível (crie uma em Variáveis)",
     "studio/plugins/config/no_assets": "Ainda não há asset compatível (importe um em Assets)",
     "studio/plugins/config/perm_intro": "{name} precisa de acesso à variável que você escolheu.",
-    "studio/plugins/config/save": "Salvar e permitir"
+    "studio/plugins/config/save": "Salvar e permitir",
+    "studio/ext/title": "Extensões",
+    "studio/ext/none": "Nenhum plugin deste projeto tem uma extensão de editor que possa rodar.",
+    "studio/ext/status_loading": "iniciando…",
+    "studio/ext/status_ready": "em execução",
+    "studio/ext/status_failed": "não conseguiu iniciar",
+    "studio/ext/status_unavailable": "não está rodando (desligado, sem confirmação, sem permissão ou sem o código neste computador)",
+    "studio/ext/commands": "Comandos dos plugins",
+    "studio/ext/panels": "Painéis dos plugins",
+    "studio/ext/run": "Executar {id}",
+    "studio/ext/show_panel": "Mostrar o painel {id}",
+    "studio/ext/message": "{name}: {message}"
   }
 }

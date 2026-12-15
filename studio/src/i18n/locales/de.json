@@ -1727,6 +1727,17 @@
     "studio/plugins/config/no_variables": "Noch keine passende Variable (in Variablen anlegen)",
     "studio/plugins/config/no_assets": "Noch kein passendes Asset (in Assets importieren)",
     "studio/plugins/config/perm_intro": "{name} braucht Zugriff auf die gewählte Variable.",
-    "studio/plugins/config/save": "Speichern und erlauben"
+    "studio/plugins/config/save": "Speichern und erlauben",
+    "studio/ext/title": "Erweiterungen",
+    "studio/ext/none": "Kein Plugin dieses Projekts hat eine lauffähige Editor-Erweiterung.",
+    "studio/ext/status_loading": "startet…",
+    "studio/ext/status_ready": "läuft",
+    "studio/ext/status_failed": "Start fehlgeschlagen",
+    "studio/ext/status_unavailable": "läuft nicht (aus, nicht bestätigt, ohne Berechtigung oder ohne Code auf diesem Computer)",
+    "studio/ext/commands": "Plugin-Befehle",
+    "studio/ext/panels": "Plugin-Bereiche",
+    "studio/ext/run": "{id} ausführen",
+    "studio/ext/show_panel": "Bereich {id} anzeigen",
+    "studio/ext/message": "{name}: {message}"
   }
 }

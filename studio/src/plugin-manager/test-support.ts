@@ -12,8 +12,8 @@ export const CATALOG_URL = 'https://catalog.test/official.json';
 export const FISHING_URL = 'https://github.com/luisfernandosouza/gd-vn-studio/releases/download/plugin-fishing-v1.0.0/vnstudio.fishing-1.0.0.vnplugin';
 
 /** Um `.vnplugin` mínimo (ZIP com `plugin.json` na raiz). */
-export function makePackage(manifest: Record<string, unknown>): Uint8Array {
-  return zipSync({ 'plugin.json': strToU8(JSON.stringify(manifest)), 'README.md': strToU8('# plugin\n') });
+export function makePackage(manifest: Record<string, unknown>, files: Record<string, string> = {}): Uint8Array {
+  return zipSync({ 'plugin.json': strToU8(JSON.stringify(manifest)), 'README.md': strToU8('# plugin\n'), ...Object.fromEntries(Object.entries(files).map(([name, text]) => [name, strToU8(text)])) });
 }
 
 export const fishingManifest = {
@@ -92,13 +92,13 @@ export function makeStore(io: PluginManagerIo, extra: Partial<LogicalDocument> =
 }
 
 /** Rede com o catálogo oficial e a Release do fishing, como na demo. */
-export async function netWithFishing(extraManifests: Record<string, unknown>[] = []): Promise<{ net: FakeNet; fishing: Uint8Array }> {
+export async function netWithFishing(extraManifests: Record<string, unknown>[] = [], extraFiles: Record<string, Record<string, string>> = {}): Promise<{ net: FakeNet; fishing: Uint8Array }> {
   const net = new FakeNet();
   const fishing = makePackage(fishingManifest);
   net.files.set(FISHING_URL, fishing);
   const plugins = [{ id: 'vnstudio.fishing', namespace: 'fishing', versions: [{ version: '1.0.0', url: FISHING_URL, integrity: await sriSha256(fishing), state: 'published', trust: 'official' }] }];
   for (const m of extraManifests) {
-    const bytes = makePackage(m);
+    const bytes = makePackage(m, extraFiles[String(m.id)]);
     const url = `https://example.test/${String(m.id)}-${String(m.version)}.vnplugin`;
     net.files.set(url, bytes);
     plugins.push({ id: String(m.id), namespace: String(m.namespace), versions: [{ version: String(m.version), url, integrity: await sriSha256(bytes), state: 'published', trust: 'official' }] });

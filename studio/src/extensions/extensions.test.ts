@@ -11,7 +11,7 @@ import * as fishing from '../../../plugins/fishing/vn_plugins/fishing/editor/src
 import { createDocumentStore, loadLogicalDocument, type DocumentStore } from '../document';
 import { MemoryFs } from '../project-manager/memory-fs';
 import { openProject } from '../project-manager/open';
-import { buildSrcdoc, createExtensionHost, EXTENSION_CSP, EXTENSION_SANDBOX, type ExtensionHostDeps, type PluginIdentity } from '.';
+import { BOOT_HASH, buildSrcdoc, createExtensionHost, EXTENSION_CSP, EXTENSION_SANDBOX, type ExtensionHostDeps, type PluginIdentity } from '.';
 
 const DEMO = resolve(__dirname, '../../../docs/specs/examples/demo-project');
 const SCENE = '019a7a00-1388-7f6b-b667-94bbd1305982';
@@ -177,9 +177,23 @@ describe('sandbox do iframe e testing', () => {
     expect(EXTENSION_SANDBOX).toBe('allow-scripts');
     expect(EXTENSION_CSP).toContain("default-src 'none'");
     expect(EXTENSION_CSP).toContain("connect-src 'none'");
-    const html = buildSrcdoc({ pluginId: 'a.b', namespace: 'b', clientSource: 'export {}', pluginSource: 'export const x = "</script><script>alert(1)</script>";' });
+    const html = buildSrcdoc();
+    // o srcdoc é estático: o código do plugin nunca entra nele, então não há como escapar do <script>
     expect(html.match(/<\/script>/g)).toHaveLength(1);
+    expect(html).not.toContain('alert');
+    expect(html).toBe(buildSrcdoc());
+    expect(EXTENSION_CSP).toContain(BOOT_HASH);
+    expect(EXTENSION_CSP).not.toMatch(/script-src[^;]*'unsafe-inline'/);
+    expect(EXTENSION_CSP).not.toMatch(/script-src[^;]*'unsafe-eval'/);
     expect(html).toContain('Content-Security-Policy');
+  });
+
+  it('a CSP do app (tauri.conf.json) lista o hash do bootstrap e blob:, sem unsafe-inline nos scripts', () => {
+    const conf = JSON.parse(readFileSync(resolve(__dirname, '../../src-tauri/tauri.conf.json'), 'utf8')) as { app: { security: { csp: string } } };
+    const scriptSrc = /script-src([^;]*)/.exec(conf.app.security.csp)?.[1] ?? '';
+    expect(scriptSrc).toContain(`'${BOOT_HASH}'`);
+    expect(scriptSrc).toContain('blob:');
+    expect(scriptSrc).not.toContain("'unsafe-inline'");
   });
 
   it('createTestHost roda a extensão do fishing pela mesma bridge', async () => {
