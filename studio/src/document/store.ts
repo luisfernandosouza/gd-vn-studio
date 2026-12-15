@@ -4,10 +4,11 @@ import { VNError } from './errors';
 import { applyPatch, withTests, type EditSource, type Operation } from './patch';
 import { cloneDiskState, commitSave, planSave, type DiskState, type LogicalDocument } from './logical-document';
 import { getValue, parsePointer } from './pointer';
+import { lab, type Label } from './label';
 
 /** Um passo de undo: o patch aplicado, o inverso e o que o autor vê no menu ("Desfazer <label>"). */
 export interface HistoryEntry {
-  label: string;
+  label: Label;
   source: EditSource;
   forward: Operation[];
   inverse: Operation[];
@@ -28,7 +29,7 @@ export interface DocumentState {
 }
 
 export interface EditOptions {
-  label?: string;
+  label?: Label;
   source?: EditSource;
   /**
    * Edições seguidas com a mesma chave em até `coalesceWindowMs` viram um passo só (digitar numa fala
@@ -42,7 +43,7 @@ export interface EditOptions {
 /** Comando do Studio: recebe o documento e devolve operações; o inverso vem do patch aplicado. */
 export interface Command<A = void> {
   id: string;
-  label: string | ((args: A) => string);
+  label: Label | ((args: A) => Label);
   build(doc: LogicalDocument, args: A): Operation[];
 }
 
@@ -168,7 +169,7 @@ export function createDocumentStore(options: DocumentStoreOptions): DocumentStor
     const result = applyPatch(prev.doc, input, { source });
     const refusal = options.guard?.(result.doc, prev.doc, source);
     if (refusal) throw new VNError('VALIDATION_FAILED', refusal);
-    let entry: HistoryEntry = { label: edit.label ?? 'Edição', source, forward: result.forward, inverse: result.inverse, at: now(), coalesceKey: edit.coalesceKey };
+    let entry: HistoryEntry = { label: edit.label ?? lab('edit'), source, forward: result.forward, inverse: result.inverse, at: now(), coalesceKey: edit.coalesceKey };
     if (result.forward.every((op) => op.op === 'test')) return entry;
     const top = prev.undoStack[prev.undoStack.length - 1];
     let undoStack = [...prev.undoStack];

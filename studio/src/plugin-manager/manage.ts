@@ -10,6 +10,7 @@ import { readLock, readLocalLock, updateLock, type LockEntry } from './lock';
 import { LFS_SUGGESTION_BYTES } from './package';
 import { confirmTrust, isTrusted, revokeTrust } from './trust';
 import { vendorPathFor } from './sources';
+import { lab } from '../document/label';
 
 const ptr = (id: string): string => `/plugins/${id.replace(/~/g, '~0').replace(/\//g, '~1')}`;
 
@@ -116,7 +117,7 @@ export async function storeInProject(store: DocumentStore, io: PluginManagerIo, 
   }
   const path = vendorPathFor(id, entry.version);
   await io.bytes.writeBytes(joinPath(root, path), bytes);
-  store.applyEdit([{ op: 'replace', path: `${ptr(id)}/source`, value: `path:${path}` }], { label: `Guardar o plugin ${id} no projeto`, autoTest: true });
+  store.applyEdit([{ op: 'replace', path: `${ptr(id)}/source`, value: `path:${path}` }], { label: lab('plugin_store', { id }), autoTest: true });
   await updateLock(io.fs, root, (plugins) => {
     plugins[id] = { ...entry, resolved: `path:${path}`, trust: 'local' };
   });
@@ -166,7 +167,7 @@ export async function removePlugin(store: DocumentStore, io: PluginManagerIo, ro
   }
   const entry = (await readLock(io.fs, root)).plugins[id];
   const ops: Operation[] = [{ op: 'remove', path: ptr(id) }];
-  store.applyEdit(ops, { label: `Remover o plugin ${id}`, autoTest: true });
+  store.applyEdit(ops, { label: lab('plugin_remove', { id }), autoTest: true });
   await updateLock(io.fs, root, (plugins) => {
     delete plugins[id];
   });

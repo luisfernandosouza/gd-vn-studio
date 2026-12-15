@@ -1,6 +1,7 @@
 import type { Command, LogicalDocument, Operation } from '../document';
 import { VNError } from '../document';
 import { ID_PATTERN, uniqueName } from '../project-manager/ids';
+import { lab } from '../document/label';
 
 /**
  * Modelo do Menu Editor (M7-01; UI Spec §9, Req §11). Cada ação do autor vira operações JSON Patch
@@ -144,7 +145,7 @@ export function validateScreenId(doc: LogicalDocument, id: string): string | nul
 
 export const createScreen: Command<CreateScreenArgs> = {
   id: 'menu.screen.create',
-  label: (a) => `Criar tela ${a.id}`,
+  label: (a) => lab('m_screen_create', { id: a.id }),
   build(doc, a) {
     const problem = validateScreenId(doc, a.id);
     if (problem) throw new VNError('VALIDATION_FAILED', problem);
@@ -155,7 +156,7 @@ export const createScreen: Command<CreateScreenArgs> = {
 
 export const deleteScreen: Command<{ id: string }> = {
   id: 'menu.screen.delete',
-  label: (a) => `Excluir tela ${a.id}`,
+  label: (a) => lab('m_screen_delete', { id: a.id }),
   build(doc, a) {
     needScreen(doc, a.id);
     return [{ op: 'remove', path: `/ui/${a.id}` }];
@@ -167,7 +168,7 @@ export type ScreenField = 'set' | 'background' | 'music' | 'transition' | 'modal
 /** Grava (ou apaga, com `undefined`) um campo da tela. */
 export const setScreenField: Command<{ screenId: string; field: ScreenField; value: unknown }> = {
   id: 'menu.screen.set_field',
-  label: (a) => `Ajustar ${a.field} da tela ${a.screenId}`,
+  label: (a) => lab('m_screen_field', { field: a.field, screen: a.screenId }),
   build(doc, a) {
     const screen = needScreen(doc, a.screenId);
     return writeField(`/ui/${a.screenId}`, screen, a.field, a.value);
@@ -194,7 +195,7 @@ export interface AddElementArgs {
 
 export const addElement: Command<AddElementArgs> = {
   id: 'menu.element.add',
-  label: (a) => `Adicionar ${String(a.element.type)} ${String(a.element.id)}`,
+  label: (a) => lab('m_element_add', { type: String(a.element.type), id: String(a.element.id) }),
   build(doc, a) {
     const screen = needScreen(doc, a.screenId);
     const id = String(a.element.id);
@@ -212,7 +213,7 @@ export const addElement: Command<AddElementArgs> = {
 
 export const deleteElement: Command<{ screenId: string; elementId: string }> = {
   id: 'menu.element.delete',
-  label: (a) => `Excluir elemento ${a.elementId}`,
+  label: (a) => lab('m_element_delete', { id: a.elementId }),
   build: (doc, a) => [{ op: 'remove', path: needElement(doc, a.screenId, a.elementId).path }],
 };
 
@@ -221,7 +222,7 @@ export const ELEMENT_FIELDS = ['text', 'tooltip', 'icon', 'asset', 'style', 'pos
 /** Grava (ou apaga, com `undefined`) um campo do elemento: texto, estilo, posição, condição… */
 export const setElementField: Command<{ screenId: string; elementId: string; field: string; value: unknown }> = {
   id: 'menu.element.set_field',
-  label: (a) => `Ajustar ${a.field} de ${a.elementId}`,
+  label: (a) => lab('m_element_field', { field: a.field, id: a.elementId }),
   build(doc, a) {
     if (a.field === 'id' || a.field === 'type') throw new VNError('VALIDATION_FAILED', 'O nome e o tipo do elemento não mudam.');
     const ref = needElement(doc, a.screenId, a.elementId);
@@ -232,7 +233,7 @@ export const setElementField: Command<{ screenId: string; elementId: string; fie
 /** Move o elemento para `position` (fração da resolução base, limitada a 0–1 e arredondada). */
 export const moveElement: Command<{ screenId: string; elementId: string; position: [number, number] }> = {
   id: 'menu.element.move',
-  label: (a) => `Mover ${a.elementId}`,
+  label: (a) => lab('m_element_move', { id: a.elementId }),
   build(doc, a) {
     const ref = needElement(doc, a.screenId, a.elementId);
     return writeField(ref.path, ref.element, 'position', [fraction(a.position[0]), fraction(a.position[1])]);
@@ -242,7 +243,7 @@ export const moveElement: Command<{ screenId: string; elementId: string; positio
 /** Muda a ordem do elemento entre os irmãos (a ordem também é a de foco dentro de um container). */
 export const reorderElement: Command<{ screenId: string; elementId: string; toIndex: number }> = {
   id: 'menu.element.reorder',
-  label: (a) => `Reordenar ${a.elementId}`,
+  label: (a) => lab('m_element_reorder', { id: a.elementId }),
   build(doc, a) {
     const ref = needElement(doc, a.screenId, a.elementId);
     const to = Math.min(Math.max(0, a.toIndex), ref.siblings.length - 1);
@@ -254,7 +255,7 @@ export const reorderElement: Command<{ screenId: string; elementId: string; toIn
 /** Duplica o elemento (com filhos) com ids novos. */
 export const duplicateElement: Command<{ screenId: string; elementId: string }> = {
   id: 'menu.element.duplicate',
-  label: (a) => `Duplicar ${a.elementId}`,
+  label: (a) => lab('m_element_duplicate', { id: a.elementId }),
   build(doc, a) {
     const screen = needScreen(doc, a.screenId);
     const ref = needElement(doc, a.screenId, a.elementId);
@@ -300,7 +301,7 @@ export interface ActionArgs {
 
 export const addAction: Command<ActionArgs & { action: Json; index?: number }> = {
   id: 'menu.action.add',
-  label: (a) => `Adicionar ação ${String(a.action.do)}`,
+  label: (a) => lab('m_action_add', { action: String(a.action.do) }),
   build(doc, a) {
     const { path, object } = ownerOf(doc, a.owner);
     if (!Array.isArray(object[a.list])) return [{ op: Object.hasOwn(object, a.list) ? 'replace' : 'add', path: `${path}/${a.list}`, value: [a.action] as never }];
@@ -311,7 +312,7 @@ export const addAction: Command<ActionArgs & { action: Json; index?: number }> =
 /** Troca a ação inteira (mudar o tipo da frase) ou, com `field`, grava um parâmetro dela. */
 export const setAction: Command<ActionArgs & { index: number; field?: string; value?: unknown; action?: Json }> = {
   id: 'menu.action.set',
-  label: (a) => `Ajustar ação ${a.index + 1}`,
+  label: (a) => lab('m_action_edit', { n: a.index + 1 }),
   build(doc, a) {
     const { path, object } = ownerOf(doc, a.owner);
     const list = (object[a.list] ?? []) as Json[];
@@ -325,7 +326,7 @@ export const setAction: Command<ActionArgs & { index: number; field?: string; va
 
 export const removeAction: Command<ActionArgs & { index: number }> = {
   id: 'menu.action.remove',
-  label: (a) => `Remover ação ${a.index + 1}`,
+  label: (a) => lab('m_action_remove', { n: a.index + 1 }),
   build(doc, a) {
     const { path, object } = ownerOf(doc, a.owner);
     const list = (object[a.list] ?? []) as Json[];
@@ -337,7 +338,7 @@ export const removeAction: Command<ActionArgs & { index: number }> = {
 
 export const moveAction: Command<ActionArgs & { index: number; toIndex: number }> = {
   id: 'menu.action.move',
-  label: (a) => `Reordenar ação ${a.index + 1}`,
+  label: (a) => lab('m_action_reorder', { n: a.index + 1 }),
   build(doc, a) {
     const { path, object } = ownerOf(doc, a.owner);
     const list = (object[a.list] ?? []) as Json[];
@@ -352,7 +353,7 @@ export const moveAction: Command<ActionArgs & { index: number; toIndex: number }
 /** Cria ou troca um estilo de botão do tema (`theme.json → styles`). */
 export const setThemeStyle: Command<{ name: string; style: Json }> = {
   id: 'menu.style.set',
-  label: (a) => `Salvar estilo ${a.name}`,
+  label: (a) => lab('m_style_save', { name: a.name }),
   build(doc, a) {
     if (!ID_PATTERN.test(a.name)) throw new VNError('VALIDATION_FAILED', 'Nome de estilo inválido.');
     const styles = doc.theme.styles as Json | undefined;
@@ -364,7 +365,7 @@ export const setThemeStyle: Command<{ name: string; style: Json }> = {
 /** Grava (ou apaga) um campo de um estilo existente (`image`, `text_color`, `hover`…). */
 export const setStyleField: Command<{ name: string; field: string; value: unknown }> = {
   id: 'menu.style.set_field',
-  label: (a) => `Ajustar ${a.field} do estilo ${a.name}`,
+  label: (a) => lab('m_style_field', { field: a.field, name: a.name }),
   build(doc, a) {
     const style = themeStylesOf(doc)[a.name];
     if (!style) throw new VNError('NOT_FOUND', `/theme/styles/${a.name}: estilo não existe.`);
@@ -374,7 +375,7 @@ export const setStyleField: Command<{ name: string; field: string; value: unknow
 
 export const deleteThemeStyle: Command<{ name: string }> = {
   id: 'menu.style.delete',
-  label: (a) => `Excluir estilo ${a.name}`,
+  label: (a) => lab('m_style_delete', { name: a.name }),
   build(doc, a) {
     if (!themeStylesOf(doc)[a.name]) throw new VNError('NOT_FOUND', `/theme/styles/${a.name}: estilo não existe.`);
     const users: string[] = [];
@@ -388,7 +389,7 @@ export const deleteThemeStyle: Command<{ name: string }> = {
 
 export const createSet: Command<{ id: string; firstLayer: { id: string; asset: string }; description?: string }> = {
   id: 'menu.set.create',
-  label: (a) => `Criar cenário ${a.id}`,
+  label: (a) => lab('m_set_create', { id: a.id }),
   build(doc, a) {
     if (!ID_PATTERN.test(a.id)) throw new VNError('VALIDATION_FAILED', 'Nome de cenário inválido.');
     if (doc.sets[a.id]) throw new VNError('VALIDATION_FAILED', 'Já existe um cenário com este nome.');
@@ -399,7 +400,7 @@ export const createSet: Command<{ id: string; firstLayer: { id: string; asset: s
 
 export const deleteSet: Command<{ id: string }> = {
   id: 'menu.set.delete',
-  label: (a) => `Excluir cenário ${a.id}`,
+  label: (a) => lab('m_set_delete', { id: a.id }),
   build(doc, a) {
     needSet(doc, a.id);
     const users = screensOf(doc).filter((s) => s.set === a.id).map((s) => String(s.id));
@@ -410,7 +411,7 @@ export const deleteSet: Command<{ id: string }> = {
 
 export const setSetField: Command<{ setId: string; field: 'description'; value: string | undefined }> = {
   id: 'menu.set.set_field',
-  label: (a) => `Ajustar ${a.field} do cenário ${a.setId}`,
+  label: (a) => lab('m_set_field', { field: a.field, set: a.setId }),
   build: (doc, a) => writeField(`/sets/${a.setId}`, needSet(doc, a.setId), a.field, a.value),
 };
 
@@ -422,7 +423,7 @@ const needLayer = (doc: LogicalDocument, setId: string, layerId: string): Json =
 
 export const addLayer: Command<{ setId: string; layer: Json; index?: number }> = {
   id: 'menu.layer.add',
-  label: (a) => `Adicionar camada ${String(a.layer.id)}`,
+  label: (a) => lab('m_layer_add', { id: String(a.layer.id) }),
   build(doc, a) {
     const set = needSet(doc, a.setId);
     const id = String(a.layer.id);
@@ -434,7 +435,7 @@ export const addLayer: Command<{ setId: string; layer: Json; index?: number }> =
 
 export const removeLayer: Command<{ setId: string; layerId: string }> = {
   id: 'menu.layer.remove',
-  label: (a) => `Remover camada ${a.layerId}`,
+  label: (a) => lab('m_layer_remove', { id: a.layerId }),
   build(doc, a) {
     const set = needSet(doc, a.setId);
     needLayer(doc, a.setId, a.layerId);
@@ -447,14 +448,14 @@ export const removeLayer: Command<{ setId: string; layerId: string }> = {
 
 export const setLayerField: Command<{ setId: string; layerId: string; field: string; value: unknown }> = {
   id: 'menu.layer.set_field',
-  label: (a) => `Ajustar ${a.field} da camada ${a.layerId}`,
+  label: (a) => lab('m_layer_field', { field: a.field, layer: a.layerId }),
   build: (doc, a) => writeField(`/sets/${a.setId}/layers/@${a.layerId}`, needLayer(doc, a.setId, a.layerId), a.field, a.value),
 };
 
 /** Cria ou troca um estado nomeado da camada (`asset`, `visible`, `opacity`, `tint`). */
 export const setLayerState: Command<{ setId: string; layerId: string; state: string; value: Json }> = {
   id: 'menu.layer.set_state',
-  label: (a) => `Estado ${a.state} da camada ${a.layerId}`,
+  label: (a) => lab('m_layer_state', { state: a.state, layer: a.layerId }),
   build(doc, a) {
     if (!ID_PATTERN.test(a.state)) throw new VNError('VALIDATION_FAILED', 'Nome de estado inválido.');
     const layer = needLayer(doc, a.setId, a.layerId);
@@ -467,7 +468,7 @@ export const setLayerState: Command<{ setId: string; layerId: string; state: str
 
 export const removeLayerState: Command<{ setId: string; layerId: string; state: string }> = {
   id: 'menu.layer.remove_state',
-  label: (a) => `Remover estado ${a.state}`,
+  label: (a) => lab('m_state_remove', { state: a.state }),
   build(doc, a) {
     const layer = needLayer(doc, a.setId, a.layerId);
     const states = (layer.states ?? {}) as Json;
@@ -479,7 +480,7 @@ export const removeLayerState: Command<{ setId: string; layerId: string; state: 
 
 export const addSetHotspot: Command<{ setId: string; hotspot: Json }> = {
   id: 'menu.hotspot.add',
-  label: (a) => `Adicionar hotspot ${String(a.hotspot.id)}`,
+  label: (a) => lab('m_hotspot_add', { id: String(a.hotspot.id) }),
   build(doc, a) {
     const set = needSet(doc, a.setId);
     const id = String(a.hotspot.id);
@@ -492,7 +493,7 @@ export const addSetHotspot: Command<{ setId: string; hotspot: Json }> = {
 
 export const setSetHotspotField: Command<{ setId: string; hotspotId: string; field: string; value: unknown }> = {
   id: 'menu.hotspot.set_field',
-  label: (a) => `Ajustar ${a.field} de ${a.hotspotId}`,
+  label: (a) => lab('m_hotspot_field', { field: a.field, id: a.hotspotId }),
   build(doc, a) {
     const { path, object } = ownerOf(doc, { kind: 'hotspot', setId: a.setId, hotspotId: a.hotspotId });
     return writeField(path, object, a.field, a.value);
@@ -501,7 +502,7 @@ export const setSetHotspotField: Command<{ setId: string; hotspotId: string; fie
 
 export const removeSetHotspot: Command<{ setId: string; hotspotId: string }> = {
   id: 'menu.hotspot.remove',
-  label: (a) => `Remover hotspot ${a.hotspotId}`,
+  label: (a) => lab('m_hotspot_remove', { id: a.hotspotId }),
   build(doc, a) {
     const { path } = ownerOf(doc, { kind: 'hotspot', setId: a.setId, hotspotId: a.hotspotId });
     const spots = (needSet(doc, a.setId).hotspots ?? []) as Json[];

@@ -1,5 +1,6 @@
 /// <reference types="node" />
 // @vitest-environment node
+import { lab } from './label';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -248,7 +249,7 @@ describe('undo/redo e autosave', () => {
     expect(deepEqual(store.getState().doc, first)).toBe(true);
     while (store.canRedo()) store.redo();
     expect(deepEqual(store.getState().doc, last)).toBe(true);
-    expect(store.undo()?.label).toBe('Edição');
+    expect(store.undo()?.label).toEqual(lab('edit'));
   });
 
   it('uma edição nova limpa o redo; edições do mesmo campo em sequência viram um passo', async () => {

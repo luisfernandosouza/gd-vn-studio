@@ -9,6 +9,7 @@ import { joinPath, type ProjectFs } from '../project-manager/fs';
 import { ID_PATTERN } from '../project-manager/ids';
 import { LOCALE_PATTERN, ROOT_FILES } from '../project-manager/layout';
 import type { OpenedProject } from '../project-manager/open';
+import { lab } from '../document/label';
 
 export type Ending = NonNullable<Project['endings']>[number];
 export type EventDecl = NonNullable<Project['events']>[number];
@@ -215,7 +216,7 @@ export function validateSettings(project: Project, ctx: Pick<SettingsContext, 'c
  */
 export async function applyProjectSettings(store: DocumentStore, project: Project): Promise<Project> {
   const clean = prune(project);
-  store.applyEdit([{ op: 'replace', path: '/project', value: clean }], { label: 'Configurações do projeto', autoTest: true });
+  store.applyEdit([{ op: 'replace', path: '/project', value: clean }], { label: lab('project_settings'), autoTest: true });
   await store.flush();
   const { saveStatus, saveError } = store.getState();
   if (saveStatus === 'error') throw new Error(saveError ?? 'falha ao gravar project.json');

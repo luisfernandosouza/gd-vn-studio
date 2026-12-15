@@ -13,6 +13,7 @@ export {
   type SavePlan,
 } from './logical-document';
 export { applyPatch, deepEqual, ENTITY_COLLECTIONS, isForbiddenForPlugin, withTests, type ApplyOptions, type EditSource, type Operation, type PatchResult } from './patch';
+export { lab, resolveLabel, type Label, type LabelRef } from './label';
 export { formatPointer, getValue, parsePointer, resolvePointer } from './pointer';
 export {
   createDocumentStore,

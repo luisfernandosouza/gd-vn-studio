@@ -2,13 +2,16 @@ import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 import { useT } from '../i18n';
 import { handleHistoryKey } from './history-keys';
+import { resolveLabel } from './label';
 import type { DocumentStore } from './store';
 
 /** Desfazer e Refazer do documento, com o nome da ação no botão (F1.7, #267). */
 export function HistoryButtons({ store }: { store: DocumentStore }) {
   const t = useT();
-  const undoLabel = useStore(store, (s) => s.undoStack[s.undoStack.length - 1]?.label ?? null);
-  const redoLabel = useStore(store, (s) => s.redoStack[s.redoStack.length - 1]?.label ?? null);
+  const undoRef = useStore(store, (s) => s.undoStack[s.undoStack.length - 1]?.label ?? null);
+  const redoRef = useStore(store, (s) => s.redoStack[s.redoStack.length - 1]?.label ?? null);
+  const undoLabel = undoRef === null ? null : resolveLabel(t, undoRef);
+  const redoLabel = redoRef === null ? null : resolveLabel(t, redoRef);
   return (
     <span className="history-buttons">
       <button
