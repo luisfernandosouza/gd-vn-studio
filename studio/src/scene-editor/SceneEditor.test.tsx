@@ -105,6 +105,7 @@ describe('SceneEditor', () => {
 
   it('o inspetor só grava texto no formato que o schema aceita: Valor e Gravar resposta em (#286)', () => {
     const store = makeStore();
+    (store.getState().doc.scenes.s1 as { variables?: unknown }).variables = [{ key: 'escolha', name: 'Escolha', type: 'string', default: '' }];
     render(<SceneEditor store={store} initialSceneId="s1" initialNodeId="n2" />);
     const opts = () => (nodes(store)[1] as unknown as { record?: string; options: { value?: string }[] });
     const value = screen.getByLabelText('Value');
@@ -115,11 +116,14 @@ describe('SceneEditor', () => {
     expect(opts().options[0]?.value).toBe('sim');
     fireEvent.change(value, { target: { value: '' } });
     expect(opts().options[0]).not.toHaveProperty('value');
-    const record = screen.getByLabelText('Record answer in');
-    fireEvent.change(record, { target: { value: 'Escolha' } });
-    expect(opts().record).toBeUndefined();
+    // "Gravar resposta em" é uma lista das variáveis do projeto pelo nome (F3.4): não se digita mais o nome técnico
+    const record = screen.getByLabelText('Record answer in') as HTMLSelectElement;
+    expect(record.tagName).toBe('SELECT');
+    expect([...record.options].map((o) => o.textContent)).toContain('Escolha');
     fireEvent.change(record, { target: { value: 'scene.escolha' } });
     expect(opts().record).toBe('scene.escolha');
+    fireEvent.change(record, { target: { value: '' } });
+    expect(opts()).not.toHaveProperty('record');
   });
 
   it('abre na cena e no passo pedidos por "Ir até lá" (M6-03)', () => {
@@ -539,5 +543,93 @@ describe('erros do editor em linguagem simples e fecháveis (F3.7, #299)', () =>
     expect(store.getState().undoStack).toHaveLength(0);
     fireEvent.click(within(alert).getByRole('button', { name: 'Dismiss message' }));
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('seletores por nome (F3.4, #296)', () => {
+  const setup = (nodesList: unknown[], extra?: (doc: Record<string, unknown>) => void, manifests?: ReadonlyMap<string, unknown>) => {
+    const store = makeStore();
+    const doc = store.getState().doc as unknown as Record<string, Record<string, unknown>>;
+    (doc.scenes!.s1 as { nodes: unknown[] }).nodes = nodesList;
+    doc.assets = { 'bg/beach': { type: 'background', path: 'bg/beach.png' }, 'music/calm': { type: 'audio_music', path: 'music/calm.ogg' }, 'sprites/alice_happy': { type: 'sprite', path: 's/h.png' } };
+    doc.characters = { alice: { id: 'alice', name: 'Alice', default_expression: 'neutral', expressions: { neutral: 'sprites/alice_happy', happy: 'sprites/alice_happy' } } };
+    extra?.(doc);
+    render(<SceneEditor store={store} initialSceneId="s1" initialNodeId={(nodesList[0] as { id: string }).id} manifests={manifests as never} />);
+    return store;
+  };
+  const options = (el: HTMLElement) => [...(el as HTMLSelectElement).options].map((o) => o.textContent);
+
+  it('expressão: lista as do personagem escolhido, com o padrão nomeado, e não grava texto livre', () => {
+    const store = setup([{ id: 'sh', type: 'show', character: 'alice' }]);
+    const box = screen.getByLabelText('Expression');
+    expect(options(box)).toEqual(['Default (neutral)', 'neutral', 'happy']);
+    fireEvent.change(box, { target: { value: 'happy' } });
+    expect((nodes(store)[0] as { expression?: string }).expression).toBe('happy');
+  });
+
+  it('expressão que sumiu do personagem continua visível e marcada', () => {
+    setup([{ id: 'sh', type: 'show', character: 'alice', expression: 'angry' }]);
+    expect(options(screen.getByLabelText('Expression'))).toContain('angry (not found in the project)');
+  });
+
+  it('áudio só oferece assets de áudio; fundo só oferece imagens', () => {
+    setup([{ id: 'au', type: 'audio', action: 'play', channel: 'music' }]);
+    expect(options(screen.getByLabelText('Asset'))).toEqual(['—', 'music/calm']);
+  });
+
+  it('fundo oferece imagens do projeto', () => {
+    setup([{ id: 'bg', type: 'background' }]);
+    expect(options(screen.getByLabelText('Asset'))).toEqual(['—', 'bg/beach', 'sprites/alice_happy']);
+  });
+
+  it('final e evento são listas do que o projeto declara (R012, W015): nada se digita, o órfão fica marcado', () => {
+    const store = setup(
+      [
+        { id: 'e1', type: 'end', ending: 'antigo' },
+        { id: 'e2', type: 'emit', event: 'story.peixe' },
+        { id: 'e3', type: 'end' },
+      ],
+      (doc) => {
+        (doc.project as unknown as Record<string, unknown>).endings = [{ id: 'bom', title: 'Final bom' }, { id: 'ruim', title: 'ruim' }];
+        (doc.project as unknown as Record<string, unknown>).events = [{ name: 'story.peixe' }, { name: 'story.sorvete' }];
+      },
+    );
+    const ending = screen.getByLabelText('Ending') as HTMLSelectElement;
+    expect(ending.tagName).toBe('SELECT');
+    expect(options(ending)).toEqual(['—', 'antigo (not found in the project)', 'Final bom (bom)', 'ruim']);
+    fireEvent.change(ending, { target: { value: 'bom' } });
+    expect((nodes(store)[0] as { ending?: string }).ending).toBe('bom');
+    fireEvent.click(document.querySelector('[data-node="e2"] .se-row') as HTMLElement);
+    const event = screen.getByLabelText('Event') as HTMLSelectElement;
+    expect(options(event)).toEqual(['—', 'story.peixe', 'story.sorvete']);
+    fireEvent.change(event, { target: { value: 'story.sorvete' } });
+    expect((nodes(store)[1] as { event?: string }).event).toBe('story.sorvete');
+  });
+
+  it('sem finais ou eventos declarados a lista diz onde cadastrar', () => {
+    setup([{ id: 'e1', type: 'end' }]);
+    expect(options(screen.getByLabelText('Ending'))).toEqual(['No endings declared — add them in Project settings']);
+  });
+
+  it('cursor: os cinco nomes prontos e as imagens do projeto', () => {
+    const store = setup([{ id: 'i', type: 'interact', hotspots: [{ id: 'h1', area: { rect: [0, 0, 1, 1] } }] }]);
+    const box = screen.getByLabelText('Cursor');
+    expect(options(box)).toEqual(['—', 'Default', 'Look', 'Talk', 'Use', 'Walk', 'bg/beach', 'sprites/alice_happy']);
+    fireEvent.change(box, { target: { value: 'look' } });
+    expect(((nodes(store)[0] as unknown as { hotspots: { cursor?: string }[] }).hotspots[0])?.cursor).toBe('look');
+  });
+
+  it('atividade: escolhida pelo nome, agrupada por plugin; sem manifesto, texto com a dica', () => {
+    const manifests = new Map([['fishing', { id: 'fishing', namespace: 'fishing', name: 'Pesca', activities: [{ id: 'fishing_game', name: 'Minigame de pesca', outcomes: ['won', 'lost'] }] }]]);
+    const store = setup([{ id: 'p', type: 'plugin', activity: 'fishing.old' }], undefined, manifests);
+    const box = screen.getByLabelText('Activity');
+    expect(options(box)).toEqual(['—', 'fishing.old (not found in the project)', 'Minigame de pesca']);
+    fireEvent.change(box, { target: { value: 'fishing.fishing_game' } });
+    expect((nodes(store)[0] as { activity?: string }).activity).toBe('fishing.fishing_game');
+  });
+
+  it('atividade sem plugin com manifesto cai no texto', () => {
+    setup([{ id: 'p', type: 'plugin', activity: 'x.y' }]);
+    expect((screen.getByLabelText('Activity') as HTMLInputElement).tagName).toBe('INPUT');
   });
 });

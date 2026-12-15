@@ -7,6 +7,7 @@ import { useEditor } from './context';
 import { useJsonDrafts } from './json-drafts';
 import { ConditionsEditor, EffectsEditor } from './LogicEditor';
 import type { FieldSpec } from './inspector-spec';
+import { ActivityPicker, AssetPicker, CursorPicker, EndingPicker, EventPicker, ExpressionPicker, VariablePicker } from './pickers';
 import type { Json, SceneNode } from './nodes';
 
 const FORMATS = {
@@ -174,17 +175,39 @@ export function Field({ node, spec, base = '' }: { node: SceneNode; spec: FieldS
       );
       break;
     case 'asset':
+      control = <AssetPicker label={label} value={str} kinds={spec.assets ?? 'any'} onChange={(v) => write(v)} />;
+      break;
     case 'set':
       control = (
         <select aria-label={label} value={str} onChange={(e) => write(e.target.value)}>
           {none}
-          {(spec.kind === 'asset' ? ctx.assets : ctx.sets).map((a) => (
+          {ctx.sets.map((a) => (
             <option key={a} value={a}>
               {a}
             </option>
           ))}
         </select>
       );
+      break;
+    case 'expression': {
+      const owner = spec.owner ? getValue(node, spec.owner) : undefined;
+      control = <ExpressionPicker label={label} characterId={typeof owner === 'string' ? owner : ''} value={str} onChange={(v) => write(v)} />;
+      break;
+    }
+    case 'ending':
+      control = <EndingPicker label={label} value={str} onChange={(v) => write(v)} />;
+      break;
+    case 'event':
+      control = <EventPicker label={label} value={str} onChange={(v) => write(v)} />;
+      break;
+    case 'cursor':
+      control = <CursorPicker label={label} value={str} onChange={(v) => write(v)} />;
+      break;
+    case 'activity':
+      control = <ActivityPicker label={label} value={str} onChange={(v) => write(v, true)} />;
+      break;
+    case 'variable':
+      control = <VariablePicker label={label} value={str} onChange={(v) => write(v)} />;
       break;
     case 'node':
       control = (

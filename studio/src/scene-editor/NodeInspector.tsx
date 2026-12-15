@@ -4,6 +4,7 @@ import { uuidv7 } from '../project-manager/ids';
 import { addItem, removeItem, runCommand, setBackgroundSource, setField, setSceneField, type AddItemArgs } from './commands';
 import { useEditor } from './context';
 import { Field } from './fields';
+import { AssetPicker } from './pickers';
 import { canCensor } from '../stream-mode/model';
 import { NODE_SPECS, type FieldSpec } from './inspector-spec';
 import { TERMINAL_TYPES, type Json, type NodeType, type SceneNode } from './nodes';
@@ -23,7 +24,6 @@ function BackgroundSource({ node }: { node: SceneNode }) {
   const t = useT();
   const ctx = useEditor();
   const source: 'asset' | 'set' = node.set !== undefined ? 'set' : 'asset';
-  const list = source === 'asset' ? ctx.assets : ctx.sets;
   const value = String(node[source] ?? '');
   const change = (next: 'asset' | 'set', v: string): void => runCommand(ctx.store, setBackgroundSource, { sceneId: ctx.sceneId, nodeId: node.id, source: next, value: v });
   return (
@@ -37,14 +37,18 @@ function BackgroundSource({ node }: { node: SceneNode }) {
       </label>
       <label className="se-field">
         <span>{t(`studio/scene/f/${source}`)}</span>
-        <select aria-label={t(`studio/scene/f/${source}`)} value={value} onChange={(e) => change(source, e.target.value)}>
-          <option value="">—</option>
-          {list.map((a) => (
-            <option key={a} value={a}>
-              {a}
-            </option>
-          ))}
-        </select>
+        {source === 'asset' ? (
+          <AssetPicker label={t('studio/scene/f/asset')} value={value} kinds="image" onChange={(v) => change('asset', v)} />
+        ) : (
+          <select aria-label={t('studio/scene/f/set')} value={value} onChange={(e) => change('set', e.target.value)}>
+            <option value="">—</option>
+            {ctx.sets.map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </select>
+        )}
       </label>
     </>
   );

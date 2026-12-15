@@ -13,6 +13,18 @@ export interface EditorContext {
   sets: string[];
   scenes: { id: string; title: string; chapter: string | null }[];
   chapters: { id: string; title: string }[];
+  /** Assets com tipo e caminho, para escolher pelo nome e mostrar a miniatura (F3.4). */
+  assetInfo?: { id: string; type: string; path: string }[];
+  /** Expressões de cada personagem e o asset de sprite de cada uma (F3.4). */
+  characterLooks?: Record<string, { expressions: string[]; sprites: Record<string, string>; defaultExpression?: string }>;
+  /** Finais declarados em `project.json → endings` (R012): o autor escolhe, não digita o id (F3.4). */
+  endings?: { id: string; title: string }[];
+  /** Eventos `story.*` declarados em `project.json → events` (W015) (F3.4). */
+  events?: { name: string; description?: string }[];
+  /** Eventos que os plugins instalados emitem (`plugin.json → events.emits`), p. ex. `fishing.completed` (F3.4). */
+  pluginEvents?: { name: string; plugin: string }[];
+  /** Atividades dos plugins instalados, `<namespace>.<atividade>` (F3.4). */
+  activities?: { value: string; label: string; plugin: string }[];
   /** Variáveis que condições e efeitos desta cena podem citar (Condition Editor, M6-06). */
   variables: VarInfo[];
 }
