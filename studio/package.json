@@ -16,6 +16,7 @@
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
     "audit:ui": "node scripts/audit-ui.mjs",
+    "test:e2e": "node --test e2e/app.e2e.mjs",
     "test:preview-real": "vitest run --config vitest.integration.config.ts",
     "preview:stage": "node scripts/stage-preview-runtime.mjs",
     "icons": "node scripts/gen-icons.mjs",
