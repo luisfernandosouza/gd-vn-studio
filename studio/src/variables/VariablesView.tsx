@@ -3,6 +3,7 @@ import type { DocumentStore } from '../document';
 import { useI18n } from '../i18n';
 import type { ProjectFs } from '../project-manager/fs';
 import type { PluginVariables } from './model';
+import { nativePluginIo } from '../plugin-manager/native-io';
 import { loadPluginVariables } from './plugins';
 import { VariableManager } from './VariableManager';
 
@@ -13,7 +14,9 @@ export function VariablesView({ store, fs, root, initialKey }: { store: Document
   useEffect(() => {
     if (!fs) return;
     let alive = true;
-    void loadPluginVariables(fs, root, store.getState().doc.plugins, locale).then((p) => alive && setPlugins(p));
+    void nativePluginIo(fs)
+      .then((io) => loadPluginVariables(fs, root, store.getState().doc.plugins, locale, io))
+      .then((p) => alive && setPlugins(p));
     return () => {
       alive = false;
     };

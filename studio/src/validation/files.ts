@@ -40,3 +40,12 @@ export function buildProjectFiles(
   }
   return { files, index };
 }
+
+/** Onde o Studio põe, só em memória, o manifesto de plugins que não são pasta (pacote, catálogo, GitHub). */
+export const MANIFEST_DIR = '.vnstudio/manifests';
+
+/** Pastas com manifesto trazido de fora, a passar ao validador como `pluginDirs`. */
+export function manifestDirs(root: string, external: ReadonlyMap<string, string>): string[] {
+  const prefix = `${normalizeRoot(root)}/${MANIFEST_DIR}/`;
+  return [...external.keys()].filter((k) => k.startsWith(prefix) && k.endsWith('/plugin.json')).map((k) => k.slice(0, -'/plugin.json'.length));
+}
