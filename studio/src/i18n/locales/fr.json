@@ -1560,6 +1560,7 @@
     "studio/hist/m_hotspot_remove": "Supprimer la zone {id}",
     "studio/scene/format_id": "Utilisez des minuscules, des chiffres et des tirets bas, en commençant par une lettre (ex. accepter_offre).",
     "studio/scene/format_varref": "Utilisez le nom complet de la variable, par ex. global.argent ou scene.choix.",
+    "studio/scene/picker/story_events": "Événements de l’histoire",
     "studio/scene/picker/no_endings": "Aucune fin déclarée : ajoutez-en dans les paramètres du projet",
     "studio/scene/picker/no_events": "Aucun événement déclaré : ajoutez-en dans les paramètres du projet",
     "studio/scene/picker/missing": "{name} (introuvable dans le projet)",

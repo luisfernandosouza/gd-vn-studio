@@ -1,7 +1,7 @@
 import { useT } from '../i18n';
 import { IconButton } from '../ui';
 import { useEditor } from './context';
-import { EventPicker } from './pickers';
+import { ConditionEventPicker } from './pickers';
 import {
   EFFECT_OPS,
   FN_ARITY,
@@ -276,7 +276,7 @@ function ConditionNode({ value, onChange, onRemove }: { value: Json; onChange: C
         ) : (
           <label className="lg-row">
             <span>{t('studio/logic/event_phrase')}</span>
-            <EventPicker label={t('studio/logic/aria/event')} value={String(value.event_since_last_selection ?? '')} onChange={(v) => onChange({ event_since_last_selection: v })} />
+            <ConditionEventPicker label={t('studio/logic/aria/event')} value={String(value.event_since_last_selection ?? '')} onChange={(v) => onChange({ event_since_last_selection: v })} />
           </label>
         )}
         {remove}

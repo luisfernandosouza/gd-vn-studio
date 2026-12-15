@@ -1560,6 +1560,7 @@
     "studio/hist/m_hotspot_remove": "Rimuovi hotspot {id}",
     "studio/scene/format_id": "Usa lettere minuscole, cifre e trattini bassi, iniziando con una lettera (es. accetta_offerta).",
     "studio/scene/format_varref": "Usa il nome completo della variabile, ad esempio global.denaro o scene.scelta.",
+    "studio/scene/picker/story_events": "Eventi della storia",
     "studio/scene/picker/no_endings": "Nessun finale dichiarato: aggiungili nelle impostazioni del progetto",
     "studio/scene/picker/no_events": "Nessun evento dichiarato: aggiungili nelle impostazioni del progetto",
     "studio/scene/picker/missing": "{name} (non presente nel progetto)",

@@ -72,6 +72,7 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
       endings: (((doc.project as Json).endings ?? []) as Json[]).map((e) => ({ id: String(e.id), title: String(e.title ?? e.id) })),
       events: (((doc.project as Json).events ?? []) as Json[]).map((e) => ({ name: String(e.name), ...(typeof e.description === 'string' ? { description: e.description } : {}) })),
       activities,
+      pluginEvents: [...(manifests ?? new Map<string, PluginManifest>()).values()].flatMap((m) => (m.events?.emits ?? []).map((e) => ({ name: e.name, plugin: m.name || m.id }))),
     };
   }, [store, sceneId, nodes, characters, doc, scenes, t, manifests]);
 

@@ -175,3 +175,42 @@ export function VariablePicker({ label, value, onChange }: { label: string; valu
     </select>
   );
 }
+
+/**
+ * Evento de uma condição "o evento aconteceu" (Req §3): os eventos `story.*` do projeto e os que os plugins instalados
+ * emitem (p. ex. o fim de um minijogo), estes agrupados por plugin.
+ */
+export function ConditionEventPicker({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const t = useT();
+  const ctx = useEditor();
+  const story = (ctx.events ?? []).map((e) => e.name);
+  const fromPlugins = ctx.pluginEvents ?? [];
+  const orphan = value !== '' && !story.includes(value) && !fromPlugins.some((e) => e.name === value);
+  const plugins = [...new Set(fromPlugins.map((e) => e.plugin))];
+  return (
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{story.length + fromPlugins.length === 0 && !orphan ? t('studio/scene/picker/no_events') : '—'}</option>
+      {orphan && <option value={value}>{t('studio/scene/picker/missing', { name: value })}</option>}
+      {story.length > 0 && (
+        <optgroup label={t('studio/scene/picker/story_events')}>
+          {story.map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </optgroup>
+      )}
+      {plugins.map((p) => (
+        <optgroup key={p} label={p}>
+          {fromPlugins
+            .filter((e) => e.plugin === p)
+            .map((e) => (
+              <option key={e.name} value={e.name}>
+                {e.name}
+              </option>
+            ))}
+        </optgroup>
+      ))}
+    </select>
+  );
+}

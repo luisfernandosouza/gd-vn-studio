@@ -1560,6 +1560,7 @@
     "studio/hist/m_hotspot_remove": "Quitar hotspot {id}",
     "studio/scene/format_id": "Usa minúsculas, dígitos y guiones bajos, empezando por una letra (p. ej. aceptar_oferta).",
     "studio/scene/format_varref": "Usa el nombre completo de la variable, como global.dinero o scene.eleccion.",
+    "studio/scene/picker/story_events": "Eventos de la historia",
     "studio/scene/picker/no_endings": "Ningún final declarado: agrégalos en Ajustes del proyecto",
     "studio/scene/picker/no_events": "Ningún evento declarado: agrégalos en Ajustes del proyecto",
     "studio/scene/picker/missing": "{name} (no existe en el proyecto)",

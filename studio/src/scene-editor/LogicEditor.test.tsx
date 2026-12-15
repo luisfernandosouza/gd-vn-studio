@@ -167,4 +167,18 @@ describe('efeitos em frases', () => {
     fireEvent.change(box, { target: { value: 'story.sorvete' } });
     expect((node(store, 0).options[0]!.visible_if as unknown[]).at(-1)).toEqual({ event_since_last_selection: 'story.sorvete' });
   });
+
+  it('condição "o minijogo terminou" também oferece os eventos que os plugins emitem, agrupados por plugin (F3.4)', () => {
+    const store = makeStore();
+    (store.getState().doc.project as Record<string, unknown>).events = [{ name: 'story.peixe' }];
+    const manifests = new Map([['fishing', { id: 'fishing', namespace: 'fishing', name: 'Pesca', events: { emits: [{ name: 'fishing.completed' }] } }]]);
+    render(<SceneEditor store={store} manifests={manifests as never} />);
+    select('n1');
+    const group = within(screen.getByRole('group', { name: 'Visible if' }));
+    fireEvent.change(group.getByLabelText('Shortcut…'), { target: { value: 'event' } });
+    const box = group.getByLabelText('Event name') as HTMLSelectElement;
+    expect([...box.querySelectorAll('optgroup')].map((g) => `${g.label}: ${[...g.querySelectorAll('option')].map((o) => o.value).join(',')}`)).toEqual(['Story events: story.peixe', 'Pesca: fishing.completed']);
+    fireEvent.change(box, { target: { value: 'fishing.completed' } });
+    expect((node(store, 0).options[0]!.visible_if as unknown[]).at(-1)).toEqual({ event_since_last_selection: 'fishing.completed' });
+  });
 });

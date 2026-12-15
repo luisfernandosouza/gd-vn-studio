@@ -1560,6 +1560,7 @@
     "studio/hist/m_hotspot_remove": "删除热区 {id}",
     "studio/scene/format_id": "请使用小写字母、数字和下划线，并以字母开头（例如 accept_offer）。",
     "studio/scene/format_varref": "请使用完整的变量名，例如 global.player_money 或 scene.choice。",
+    "studio/scene/picker/story_events": "故事事件",
     "studio/scene/picker/no_endings": "未声明任何结局——请在项目设置中添加",
     "studio/scene/picker/no_events": "未声明任何事件——请在项目设置中添加",
     "studio/scene/picker/missing": "{name}（项目中不存在）",
