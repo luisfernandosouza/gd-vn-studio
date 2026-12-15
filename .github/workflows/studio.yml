@@ -112,10 +112,14 @@ jobs:
       - name: Clippy
         if: runner.os == 'Linux'
         working-directory: studio/src-tauri
-        run: cargo clippy --locked --all-targets -- -D warnings
+        run: cargo clippy --locked --all-targets --features ipc-test -- -D warnings
       - name: Testes do Rust
         working-directory: studio/src-tauri
         run: cargo test --locked
+      - name: Teste do IPC de bytes (Linux)
+        if: runner.os == 'Linux'
+        working-directory: studio/src-tauri
+        run: cargo test --locked --features ipc-test ipc_ida_e_volta
       - name: Build
         run: npx tauri build --no-bundle -- --locked
       - name: Janela abre (Linux)

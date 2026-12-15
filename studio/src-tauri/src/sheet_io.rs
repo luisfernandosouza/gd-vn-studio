@@ -93,6 +93,7 @@ mod tests {
     }
 
     /// Pelo IPC de verdade (F6.3, #329): os bytes cruzam como corpo cru, nos dois sentidos, sem virar JSON.
+    #[cfg(feature = "ipc-test")]
     #[test]
     fn ipc_ida_e_volta_com_corpo_cru() {
         use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponseBody};
