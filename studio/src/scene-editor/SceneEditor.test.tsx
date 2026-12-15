@@ -257,3 +257,26 @@ describe('campo JSON nunca descarta texto em silêncio (F1.6, #266)', () => {
     expect(payload().value).toContain('"peso": 3');
   });
 });
+
+describe('Roteiro na ordem do fluxo (F3.9, #301)', () => {
+  it('recua os ramos, põe a junção depois deles e marca "vindo de" e os passos inalcançáveis', () => {
+    const store = makeStore();
+    const scene = store.getState().doc.scenes.s1 as { nodes: unknown[] };
+    scene.nodes = [
+      { id: 'q', type: 'choice', options: [{ id: 'o1', text: 'Sim', goto: 'x' }, { id: 'o2', text: 'Não', goto: 'y' }] },
+      { id: 'j', type: 'line', text: 'junção', next: 'e' },
+      { id: 'x', type: 'line', text: 'ramo sim', next: 'j' },
+      { id: 'y', type: 'line', text: 'ramo não', next: 'j' },
+      { id: 'e', type: 'end' },
+      { id: 'o', type: 'line', text: 'órfão' },
+    ];
+    render(<SceneEditor store={store} initialSceneId="s1" />);
+    const items = [...document.querySelectorAll('.se-script > li')].map((li) => `${li.getAttribute('data-depth')}:${li.getAttribute('data-node')}`);
+    expect(items).toEqual(['0:q', '1:x', '1:y', '0:j', '0:e', '0:o']);
+    expect(document.querySelector('[data-node="x"] .se-via')?.textContent).toBe('↳ Sim');
+    expect(document.querySelector('[data-node="j"] .se-came-from')?.textContent).toMatch(/^Coming from: .+, .+$/);
+    expect(document.querySelector('[data-node="o"] .se-unreachable-badge')).not.toBeNull();
+    // mover continua sendo pela ordem do array: o passo "o" sobe uma posição no array
+    expect(nodes(store).map((n) => n.id)).toEqual(['q', 'j', 'x', 'y', 'e', 'o']);
+  });
+});
