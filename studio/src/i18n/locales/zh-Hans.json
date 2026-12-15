@@ -1438,6 +1438,7 @@
     "studio/document_bar/label": "项目",
     "studio/save/saved": "已全部保存",
     "studio/save/saving": "正在保存…",
+    "studio/save/timeout": "磁盘在 {seconds} 秒内没有响应",
     "studio/save/error": "无法保存：{error}。Studio 会继续重试。",
     "studio/save/retry": "重试",
     "studio/scene/enum/kind/none": "无",

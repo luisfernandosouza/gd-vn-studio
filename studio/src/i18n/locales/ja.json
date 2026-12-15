@@ -1438,6 +1438,7 @@
     "studio/document_bar/label": "プロジェクト",
     "studio/save/saved": "すべて保存済み",
     "studio/save/saving": "保存中…",
+    "studio/save/timeout": "ディスクが {seconds} 秒間応答しませんでした",
     "studio/save/error": "保存できませんでした: {error}。Studio は再試行を続けます。",
     "studio/save/retry": "もう一度試す",
     "studio/scene/enum/kind/none": "なし",
