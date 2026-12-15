@@ -8,6 +8,7 @@ import { nativeProjectIo } from './project-manager/native-folder';
 import { OpenProjectSummary } from './project-manager/OpenProject';
 import { ProjectManager, type ProjectManagerProps } from './project-manager/ProjectManager';
 import { useProjectSession } from './project-manager/session';
+import { MediaProvider } from './media';
 import { useStudioStore } from './state/studio';
 import { PreferencesScreen } from './preferences/PreferencesScreen';
 import { PasswordDialog } from './export/PasswordDialog';
@@ -48,6 +49,14 @@ export function App({ io }: { io?: ProjectManagerProps } = {}) {
     document.documentElement.lang = locale;
   }, [locale]);
 
+  const screen = prefsOpen ? (
+    <PreferencesScreen {...(current ? { project: { fs: projectIo.fs, root: current.root } } : {})} />
+  ) : current ? (
+    <OpenProjectSummary fs={projectIo.fs} pickFolder={projectIo.pickFolder} pickFiles={projectIo.pickFiles} />
+  ) : (
+    <ProjectManager fs={projectIo.fs} pickFolder={projectIo.pickFolder} />
+  );
+
   return (
     <main className="app" data-ready={ready}>
       <UpdateBanner />
@@ -67,13 +76,7 @@ export function App({ io }: { io?: ProjectManagerProps } = {}) {
         {t(prefsOpen ? 'studio/prefs/back' : 'studio/prefs/open')}
       </button>
       {current && documentStore && <DocumentBar store={documentStore} />}
-      {prefsOpen ? (
-        <PreferencesScreen {...(current ? { project: { fs: projectIo.fs, root: current.root } } : {})} />
-      ) : current ? (
-        <OpenProjectSummary fs={projectIo.fs} pickFolder={projectIo.pickFolder} pickFiles={projectIo.pickFiles} />
-      ) : (
-        <ProjectManager fs={projectIo.fs} pickFolder={projectIo.pickFolder} />
-      )}
+      {current ? <MediaProvider root={current.root}>{screen}</MediaProvider> : screen}
     </main>
   );
 }

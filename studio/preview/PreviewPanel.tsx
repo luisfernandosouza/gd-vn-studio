@@ -48,6 +48,13 @@ export function PreviewPanel({ fs, root, createTransport, keepSaves: keepSavesPr
   const session = usePreviewStore((s) => s.session);
   const setSession = usePreviewStore((s) => s.setSession);
   const frameHost = useRef<HTMLDivElement>(null);
+  // O mapa do `vnpreview` é compartilhado com as miniaturas de mídia (F2.1): o painel só solta o que abriu.
+  const projectMapHeld = useRef(false);
+  const releaseProjectMap = useCallback(() => {
+    if (!projectMapHeld.current) return;
+    projectMapHeld.current = false;
+    void closePreviewProject();
+  }, []);
   const [kind, setKind] = useState<'runtime' | 'double' | 'window' | null>(null);
   const [opening, setOpening] = useState(false);
   const [mode, setMode] = useState<'panel' | 'window'>('panel');
@@ -84,6 +91,7 @@ export function PreviewPanel({ fs, root, createTransport, keepSaves: keepSavesPr
         next = new PreviewSession({ fs, root, transport: win.transport, urls: win.urls, keepSaves, token: win.token });
       } else {
         await openPreviewProject(root);
+        projectMapHeld.current = true;
         const { transport, kind } = await (createTransport ? createTransport(frameHost.current) : defaultTransport(frameHost.current, panelUrls, t('studio/preview/frame_title')));
         setKind(kind);
         setMode('panel');
@@ -103,16 +111,16 @@ export function PreviewPanel({ fs, root, createTransport, keepSaves: keepSavesPr
     setSession(null);
     setKind(null);
     frameHost.current?.replaceChildren();
-    void closePreviewProject();
+    releaseProjectMap();
     void closePreviewWindow();
-  }, [setSession]);
+  }, [releaseProjectMap, setSession]);
 
   useEffect(() => () => {
     usePreviewStore.getState().session?.dispose();
     usePreviewStore.getState().setSession(null);
-    void closePreviewProject();
+    releaseProjectMap();
     void closePreviewWindow();
-  }, []);
+  }, [releaseProjectMap]);
 
   const reloadFromDisk = useCallback(async () => {
     if (session) await session.update(await readProjectInput(fs, root)).catch(() => undefined);
