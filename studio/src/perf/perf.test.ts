@@ -14,14 +14,16 @@ import { bigSceneOf, DEFAULT_SIZE, makeSyntheticDocument } from './synthetic';
 
 /**
  * Metas de desempenho do Studio (F6.1, #327), medidas num projeto sintético de 200 cenas, 10 mil falas e 300 assets:
- *  - ≤ 16 ms por tecla (p95) numa cena de 500 passos (a edição em si, sem o desenho do React);
+ *  - ≤ 16 ms por tecla (p95) numa cena de 500 passos. Aqui só se mede o custo do MODELO (`applyEdit`, sem o desenho do
+ *    React). A meta COM desenho num navegador real (Chromium) ainda não está medida: pendente (#327 segue aberta);
  *  - validação do projeto inteiro ≤ 500 ms;
  *  - abrir o projeto (listar, ler e montar o documento) ≤ 3 s.
- * A máquina de referência é o PC do Luis (D7). A CI é o controle: antes de medir, o teste roda uma carga fixa e
+ * A máquina de referência é o PC do Luis (D7), onde esta calibração AINDA NÃO foi medida. A CI é o controle: antes de medir, o teste roda uma carga fixa e
  * escala as metas pela razão entre o tempo dela e o da máquina de referência (`REFERENCE_CALIBRATION_MS`), de modo
  * que uma máquina mais lenta não reprova por ser lenta. `VN_PERF_REPORT=<arquivo>` grava os números em JSON.
  */
 const BUDGET = { keystrokeP95Ms: 16, validateMs: 500, openMs: 3000 };
+// Estimativa provisória, a medir no PC de referência (D7); até lá, a escala é só uma folga para máquinas lentas.
 const REFERENCE_CALIBRATION_MS = 40;
 
 function calibrate(): number {
@@ -84,7 +86,7 @@ describe('desempenho no projeto sintético (F6.1)', () => {
     }
     const keystrokeP95 = p95(samples.slice(20));
 
-    const report = { scale: Number(scale.toFixed(2)), openMs: Math.round(openMs), validateMs: Math.round(validateMs), keystrokeP95Ms: Number(keystrokeP95.toFixed(2)), scenes: DEFAULT_SIZE.scenes, lines: lineCount, assets: DEFAULT_SIZE.assets };
+    const report = { scale: Number(scale.toFixed(2)), openMs: Math.round(openMs), validateMs: Math.round(validateMs), modelKeystrokeP95Ms: Number(keystrokeP95.toFixed(2)), scenes: DEFAULT_SIZE.scenes, lines: lineCount, assets: DEFAULT_SIZE.assets };
     console.info('[desempenho]', JSON.stringify(report));
     if (process.env.VN_PERF_REPORT) writeFileSync(process.env.VN_PERF_REPORT, JSON.stringify({ ...report, budget: BUDGET }, null, 2));
 

@@ -45,7 +45,8 @@ describe('desenho do editor de cenas ao digitar (F6.1)', () => {
     cleanup();
     const big = median(await typeIn(500));
     console.info('[desempenho:desenho]', JSON.stringify({ small50: Number(small.toFixed(1)), big500: Number(big.toFixed(1)) }));
-    // com a cena 10x maior, o desenho de uma tecla não pode crescer além disso: só a linha editada muda (antes da F6.2 eram 250 ms contra 20 ms)
-    expect(big).toBeLessThan(small * 10 + 20);
+    // com a cena 10x maior o desenho não pode crescer linearmente: só a linha editada é redesenhada (medido: ~5 ms contra ~24 ms;
+    // antes da F6.2 eram ~9 ms contra ~117 ms, que reprova aqui). Número absoluto em jsdom não vale como meta (#327).
+    expect(big).toBeLessThan(small * 6 + 20);
   }, 120_000);
 });
