@@ -5,7 +5,7 @@ import type { PluginLock, PluginManifest, ProjectPlugins } from '@vnstudio/plugi
 import { describe, expect, it } from 'vitest';
 import { PluginCache } from './cache.js';
 import { OFFICIAL_CATALOG_URL, type CatalogIndex } from './catalog.js';
-import { GITHUB_TOKEN_ENV, githubTokenProvider } from './credentials.js';
+import { GITHUB_TOKEN_ENV, githubTokenProvider, runGithubToken } from './credentials.js';
 import { prepareDependencies, type PrepareOptions } from './dependencies.js';
 import { DependencyError, NetworkError, type DependencyIssue } from './errors.js';
 import type { HttpGet } from './http.js';
@@ -503,5 +503,22 @@ describe('token do GitHub (spec 09 §3.1)', () => {
     expect(await githubTokenProvider({ [GITHUB_TOKEN_ENV]: ' t1 ' }, async () => 'k')()).toBe('t1');
     expect(await githubTokenProvider({}, async () => 'k')()).toBe('k');
     expect(await githubTokenProvider({}, async () => undefined)()).toBeUndefined();
+  });
+});
+
+describe('vnstudio github-token (#237)', () => {
+  it('imprime o token e sai com 0; sem token, não imprime nada e sai com 1', async () => {
+    const lines: string[] = [];
+    expect(await runGithubToken(async () => 'ghp_exemplo', (l) => lines.push(l))).toBe(0);
+    expect(lines).toEqual(['ghp_exemplo']);
+    const none: string[] = [];
+    expect(await runGithubToken(async () => undefined, (l) => none.push(l))).toBe(1);
+    expect(none).toEqual([]);
+  });
+
+  it('a variável de ambiente vence o chaveiro', async () => {
+    const out: string[] = [];
+    await runGithubToken(githubTokenProvider({ [GITHUB_TOKEN_ENV]: ' do_env ' }, async () => 'do_chaveiro'), (l) => out.push(l));
+    expect(out).toEqual(['do_env']);
   });
 });

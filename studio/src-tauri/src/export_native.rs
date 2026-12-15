@@ -248,6 +248,37 @@ pub async fn save_key_run(
     .map_err(|e| e.to_string())?
 }
 
+/// A saída do `vnstudio github-token` como token: só vale com código 0 e texto não vazio.
+fn parse_token_output(code: Option<i32>, stdout: &[u8]) -> Option<String> {
+    if code != Some(0) {
+        return None;
+    }
+    let token = String::from_utf8_lossy(stdout).trim().to_string();
+    if token.is_empty() {
+        None
+    } else {
+        Some(token)
+    }
+}
+
+/// Token de leitura do GitHub para plugins `github:` de repositórios privados (spec 09 §3.1, #237). Pede à CLI
+/// embutida (`vnstudio github-token`), que lê `VNSTUDIO_GITHUB_TOKEN` ou o chaveiro do sistema. Sem token, sem
+/// chaveiro ou sem CLI, devolve `None` (só repositórios públicos funcionam) e nunca falha a instalação.
+#[tauri::command]
+pub async fn github_token_read(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    let resources = app
+        .path()
+        .resource_dir()
+        .unwrap_or_else(|_| PathBuf::from("."));
+    let engine = embedded::locate_engine(&resources, cfg!(windows));
+    tauri::async_runtime::spawn_blocking(move || -> Option<String> {
+        let out = cli_command(engine.as_ref()).arg("github-token").output().ok()?;
+        parse_token_output(out.status.code(), &out.stdout)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
 /// `<Documentos>/VN Studio Builds/<project_id>/<versão>/` (BS §9.1).
 #[tauri::command]
 pub fn export_default_out_dir(
@@ -293,6 +324,14 @@ pub fn export_reveal(path: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn token_do_github_so_vale_com_codigo_zero_e_texto() {
+        assert_eq!(parse_token_output(Some(0), b"ghp_abc\n"), Some("ghp_abc".into()));
+        assert_eq!(parse_token_output(Some(0), b"  \n"), None);
+        assert_eq!(parse_token_output(Some(1), b"ghp_abc"), None);
+        assert_eq!(parse_token_output(None, b"ghp_abc"), None);
+    }
 
     #[test]
     fn so_aceita_os_subcomandos_da_chave_de_saves() {
