@@ -72,3 +72,7 @@
 .se-scene-row { display: flex; align-items: center; justify-content: space-between; gap: .25rem; }
 .se-scene-row > button:first-child { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .se-scene-none { opacity: .7; font-size: .9em; }
+
+.se-schema-form { display: grid; gap: .4rem; }
+.se-hint { opacity: .7; }
+.se-outcomes { border: 1px solid #8884; margin: 0 0 .5rem; }
