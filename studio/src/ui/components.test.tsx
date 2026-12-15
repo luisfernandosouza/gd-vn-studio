@@ -78,6 +78,20 @@ describe('SplitPane', () => {
   });
 });
 
+describe('Menu alinhado à direita (F6.5)', () => {
+  it('align="end" ancora o menu na borda direita do botão, para não passar da janela', () => {
+    const { container } = render(<Menu label="Menu" align="end" items={[{ id: 'a', label: 'Preferências', onSelect: () => {} }]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    expect(container.querySelector('.ui-menu-popup')).toHaveClass('ui-menu-popup-end');
+  });
+
+  it('sem align, o menu abre alinhado à esquerda do botão (como antes)', () => {
+    const { container } = render(<Menu label="Menu" items={[{ id: 'a', label: 'Preferências', onSelect: () => {} }]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    expect(container.querySelector('.ui-menu-popup')).not.toHaveClass('ui-menu-popup-end');
+  });
+});
+
 describe('Menu', () => {
   const setup = () => {
     const calls: string[] = [];

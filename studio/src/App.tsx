@@ -72,7 +72,7 @@ export function App({ io }: { io?: ProjectManagerProps } = {}) {
       <header className="app-bar">
         <h1>{current ? current.project.title : 'Visual Novel Studio'}</h1>
         {current && documentStore && <DocumentBar store={documentStore} />}
-        <Menu label={t('studio/app/menu')} items={menuItems} className="app-bar-menu" />
+        <Menu label={t('studio/app/menu')} items={menuItems} className="app-bar-menu" align="end" />
       </header>
       <div className="app-content">{screen}</div>
     </main>

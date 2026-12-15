@@ -100,6 +100,18 @@ npm test                 # testes unitários (Vitest)
 npm run tauri build      # build de release
 ```
 
+### Auditoria de interface (F6.4 e F6.5)
+
+`scripts/audit-ui.mjs` abre o Studio num Chromium (Playwright), sem Tauri, com um projeto em memória (`harness/`, não entra no app), e confere em cada aba e em cada menu/painel, nas cinco resoluções de referência (960×600, 1280×720, 1456×819 a 125%, 1920×1080, 2560×1440) e nos temas claro e escuro: rolagem horizontal da página e conteúdo fora da janela, contraste e atributos `aria` (axe-core, WCAG 2.1 A/AA), foco visível em toda parada da tabulação e `tabindex` positivo. Sai com erro se achar algo.
+
+```bash
+npm run dev &                       # servidor do harness, porta 1420
+npm run audit:ui                    # todas as resoluções (alguns minutos)
+npm run audit:ui -- --only 960x600 --shots /tmp/telas
+```
+
+O Playwright com Chromium precisa estar instalado (`PLAYWRIGHT_PATH` aponta o módulo, se não for o global).
+
 ### Instaladores (M8-03)
 
 O instalador leva tudo para abrir e exportar **sem internet** (spec 09 §1, §1.2; README das specs, "Godot embutido no Studio", ~150–250 MB): o runtime do Preview e o Godot (`scripts/stage-preview-runtime.mjs`, M6-14) e, de `scripts/stage-installer.mjs`, o Node, a CLI `vnstudio` compilada com só as dependências de produção, o template do runtime e o addon do Runtime SDK, os schemas e os presets (copiados de `docs/specs/`) e os templates de exportação de release do Godot 4.7.2 (Windows, Linux, macOS e Web). O script recusa `tests/`, `docs/`, `spikes/`, `.md` e mídia fora dos presets. Tudo vai para `src-tauri/resources/` (fora do Git) e `src-tauri/tauri.installer.conf.json` o põe no instalador.

@@ -79,10 +79,12 @@ export interface MenuProps {
   ariaLabel?: string;
   items: MenuItem[];
   className?: string;
+  /** Lado do botão em que o menu se alinha: `end` para botões junto à borda direita da janela (não passa da janela). */
+  align?: 'start' | 'end';
 }
 
 /** Botão que abre um menu de ações, com teclado e foco de volta ao botão ao fechar (F2.4, #291). */
-export function Menu({ label, ariaLabel, items, className }: MenuProps) {
+export function Menu({ label, ariaLabel, items, className, align = 'start' }: MenuProps) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -119,7 +121,7 @@ export function Menu({ label, ariaLabel, items, className }: MenuProps) {
         {label}
       </button>
       {open && (
-        <div id={id} className="ui-menu-popup">
+        <div id={id} className={align === 'end' ? 'ui-menu-popup ui-menu-popup-end' : 'ui-menu-popup'}>
           <MenuList items={items} label={ariaLabel ?? label} onClose={close} />
         </div>
       )}
