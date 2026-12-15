@@ -30,6 +30,8 @@ export interface HistoryPoint {
   at: number;
   /** Ponto de onde esta restauração veio. */
   restoredFrom?: string;
+  /** `build_id` de cada build gerado a partir deste ponto (BS §9.3): diz qual estado do projeto produziu o build enviado. */
+  buildIds?: string[];
   /** Caminho relativo → hash do conteúdo. */
   files: Record<string, string>;
 }
@@ -117,6 +119,15 @@ export async function createPoint(fs: ProjectFs, root: string, options: CreatePo
   if (options.restoredFrom !== undefined) point.restoredFrom = options.restoredFrom;
   await fs.writeText(pointPath(root, id), formatJson(point));
   return point;
+}
+
+/** Anota no ponto de `before-build` o `build_id` que ele gerou (BS §9.3). Regrava o manifesto do ponto de forma atômica. */
+export async function tagPointWithBuild(fs: ProjectFs, root: string, pointId: string, buildId: string): Promise<void> {
+  const path = pointPath(root, pointId);
+  const point = JSON.parse(await fs.readText(path)) as HistoryPoint;
+  if (point.buildIds?.includes(buildId)) return;
+  point.buildIds = [...(point.buildIds ?? []), buildId];
+  await fs.writeText(path, formatJson(point));
 }
 
 /** Um ponto de segurança que não pode atrapalhar o que o autor está fazendo: erro vira `null`. */
