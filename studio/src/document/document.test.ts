@@ -281,6 +281,23 @@ describe('undo/redo e autosave', () => {
     expect(fs.files.get('/demo/project.json')).toContain('Última');
   });
 
+  it('gravação que nunca responde vira erro com "Tentar de novo" e o autosave volta sozinho (#282)', async () => {
+    const { fs, doc, disk } = await demo();
+    const store = createDocumentStore({ fs, root: '/demo', doc, disk, saveTimeoutMs: 5000 });
+    const realWrite = fs.writeText.bind(fs);
+    fs.writeText = () => new Promise<void>(() => {});
+    store.applyEdit([{ op: 'add', path: '/project/title', value: 'Travou' }]);
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(store.getState().saveStatus).toBe('saving');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(store.getState().saveStatus).toBe('error');
+    expect(store.getState().saveError).toMatch(/5/);
+    fs.writeText = realWrite;
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(store.getState().saveStatus).toBe('saved');
+    expect(fs.files.get('/demo/project.json')).toContain('Travou');
+  });
+
   it('falha ao gravar mantém o estado sujo e tenta de novo', async () => {
     const { fs, doc, disk } = await demo();
     const store = createDocumentStore({ fs, root: '/demo', doc, disk });

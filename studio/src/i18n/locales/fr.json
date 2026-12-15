@@ -1427,6 +1427,7 @@
     "studio/document_bar/label": "Projet",
     "studio/save/saved": "Tout est enregistré",
     "studio/save/saving": "Enregistrement…",
+    "studio/save/timeout": "le disque n’a pas répondu en {seconds} s",
     "studio/save/error": "Impossible d'enregistrer : {error}. Le Studio continue d'essayer.",
     "studio/save/retry": "Réessayer"
   }

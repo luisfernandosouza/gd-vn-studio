@@ -1427,6 +1427,7 @@
     "studio/document_bar/label": "Projeto",
     "studio/save/saved": "Tudo salvo",
     "studio/save/saving": "Salvando…",
+    "studio/save/timeout": "o disco não respondeu em {seconds} s",
     "studio/save/error": "Não foi possível salvar: {error}. O Studio continua tentando.",
     "studio/save/retry": "Tentar de novo"
   }

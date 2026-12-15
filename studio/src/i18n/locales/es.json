@@ -1427,6 +1427,7 @@
     "studio/document_bar/label": "Proyecto",
     "studio/save/saved": "Todo guardado",
     "studio/save/saving": "Guardando…",
+    "studio/save/timeout": "el disco no respondió en {seconds} s",
     "studio/save/error": "No se pudo guardar: {error}. El Studio sigue intentándolo.",
     "studio/save/retry": "Intentar de nuevo"
   }

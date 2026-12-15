@@ -1,5 +1,6 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { ProjectFs } from '../project-manager/fs';
+import { t } from '../i18n';
 import { VNError } from './errors';
 import { applyPatch, withTests, type EditSource, type Operation } from './patch';
 import { cloneDiskState, commitSave, planSave, type DiskState, type LogicalDocument } from './logical-document';
@@ -58,6 +59,8 @@ export interface DocumentStoreOptions {
   saveDelayMs?: number;
   /** Tempo até tentar de novo depois de uma gravação que falhou. */
   retryDelayMs?: number;
+  /** Quanto esperar por uma gravação antes de tratá-la como travada e mostrar o erro com "Tentar de novo" (#282). */
+  saveTimeoutMs?: number;
   coalesceWindowMs?: number;
   maxHistory?: number;
   guard?: DocumentGuard;
@@ -103,6 +106,7 @@ export function createDocumentStore(options: DocumentStoreOptions): DocumentStor
   const { fs, root } = options;
   const saveDelay = options.saveDelayMs ?? 1000;
   const retryDelay = options.retryDelayMs ?? 2000;
+  const saveTimeout = options.saveTimeoutMs ?? 30_000;
   const coalesceWindow = options.coalesceWindowMs ?? 1000;
   const maxHistory = options.maxHistory ?? 1000;
   const now = options.now ?? Date.now;
@@ -129,6 +133,22 @@ export function createDocumentStore(options: DocumentStoreOptions): DocumentStor
     }, delay);
   };
 
+  /** Espera `work`, mas desiste depois de `saveTimeout`: uma gravação que nunca responde não pode prender o autosave (#282). */
+  const withTimeout = <T,>(work: Promise<T>): Promise<T> =>
+    new Promise<T>((resolve, reject) => {
+      const handle = setTimeout(() => reject(new Error(t('studio/save/timeout', { seconds: Math.round(saveTimeout / 1000) }))), saveTimeout);
+      work.then(
+        (v) => {
+          clearTimeout(handle);
+          resolve(v);
+        },
+        (e: unknown) => {
+          clearTimeout(handle);
+          reject(e);
+        },
+      );
+    });
+
   /** Grava em laço até alcançar a revisão atual; uma gravação por vez. */
   const save = (): Promise<void> => {
     if (inFlight) return inFlight;
@@ -137,9 +157,10 @@ export function createDocumentStore(options: DocumentStoreOptions): DocumentStor
         while (savedRevision !== store.getState().revision) {
           const { doc, revision } = store.getState();
           store.setState({ saveStatus: 'saving' });
-          const trial = cloneDiskState(disk);
+          let trial: DiskState;
           try {
-            await commitSave(fs, root, planSave(doc, trial), trial);
+            trial = cloneDiskState(disk);
+            await withTimeout(commitSave(fs, root, planSave(doc, trial), trial));
           } catch (e) {
             store.setState({ saveStatus: 'error', saveError: e instanceof Error ? e.message : String(e) });
             schedule(retryDelay);
@@ -151,6 +172,8 @@ export function createDocumentStore(options: DocumentStoreOptions): DocumentStor
         }
       } finally {
         inFlight = null;
+        // Nunca deixa uma edição sem gravação agendada (nem "Salvando…" para sempre).
+        if (!disposed && savedRevision !== store.getState().revision && store.getState().saveStatus !== 'error') schedule(saveDelay);
       }
     })();
     return inFlight;

@@ -1427,6 +1427,7 @@
     "studio/document_bar/label": "專案",
     "studio/save/saved": "已全部儲存",
     "studio/save/saving": "正在儲存…",
+    "studio/save/timeout": "磁碟在 {seconds} 秒內沒有回應",
     "studio/save/error": "無法儲存：{error}。Studio 會繼續重試。",
     "studio/save/retry": "重試"
   }
