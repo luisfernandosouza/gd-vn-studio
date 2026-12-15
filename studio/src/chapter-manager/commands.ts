@@ -154,6 +154,53 @@ export const moveScene: Command<MoveSceneArgs> = {
   },
 };
 
+export interface DuplicateSceneArgs {
+  sceneId: string;
+  /** Id da cópia. */
+  newId: string;
+  title: string;
+  /** Gera um id novo (UUID) para cada passo e item copiado. */
+  makeId: () => string;
+}
+
+/** Chaves cujo valor é o id de um passo da mesma cena. */
+const NODE_REF_KEYS = new Set(['next', 'goto', 'else', 'on_fail', 'on_error']);
+const ITEM_LISTS = new Set(['options', 'cases', 'hotspots']);
+
+/**
+ * Copia a cena com ids novos em todos os passos e itens (opções, casos, áreas), e reaponta para a cópia tudo que apontava
+ * para dentro da cena (`next`, `goto`, `else`, `on_fail`, `on_error`, desfechos de plugin, `start`). A cópia nasce no mesmo
+ * capítulo, sem ser `entry_scene` nem `fallback_scene` de ninguém, com o título dado.
+ */
+export const duplicateScene: Command<DuplicateSceneArgs> = {
+  id: 'scene.duplicate',
+  label: lab('duplicate_scene'),
+  build(doc, { sceneId, newId, title, makeId }) {
+    const scene = sceneOf(doc, sceneId);
+    const nodes = (scene.nodes ?? []) as Json[];
+    const nodeIds = new Map(nodes.map((n) => [String(n.id), makeId()]));
+    const remap = (value: unknown): unknown => {
+      if (Array.isArray(value)) return value.map(remap);
+      if (value && typeof value === 'object') {
+        return Object.fromEntries(
+          Object.entries(value as Json).map(([k, v]) => {
+            if (NODE_REF_KEYS.has(k) && typeof v === 'string') return [k, nodeIds.get(v) ?? v];
+            if (k === 'outcomes' && v && typeof v === 'object') return [k, Object.fromEntries(Object.entries(v as Json).map(([name, target]) => [name, typeof target === 'string' ? (nodeIds.get(target) ?? target) : target]))];
+            // itens de lista do passo (opções, casos, áreas) ganham id novo; `id` em outros lugares (params de plugin etc.) é dado do autor
+            if (ITEM_LISTS.has(k) && Array.isArray(v)) return [k, v.map((item) => ({ ...(remap(item) as Json), id: makeId() }))];
+            return [k, remap(v)];
+          }),
+        );
+      }
+      return value;
+    };
+    const copy: Json = { ...(scene as Json), id: newId, title };
+    copy.nodes = nodes.map((n) => ({ ...(remap(n) as Json), id: nodeIds.get(String(n.id)) as string })) as Json[];
+    if (typeof scene.start === 'string') copy.start = nodeIds.get(scene.start) ?? scene.start;
+    return [{ op: 'add', path: `/scenes/${newId}`, value: copy }];
+  },
+};
+
 /** Nós `end` de outras cenas que mandam para a cena (`then: { scene }`). */
 function endsPointingTo(doc: LogicalDocument, sceneId: string): string[] {
   const found: string[] = [];
