@@ -1663,6 +1663,13 @@
     "studio/menu/group": "グループ {id}",
     "studio/menu/gallery_unlocked": "{source}：すべて解放済み",
     "studio/menu/gallery_locked": "{source}：プレイヤーが見るまでロック",
-    "studio/menu/image_hidden": "非表示の画像"
+    "studio/menu/image_hidden": "非表示の画像",
+    "studio/scene/test_scene": "このシーンからテスト",
+    "studio/scene/test_scene_hint": "この冒頭からプレビューを開始します (F5)",
+    "studio/scene/test_node": "このステップからテスト",
+    "studio/scene/test_node_hint": "選択したステップからプレビューを開始します (Shift+F5)",
+    "studio/scene/test_no_preview": "先にプレビューを開いてください（プレビューパネル → 開く）。",
+    "studio/scene/test_not_ready": "プレビューはまだ起動中です。しばらくしてからもう一度お試しください。",
+    "studio/scene/test_failed": "テストを開始できませんでした: {detail}"
   }
 }
