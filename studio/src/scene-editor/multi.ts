@@ -109,3 +109,21 @@ export const stepClipboard = {
   get: (): SceneNode[] => structuredClone(clipboard),
   size: (): number => clipboard.length,
 };
+
+/** "Organizar" do Grafo (F5.3): apaga as posições salvas (`editor.x/y`) para o layout automático valer de novo, num só passo de desfazer. */
+export const organizeGraph: Command<{ sceneId: string }> = {
+  id: 'scene.graph.organize',
+  label: lab('organize_graph'),
+  build(doc, { sceneId }) {
+    const ops: Operation[] = [];
+    for (const node of sceneNodes(doc, sceneId)) {
+      const ed = node.editor as Json | undefined;
+      if (!ed || (typeof ed.x !== 'number' && typeof ed.y !== 'number')) continue;
+      const rest = Object.keys(ed).filter((k) => k !== 'x' && k !== 'y');
+      const base = `/scenes/${sceneId}/nodes/@${node.id}/editor`;
+      if (rest.length === 0) ops.push({ op: 'remove', path: base });
+      else for (const k of ['x', 'y']) if (k in ed) ops.push({ op: 'remove', path: `${base}/${k}` });
+    }
+    return ops;
+  },
+};

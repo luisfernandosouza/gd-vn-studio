@@ -93,3 +93,5 @@
 .se-type { border-left: .25rem solid hsl(var(--step-hue, 0) 65% 55%); padding-left: .4rem; }
 .se-type-icon { display: inline-block; width: 1.3em; text-align: center; }
 .se-card { border-left: .3rem solid hsl(var(--step-hue, 0) 65% 55%); }
+.se-graph { position: relative; }
+.se-graph-organize { position: absolute; z-index: 5; top: .4rem; right: .4rem; }

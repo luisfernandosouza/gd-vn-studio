@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { useT } from '../i18n';
 import { connect, runCommand, setPosition } from './commands';
 import { useEditor } from './context';
+import { organizeGraph, removeNodes } from './multi';
 import { stepIcon, stepStyle } from './step-style';
 import { layoutNodes, nodeHandles, sceneEdges, type Handle as HandleId } from './graph';
 import '../stream-mode/stream-mode.css';
@@ -87,6 +88,9 @@ export function GraphView({ nodes, start, selected, onSelect, onError }: { nodes
   };
   return (
     <div className="se-graph" aria-label={t('studio/scene/view_graph')}>
+      <button type="button" className="se-graph-organize" title={t('studio/scene/organize_hint')} onClick={() => run(() => runCommand(ctx.store, organizeGraph, { sceneId: ctx.sceneId }))}>
+        {t('studio/scene/organize')}
+      </button>
       <ReactFlowProvider key={ctx.sceneId}>
         <ReactFlow
           minZoom={0.1}
@@ -100,7 +104,12 @@ export function GraphView({ nodes, start, selected, onSelect, onError }: { nodes
           onPaneClick={() => onSelect(null)}
           onNodeDragStop={(_, n) => run(() => runCommand(ctx.store, setPosition, { sceneId: ctx.sceneId, nodeId: n.id, x: n.position.x, y: n.position.y }))}
           onConnect={(c: Connection) => run(() => runCommand(ctx.store, connect, { sceneId: ctx.sceneId, nodeId: c.source, handle: (c.sourceHandle ?? 'next') as HandleId, target: c.target }))}
-          onBeforeDelete={async ({ edges }) => ({ nodes: [], edges })}
+          onBeforeDelete={async ({ nodes: gone, edges }) => {
+            // Apagar um passo leva as ligações dele junto (o `removeNodes` religa o fluxo): só as ligações soltas passam por aqui.
+            const ids = new Set(gone.map((n) => n.id));
+            return { nodes: ids.size >= ctx.nodeIds.length ? [] : gone, edges: edges.filter((e) => !ids.has(e.source) && !ids.has(e.target)) };
+          }}
+          onNodesDelete={(gone) => run(() => runCommand(ctx.store, removeNodes, { sceneId: ctx.sceneId, nodeIds: gone.map((n) => n.id) }))}
           onEdgesDelete={(edges) => run(() => edges.forEach((e) => runCommand(ctx.store, connect, { sceneId: ctx.sceneId, nodeId: e.source, handle: (e.data?.handle ?? 'next') as HandleId, target: null })))}
         >
           <Background />
