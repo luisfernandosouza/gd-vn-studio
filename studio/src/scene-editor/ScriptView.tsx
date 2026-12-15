@@ -1,7 +1,8 @@
-import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { useT } from '../i18n';
 import { uuidv7 } from '../project-manager/ids';
 import { addNode, moveNode, removeNode, runCommand, setField } from './commands';
+import { pasteNodes, removeNodes, setCensorMany, stepClipboard } from './multi';
 import type { DocumentStore } from '../document/store';
 import { useEditor } from './context';
 import { canMoveInFlow, flowOrder } from './flow';
@@ -68,8 +69,54 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
       if (warnings.unreachable.length) notes.push(t('studio/scene/move/unreachable', { steps: warnings.unreachable.map(label).join(', ') }));
       setMoveNotice(notes);
     });
-  // Teclado (F3.10): Enter cria fala, Tab troca a personagem, ↑/↓ navegam, Alt+↑/↓ movem, Delete apaga.
   const pendingFocus = useRef<{ id: string; where: 'row' | 'text' } | null>(null);
+  // Seleção de vários passos (F5.1): `selected` é o principal; Ctrl/Cmd+clique soma ou tira, Shift+clique pega o intervalo do roteiro.
+  const [extra, setExtra] = useState<string[]>([]);
+  const chosenIds = useMemo(() => {
+    const set = new Set(extra);
+    if (selected) set.add(selected);
+    return rows.map((x) => x.node.id).filter((id) => set.has(id));
+  }, [extra, selected, rows]);
+  const chosenSet = useMemo(() => new Set(chosenIds), [chosenIds]);
+  const copyChosen = (): void => stepClipboard.set(nodes.filter((n) => chosenSet.has(n.id)).sort((a, b) => (indexOf.get(a.id) ?? 0) - (indexOf.get(b.id) ?? 0)));
+  const pasteAfter = (afterId: string | undefined): void => {
+    const copied = stepClipboard.get();
+    if (copied.length === 0) return;
+    const made: string[] = [];
+    runCommand(ctx.store, pasteNodes, { sceneId: ctx.sceneId, nodes: copied, afterId, newId: () => (made[made.length] = uuidv7()) });
+    const first = made[0];
+    if (first) {
+      onSelect(first);
+      setExtra(made.slice(1, copied.length));
+    }
+  };
+  const lastChosen = (): string | undefined => chosenIds[chosenIds.length - 1];
+  const removeChosen = (): void => {
+    const ids = [...chosenIds];
+    const all = rows.map((x) => x.node.id);
+    const near = all.slice(all.indexOf(ids[ids.length - 1]!) + 1).find((id) => !chosenSet.has(id)) ?? [...all].reverse().find((id) => !chosenSet.has(id));
+    if (ids.length === 1) runCommand(ctx.store, removeNode, { sceneId: ctx.sceneId, nodeId: ids[0]! });
+    else runCommand(ctx.store, removeNodes, { sceneId: ctx.sceneId, nodeIds: ids });
+    setExtra([]);
+    if (near) {
+      pendingFocus.current = { id: near, where: 'row' };
+      onSelect(near);
+    }
+  };
+  const pick = (id: string, e: MouseEvent): void => {
+    if ((e.ctrlKey || e.metaKey) && selected && id !== selected) {
+      setExtra((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+    } else if (e.shiftKey && selected) {
+      const ids = rows.map((x) => x.node.id).filter((nid) => isShown(rows.find((x) => x.node.id === nid)!.node));
+      const a = ids.indexOf(selected);
+      const b = ids.indexOf(id);
+      if (a >= 0 && b >= 0) setExtra(ids.slice(Math.min(a, b), Math.max(a, b) + 1).filter((x) => x !== selected));
+    } else {
+      setExtra([]);
+      onSelect(id);
+    }
+  };
+  // Teclado (F3.10): Enter cria fala, Tab troca a personagem, ↑/↓ navegam, Alt+↑/↓ movem, Delete apaga.
   useEffect(() => {
     const want = pendingFocus.current;
     if (!want) return;
@@ -121,6 +168,24 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
     } else if (e.key === 'Enter') {
       e.preventDefault();
       act(() => addLineAfter(node))();
+    } else if ((e.ctrlKey || e.metaKey) && !e.altKey && ['c', 'x', 'v', 'd'].includes(e.key.toLowerCase())) {
+      e.preventDefault();
+      const k = e.key.toLowerCase();
+      if (k === 'c' || k === 'x') {
+        copyChosen();
+        if (k === 'x') act(removeChosen)();
+      } else if (k === 'v') act(() => pasteAfter(lastChosen()))();
+      else
+        act(() => {
+          copyChosen();
+          pasteAfter(lastChosen());
+        })();
+    } else if (e.key === 'Escape' && extra.length > 0) {
+      e.preventDefault();
+      setExtra([]);
+    } else if (e.key === 'Delete' && chosenIds.length > 1) {
+      e.preventDefault();
+      act(removeChosen)();
     } else if (e.key === 'Delete') {
       e.preventDefault();
       const all = visibleRows();
@@ -155,11 +220,12 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
   // Objeto estável: as linhas (memo) chamam sempre a versão mais recente das funções sem receber funções novas a cada tecla.
   const latest = useRef<RowHandlers | null>(null);
   useEffect(() => {
-    latest.current = { onSelect, onRowKey, onTextKey, move: (id, to) => move(id, to)(), remove: (nodeId) => act(() => runCommand(ctx.store, removeNode, { sceneId: ctx.sceneId, nodeId }))() };
+    latest.current = { onSelect, onPick: pick, onRowKey, onTextKey, move: (id, to) => move(id, to)(), remove: (nodeId) => act(() => runCommand(ctx.store, removeNode, { sceneId: ctx.sceneId, nodeId }))() };
   });
   const handlers = useMemo<RowHandlers>(
     () => ({
       onSelect: (id) => latest.current?.onSelect(id),
+      onPick: (id, e) => latest.current?.onPick(id, e),
       onRowKey: (e, r) => latest.current?.onRowKey(e, r),
       onTextKey: (e, r) => latest.current?.onTextKey(e, r),
       move: (id, to) => latest.current?.move(id, to),
@@ -186,6 +252,20 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
         {t('studio/scene/notes_filter', { count: withNotes })}
       </label>
     )}
+    {chosenIds.length > 1 && (
+      <div className="se-multi" role="toolbar" aria-label={t('studio/scene/multi/label')}>
+        <span role="status">{t('studio/scene/multi/count', { count: chosenIds.length })}</span>
+        <button type="button" onClick={copyChosen}>{t('studio/scene/multi/copy')}</button>
+        <button type="button" onClick={() => act(() => { copyChosen(); pasteAfter(lastChosen()); })()}>{t('studio/scene/multi/duplicate')}</button>
+        <button type="button" onClick={() => act(removeChosen)()}>{t('studio/scene/multi/delete')}</button>
+        {(['only', 'skip', undefined] as const).map((v) => (
+          <button key={String(v)} type="button" onClick={() => act(() => runCommand(ctx.store, setCensorMany, { sceneId: ctx.sceneId, nodeIds: chosenIds.filter((id) => canCensor(nodes.find((n) => n.id === id)!)), value: v }))()}>
+            {t(v === 'only' ? 'studio/stream/only_censored' : v === 'skip' ? 'studio/stream/only_uncensored' : 'studio/scene/multi/both')}
+          </button>
+        ))}
+        <button type="button" onClick={() => setExtra([])}>{t('studio/scene/multi/clear')}</button>
+      </div>
+    )}
     <ol className="se-script" aria-label={t('studio/scene/view_script')}>
       {rows.map((row, r) => {
         const node = row.node;
@@ -210,7 +290,7 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
             via={row.via}
             cameFrom={row.cameFrom.map(stepLabel).join(', ')}
             isStart={node.id === start}
-            selected={node.id === selected}
+            selected={chosenSet.has(node.id)}
             tabStop={node.id === tabStop}
             stream={stream}
             skipped={skipped}
@@ -230,6 +310,7 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
 
 interface RowHandlers {
   onSelect: (id: string) => void;
+  onPick: (id: string, e: MouseEvent) => void;
   onRowKey: (e: KeyboardEvent<HTMLElement>, r: number) => void;
   onTextKey: (e: KeyboardEvent<HTMLElement>, r: number) => void;
   move: (nodeId: string, toIndex: number) => void;
@@ -274,7 +355,7 @@ const ScriptRow = memo(function ScriptRow(p: ScriptRowProps) {
     <li data-node={node.id} data-depth={p.depth} className={[p.selected ? 'selected' : '', p.unreachable ? 'se-unreachable' : ''].filter(Boolean).join(' ') || undefined} style={p.depth ? { marginLeft: `${p.depth * 1.5}rem` } : undefined}>
       {p.headingBefore && <p className="se-flow-heading">{t('studio/scene/flow/unreachable_heading')}</p>}
       {p.via !== undefined && <p className="se-via">↳ {p.via}</p>}
-      <div className="se-row" tabIndex={p.tabStop ? 0 : -1} aria-keyshortcuts="Enter Delete Alt+ArrowUp Alt+ArrowDown" onClick={() => handlers.onSelect(node.id)} onKeyDown={(e) => handlers.onRowKey(e, r)}>
+      <div className="se-row" tabIndex={p.tabStop ? 0 : -1} aria-selected={p.selected || undefined} aria-keyshortcuts="Enter Delete Control+C Control+V Control+D Alt+ArrowUp Alt+ArrowDown" onClick={(e) => handlers.onPick(node.id, e)} onKeyDown={(e) => handlers.onRowKey(e, r)}>
         <span className="se-type">{t(`studio/scene/node/${node.type}`)}</span>
         {p.isStart && <span className="se-start">{t('studio/scene/start_badge')}</span>}
         {p.unreachable && <span className="se-unreachable-badge">{t('studio/scene/flow/unreachable')}</span>}
