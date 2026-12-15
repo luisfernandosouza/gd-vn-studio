@@ -74,3 +74,10 @@ export function rectFromDrag(a: { x: number; y: number }, b: { x: number; y: num
   const r = (v: number): number => Math.round(v * 10000) / 10000;
   return [r(x1), r(y1), r(x2 - x1), r(y2 - y1)];
 }
+
+/** Proporção do palco: a de `project.json → settings.resolution` (as áreas são frações da tela do jogo); 16:9 quando falta ou não vale. */
+export function stageAspect(project: unknown): number {
+  const r = ((project as { settings?: { resolution?: unknown } } | null)?.settings?.resolution ?? null) as unknown;
+  if (Array.isArray(r) && r.length === 2 && r.every((n) => typeof n === 'number' && n > 0 && Number.isFinite(n))) return (r[0] as number) / (r[1] as number);
+  return 16 / 9;
+}

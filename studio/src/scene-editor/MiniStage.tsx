@@ -5,7 +5,7 @@ import { MediaImage } from '../media';
 import { runCommand, setField } from './commands';
 import { useEditor } from './context';
 import type { Json, SceneNode } from './nodes';
-import { POSITION_X, rectFromDrag, stageAt } from './stage';
+import { POSITION_X, rectFromDrag, stageAspect, stageAt } from './stage';
 
 const MIN_SIDE = 0.01;
 
@@ -21,6 +21,7 @@ export function MiniStage({ node }: { node: SceneNode }) {
   const ctx = useEditor();
   const nodes = useStore(ctx.store, (s) => (s.doc.scenes[ctx.sceneId]?.nodes ?? []) as SceneNode[]);
   const sets = useStore(ctx.store, (s) => s.doc.sets as Record<string, Json>);
+  const aspect = useStore(ctx.store, (s) => stageAspect(s.doc.project));
   const stage = useMemo(() => stageAt(nodes, node.id, sets), [nodes, node.id, sets]);
   const pathOf = (id: string): string | undefined => ctx.assetInfo?.find((a) => a.id === id)?.path;
   const hotspots = node.type === 'interact' && Array.isArray(node.hotspots) ? (node.hotspots as (Json & { id: string })[]) : [];
@@ -59,7 +60,7 @@ export function MiniStage({ node }: { node: SceneNode }) {
           </select>
         </label>
       )}
-      <div ref={frame} className="mini-stage-frame" role="img" aria-label={t('studio/stage/alt', { actors: stage.actors.length })}>
+      <div ref={frame} className="mini-stage-frame" style={{ aspectRatio: String(aspect), ['--stage-aspect' as string]: aspect }} role="img" aria-label={t('studio/stage/alt', { actors: stage.actors.length })}>
         {stage.background.length === 0 && <span className="mini-stage-empty">{t('studio/stage/no_background')}</span>}
         {stage.background.map((id) => {
           const path = pathOf(id);

@@ -1104,4 +1104,17 @@ describe('mini-palco e área desenhada (F5.5/F5.6, #319, #320)', () => {
     fireEvent.pointerUp(svg, { clientX: 5, clientY: 5, pointerId: 1 });
     expect((nodes(store)[1] as unknown as { hotspots: { area: { rect: number[] } }[] }).hotspots[0]!.area.rect).toEqual([0.1, 0.1, 0.2, 0.2]);
   });
+
+  it('o quadro segue a proporção de settings.resolution (4:3 e vertical), 16:9 sem ela', () => {
+    for (const [resolution, expected] of [[[1024, 768], 4 / 3], [[1080, 1920], 9 / 16], [undefined, 16 / 9]] as const) {
+      const store = makeStore();
+      const doc = store.getState().doc as unknown as { project: Record<string, unknown>; scenes: Record<string, { nodes: unknown[] }> };
+      doc.project.settings = resolution ? { resolution } : {};
+      doc.scenes.s1!.nodes = [{ id: 'bg', type: 'background', asset: '' }];
+      render(<SceneEditor store={store} initialSceneId="s1" initialNodeId="bg" />);
+      const frame = document.querySelector('.mini-stage-frame') as HTMLElement;
+      expect(Number(frame.style.getPropertyValue('--stage-aspect'))).toBeCloseTo(expected);
+      cleanup();
+    }
+  });
 });
