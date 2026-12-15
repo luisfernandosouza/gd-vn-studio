@@ -1,9 +1,9 @@
 # Exemplo de workflow de CI para o autor de um jogo: valida e exporta o projeto com `vnstudio build`
-# (Build System §11). Copie para `.github/workflows/build.yml` no repositório do SEU jogo e ajuste as
-# três variáveis em `env`. O guia ao lado (docs/guias/ci-do-autor.md) explica cada passo.
+# (Build System §11). Copie este arquivo para `.github/workflows/build.yml` e o `build-jogo.sh` (mesma pasta deste exemplo) para
+# `.github/vnstudio/build-jogo.sh` no repositório do SEU jogo. O guia (docs/guias/ci-do-autor.md) explica cada passo.
 #
-# Segredo obrigatório: VNSTUDIO_SAVE_KEY (32 bytes da chave de saves, em base64; veja o guia). Sem ela, um projeto que já tem
-# `build.protection.save_key_id` para com B017: a CLI nunca gera chave nova sozinha (BS §8.1).
+# Segredo obrigatório: VNSTUDIO_SAVE_KEY (32 bytes da chave de saves, em base64; veja o guia). Sem ele, um projeto
+# que já tem `build.protection.save_key_id` para com B017: a CLI nunca gera chave nova sozinha (BS §8.1).
 name: Exportar o jogo
 
 on:
@@ -12,29 +12,36 @@ on:
   workflow_dispatch:
 
 env:
-  # Versão do Godot que o runtime do Studio fixa (BS §2.1). Mude só quando atualizar o Studio.
+  # Versão do Godot que o runtime do Studio fixa (BS §2.1). Mude só quando atualizar a versão do Studio abaixo.
   GODOT_VERSION: 4.7.2-stable
-  # Plataformas deste workflow; as de macOS e Windows saem sem assinatura (aviso B010) sem os segredos de assinatura.
+  # Plataformas deste workflow. Windows e macOS saem sem assinatura (aviso B010) sem os segredos de assinatura.
   PLATFORMS: windows,linux,web
-  # Versão do pacote da CLI no npm; use a mesma do Studio que você usa para editar.
-  VNSTUDIO_CLI_VERSION: latest
+  # Versão do gd-vn-studio (tag) que traz a CLI e o template do runtime. Use a do Studio que você usa para editar.
+  VNSTUDIO_REF: studio-v1.0.3
 
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
+
+      - name: Baixa a CLI e o template do runtime (gd-vn-studio, versão fixa)
+        uses: actions/checkout@v5
+        with:
+          repository: luisfernandosouza/gd-vn-studio
+          ref: ${{ env.VNSTUDIO_REF }}
+          path: .vnstudio-tooling
 
       - uses: actions/setup-node@v5
         with:
           node-version: 22
 
-      - name: Instala a CLI vnstudio
-        run: npm install --global "@vnstudio/cli@${VNSTUDIO_CLI_VERSION}"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
 
       - name: Cache do Godot e dos templates
-        id: cache-godot
         uses: actions/cache@v5
         with:
           path: |
@@ -42,44 +49,18 @@ jobs:
             ~/.local/share/godot/export_templates
           key: godot-${{ env.GODOT_VERSION }}
 
-      - name: Baixa o Godot e os templates de exportação (BS §3.1)
-        if: steps.cache-godot.outputs.cache-hit != 'true'
-        run: |
-          set -euo pipefail
-          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
-          mkdir -p ~/.cache/godot-bin ~/.local/share/godot/export_templates "$RUNNER_TEMP/tpl"
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
-          unzip -q "$RUNNER_TEMP/godot.zip" -d ~/.cache/godot-bin
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/templates.tpz" "$base/Godot_v${GODOT_VERSION}_export_templates.tpz"
-          unzip -q "$RUNNER_TEMP/templates.tpz" -d "$RUNNER_TEMP/tpl"
-          mv "$RUNNER_TEMP/tpl/templates" ~/.local/share/godot/export_templates/"${GODOT_VERSION/-/.}"
-
-      - name: Põe o Godot no PATH
-        run: |
-          install -m 755 ~/.cache/godot-bin/"Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
-          godot --headless --version
-
-      - name: Valida o projeto com as regras de exportação
-        # Sai com 1 se houver erro (a mesma validação do assistente de exportação).
-        run: vnstudio validate --export .
-
-      - name: Exporta
+      - name: Valida e exporta
         env:
+          VNSTUDIO_TOOLING: ${{ github.workspace }}/.vnstudio-tooling
           # Chave de saves do jogo, em base64: Settings > Secrets and variables > Actions (veja o guia).
           VNSTUDIO_SAVE_KEY: ${{ secrets.VNSTUDIO_SAVE_KEY }}
-          # Opcional: só se o repositório for de plugins privados no GitHub (`github:`).
+          # Opcional: só para plugins `github:` de repositórios privados.
           VNSTUDIO_GITHUB_TOKEN: ${{ secrets.VNSTUDIO_GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          vnstudio build . --platform "$PLATFORMS" --out "$RUNNER_TEMP/saida" --json > "$RUNNER_TEMP/manifesto.json"
-          cat "$RUNNER_TEMP/manifesto.json"
-          mkdir -p entrega
-          cp -r "$RUNNER_TEMP/saida/dist/." entrega/ 2>/dev/null || cp -r "$RUNNER_TEMP/saida/." entrega/
-          cp "$RUNNER_TEMP/manifesto.json" entrega/build-manifest.json
+        run: bash .github/vnstudio/build-jogo.sh . "$RUNNER_TEMP/saida"
 
-      - name: Guarda as entregas
+      - name: Guarda as entregas e o manifesto
         uses: actions/upload-artifact@v5
         with:
           name: jogo-${{ github.ref_name }}
-          path: entrega/
+          path: ${{ runner.temp }}/saida/
           if-no-files-found: error

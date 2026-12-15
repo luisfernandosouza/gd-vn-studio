@@ -2,13 +2,25 @@
 
 O assistente de exportação do Studio e o comando `vnstudio build` usam o mesmo motor (Build System §11). Este guia mostra como rodar o `vnstudio build` no GitHub Actions para gerar o jogo a cada tag, sem abrir o Studio. O workflow de exemplo é [`docs/exemplos/ci/vnstudio-build.yml`](../exemplos/ci/vnstudio-build.yml): copie para `.github/workflows/` do repositório **do seu jogo**.
 
+## O que copiar
+
+Dois arquivos, para o repositório **do seu jogo**:
+
+| Arquivo deste repositório | Onde fica no seu |
+|---|---|
+| [`docs/exemplos/ci/vnstudio-build.yml`](../exemplos/ci/vnstudio-build.yml) | `.github/workflows/build.yml` |
+| [`docs/exemplos/ci/build-jogo.sh`](../exemplos/ci/build-jogo.sh) | `.github/vnstudio/build-jogo.sh` |
+
 ## O que o workflow faz
 
-1. Instala o Node 22 e a CLI (`npm install --global @vnstudio/cli`).
-2. Baixa o Godot e os templates de exportação da versão que o runtime fixa (hoje `4.7.2-stable`) e os guarda em cache.
-3. Roda `vnstudio validate --export .` (sai com código 1 se houver erro).
-4. Roda `vnstudio build . --platform windows,linux,web --json`, com a chave de saves vinda de um segredo.
-5. Anexa as entregas e o manifesto de build (`build-manifest.json`) ao resultado do workflow.
+1. Baixa o seu jogo e, ao lado, o repositório `gd-vn-studio` numa versão fixa (`VNSTUDIO_REF`, uma tag como `studio-v1.0.3`). O `vnstudio build` precisa do template do runtime, que está nesse repositório; **o pacote npm `@vnstudio/cli` sozinho não traz o template**, então o exemplo roda a CLI de dentro do checkout.
+2. Instala Node 22 e Python, compila a CLI e gera as cópias de presets e fontes do runtime (o que o `build-jogo.sh` faz).
+3. Baixa o Godot e os templates de exportação da versão que o runtime fixa (hoje `4.7.2-stable`), com cache.
+4. Roda `vnstudio validate --export` (sai com código 1 se houver erro).
+5. Roda `vnstudio build --platform windows,linux,web --json`, com a chave de saves vinda de um segredo.
+6. Anexa as entregas e o manifesto de build ao resultado do workflow.
+
+A CI deste repositório roda o mesmo `build-jogo.sh` sobre um projeto de teste (workflow [`exemplo-ci-do-autor.yml`](../../.github/workflows/exemplo-ci-do-autor.yml)), inclusive o caso sem chave (B017).
 
 ## A chave de saves (`VNSTUDIO_SAVE_KEY`)
 
