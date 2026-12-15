@@ -70,7 +70,10 @@ jobs:
         shell: pwsh
         working-directory: studio
         run: |
-          $d = Start-Process tauri-driver -PassThru -RedirectStandardOutput ..\tauri-driver.log -RedirectStandardError ..\tauri-driver.err
+          # msedgedriver com log detalhado (o log é impresso se o job falhar)
+          $wrap = Join-Path $env:GITHUB_WORKSPACE 'msedgedriver-verbose.cmd'
+          Set-Content $wrap "@echo off`r`n`"$env:GITHUB_WORKSPACE\msedgedriver.exe`" %* --verbose --log-path=`"$env:GITHUB_WORKSPACE\msedgedriver.log`""
+          $d = Start-Process tauri-driver -ArgumentList '--native-driver', $wrap -PassThru -RedirectStandardOutput ..\tauri-driver.log -RedirectStandardError ..\tauri-driver.err
           Start-Sleep -Seconds 2
           npm run test:e2e
           $code = $LASTEXITCODE
@@ -82,6 +85,7 @@ jobs:
         run: |
           Write-Output '--- tauri-driver (saída)'; Get-Content tauri-driver.log -ErrorAction SilentlyContinue
           Write-Output '--- tauri-driver (erro)'; Get-Content tauri-driver.err -ErrorAction SilentlyContinue
+          Write-Output '--- msedgedriver.log (fim)'; Get-Content msedgedriver.log -Tail 60 -ErrorAction SilentlyContinue
           Write-Output '--- msedgedriver'; Get-Command msedgedriver -ErrorAction SilentlyContinue | Format-List | Out-String
           Write-Output ('--- processos: ' + ((Get-Process | Where-Object { $_.Name -match 'vn-studio|msedge|webview|driver' } | ForEach-Object { "$($_.Name)#$($_.Id)" }) -join ', '))
           Write-Output ('--- WebView2 runtime: ' + (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue).pv)
