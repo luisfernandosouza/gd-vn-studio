@@ -8,6 +8,7 @@ import { canMoveInFlow, flowOrder } from './flow';
 import { sceneEdges } from './graph';
 import { planMoveNode } from './move';
 import { Field } from './fields';
+import { rowRenders } from './render-probe';
 import { summarizeNode, type SceneNode } from './nodes';
 import { StepPicker } from './StepPicker';
 import { NODE_SPECS } from './inspector-spec';
@@ -262,6 +263,9 @@ interface ScriptRowProps {
  * mudou): digitar numa fala redesenha essa linha, não as outras 499 (F6.2, #328).
  */
 const ScriptRow = memo(function ScriptRow(p: ScriptRowProps) {
+  useEffect(() => {
+    rowRenders.count++;
+  });
   const t = useT();
   const { node, r, handlers } = p;
   const band = node.censor === 'only' ? t('studio/stream/only_censored') : node.censor === 'skip' ? t('studio/stream/only_uncensored') : null;

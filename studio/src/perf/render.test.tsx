@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createDocumentStore, type LogicalDocument } from '../document';
 import { MemoryFs } from '../project-manager/memory-fs';
+import { rowRenders } from '../scene-editor/render-probe';
 import { SceneEditor } from '../scene-editor/SceneEditor';
 import { bigSceneOf, makeSyntheticDocument } from './synthetic';
 
@@ -30,13 +31,16 @@ async function typeIn(size: number): Promise<number[]> {
   const box = (await screen.findAllByRole('textbox')).find((e) => (e as HTMLTextAreaElement).value?.startsWith('O vento') || (e as HTMLTextAreaElement).value?.startsWith('Você') || (e as HTMLTextAreaElement).value?.startsWith('Ninguém') || (e as HTMLTextAreaElement).value?.startsWith('Ela') || (e as HTMLTextAreaElement).value?.startsWith('Preciso'));
   if (!box) throw new Error('não achei o campo de texto da fala');
   const samples: number[] = [];
+  rowRenders.count = 0;
   for (let i = 0; i < 40; i++) {
     const t = performance.now();
     fireEvent.change(box, { target: { value: `Texto ${'x'.repeat(i)}` } });
     samples.push(performance.now() - t);
   }
+  renders = rowRenders.count;
   return samples.slice(5);
 }
+let renders = 0;
 const median = (xs: number[]): number => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] as number;
 
 describe('desenho do editor de cenas ao digitar (F6.1)', () => {
@@ -44,9 +48,11 @@ describe('desenho do editor de cenas ao digitar (F6.1)', () => {
     const small = median(await typeIn(50));
     cleanup();
     const big = median(await typeIn(500));
-    console.info('[desempenho:desenho]', JSON.stringify({ small50: Number(small.toFixed(1)), big500: Number(big.toFixed(1)) }));
-    // com a cena 10x maior o desenho não pode crescer linearmente: só a linha editada é redesenhada (medido: ~5 ms contra ~24 ms;
-    // antes da F6.2 eram ~9 ms contra ~117 ms, que reprova aqui). Número absoluto em jsdom não vale como meta (#327).
-    expect(big).toBeLessThan(small * 6 + 20);
+    const bigRenders = renders;
+    console.info('[desempenho:desenho]', JSON.stringify({ small50: Number(small.toFixed(1)), big500: Number(big.toFixed(1)), rowRenders: bigRenders }));
+    // Deterministico: digitar 40 vezes redesenha só a linha editada (~1 por tecla), não as 500 linhas. Sem a F6.2 eram 500 por tecla.
+    expect(bigRenders).toBeLessThanOrEqual(40 * 3);
+    // O tempo é só uma rede de segurança grosseira (a CI varia muito): a versão sem a F6.2 dava mais de 13x.
+    expect(big).toBeLessThan(small * 12 + 40);
   }, 120_000);
 });
