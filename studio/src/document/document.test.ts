@@ -326,6 +326,36 @@ describe('undo/redo e autosave', () => {
     expect(fs.files.get('/demo/project.json')).not.toContain('Antigo');
   });
 
+  it('se a regravação completa falhar, a próxima tentativa ainda regrava tudo (#282)', async () => {
+    const { fs, doc, disk } = await demo();
+    const store = createDocumentStore({ fs, root: '/demo', doc, disk, saveTimeoutMs: 5000 });
+    const realWrite = fs.writeText.bind(fs);
+    const stuck: (() => Promise<void>)[] = [];
+    let mode: 'hang' | 'ok' | 'fail' = 'hang';
+    fs.writeText = (path: string, text: string) => {
+      if (mode === 'ok') return realWrite(path, text);
+      if (mode === 'fail') return Promise.reject(new Error('disco cheio'));
+      return new Promise<void>((resolve, reject) => stuck.push(() => realWrite(path, text).then(resolve, reject)));
+    };
+    store.applyEdit([{ op: 'add', path: '/project/title', value: 'Antigo' }]);
+    await vi.advanceTimersByTimeAsync(1500);
+    await vi.advanceTimersByTimeAsync(5000);
+    mode = 'ok';
+    store.applyEdit([{ op: 'add', path: '/project/title', value: 'Novo' }]);
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(fs.files.get('/demo/project.json')).toContain('Novo');
+    // a gravação abandonada destrava e escreve o texto antigo; a primeira regravação completa falha
+    mode = 'fail';
+    for (const release of stuck.splice(0)) await release();
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(store.getState().saveStatus).toBe('error');
+    mode = 'ok';
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(store.getState().saveStatus).toBe('saved');
+    expect(fs.files.get('/demo/project.json')).toContain('Novo');
+    expect(fs.files.get('/demo/project.json')).not.toContain('Antigo');
+  });
+
   it('falha ao gravar mantém o estado sujo e tenta de novo', async () => {
     const { fs, doc, disk } = await demo();
     const store = createDocumentStore({ fs, root: '/demo', doc, disk });

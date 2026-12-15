@@ -193,6 +193,8 @@ export function createDocumentStore(options: DocumentStoreOptions): DocumentStor
             if (full) forgetDisk(trial);
             await withTimeout(commitSave(fs, root, planSave(doc, trial), trial));
           } catch (e) {
+            // A volta falhou: a regravação completa continua pendente para a próxima tentativa.
+            needsFullRewrite ||= full;
             store.setState({ saveStatus: 'error', saveError: e instanceof Error ? e.message : String(e) });
             schedule(retryDelay);
             return;
