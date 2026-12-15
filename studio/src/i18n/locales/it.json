@@ -1580,6 +1580,12 @@
     "studio/scene/stream_skipped": "(non viene eseguito in modalità stream)",
     "studio/media/missing": "File di {name} non trovato",
     "studio/media/play": "Ascolta {name}",
-    "studio/media/stop": "Ferma {name}"
+    "studio/media/stop": "Ferma {name}",
+    "studio/nav/home": "Home",
+    "studio/nav/tabs": "Editor",
+    "studio/app/menu": "Menu",
+    "studio/dock/bar": "Pannelli",
+    "studio/dock/resize": "Ridimensiona i pannelli",
+    "studio/dock/counts": "{errors} errori, {warnings} avvisi"
   }
 }

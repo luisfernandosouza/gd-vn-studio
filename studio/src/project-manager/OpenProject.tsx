@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import './shell.css';
+import { useRef, useState, type KeyboardEvent } from 'react';
+import { useStore } from 'zustand';
 import { MenuEditor } from '../menu-editor/MenuEditor';
 import { ExportWizard } from '../export';
 import { StreamModePanel } from '../stream-mode';
 import { PreviewPanel } from '../../preview/PreviewPanel';
-import { closeDocumentSession, useDocumentSession } from '../document/session';
+import { useDocumentSession } from '../document/session';
 import { AssetManager } from '../assets/AssetManager';
 import { HistoryPanel } from '../history/HistoryPanel';
 import { CharacterManager } from '../characters/CharacterManager';
@@ -16,21 +18,97 @@ import { ProjectSettings } from '../settings/ProjectSettings';
 import { VariablesView } from '../variables/VariablesView';
 import { TranslationPanel } from '../translation/TranslationPanel';
 import { ProblemsPanel } from '../validation/ProblemsPanel';
+import { useValidationSession } from '../validation/session';
+import { SplitPane } from '../ui';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import type { ProjectFs } from './fs';
 import { useProjectSession } from './session';
 import { SummaryCounts } from './SummaryCounts';
 
-/** Resumo do projeto aberto. Os editores (M6-02 em diante) ocupam este lugar. */
+/** Telas do projeto aberto: Início e um editor por aba (F2.3, #290). */
+export type ProjectView = 'home' | 'scenes' | 'chapters' | 'characters' | 'variables' | 'assets' | 'menus' | 'translation' | 'plugins' | 'history' | 'stream' | 'export' | 'settings';
+
+const TABS: { id: ProjectView; label: string; needs: 'none' | 'store' | 'fs' | 'both' }[] = [
+  { id: 'home', label: 'studio/nav/home', needs: 'none' },
+  { id: 'scenes', label: 'studio/scene/open', needs: 'store' },
+  { id: 'chapters', label: 'studio/chapters/open', needs: 'store' },
+  { id: 'characters', label: 'studio/nav/characters', needs: 'store' },
+  { id: 'variables', label: 'studio/vars/open', needs: 'store' },
+  { id: 'assets', label: 'studio/nav/assets', needs: 'both' },
+  { id: 'menus', label: 'studio/nav/menus', needs: 'store' },
+  { id: 'translation', label: 'studio/translation/title', needs: 'store' },
+  { id: 'plugins', label: 'studio/nav/plugins', needs: 'both' },
+  { id: 'history', label: 'studio/history/open', needs: 'both' },
+  { id: 'stream', label: 'studio/nav/stream', needs: 'store' },
+  { id: 'export', label: 'studio/nav/export', needs: 'both' },
+  { id: 'settings', label: 'studio/nav/settings', needs: 'fs' },
+];
+
+/** Barra de abas dos editores (WAI-ARIA tabs): setas, Home e End trocam de aba; qualquer editor abre em um clique. */
+function EditorTabs({ view, onSelect, tabs }: { view: ProjectView; onSelect: (v: ProjectView) => void; tabs: typeof TABS }) {
+  const t = useT();
+  const list = useRef<HTMLDivElement>(null);
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
+    const at = tabs.findIndex((x) => x.id === view);
+    const next = e.key === 'ArrowRight' ? at + 1 : e.key === 'ArrowLeft' ? at - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : null;
+    if (next === null) return;
+    e.preventDefault();
+    const target = tabs[(next + tabs.length) % tabs.length]!;
+    onSelect(target.id);
+    requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-tab="${target.id}"]`)?.focus());
+  };
+  return (
+    <div ref={list} role="tablist" aria-label={t('studio/nav/tabs')} className="editor-tabs" onKeyDown={onKeyDown}>
+      {tabs.map((tab) => (
+        <button key={tab.id} type="button" role="tab" id={`tab-${tab.id}`} data-tab={tab.id} aria-selected={view === tab.id} aria-controls="editor-panel" tabIndex={view === tab.id ? 0 : -1} onClick={() => onSelect(tab.id)}>
+          {t(tab.label)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+type Dock = 'problems' | 'preview' | null;
+
+/** Barra da doca: Problemas (com a contagem) e Preview, disponíveis em qualquer editor (F2.5, #292). */
+function DockBar({ dock, onToggle, hasPreview }: { dock: Dock; onToggle: (d: 'problems' | 'preview') => void; hasPreview: boolean }) {
+  const t = useT();
+  const controller = useValidationSession((s) => s.controller);
+  return (
+    <div className="dock-bar" role="toolbar" aria-label={t('studio/dock/bar')}>
+      {controller && <ProblemsToggle controller={controller} pressed={dock === 'problems'} onClick={() => onToggle('problems')} />}
+      {hasPreview && (
+        <button type="button" aria-pressed={dock === 'preview'} onClick={() => onToggle('preview')}>
+          {t('studio/preview/panel')}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function ProblemsToggle({ controller, pressed, onClick }: { controller: NonNullable<ReturnType<typeof useValidationSession.getState>['controller']>; pressed: boolean; onClick: () => void }) {
+  const t = useT();
+  const problems = useStore(controller.store, (s) => s.problems);
+  const errors = problems.filter((p) => p.severity === 'error').length;
+  const warnings = problems.length - errors;
+  return (
+    <button type="button" aria-pressed={pressed} onClick={onClick}>
+      {t('studio/validation/title')}
+      {problems.length > 0 && <span className="dock-count">{t('studio/dock/counts', { errors, warnings })}</span>}
+    </button>
+  );
+}
+
+/** Projeto aberto: abas dos editores, a tela Início e a doca com Problemas e Preview (F2.3, #290; F2.5, #292). */
 export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: ProjectFs; pickFolder?: (title: string) => Promise<string | null>; pickFiles?: (title: string) => Promise<string[] | null> } = {}) {
   const t = useT();
-  const [view, setView] = useState<'summary' | 'settings' | 'scenes' | 'chapters' | 'assets' | 'characters' | 'history' | 'translation' | 'plugins' | 'variables' | 'menus' | 'export' | 'stream'>('summary');
+  const [view, setView] = useState<ProjectView>('home');
   const store = useDocumentSession((s) => s.store);
   const current = useProjectSession((s) => s.current);
-  const setCurrent = useProjectSession((s) => s.setCurrent);
   const revealSeq = useReveal((s) => s.seq);
   const [seenReveal, setSeenReveal] = useState(revealSeq);
   const [variableKey, setVariableKey] = useState<string | undefined>(undefined);
+  const [dock, setDock] = useState<Dock>(null);
   const [characterId, setCharacterId] = useState<string | undefined>();
   const [screenId, setScreenId] = useState<string | undefined>();
   const [sceneTarget, setSceneTarget] = useState<{ sceneId: string; nodeId?: string } | null>(null);
@@ -59,259 +137,86 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
   }
   if (!current) return null;
   const { project, entities, newerMinor } = current;
-  if (view === 'settings' && fs) {
-    return (
-      <>
-        <button type="button" onClick={() => setView('summary')}>
-          {t('studio/scene/back')}
-        </button>
-        <ErrorBoundary scope={t('studio/nav/settings')}>
-          <ProjectSettings fs={fs} />
+  const tabs = TABS.filter((tab) => tab.needs === 'none' || (tab.needs === 'store' && store) || (tab.needs === 'fs' && fs) || (tab.needs === 'both' && fs && store));
+  const select = (next: ProjectView): void => {
+    if (next === view) return;
+    // abrir um editor pela aba começa sem alvo ("Ir até lá" é que escolhe cena, personagem, variável ou tela)
+    if (next === 'scenes') setSceneTarget(null);
+    if (next === 'characters') setCharacterId(undefined);
+    if (next === 'variables') setVariableKey(undefined);
+    if (next === 'menus') setScreenId(undefined);
+    setView(next);
+  };
+  const editor = (() => {
+    switch (view) {
+      case 'settings':
+        return fs && <ProjectSettings fs={fs} />;
+      case 'assets':
+        return fs && store && <AssetManager key={revealSeq} fs={fs} pickFolder={pickFolder} pickFiles={pickFiles} />;
+      case 'characters':
+        return store && <CharacterManager key={`${characterId}/${revealSeq}`} store={store} initialCharacterId={characterId} />;
+      case 'scenes':
+        return store && <SceneEditor key={`${sceneTarget?.sceneId}/${sceneTarget?.nodeId}/${revealSeq}`} store={store} initialSceneId={sceneTarget?.sceneId} initialNodeId={sceneTarget?.nodeId} />;
+      case 'plugins':
+        return fs && store && <PluginManagerScreen store={store} fs={fs} root={current.root} pickFiles={pickFiles} />;
+      case 'history':
+        return fs && store && <HistoryPanel fs={fs} root={current.root} store={store} />;
+      case 'translation':
+        return store && <TranslationPanel store={store} />;
+      case 'variables':
+        return store && <VariablesView key={`${variableKey}/${revealSeq}`} store={store} fs={fs} root={current.root} initialKey={variableKey} />;
+      case 'menus':
+        return store && <MenuEditor key={`${screenId}/${revealSeq}`} store={store} initialScreenId={screenId} />;
+      case 'export':
+        return fs && store && <ExportWizard fs={fs} store={store} onClose={() => setView('home')} />;
+      case 'stream':
+        return store && <StreamModePanel store={store} />;
+      case 'chapters':
+        return store && <ChapterManager store={store} />;
+      default:
+        return null;
+    }
+  })();
+  const label = tabs.find((tab) => tab.id === view)?.label ?? 'studio/nav/home';
+  const toggleDock = (d: 'problems' | 'preview'): void => setDock((cur) => (cur === d ? null : d));
+  const content = (
+    <div id="editor-panel" role="tabpanel" aria-labelledby={`tab-${view}`} className="editor-panel">
+      {view !== 'home' && editor ? (
+        <ErrorBoundary scope={t(label)}>{editor}</ErrorBoundary>
+      ) : (
+        <div className="project-manager">
+          <h2>{t('studio/nav/home')}</h2>
+          <p>
+            <code>{current.root}</code>
+          </p>
+          {newerMinor && <p role="status">{t('studio/project/newer_minor', { version: project.format_version })}</p>}
+          <SummaryCounts store={store} fallback={{ chapters: entities.chapters.length, scenes: entities.scenes.length, characters: entities.characters.length }} />
+        </div>
+      )}
+    </div>
+  );
+  // A doca fica fora do painel do editor: trocar de aba não a desmonta, então o Preview continua rodando (F2.5).
+  const dockPanels = (
+    <div className="dock-panels">
+      <div hidden={dock !== 'problems'}>
+        <ErrorBoundary scope={t('studio/validation/title')}>
+          <ProblemsPanel />
         </ErrorBoundary>
-      </>
-    );
-  }
-  if (view === 'assets' && fs && store) {
-    return (
-      <>
-        <button type="button" onClick={() => setView('summary')}>
-          {t('studio/scene/back')}
-        </button>
-        <ErrorBoundary scope={t('studio/nav/assets')}>
-          <AssetManager key={revealSeq} fs={fs} pickFolder={pickFolder} pickFiles={pickFiles} />
-        </ErrorBoundary>
-      </>
-    );
-  }
-  if (view === 'characters' && store) {
-    return (
-      <>
-        <button type="button" onClick={() => setView('summary')}>
-          {t('studio/scene/back')}
-        </button>
-        <ErrorBoundary scope={t('studio/nav/characters')}>
-          <CharacterManager key={`${characterId}/${revealSeq}`} store={store} initialCharacterId={characterId} />
-        </ErrorBoundary>
-      </>
-    );
-  }
-  if (view === 'scenes' && store) {
-    return (
-      <>
-        <button type="button" onClick={() => setView('summary')}>
-          {t('studio/scene/back')}
-        </button>
-        <ErrorBoundary scope={t('studio/scene/open')}>
-          <SceneEditor key={`${sceneTarget?.sceneId}/${sceneTarget?.nodeId}/${revealSeq}`} store={store} initialSceneId={sceneTarget?.sceneId} initialNodeId={sceneTarget?.nodeId} />
-        </ErrorBoundary>
-      </>
-    );
-  }
-  if (view === 'plugins' && fs && store) {
-    return (
-      <>
-        <button type="button" onClick={() => setView('summary')}>
-          {t('studio/scene/back')}
-        </button>
-        <ErrorBoundary scope={t('studio/nav/plugins')}>
-          <PluginManagerScreen store={store} fs={fs} root={current.root} pickFiles={pickFiles} />
-        </ErrorBoundary>
-      </>
-    );
-  }
-  if (view === 'history' && fs && store) {
-    return (
-      <>
-        <button type="button" onClick={() => setView('summary')}>
-          {t('studio/scene/back')}
-        </button>
-        <ErrorBoundary scope={t('studio/history/open')}>
-          <HistoryPanel fs={fs} root={current.root} store={store} />
-        </ErrorBoundary>
-      </>
-    );
-  }
-  if (view === 'translation' && store) {
-    return (
-      <>
-        <button type="button" onClick={() => setView('summary')}>
-          {t('studio/scene/back')}
-        </button>
-        <ErrorBoundary scope={t('studio/translation/title')}>
-          <TranslationPanel store={store} />
-        </ErrorBoundary>
-      </>
-    );
-  }
-  if (view === 'variables' && store) {
-    return (
-      <>
-        <button type="button" onClick={() => setView('summary')}>
-          {t('studio/scene/back')}
-        </button>
-        <ErrorBoundary scope={t('studio/vars/open')}>
-          <VariablesView key={`${variableKey}/${revealSeq}`} store={store} fs={fs} root={current.root} initialKey={variableKey} />
-        </ErrorBoundary>
-      </>
-    );
-  }
-  if (view === 'menus' && store) {
-    return (
-      <>
-        <button type="button" onClick={() => setView('summary')}>
-          {t('studio/scene/back')}
-        </button>
-        <ErrorBoundary scope={t('studio/nav/menus')}>
-          <MenuEditor key={`${screenId}/${revealSeq}`} store={store} initialScreenId={screenId} />
-        </ErrorBoundary>
-      </>
-    );
-  }
-  if (view === 'export' && fs && store) {
-    return (
-      <>
-        <button type="button" onClick={() => setView('summary')}>
-          {t('studio/scene/back')}
-        </button>
-        <ErrorBoundary scope={t('studio/nav/export')}>
-          <ExportWizard fs={fs} store={store} onClose={() => setView('summary')} />
-        </ErrorBoundary>
-      </>
-    );
-  }
-  if (view === 'stream' && store) {
-    return (
-      <>
-        <button type="button" onClick={() => setView('summary')}>
-          {t('studio/scene/back')}
-        </button>
-        <ErrorBoundary scope={t('studio/nav/stream')}>
-          <StreamModePanel store={store} />
-        </ErrorBoundary>
-      </>
-    );
-  }
-  if (view === 'chapters' && store) {
-    return (
-      <>
-        <button type="button" onClick={() => setView('summary')}>
-          {t('studio/scene/back')}
-        </button>
-        <ErrorBoundary scope={t('studio/chapters/open')}>
-          <ChapterManager store={store} />
-        </ErrorBoundary>
-      </>
-    );
-  }
+      </div>
+      {fs && (
+        <div hidden={dock !== 'preview'}>
+          <ErrorBoundary scope={t('studio/preview/panel')}>
+            <PreviewPanel fs={fs} root={current.root} />
+          </ErrorBoundary>
+        </div>
+      )}
+    </div>
+  );
   return (
-    <section className="project-manager" aria-labelledby="pm-open-title">
-      <h2 id="pm-open-title">{project.title}</h2>
-      <p>
-        <code>{current.root}</code>
-      </p>
-      {newerMinor && (
-        <p role="status">
-          {t('studio/project/newer_minor', { version: project.format_version })}
-        </p>
-      )}
-      <SummaryCounts store={store} fallback={{ chapters: entities.chapters.length, scenes: entities.scenes.length, characters: entities.characters.length }} />
-      {fs && (
-        <button type="button" onClick={() => setView('settings')}>
-          {t('studio/nav/settings')}
-        </button>
-      )}
-      {store && (
-        <button
-          type="button"
-          onClick={() => {
-            setSceneTarget(null);
-            setView('scenes');
-          }}
-        >
-          {t('studio/scene/open')}
-        </button>
-      )}
-      {store && (
-        <button type="button" onClick={() => setView('chapters')}>
-          {t('studio/chapters/open')}
-        </button>
-      )}
-      {store && (
-        <button
-          type="button"
-          onClick={() => {
-            setCharacterId(undefined);
-            setView('characters');
-          }}
-        >
-          {t('studio/nav/characters')}
-        </button>
-      )}
-      {store && (
-        <button
-          type="button"
-          onClick={() => {
-            setVariableKey(undefined);
-            setView('variables');
-          }}
-        >
-          {t('studio/vars/open')}
-        </button>
-      )}
-      {store && (
-        <button type="button" onClick={() => setView('translation')}>
-          {t('studio/translation/title')}
-        </button>
-      )}
-      {fs && store && (
-        <button type="button" onClick={() => setView('plugins')}>
-          {t('studio/nav/plugins')}
-        </button>
-      )}
-      {fs && store && (
-        <button type="button" onClick={() => setView('history')}>
-          {t('studio/history/open')}
-        </button>
-      )}
-      {fs && store && (
-        <button type="button" onClick={() => setView('assets')}>
-          {t('studio/nav/assets')}
-        </button>
-      )}
-      {store && (
-        <button type="button" onClick={() => {
-            setScreenId(undefined);
-            setView('menus');
-          }}>
-          {t('studio/nav/menus')}
-        </button>
-      )}
-      {store && (
-        <button type="button" onClick={() => setView('stream')}>
-          {t('studio/nav/stream')}
-        </button>
-      )}
-      {fs && store && (
-        <button type="button" onClick={() => setView('export')}>
-          {t('studio/nav/export')}
-        </button>
-      )}
-      <ErrorBoundary scope={t('studio/validation/title')}>
-        <ProblemsPanel />
-      </ErrorBoundary>
-      {fs && (
-        <ErrorBoundary scope={t('studio/preview/panel')}>
-          <PreviewPanel fs={fs} root={current.root} />
-        </ErrorBoundary>
-      )}
-      <button
-        type="button"
-        onClick={() => {
-          void closeDocumentSession().then(() => setCurrent(null));
-        }}
-      >
-        {t('studio/project/close')}
-      </button>
+    <section className="project-shell" aria-label={project.title}>
+      <EditorTabs view={view} onSelect={select} tabs={tabs} />
+      <SplitPane direction="vertical" label={t('studio/dock/resize')} first={content} second={dockPanels} initial={0.6} collapseSecond={dock === null} className="project-split" />
+      <DockBar dock={dock} onToggle={toggleDock} hasPreview={Boolean(fs)} />
     </section>
   );
 }

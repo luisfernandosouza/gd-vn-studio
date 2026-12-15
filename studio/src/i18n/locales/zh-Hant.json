@@ -1580,6 +1580,12 @@
     "studio/scene/stream_skipped": "（串流模式下不執行）",
     "studio/media/missing": "找不到 {name} 的檔案",
     "studio/media/play": "播放 {name}",
-    "studio/media/stop": "停止 {name}"
+    "studio/media/stop": "停止 {name}",
+    "studio/nav/home": "首頁",
+    "studio/nav/tabs": "編輯器",
+    "studio/app/menu": "選單",
+    "studio/dock/bar": "面板",
+    "studio/dock/resize": "調整面板大小",
+    "studio/dock/counts": "{errors} 個錯誤，{warnings} 個警告"
   }
 }

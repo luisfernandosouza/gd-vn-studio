@@ -13,6 +13,8 @@ export interface SplitPaneProps {
   min?: number;
   max?: number;
   onChange?: (fraction: number) => void;
+  /** Esconde o segundo painel e o divisor sem desmontá-los (o estado do que está dentro continua). */
+  collapseSecond?: boolean;
   className?: string;
 }
 
@@ -22,7 +24,7 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
  * Dois painéis com divisor arrastável pelo mouse e movido por teclado (setas, Shift para passo maior,
  * Home e End) (F2.4, #291). O divisor é um `role="separator"` focável com `aria-valuenow` em porcentagem.
  */
-export function SplitPane({ direction = 'horizontal', first, second, label, initial = 0.5, min = 0.15, max = 0.85, onChange, className }: SplitPaneProps) {
+export function SplitPane({ direction = 'horizontal', first, second, label, initial = 0.5, min = 0.15, max = 0.85, onChange, collapseSecond = false, className }: SplitPaneProps) {
   const [fraction, setFraction] = useState(clamp(initial, min, max));
   const box = useRef<HTMLDivElement>(null);
   const horizontal = direction === 'horizontal';
@@ -53,11 +55,12 @@ export function SplitPane({ direction = 'horizontal', first, second, label, init
     else return;
     e.preventDefault();
   };
-  const sizes = { [horizontal ? 'gridTemplateColumns' : 'gridTemplateRows']: `${fraction}fr 6px ${1 - fraction}fr` };
+  const sizes = { [horizontal ? 'gridTemplateColumns' : 'gridTemplateRows']: collapseSecond ? '1fr 0 0' : `${fraction}fr 6px ${1 - fraction}fr` };
   return (
     <div ref={box} className={['ui-split', `ui-split-${direction}`, className].filter(Boolean).join(' ')} style={sizes}>
       <div className="ui-split-pane">{first}</div>
       <div
+        hidden={collapseSecond}
         role="separator"
         tabIndex={0}
         aria-label={label}
@@ -70,7 +73,9 @@ export function SplitPane({ direction = 'horizontal', first, second, label, init
         onPointerMove={onPointerMove}
         onKeyDown={onKeyDown}
       />
-      <div className="ui-split-pane">{second}</div>
+      <div className="ui-split-pane" hidden={collapseSecond}>
+        {second}
+      </div>
     </div>
   );
 }

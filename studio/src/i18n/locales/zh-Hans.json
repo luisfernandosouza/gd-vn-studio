@@ -1580,6 +1580,12 @@
     "studio/scene/stream_skipped": "（流媒体模式下不运行）",
     "studio/media/missing": "找不到 {name} 的文件",
     "studio/media/play": "播放 {name}",
-    "studio/media/stop": "停止 {name}"
+    "studio/media/stop": "停止 {name}",
+    "studio/nav/home": "首页",
+    "studio/nav/tabs": "编辑器",
+    "studio/app/menu": "菜单",
+    "studio/dock/bar": "面板",
+    "studio/dock/resize": "调整面板大小",
+    "studio/dock/counts": "{errors} 个错误，{warnings} 个警告"
   }
 }
