@@ -23,6 +23,7 @@ import { ProblemsPanel } from '../validation/ProblemsPanel';
 import { useValidationSession } from '../validation/session';
 import { SplitPane } from '../ui';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
+import { ExtensionsDock } from '../extensions/ExtensionsDock';
 import { attachErrorLog } from '../ui/error-log';
 import type { ProjectFs } from './fs';
 import { useProjectSession } from './session';
@@ -71,10 +72,10 @@ function EditorTabs({ view, onSelect, tabs }: { view: ProjectView; onSelect: (v:
   );
 }
 
-type Dock = 'problems' | 'preview' | null;
+type Dock = 'problems' | 'preview' | 'extensions' | null;
 
 /** Barra da doca: Problemas (com a contagem) e Preview, disponíveis em qualquer editor (F2.5, #292). */
-function DockBar({ dock, onToggle, hasPreview }: { dock: Dock; onToggle: (d: 'problems' | 'preview') => void; hasPreview: boolean }) {
+function DockBar({ dock, onToggle, hasPreview, hasExtensions }: { dock: Dock; onToggle: (d: 'problems' | 'preview' | 'extensions') => void; hasPreview: boolean; hasExtensions: boolean }) {
   const t = useT();
   const controller = useValidationSession((s) => s.controller);
   return (
@@ -83,6 +84,11 @@ function DockBar({ dock, onToggle, hasPreview }: { dock: Dock; onToggle: (d: 'pr
       {hasPreview && (
         <button type="button" aria-pressed={dock === 'preview'} onClick={() => onToggle('preview')}>
           {t('studio/preview/panel')}
+        </button>
+      )}
+      {hasExtensions && (
+        <button type="button" aria-pressed={dock === 'extensions'} onClick={() => onToggle('extensions')}>
+          {t('studio/ext/title')}
         </button>
       )}
     </div>
@@ -193,7 +199,7 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
     }
   })();
   const label = tabs.find((tab) => tab.id === view)?.label ?? 'studio/nav/home';
-  const toggleDock = (d: 'problems' | 'preview'): void => setDock((cur) => (cur === d ? null : d));
+  const toggleDock = (d: 'problems' | 'preview' | 'extensions'): void => setDock((cur) => (cur === d ? null : d));
   const content = (
     <div id="editor-panel" role="tabpanel" aria-labelledby={`tab-${view}`} className="editor-panel">
       {view !== 'home' && editor ? (
@@ -225,13 +231,20 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
           </ErrorBoundary>
         </div>
       )}
+      {fs && store && (
+        <div hidden={dock !== 'extensions'}>
+          <ErrorBoundary scope={t('studio/ext/title')}>
+            <ExtensionsDock store={store} fs={fs} root={current.root} manifests={manifests} onReveal={() => setDock('extensions')} />
+          </ErrorBoundary>
+        </div>
+      )}
     </div>
   );
   return (
     <section className="project-shell" aria-label={project.title}>
       <EditorTabs view={view} onSelect={select} tabs={tabs} />
       <SplitPane direction="vertical" label={t('studio/dock/resize')} first={content} second={dockPanels} initial={0.6} collapseSecond={dock === null} className="project-split" />
-      <DockBar dock={dock} onToggle={toggleDock} hasPreview={Boolean(fs)} />
+      <DockBar dock={dock} onToggle={toggleDock} hasPreview={Boolean(fs)} hasExtensions={Boolean(fs && store && manifests.size > 0)} />
     </section>
   );
 }

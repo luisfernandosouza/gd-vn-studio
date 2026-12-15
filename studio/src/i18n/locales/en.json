@@ -1708,6 +1708,17 @@
     "studio/plugins/config/no_variables": "No matching variables yet (create one in Variables)",
     "studio/plugins/config/no_assets": "No matching assets yet (import one in Assets)",
     "studio/plugins/config/perm_intro": "{name} needs access to the variable you chose.",
-    "studio/plugins/config/save": "Save and allow"
+    "studio/plugins/config/save": "Save and allow",
+    "studio/ext/title": "Extensions",
+    "studio/ext/none": "No plugin in this project has an editor extension that can run.",
+    "studio/ext/status_loading": "starting…",
+    "studio/ext/status_ready": "running",
+    "studio/ext/status_failed": "failed to start",
+    "studio/ext/status_unavailable": "not running (turned off, not confirmed, no permission or no code on this computer)",
+    "studio/ext/commands": "Plugin commands",
+    "studio/ext/panels": "Plugin panels",
+    "studio/ext/run": "Run {id}",
+    "studio/ext/show_panel": "Show panel {id}",
+    "studio/ext/message": "{name}: {message}"
   }
 }
