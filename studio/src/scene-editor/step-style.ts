@@ -13,7 +13,7 @@ const STYLES: Record<string, { icon: string; hue: number }> = {
   background: { icon: '🖼', hue: 150 },
   interact: { icon: '👆', hue: 175 },
   show: { icon: '🧍', hue: 190 },
-  hide: { icon: '🫥', hue: 230 },
+  hide: { icon: '🙈', hue: 230 },
   audio: { icon: '🔊', hue: 320 },
   wait: { icon: '⏱', hue: 60 },
   emit: { icon: '📣', hue: 100 },

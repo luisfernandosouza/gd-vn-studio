@@ -1,3 +1,4 @@
+import type { PluginManifest } from '@vnstudio/plugin-schema';
 import { useCallback, useEffect, useState } from 'react';
 import type { CatalogIndex } from '../../../cli/src/plugins/catalog';
 import { installableVersions } from '../../../cli/src/plugins/catalog';
@@ -12,6 +13,8 @@ import { listInstalled, pluginUsages, removePlugin, storeInProject, trustPlugin,
 import { variableKey, type PermissionDecision } from './permissions';
 import { loadOfficialCatalog, type InstallSource } from './sources';
 import { LOCAL_WARNING } from './trust';
+import { hasConfigForm } from './locale';
+import { PluginConfig } from './PluginConfig';
 import './plugin-manager.css';
 
 export interface PluginManagerProps {
@@ -20,13 +23,15 @@ export interface PluginManagerProps {
   root: string;
   /** Escolhe um `.vnplugin` no disco (diálogo nativo). */
   pickFiles?: (title: string) => Promise<string[] | null>;
+  /** Manifestos dos plugins do projeto, por id (F4.4): quem declara `config_schema` ganha o formulário de configuração. */
+  manifests?: ReadonlyMap<string, PluginManifest>;
 }
 
 const TRUST_LABEL: Record<InstalledPlugin['trust'], string> = { official: 'studio/plugins/trust_official', reviewed: 'studio/plugins/trust_reviewed', local: 'studio/plugins/trust_local' };
 const GITHUB_RE = /^(?:github:|https:\/\/github\.com\/)?([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?\/?$/;
 
 /** Plugin Manager (Req §5; Plugin SDK §4.1, §4.3; spec 09 §3): instala, concede, confirma e guarda plugins. */
-export function PluginManager({ store, io, root, pickFiles }: PluginManagerProps) {
+export function PluginManager({ store, io, root, pickFiles, manifests }: PluginManagerProps) {
   const t = useT();
   const [installed, setInstalled] = useState<InstalledPlugin[]>([]);
   const [catalog, setCatalog] = useState<CatalogIndex | null>(null);
@@ -159,6 +164,12 @@ export function PluginManager({ store, io, root, pickFiles }: PluginManagerProps
                   </button>
                 )}
               </div>
+              {manifests?.get(p.id) && hasConfigForm(manifests.get(p.id)) && (
+                <details className="plm-config-box">
+                  <summary>{t('studio/plugins/config/title', { name: p.name })}</summary>
+                  <PluginConfig store={store} pluginId={p.id} manifest={manifests.get(p.id)!} />
+                </details>
+              )}
               {p.missingFromLock && <p className="plm-warn">{t('studio/plugins/missing_lock')}</p>}
             </li>
           ))}
