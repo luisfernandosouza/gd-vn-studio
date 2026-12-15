@@ -104,3 +104,4 @@
 .interp-preview { margin: 0.25rem 0 0; line-height: 1.8; }
 .interp-chip { display: inline-block; padding: 0 0.5rem; border-radius: 999px; background: rgb(80 140 255 / 0.2); border: 1px solid rgb(80 140 255 / 0.5); font-size: 0.9em; }
 .interp-chip-missing { background: rgb(255 170 0 / 0.2); border-color: rgb(255 170 0 / 0.7); }
+.interp-list li.interp-active { background: var(--hover, rgb(128 128 128 / 0.3)); }

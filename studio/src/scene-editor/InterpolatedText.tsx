@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useT } from '../i18n';
 import { openBrace, splitInterpolation } from './interpolation';
 
@@ -15,9 +15,16 @@ export function InterpolatedTextarea({ label, value, variables, onChange }: { la
   const t = useT();
   const ref = useRef<HTMLTextAreaElement>(null);
   const [caret, setCaret] = useState(0);
-  const open = openBrace(value, caret);
+  const uid = useId();
+  const [active, setActive] = useState(0);
+  const [dismissed, setDismissed] = useState<number | null>(null);
+  const found = openBrace(value, caret);
+  const open = found && found.start !== dismissed ? found : null;
   const q = open?.query.toLowerCase() ?? '';
   const options = open ? variables.filter((v) => v.id.toLowerCase().includes(q) || v.label.toLowerCase().includes(q)).slice(0, 8) : [];
+  const shown = open !== null && options.length > 0;
+  const current = Math.min(active, Math.max(options.length - 1, 0));
+  const optionId = (i: number): string => `${uid}-opt-${i}`;
   const pieces = splitInterpolation(value);
   const hasVar = pieces.some((p) => 'variable' in p);
 
@@ -33,25 +40,53 @@ export function InterpolatedTextarea({ label, value, variables, onChange }: { la
     });
   };
 
+  /** Com a lista aberta, ↑/↓ navegam, Enter/Tab inserem e Esc fecha; nenhuma dessas teclas sobe para o Roteiro (que criaria outra fala). */
+  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>): void => {
+    if (!shown || e.ctrlKey || e.metaKey || e.altKey) return;
+    const pick = options[current];
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      e.stopPropagation();
+      setActive((current + (e.key === 'ArrowDown' ? 1 : options.length - 1)) % options.length);
+    } else if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey && pick) {
+      e.preventDefault();
+      e.stopPropagation();
+      insert(pick.id);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      setDismissed(open?.start ?? null);
+    }
+  };
+
   return (
     <>
       <textarea
         ref={ref}
         aria-label={label}
+        role="combobox"
+        aria-expanded={shown}
+        aria-autocomplete="list"
+        aria-haspopup="listbox"
+        aria-controls={shown ? `${uid}-list` : undefined}
+        aria-activedescendant={shown ? optionId(current) : undefined}
+        onKeyDown={onKeyDown}
         rows={3}
         value={value}
         onChange={(e) => {
           setCaret(e.target.selectionStart);
+          setActive(0);
+          setDismissed(null);
           onChange(e.target.value, true);
         }}
         onKeyUp={(e) => setCaret(e.currentTarget.selectionStart)}
         onClick={(e) => setCaret(e.currentTarget.selectionStart)}
         onBlur={() => setCaret(0)}
       />
-      {open && options.length > 0 && (
-        <ul role="listbox" aria-label={t('studio/scene/interp/pick')} className="interp-list">
-          {options.map((v) => (
-            <li key={v.id} role="option" aria-selected={false} onMouseDown={(e) => { e.preventDefault(); insert(v.id); }}>
+      {shown && (
+        <ul id={`${uid}-list`} role="listbox" aria-label={t('studio/scene/interp/pick')} className="interp-list">
+          {options.map((v, i) => (
+            <li key={v.id} id={optionId(i)} role="option" aria-selected={i === current} className={i === current ? 'interp-active' : undefined} onMouseDown={(e) => { e.preventDefault(); insert(v.id); }}>
               {v.label} <code>{v.id}</code>
             </li>
           ))}

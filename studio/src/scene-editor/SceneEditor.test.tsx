@@ -1028,4 +1028,33 @@ describe('texto com {variável} (F5.8, #322)', () => {
     fireEvent.mouseDown(within(screen.getByRole('listbox', { name: 'Variables' })).getByText(/Dinheiro/));
     expect((nodes(store)[0] as unknown as { text: string }).text).toBe('Tenho {global.dinheiro}');
   });
+
+  it('teclado: ↓ + Enter insere sem criar passo (a lista ganha as teclas do Roteiro)', () => {
+    const store = setup('Tenho ');
+    const area = screen.getAllByLabelText('Text')[0] as HTMLTextAreaElement;
+    fireEvent.change(area, { target: { value: 'Tenho {', selectionStart: 7 } });
+    expect(area).toHaveAttribute('aria-expanded', 'true');
+    const first = area.getAttribute('aria-activedescendant');
+    expect(first).toBeTruthy();
+    fireEvent.keyDown(area, { key: 'ArrowDown' });
+    fireEvent.keyDown(area, { key: 'ArrowUp' });
+    expect(area.getAttribute('aria-activedescendant')).toBe(first);
+    fireEvent.keyDown(area, { key: 'Enter' });
+    const list = nodes(store);
+    expect(list).toHaveLength(1);
+    expect((list[0] as unknown as { text: string }).text).toBe('Tenho {global.dinheiro}');
+    expect(screen.queryByRole('listbox', { name: 'Variables' })).toBeNull();
+  });
+
+  it('teclado: Tab insere e Esc fecha a lista sem sair do campo', () => {
+    const store = setup('Tenho ');
+    const area = screen.getAllByLabelText('Text')[0] as HTMLTextAreaElement;
+    fireEvent.change(area, { target: { value: 'Tenho {', selectionStart: 7 } });
+    fireEvent.keyDown(area, { key: 'Escape' });
+    expect(screen.queryByRole('listbox', { name: 'Variables' })).toBeNull();
+    expect(nodes(store)).toHaveLength(1);
+    fireEvent.change(area, { target: { value: 'Tenho {d', selectionStart: 8 } });
+    fireEvent.keyDown(area, { key: 'Tab' });
+    expect((nodes(store)[0] as unknown as { text: string }).text).toBe('Tenho {global.dinheiro}');
+  });
 });
