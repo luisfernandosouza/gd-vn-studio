@@ -4,7 +4,7 @@ import { VNError, type DocumentStore } from '../document';
 import { useT } from '../i18n';
 import { uuidv7 } from '../project-manager/ids';
 import { createScene, runCommand as runSceneCommand } from '../scene-editor/commands';
-import { EditorCtx, type EditorContext } from '../scene-editor/context';
+import { EditorProvider, type EditorContext } from '../scene-editor/context';
 import { ConditionsEditor } from '../scene-editor/LogicEditor';
 import { buildCatalog, entitySysVars } from '../scene-editor/logic';
 import type { Json } from '../scene-editor/nodes';
@@ -405,7 +405,7 @@ function LogicScope({ store, sceneId, chapterId, withoutSceneVars, children }: {
       variables,
     };
   }, [doc, store, sceneId, chapterId, withoutSceneVars, t]);
-  return <EditorCtx.Provider value={ctx}>{children}</EditorCtx.Provider>;
+  return <EditorProvider value={ctx}>{children}</EditorProvider>;
 }
 
 /** "Apagar capítulo…" (F4.2, #308): pede confirmação e a escolha sobre as cenas do capítulo. */

@@ -130,7 +130,8 @@ export function flowOrder(nodes: readonly SceneNode[], start?: string, tr?: Tr):
  * (aresta implícita entre vizinhos no mesmo nível). Onde o destino vem de uma alça (opção, caso, `next`
  * explícito), trocar posições no array não mudaria o que o autor vê, então o botão fica desligado.
  */
-export function canMoveInFlow(rows: readonly FlowRow[], nodes: readonly SceneNode[], r: number, dir: -1 | 1): boolean {
+/** `edges` evita recalcular as arestas da cena a cada linha (F6.2, #328): quem chama por linha passa as já calculadas. */
+export function canMoveInFlow(rows: readonly FlowRow[], nodes: readonly SceneNode[], r: number, dir: -1 | 1, edges: ReturnType<typeof sceneEdges> = sceneEdges(nodes)): boolean {
   const row = rows[r];
   const other = rows[r + dir];
   if (!row || !other || row.unreachable !== other.unreachable) return false;
@@ -139,5 +140,5 @@ export function canMoveInFlow(rows: readonly FlowRow[], nodes: readonly SceneNod
   if (j !== i + dir) return false;
   const [first, second] = dir === -1 ? [other, row] : [row, other];
   if (first.depth !== second.depth || second.via !== undefined) return false;
-  return sceneEdges(nodes).some((e) => e.source === first.node.id && e.target === second.node.id && e.handle === 'next' && e.implicit);
+  return edges.some((e) => e.source === first.node.id && e.target === second.node.id && e.handle === 'next' && e.implicit);
 }
