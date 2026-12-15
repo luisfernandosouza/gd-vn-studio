@@ -469,7 +469,8 @@ export function EffectsEditor({ value, onChange, allowResult = false }: { value:
           />
         ))}
       </ul>
-      <button type="button" onClick={() => onChange([...items, newEffect(variables)])}>
+      {/* Sem variável gravável não há efeito válido para criar (o schema exige `variable`), então o botão espera (#286). */}
+      <button type="button" disabled={!variables.some((v) => v.writable)} title={variables.some((v) => v.writable) ? undefined : t('studio/logic/no_writable_variable')} onClick={() => onChange([...items, newEffect(variables)])}>
         {t('studio/logic/add_effect')}
       </button>
     </div>

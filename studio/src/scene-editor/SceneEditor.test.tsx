@@ -48,6 +48,25 @@ describe('SceneEditor', () => {
     expect(screen.getByText(/Open the Preview to see why/)).toBeVisible();
   });
 
+  it('o inspetor só grava texto no formato que o schema aceita: Valor e Gravar resposta em (#286)', () => {
+    const store = makeStore();
+    render(<SceneEditor store={store} initialSceneId="s1" initialNodeId="n2" />);
+    const opts = () => (nodes(store)[1] as unknown as { record?: string; options: { value?: string }[] });
+    const value = screen.getByLabelText('Value');
+    fireEvent.change(value, { target: { value: 'Sim' } });
+    expect(opts().options[0]?.value).toBeUndefined();
+    expect(screen.getByRole('alert')).toHaveTextContent(/lowercase/);
+    fireEvent.change(value, { target: { value: 'sim' } });
+    expect(opts().options[0]?.value).toBe('sim');
+    fireEvent.change(value, { target: { value: '' } });
+    expect(opts().options[0]).not.toHaveProperty('value');
+    const record = screen.getByLabelText('Record answer in');
+    fireEvent.change(record, { target: { value: 'Escolha' } });
+    expect(opts().record).toBeUndefined();
+    fireEvent.change(record, { target: { value: 'scene.escolha' } });
+    expect(opts().record).toBe('scene.escolha');
+  });
+
   it('abre na cena e no passo pedidos por "Ir até lá" (M6-03)', () => {
     const store = makeStore();
     render(<SceneEditor store={store} initialSceneId="s1" initialNodeId="n2" />);

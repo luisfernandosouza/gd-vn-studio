@@ -1526,6 +1526,9 @@
     "studio/hist/m_state_remove": "Quitar estado {state}",
     "studio/hist/m_hotspot_add": "Añadir hotspot {id}",
     "studio/hist/m_hotspot_field": "Ajustar {field} de {id}",
-    "studio/hist/m_hotspot_remove": "Quitar hotspot {id}"
+    "studio/hist/m_hotspot_remove": "Quitar hotspot {id}",
+    "studio/scene/format_id": "Usa minúsculas, dígitos y guiones bajos, empezando por una letra (p. ej. aceptar_oferta).",
+    "studio/scene/format_varref": "Usa el nombre completo de la variable, como global.dinero o scene.eleccion.",
+    "studio/logic/no_writable_variable": "Crea antes una variable: no hay ninguna que un efecto pueda cambiar."
   }
 }

@@ -1526,6 +1526,9 @@
     "studio/hist/m_state_remove": "刪除狀態 {state}",
     "studio/hist/m_hotspot_add": "新增熱區 {id}",
     "studio/hist/m_hotspot_field": "調整 {id} 的 {field}",
-    "studio/hist/m_hotspot_remove": "刪除熱區 {id}"
+    "studio/hist/m_hotspot_remove": "刪除熱區 {id}",
+    "studio/scene/format_id": "請使用小寫字母、數字和底線，並以字母開頭（例如 accept_offer）。",
+    "studio/scene/format_varref": "請使用完整的變數名稱，例如 global.player_money 或 scene.choice。",
+    "studio/logic/no_writable_variable": "請先建立變數：目前沒有可被效果修改的變數。"
   }
 }

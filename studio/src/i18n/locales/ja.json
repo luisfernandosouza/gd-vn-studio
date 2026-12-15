@@ -1526,6 +1526,9 @@
     "studio/hist/m_state_remove": "状態{state}を削除",
     "studio/hist/m_hotspot_add": "ホットスポット{id}を追加",
     "studio/hist/m_hotspot_field": "{id}の{field}を調整",
-    "studio/hist/m_hotspot_remove": "ホットスポット{id}を削除"
+    "studio/hist/m_hotspot_remove": "ホットスポット{id}を削除",
+    "studio/scene/format_id": "小文字・数字・アンダースコアを使い、英字で始めてください（例: accept_offer）。",
+    "studio/scene/format_varref": "global.player_money や scene.choice のように、変数の完全な名前を入力してください。",
+    "studio/logic/no_writable_variable": "先に変数を作成してください。効果で変更できる変数がありません。"
   }
 }

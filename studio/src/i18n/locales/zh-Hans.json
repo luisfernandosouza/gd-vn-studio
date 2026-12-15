@@ -1526,6 +1526,9 @@
     "studio/hist/m_state_remove": "删除状态 {state}",
     "studio/hist/m_hotspot_add": "添加热区 {id}",
     "studio/hist/m_hotspot_field": "调整 {id} 的 {field}",
-    "studio/hist/m_hotspot_remove": "删除热区 {id}"
+    "studio/hist/m_hotspot_remove": "删除热区 {id}",
+    "studio/scene/format_id": "请使用小写字母、数字和下划线，并以字母开头（例如 accept_offer）。",
+    "studio/scene/format_varref": "请使用完整的变量名，例如 global.player_money 或 scene.choice。",
+    "studio/logic/no_writable_variable": "请先创建变量：目前没有可被效果修改的变量。"
   }
 }
