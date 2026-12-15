@@ -24,11 +24,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest]
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-24.04","windows-latest"]' || '["ubuntu-24.04"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
-    # Windows: o msedgedriver abre o vn-studio.exe mas a sessão não conclui (ver #333). Só roda a mão (workflow_dispatch), como diagnóstico, até resolver.
-    if: matrix.os != 'windows-latest' || github.event_name == 'workflow_dispatch'
+    # Windows: o msedgedriver abre o vn-studio.exe mas a sessão não conclui (ver #333). Só entra na matriz a mão (workflow_dispatch), como diagnóstico, até resolver.
     steps:
       - uses: actions/checkout@v5
       - name: Dependências no Linux (Tauri, WebKitWebDriver, Xvfb)
