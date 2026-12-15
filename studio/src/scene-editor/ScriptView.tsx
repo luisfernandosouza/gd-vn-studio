@@ -6,7 +6,8 @@ import { useEditor } from './context';
 import { canMoveInFlow, flowOrder } from './flow';
 import { planMoveNode } from './move';
 import { Field } from './fields';
-import { NODE_TYPES, summarizeNode, type NodeType, type SceneNode } from './nodes';
+import { summarizeNode, type SceneNode } from './nodes';
+import { StepPicker } from './StepPicker';
 import { NODE_SPECS } from './inspector-spec';
 import '../stream-mode/stream-mode.css';
 import { canCensor, stepView, viewText } from '../stream-mode/model';
@@ -16,21 +17,11 @@ export function AddNodeMenu({ afterId, label }: { afterId?: string; label?: stri
   const t = useT();
   const { store, sceneId } = useEditor();
   return (
-    <select
-      className="se-add"
-      aria-label={label ?? t('studio/scene/add_step')}
-      value=""
-      onChange={(e) => {
-        if (e.target.value) runCommand(store, addNode, { sceneId, type: e.target.value as NodeType, id: uuidv7(), itemId: uuidv7(), companionId: uuidv7(), afterId, beforeFinalEnd: afterId === undefined });
-      }}
-    >
-      <option value="">＋ {label ?? t('studio/scene/add_step')}</option>
-      {NODE_TYPES.map((type) => (
-        <option key={type} value={type}>
-          {t(`studio/scene/node/${type}`)}
-        </option>
-      ))}
-    </select>
+    <StepPicker
+      label={label ?? t('studio/scene/add_step')}
+      compact={afterId !== undefined}
+      onPick={(type) => runCommand(store, addNode, { sceneId, type, id: uuidv7(), itemId: uuidv7(), companionId: uuidv7(), afterId, beforeFinalEnd: afterId === undefined })}
+    />
   );
 }
 
@@ -48,6 +39,9 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
   // F5.11: o filtro mostra só os passos com anotação do autor (a anotação em si aparece sob cada passo).
   const [onlyNotes, setOnlyNotes] = useState(false);
   const noteOf = (n: SceneNode): string => (typeof n.note === 'string' ? n.note : '');
+  const isShown = (n: SceneNode): boolean => !onlyNotes || noteOf(n).trim() !== '';
+  // Uma única linha entra na ordem de Tab (foco itinerante): a selecionada, ou a primeira à vista se o filtro a escondeu.
+  const tabStop = rows.find((r) => r.node.id === selected && isShown(r.node))?.node.id ?? rows.find((r) => isShown(r.node))?.node.id;
   const withNotes = nodes.filter((n) => noteOf(n).trim() !== '').length;
   const act = (fn: () => void) => (): void => {
     try {
@@ -174,7 +168,7 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
     <ol className="se-script" aria-label={t('studio/scene/view_script')}>
       {rows.map((row, r) => {
         const node = row.node;
-        if (onlyNotes && noteOf(node).trim() === '') return null;
+        if (!isShown(node)) return null;
         const i = nodes.findIndex((n) => n.id === node.id);
         const skipped = stepView(stream, node) === 'skipped';
         const band = node.censor === 'only' ? t('studio/stream/only_censored') : node.censor === 'skip' ? t('studio/stream/only_uncensored') : null;
@@ -183,7 +177,7 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
         <li key={node.id} data-node={node.id} data-depth={row.depth} className={[node.id === selected ? 'selected' : '', row.unreachable ? 'se-unreachable' : ''].filter(Boolean).join(' ') || undefined} style={row.depth ? { marginLeft: `${row.depth * 1.5}rem` } : undefined}>
           {row.unreachable && !rows[r - 1]?.unreachable && <p className="se-flow-heading">{t('studio/scene/flow/unreachable_heading')}</p>}
           {row.via !== undefined && <p className="se-via">↳ {row.via}</p>}
-          <div className="se-row" tabIndex={node.id === (selected ?? rows[0]?.node.id) ? 0 : -1} aria-keyshortcuts="Enter Delete Alt+ArrowUp Alt+ArrowDown" onClick={() => onSelect(node.id)} onKeyDown={(e) => onRowKey(e, r)}>
+          <div className="se-row" tabIndex={node.id === tabStop ? 0 : -1} aria-keyshortcuts="Enter Delete Alt+ArrowUp Alt+ArrowDown" onClick={() => onSelect(node.id)} onKeyDown={(e) => onRowKey(e, r)}>
             <span className="se-type">{t(`studio/scene/node/${node.type}`)}</span>
             {node.id === start && <span className="se-start">{t('studio/scene/start_badge')}</span>}
             {row.unreachable && <span className="se-unreachable-badge">{t('studio/scene/flow/unreachable')}</span>}
