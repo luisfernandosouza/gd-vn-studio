@@ -381,6 +381,8 @@
     "studio/history/kind/build": "建置",
     "studio/history/kind/restore": "還原",
     "studio/history/build_ids": "（建置 {ids}）",
+    "studio/export/point_failed": "無法在建置前建立歷史記錄點（{error}）。建置繼續。",
+    "studio/export/point_tag_failed": "無法在歷史記錄點上記錄建置 {id}（{error}）。",
     "studio/history/git/title": "Git",
     "studio/history/git/send": "傳送",
     "studio/history/git/receive": "接收",

@@ -135,6 +135,39 @@ describe('ExportWizard (M7-06)', () => {
     expect((store.getState().doc.project.build as Record<string, unknown>).platforms).toEqual(['windows', 'linux', 'web']);
   });
 
+  it('se o ponto do histórico não puder ser criado, o build segue e o log diz o motivo (BS §9.3)', async () => {
+    const io = fakeIo();
+    const { fs } = await setup(io);
+    const write = fs.writeText.bind(fs);
+    fs.writeText = async (path: string, text: string) => {
+      if (path.includes('/history/')) throw new Error('disco protegido');
+      return write(path, text);
+    };
+    await screen.findByText(/O projeto está pronto para exportar/);
+    await advanceTo(5);
+    fireEvent.click(screen.getByRole('button', { name: 'Gerar o jogo' }));
+    await screen.findByRole('table');
+    expect(io.builds).toHaveLength(1);
+    expect(screen.getByText(/Não foi possível criar o ponto no histórico antes do build \(.*disco protegido.*\)/)).toBeTruthy();
+    expect((await listPoints(fs, PROJECT_ROOT)).filter((p) => p.kind === 'build')).toHaveLength(0);
+  });
+
+  it('se anotar o build_id no ponto falhar, o log diz qual build ficou sem anotação', async () => {
+    const io = fakeIo();
+    const { fs } = await setup(io);
+    const write = fs.writeText.bind(fs);
+    let pointWrites = 0;
+    fs.writeText = async (path: string, text: string) => {
+      if (path.includes('/history/points/') && ++pointWrites > 1) throw new Error('arquivo em uso');
+      return write(path, text);
+    };
+    await screen.findByText(/O projeto está pronto para exportar/);
+    await advanceTo(5);
+    fireEvent.click(screen.getByRole('button', { name: 'Gerar o jogo' }));
+    await screen.findByRole('table');
+    expect(screen.getByText(/Não foi possível anotar o build 20261129-100000-9f2c1a7b no ponto do histórico \(arquivo em uso\)/)).toBeTruthy();
+  });
+
   it('pede a versão que falta (R021) em vez de bloquear na validação', async () => {
     await setup(fakeIo(), (p) => void delete p.version);
     await screen.findByText(/O projeto está pronto para exportar/);

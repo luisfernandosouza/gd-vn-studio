@@ -381,6 +381,8 @@
     "studio/history/kind/build": "Build",
     "studio/history/kind/restore": "Restauración",
     "studio/history/build_ids": "(build {ids})",
+    "studio/export/point_failed": "No se pudo crear el punto del historial antes de la compilación ({error}). La compilación continúa.",
+    "studio/export/point_tag_failed": "No se pudo anotar la compilación {id} en el punto del historial ({error}).",
     "studio/history/git/title": "Git",
     "studio/history/git/send": "Enviar",
     "studio/history/git/receive": "Recibir",

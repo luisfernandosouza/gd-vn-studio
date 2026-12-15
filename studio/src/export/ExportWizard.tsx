@@ -230,8 +230,9 @@ export function ExportWizard({ fs, store: given, io: givenIo, validate, onClose 
       try {
         await store.flush();
         point = await createPoint(fs, root, { kind: 'build', reason: 'before-build' });
-      } catch {
-        // o ponto é uma segurança a mais; não impede o build
+      } catch (e) {
+        // o ponto é uma segurança a mais; não impede o build, mas o autor vê que ele não foi criado
+        setLog((prev) => [...prev, t('studio/export/point_failed', { error: e instanceof Error ? e.message : String(e) })]);
       }
       const results: { title?: string; outcome: BuildOutcome }[] = [];
       for (const ed of editions) {
@@ -241,7 +242,11 @@ export function ExportWizard({ fs, store: given, io: givenIo, validate, onClose 
           (l) => setLog((prev) => [...prev, l]),
         );
         const buildId = outcome.manifest?.build_id;
-        if (point && buildId) await tagPointWithBuild(fs, root, point.id, buildId).catch(() => undefined);
+        if (point && buildId) {
+          await tagPointWithBuild(fs, root, point.id, buildId).catch((e: unknown) =>
+            setLog((prev) => [...prev, t('studio/export/point_tag_failed', { id: buildId, error: e instanceof Error ? e.message : String(e) })]),
+          );
+        }
         results.push({ ...(both ? { title: t(ed === 'standard' ? 'studio/export/edition_full' : 'studio/export/edition_censored') } : {}), outcome });
         // A impressão digital da chave vai para o project.json no primeiro build de release (BS §8.1); o Git a leva às outras máquinas.
         const id = outcome.manifest?.protection?.save_key_id;
