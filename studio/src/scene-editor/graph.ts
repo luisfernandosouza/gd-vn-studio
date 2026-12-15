@@ -82,7 +82,7 @@ export function handlePath(node: SceneNode, handle: Handle): string | null {
 }
 
 /** Alças que o nó oferece no grafo, na ordem em que aparecem no cartão, com o rótulo de cada uma. */
-export function nodeHandles(node: SceneNode, tr?: (key: string, params?: Record<string, string | number>) => string): { handle: Handle; label: string }[] {
+export function nodeHandles(node: SceneNode, tr?: (key: string, params?: Record<string, string | number>) => string, declared?: (node: SceneNode) => { outcomes: string[]; labels: Record<string, string> } | undefined): { handle: Handle; label: string }[] {
   const out: { handle: Handle; label: string }[] = [];
   const text = (v: unknown, fallback: string): string => (typeof v === 'string' && v ? v : fallback);
   const named = (h: string, fallback: string): string => (tr ? tr(`studio/scene/handle/${h}`) : fallback);
@@ -106,7 +106,12 @@ export function nodeHandles(node: SceneNode, tr?: (key: string, params?: Record<
       out.push({ handle: 'on_fail', label: named('on_fail', 'on_fail') });
       break;
     case 'plugin':
-      for (const name of Object.keys(((node.on_result as Json | undefined)?.outcomes ?? {}) as Record<string, unknown>)) out.push({ handle: `outcome:${name}`, label: name });
+      {
+        // Desfechos que o manifesto declara aparecem mesmo sem destino ainda (dá para puxar a ligação), com o rótulo do autor.
+        const info = declared?.(node);
+        const names = [...new Set([...(info?.outcomes ?? []), ...Object.keys(((node.on_result as Json | undefined)?.outcomes ?? {}) as Record<string, unknown>)])];
+        for (const name of names) out.push({ handle: `outcome:${name}`, label: info?.labels[name] ?? name });
+      }
       out.push({ handle: 'on_error', label: named('on_error', 'on_error') });
       break;
   }

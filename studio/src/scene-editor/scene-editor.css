@@ -64,3 +64,6 @@
 .se-picker-pop [role='option'] { padding: .2rem .5rem; border-radius: .25rem; cursor: pointer; }
 .se-picker-pop [role='option'][aria-selected='true'] { background: #4a90e233; }
 .se-picker-empty { padding: .3rem .5rem; opacity: .7; }
+.se-schema-form { display: grid; gap: .4rem; }
+.se-hint { opacity: .7; }
+.se-outcomes { border: 1px solid #8884; margin: 0 0 .5rem; }

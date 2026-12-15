@@ -1,6 +1,17 @@
 import { createContext, createElement, useContext, useMemo, type ReactNode } from 'react';
 import type { DocumentStore } from '../document';
+import type { FormSchema } from '../ui/SchemaForm';
 import type { VarInfo } from './logic';
+
+export interface ActivityDef {
+  name: string;
+  params_schema?: FormSchema;
+  outcomes: string[];
+  outcome_labels: Record<string, string>;
+  suggested_effects: { id: string; label: string; op: string; variable_type: string; value: unknown }[];
+  skippable: boolean;
+  default_outcome?: string;
+}
 
 /** O que os campos do inspetor precisam saber do projeto para oferecer listas (Req §1: o autor escolhe pelo nome). */
 export interface EditorContext {
@@ -25,6 +36,8 @@ export interface EditorContext {
   pluginEvents?: { name: string; plugin: string }[];
   /** Atividades dos plugins instalados, `<namespace>.<atividade>` (F3.4). */
   activities?: { value: string; label: string; plugin: string }[];
+  /** O que cada atividade declara no manifesto (`plugin.json`), por `<namespace>.<atividade>`: alimenta o formulário do passo de plugin (F3.12). */
+  activityDefs?: Record<string, ActivityDef>;
   /** Variáveis que condições e efeitos desta cena podem citar (Condition Editor, M6-06). */
   variables: VarInfo[];
 }

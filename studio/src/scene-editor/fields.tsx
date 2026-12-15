@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { getValue } from '../document';
 import { useT } from '../i18n';
-import { Notice } from '../ui';
+import { Notice, SchemaForm } from '../ui';
 import { runCommand, setField } from './commands';
 import { useEditor, useEditorLite, type EditorContext, type EditorLiteContext } from './context';
 import { useJsonDrafts } from './json-drafts';
+import { FormatField, PluginOutcomes } from './PluginForm';
 import { ConditionsEditor, EffectsEditor } from './LogicEditor';
 import type { FieldSpec } from './inspector-spec';
 import { ActivityPicker, AssetPicker, CursorPicker, EndingPicker, EventPicker, ExpressionPicker, VariablePicker } from './pickers';
@@ -250,9 +251,19 @@ function FieldBody({ node, spec, base = '', ctx }: { node: SceneNode; spec: Fiel
     case 'effects':
       control = <EffectsEditor value={value} onChange={(v, typing) => write(v.length === 0 && spec.optional ? undefined : v, typing)} />;
       break;
+    case 'params': {
+      const def = ctx.activityDefs?.[String((node as Json).activity ?? '')];
+      control = def?.params_schema?.properties ? (
+        <SchemaForm schema={def.params_schema} value={value} onChange={(v, typing) => write(v, typing)} renderFormat={(format, slot) => <FormatField format={format} slot={slot} />} />
+      ) : (
+        <JsonField label={label} value={value} draftKey={`${ctx.sceneId}/${node.id}${base}${spec.path}`} onCommit={(v) => write(v)} />
+      );
+      break;
+    }
     case 'onresult': {
       const obj = (value ?? {}) as Record<string, unknown>;
       const save = (next: Record<string, unknown>, typing?: boolean): void => write(Object.keys(next).length === 0 ? undefined : next, typing);
+      const def = ctx.activityDefs?.[String((node as Json).activity ?? '')];
       control = (
         <>
           <EffectsEditor
@@ -264,22 +275,29 @@ function FieldBody({ node, spec, base = '', ctx }: { node: SceneNode; spec: Fiel
               save(list.length ? { ...rest, effects: list } : rest, typing);
             }}
           />
-          <JsonField
-            label={t('studio/scene/f/outcomes')}
-            draftKey={`${ctx.sceneId}/${node.id}${base}${spec.path}/outcomes`}
-            value={obj.outcomes}
-            onCommit={(v) => {
-              const { outcomes: _drop, ...rest } = obj;
-              void _drop;
-              save(v === undefined ? rest : { ...rest, outcomes: v });
-            }}
-          />
+          {def ? (
+            <PluginOutcomes def={def} value={obj} nodeId={node.id} onChange={(next) => save(next)} />
+          ) : (
+            <>
+              {String((node as Json).activity ?? '') !== '' && <Notice tone="info">{t('studio/scene/outcome/no_manifest')}</Notice>}
+              <JsonField
+                label={t('studio/scene/f/outcomes')}
+                draftKey={`${ctx.sceneId}/${node.id}${base}${spec.path}/outcomes`}
+                value={obj.outcomes}
+                onCommit={(v) => {
+                  const { outcomes: _drop, ...rest } = obj;
+                  void _drop;
+                  save(v === undefined ? rest : { ...rest, outcomes: v });
+                }}
+              />
+            </>
+          )}
         </>
       );
       break;
     }
   }
-  if (spec.kind === 'conditions' || spec.kind === 'effects' || spec.kind === 'onresult')
+  if (spec.kind === 'conditions' || spec.kind === 'effects' || spec.kind === 'onresult' || (spec.kind === 'params' && ctx.activityDefs?.[String((node as Json).activity ?? '')]?.params_schema?.properties))
     return (
       <div className="se-field se-logic" role="group" aria-label={label}>
         <span>{label}</span>
