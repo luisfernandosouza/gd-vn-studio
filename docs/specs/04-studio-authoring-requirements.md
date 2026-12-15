@@ -251,3 +251,36 @@ Edição colaborativa em tempo real; editor de animações e câmera (vem por pl
 ## 14. Validador
 
 O Studio implementa as regras do Content Validator (Data Model §11) em TypeScript. `tools/validate.py` é a implementação de referência: os dois DEVEM dar o mesmo resultado nos casos de `tools/test_validate.py`.
+
+## 15. Interface do Studio
+
+Esta seção descreve a organização da interface que sustenta os requisitos acima (decisão D1 do roadmap). Ela diz **o que o autor encontra e onde**, não o desenho visual. Nomes de botões vêm da tradução do Studio nos 9 idiomas; aqui aparecem em português.
+
+### 15.1. Casca do aplicativo
+
+- **Barra superior:** nome do projeto, Desfazer e Refazer (com o nome da ação), a lista de histórico e o menu do aplicativo. O idioma da interface só aparece nas Preferências.
+- **Abas dos editores:** Início, Configurações do projeto, Capítulos, Editor de cenas, Personagens, Variáveis, Asset Manager, Editor de menus, Plugins, Histórico, Tradução, Modo stream e Exportar. Setas, Home e End movem entre as abas. "Ir até lá" (§6) abre o editor certo e seleciona o ponto.
+- **Doca inferior:** Problemas (com a contagem de erros e avisos), Preview e Extensões. A doca vale para qualquer editor, e trocar de aba não desmonta o Preview, que continua rodando.
+- **Rodapé de status:** à direita da doca, a seleção atual do Editor de cenas ("Cena “X” · passo N de M (tipo)") e o estado da gravação ("Tudo salvo", "Salvando…" ou o erro com "Tentar de novo").
+
+### 15.2. Editor de cenas
+
+O editor tem três colunas. Em uma janela de 1456×819 o centro ocupa mais de 60% da largura.
+
+| Coluna | Conteúdo |
+|---|---|
+| Esquerda | Cenas agrupadas por capítulo, mais "Cenas globais"; busca; renomear, duplicar, mover para capítulo, tornar global e apagar |
+| Centro | **Roteiro** ou **Grafo** do mesmo conteúdo, com a busca de texto (nesta cena ou no projeto), "Testar desta cena" e "Testar deste passo" |
+| Direita | Abas **Passo** (inspetor), **Disponibilidade** (com "Abrir Preview") e **Problemas da cena** (com a contagem) |
+
+**Roteiro.** Os passos aparecem na ordem em que a história é jogada, não na do arquivo; passos que ninguém alcança ficam sob um aviso próprio. Cada tipo de passo tem cor e ícone, e o nome do tipo continua escrito. A fala se edita na própria linha. Teclado: Enter cria uma fala, Tab troca a personagem, ↑/↓ navegam, Alt+↑/↓ movem, Delete apaga, Ctrl+C/X/V/D copiam, recortam, colam e duplicam. Ctrl/Cmd+clique e Shift+clique selecionam vários passos; copiar, colar, duplicar, apagar e marcar para o modo stream valem para a seleção e cada ação é **um** passo de desfazer. Ao colar em outra cena, ligações para passos que não existem lá são descartadas e o autor é avisado. Mover um passo avisa o que muda no fluxo (§1 princípio 4: nada se perde, tudo se desfaz).
+
+**Grafo.** Cada passo é um cartão; arrastar o cartão guarda a posição, puxar de uma alça a outro cartão liga o desvio, Backspace apaga a ligação ou o passo selecionado, e **Organizar** apaga as posições para o layout automático valer de novo. As alças mostram os nomes do autor (por exemplo, os desfechos de um minijogo com o rótulo do plugin).
+
+**Inspetor (aba Passo).** Referências são sempre listas pelo nome: personagem, expressão (as da personagem), asset (com miniatura ou botão de ouvir), cena, final e evento (os declarados em `project.json`), cursor, variável e atividade de plugin (agrupada por plugin). Texto que o schema só aceita num formato fica no campo com o aviso até valer, e nunca vai para o documento inválido. Um erro de edição nunca altera nada e diz isso ("nada foi alterado"), com os detalhes técnicos recolhidos.
+
+**Passo de plugin.** Os parâmetros são um formulário gerado do `params_schema` (rótulo e dica de `title`/`description`, limites validados, formatos `vn-*` como seletores). "Para onde ir" tem um destino por desfecho com o rótulo de `outcome_labels`; o aviso de pular diz para onde a história vai e que os efeitos não acontecem; os `suggested_effects` aparecem como frases e o autor só escolhe a variável. Os textos vêm de `plugin_locales` no idioma da interface, depois no idioma-base do plugin, depois do próprio manifesto (Plugin SDK §4.4).
+
+### 15.3. Acessibilidade da interface
+
+Abas, barras de ferramentas e listas usam os papéis e rótulos de acessibilidade padrão; a cor nunca é a única pista (o ícone e o nome do tipo continuam); todo editor é operável por teclado. Leitor de tela completo continua fora do v1 (§13).
