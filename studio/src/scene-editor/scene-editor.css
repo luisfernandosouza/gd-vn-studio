@@ -51,6 +51,8 @@
 /* F3.10: linhas do Roteiro focáveis */
 .se-row:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
 
+/* F3.4: seletores por nome */
+.se-picker-row { display: inline-flex; gap: .4rem; align-items: center; }
 /* F3.8: "+" entre linhas e menu de passos com busca */
 .se-picker { position: relative; display: inline-block; }
 .se-picker-compact .se-add { opacity: .45; padding: 0 .5rem; line-height: 1.2; }

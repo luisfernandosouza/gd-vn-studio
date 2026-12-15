@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import type { PluginManifest } from '@vnstudio/plugin-schema';
+import { useEffect, useMemo, useState } from 'react';
+import { testFrom } from '../../preview/test-from';
 import { ConnectedAvailabilityPanel } from '../availability/AvailabilityPanel';
 import { useStore } from 'zustand';
 import { type DocumentStore } from '../document';
@@ -21,7 +23,7 @@ import './scene-editor.css';
 const entries = (o: Record<string, Json> | undefined): Json[] => Object.values(o ?? {});
 
 /** Editor de cenas (M6-05): roteiro e grafo sobre o mesmo documento, com undo/redo do M6-02. */
-export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: DocumentStore; initialSceneId?: string; initialNodeId?: string }) {
+export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }: { store: DocumentStore; initialSceneId?: string; initialNodeId?: string; manifests?: ReadonlyMap<string, PluginManifest> }) {
   const t = useT();
   const doc = useStore(store, (s) => s.doc);
   const scenes = useMemo(
@@ -58,8 +60,23 @@ export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: D
         ending: (name) => t('studio/logic/sys/ending', { name }),
       }),
     ];
-    return { store, sceneId, nodeIds: nodes.map((n) => n.id), nodeLabels: labels, characters, assets: Object.keys(doc.assets), sets: Object.keys(doc.sets), scenes, chapters, variables };
-  }, [store, sceneId, nodes, characters, doc, scenes, t]);
+    const characterLooks = Object.fromEntries(
+      entries(doc.characters).map((c) => {
+        const sprites = (c.expressions ?? {}) as Record<string, string>;
+        return [String(c.id), { expressions: Object.keys(sprites), sprites, defaultExpression: typeof c.default_expression === 'string' ? c.default_expression : undefined }];
+      }),
+    );
+    const activities = [...(manifests ?? new Map<string, PluginManifest>()).values()].flatMap((m) => (m.activities ?? []).map((a) => ({ value: `${m.namespace}.${a.id}`, label: a.name || a.id, plugin: m.name || m.id })));
+    return {
+      store, sceneId, nodeIds: nodes.map((n) => n.id), nodeLabels: labels, characters, assets: Object.keys(doc.assets), sets: Object.keys(doc.sets), scenes, chapters, variables,
+      assetInfo: Object.entries(doc.assets).map(([id, a]) => ({ id, type: String((a as Json).type ?? ''), path: String((a as Json).path ?? '') })),
+      characterLooks,
+      endings: (((doc.project as Json).endings ?? []) as Json[]).map((e) => ({ id: String(e.id), title: String(e.title ?? e.id) })),
+      events: (((doc.project as Json).events ?? []) as Json[]).map((e) => ({ name: String(e.name), ...(typeof e.description === 'string' ? { description: e.description } : {}) })),
+      activities,
+      pluginEvents: [...(manifests ?? new Map<string, PluginManifest>()).values()].flatMap((m) => (m.events?.emits ?? []).map((e) => ({ name: e.name, plugin: m.name || m.id }))),
+    };
+  }, [store, sceneId, nodes, characters, doc, scenes, t, manifests]);
 
   const fail = (e: unknown): void => setError(friendlyError(e));
   const safe = (fn: () => void): void => {
@@ -140,6 +157,7 @@ export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: D
               <button type="button" aria-pressed={showAvailability} onClick={() => setShowAvailability((v) => !v)}>
                 {t('studio/avail/title')}
               </button>
+              <TestFromButtons sceneId={sceneId} nodeId={selectedNode?.id ?? null} />
               <AddNodeMenu />
             </header>
             {error && (
@@ -181,5 +199,47 @@ export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: D
         )}
       </div>
     </section>
+  );
+}
+
+/**
+ * "Testar desta cena" (F5) e "Testar deste passo" (Shift+F5) (F4.7, #312): começam o Preview na cena ou no nó
+ * selecionado. O F5 é tomado aqui para o webview não recarregar a página.
+ */
+function TestFromButtons({ sceneId, nodeId }: { sceneId: string; nodeId: string | null }) {
+  const t = useT();
+  const [note, setNote] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
+  const run = async (withNode: boolean): Promise<void> => {
+    const r = await testFrom({ scene: sceneId, node: withNode ? nodeId : null });
+    setNote(
+      r.result === 'started'
+        ? null
+        : { tone: r.result === 'failed' ? 'error' : 'info', text: r.result === 'failed' ? t('studio/scene/test_failed', { detail: r.detail ?? '' }) : t(r.result === 'no_preview' ? 'studio/scene/test_no_preview' : 'studio/scene/test_not_ready') },
+    );
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'F5' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault();
+      void run(e.shiftKey && nodeId !== null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sceneId, nodeId]);
+  return (
+    <>
+      <button type="button" title={t('studio/scene/test_scene_hint')} onClick={() => void run(false)}>
+        {t('studio/scene/test_scene')}
+      </button>
+      <button type="button" disabled={nodeId === null} title={t('studio/scene/test_node_hint')} onClick={() => void run(true)}>
+        {t('studio/scene/test_node')}
+      </button>
+      {note && (
+        <span role={note.tone === 'error' ? 'alert' : 'status'} className="se-test-note">
+          {note.text}
+        </span>
+      )}
+    </>
   );
 }
