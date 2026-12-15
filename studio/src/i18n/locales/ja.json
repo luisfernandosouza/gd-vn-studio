@@ -1670,6 +1670,7 @@
     "studio/scene/test_node_hint": "選択したステップからプレビューを開始します (Shift+F5)",
     "studio/scene/test_no_preview": "先にプレビューを開いてください（プレビューパネル → 開く）。",
     "studio/scene/test_not_ready": "プレビューはまだ起動中です。しばらくしてからもう一度お試しください。",
-    "studio/scene/test_failed": "テストを開始できませんでした: {detail}"
+    "studio/scene/test_failed": "テストを開始できませんでした: {detail}",
+    "studio/error_boundary/logged": "このエラーは {path} にも保存されました。"
   }
 }

@@ -1670,6 +1670,7 @@
     "studio/scene/test_node_hint": "Lance l’aperçu à l’étape sélectionnée (Maj+F5)",
     "studio/scene/test_no_preview": "Ouvrez d’abord l’aperçu (panneau Aperçu → Ouvrir), puis réessayez.",
     "studio/scene/test_not_ready": "L’aperçu démarre encore. Réessayez dans un instant.",
-    "studio/scene/test_failed": "Impossible de lancer le test : {detail}"
+    "studio/scene/test_failed": "Impossible de lancer le test : {detail}",
+    "studio/error_boundary/logged": "L'erreur a aussi été enregistrée dans {path}."
   }
 }

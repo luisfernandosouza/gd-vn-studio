@@ -1670,6 +1670,7 @@
     "studio/scene/test_node_hint": "从所选步骤启动预览 (Shift+F5)",
     "studio/scene/test_no_preview": "请先打开预览（预览面板 → 打开），然后重试。",
     "studio/scene/test_not_ready": "预览仍在启动，请稍后重试。",
-    "studio/scene/test_failed": "无法开始测试：{detail}"
+    "studio/scene/test_failed": "无法开始测试：{detail}",
+    "studio/error_boundary/logged": "该错误也已保存到 {path}。"
   }
 }
