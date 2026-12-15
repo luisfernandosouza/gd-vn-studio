@@ -41,7 +41,7 @@ export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: D
     const name = (id: string): string => characters.find((c) => c.id === id)?.name ?? id;
     const labels: Record<string, string> = {};
     nodes.forEach((n, i) => {
-      const s = summarizeNode(n, name, { t, sceneTitle: (id) => scenes.find((x) => x.id === id)?.title ?? id });
+      const s = summarizeNode(n, name, { t, sceneTitle: (id) => scenes.find((x) => x.id === id)?.title ?? id, stepName: (id) => `${nodes.findIndex((x) => x.id === id) + 1}. ${t(`studio/scene/node/${nodes.find((x) => x.id === id)?.type ?? 'line'}`)}` });
       labels[n.id] = `${i + 1}. ${t(`studio/scene/node/${n.type}`)}${s ? ` — ${s.slice(0, 40)}` : ''}`;
     });
     const chapters = entries(doc.chapters).map((c) => ({ id: String(c.id), title: String(c.title ?? c.id) }));

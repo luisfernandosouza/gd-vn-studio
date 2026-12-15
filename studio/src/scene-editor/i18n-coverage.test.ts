@@ -42,6 +42,15 @@ describe('cobertura de tradução do editor de cenas (F3.3)', () => {
     expect(sum(undefined)).toBe(tr('studio/scene/summary/then_schedule'));
   });
 
+  it('Escolha, Desvio, Efeitos e Salto têm resumo (F3.6)', () => {
+    const sum = (n: Record<string, unknown>): string => summarizeNode({ id: 'x', ...n } as SceneNode, (id) => id, { t: tr, sceneTitle: (id) => id, stepName: (id) => `«${id}»` });
+    expect(sum({ type: 'choice', prompt: 'E agora?', options: [{ id: 'o', text: 'a' }] })).toBe(`E agora? · ${tr('studio/scene/summary/options', { count: 1 })}`);
+    expect(sum({ type: 'branch', cases: [] })).toBe(tr('studio/scene/summary/cases', { count: 0 }));
+    expect(sum({ type: 'effects', effects: [{}, {}] })).toBe(tr('studio/scene/summary/effects', { count: 2 }));
+    expect(sum({ type: 'jump', goto: 'n3' })).toBe(tr('studio/scene/summary/jump', { target: '«n3»' }));
+    expect(sum({ type: 'interact', hotspots: [] })).toBe(tr('studio/scene/summary/hotspots', { count: 0 }));
+  });
+
   it('o resumo de áudio traduz ação e canal', () => {
     const s = summarizeNode({ id: 'a', type: 'audio', action: 'play', channel: 'music' } as SceneNode, (id) => id, { t: tr, sceneTitle: (id) => id });
     expect(s).toContain('studio/scene/enum/action/play');

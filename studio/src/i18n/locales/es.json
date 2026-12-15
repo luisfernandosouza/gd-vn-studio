@@ -1456,6 +1456,11 @@
     "studio/scene/summary/then_scene": "Después: ir a {scene}",
     "studio/scene/summary/then_end_chapter": "Después: terminar el capítulo",
     "studio/scene/summary/then_end_game": "Después: terminar el juego",
+    "studio/scene/summary/options": "Opciones: {count}",
+    "studio/scene/summary/hotspots": "Áreas clicables: {count}",
+    "studio/scene/summary/cases": "Casos: {count}",
+    "studio/scene/summary/effects": "Efectos: {count}",
+    "studio/scene/summary/jump": "Ir a {target}",
     "studio/scene/stream_skipped": "(no se ejecuta en modo stream)"
   }
 }

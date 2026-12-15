@@ -45,6 +45,8 @@ export interface AddNodeArgs {
   afterId?: string;
   /** Com `afterId` ausente: entra antes do "Fim da cena" que fecha a lista, em vez de depois dele (botão "Adicionar passo"). */
   beforeFinalEnd?: boolean;
+  /** Id do primeiro item de Escolha, Desvio ou Interação: com ele o nó nasce válido (o schema exige ao menos um item). */
+  itemId?: string;
   /** Campos a mesclar no nó novo (usado ao recriar ou colar nós). */
   fields?: Json;
 }
@@ -58,9 +60,12 @@ export const addNode: Command<AddNodeArgs> = {
   label: 'Adicionar nó',
   build(doc, a) {
     const nodes = sceneNodes(doc, a.sceneId);
-    const node: SceneNode = { ...createNode(a.type, a.id), ...a.fields };
     const ops: Operation[] = [];
     let afterId = a.afterId;
+    // Destino do primeiro caso de um Desvio: o passo que vem depois do ponto de inserção (ou o anterior, no fim da cena).
+    const at = afterId === undefined ? nodes.length - 1 : nodes.findIndex((n) => n.id === afterId);
+    const target = nodes[at + 1]?.id ?? nodes[at]?.id ?? a.id;
+    const node: SceneNode = { ...createNode(a.type, a.id, a.itemId ? { itemId: a.itemId, target } : undefined), ...a.fields };
     if (afterId === undefined) {
       const last = nodes[nodes.length - 1];
       if (a.beforeFinalEnd && last?.type === 'end') {

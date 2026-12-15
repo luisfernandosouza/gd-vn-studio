@@ -1456,6 +1456,11 @@
     "studio/scene/summary/then_scene": "Poi: vai a {scene}",
     "studio/scene/summary/then_end_chapter": "Poi: concludi il capitolo",
     "studio/scene/summary/then_end_game": "Poi: termina il gioco",
+    "studio/scene/summary/options": "Opzioni: {count}",
+    "studio/scene/summary/hotspots": "Aree cliccabili: {count}",
+    "studio/scene/summary/cases": "Casi: {count}",
+    "studio/scene/summary/effects": "Effetti: {count}",
+    "studio/scene/summary/jump": "Vai a {target}",
     "studio/scene/stream_skipped": "(non viene eseguito in modalità stream)"
   }
 }

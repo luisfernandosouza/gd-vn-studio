@@ -1456,6 +1456,11 @@
     "studio/scene/summary/then_scene": "之后：前往 {scene}",
     "studio/scene/summary/then_end_chapter": "之后：结束本章",
     "studio/scene/summary/then_end_game": "之后：结束游戏",
+    "studio/scene/summary/options": "选项：{count}",
+    "studio/scene/summary/hotspots": "可点击区域：{count}",
+    "studio/scene/summary/cases": "情况：{count}",
+    "studio/scene/summary/effects": "效果：{count}",
+    "studio/scene/summary/jump": "前往 {target}",
     "studio/scene/stream_skipped": "（流媒体模式下不运行）"
   }
 }

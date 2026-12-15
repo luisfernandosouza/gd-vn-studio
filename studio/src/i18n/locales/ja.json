@@ -1456,6 +1456,11 @@
     "studio/scene/summary/then_scene": "その後：{scene} へ",
     "studio/scene/summary/then_end_chapter": "その後：章を終える",
     "studio/scene/summary/then_end_game": "その後：ゲームを終える",
+    "studio/scene/summary/options": "選択肢：{count}",
+    "studio/scene/summary/hotspots": "クリック領域：{count}",
+    "studio/scene/summary/cases": "ケース：{count}",
+    "studio/scene/summary/effects": "効果：{count}",
+    "studio/scene/summary/jump": "{target} へ移動",
     "studio/scene/stream_skipped": "（ストリームモードでは実行されません）"
   }
 }
