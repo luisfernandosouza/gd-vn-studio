@@ -1,4 +1,5 @@
 import type { Project } from '@vnstudio/plugin-schema';
+import { lab } from '../document';
 import { describe, expect, it } from 'vitest';
 import { openDocumentSession } from '../document/session';
 import { createProject } from '../project-manager/create';
@@ -98,7 +99,7 @@ describe('applyProjectSettings', () => {
     expect(json.authors).toBeUndefined();
     expect(json.settings).toEqual({ reproducible_rng: true });
     expect(saved).toEqual(json);
-    expect(store.getState().undoStack.map((e) => e.label)).toEqual(['Configurações do projeto']);
+    expect(store.getState().undoStack.map((e) => e.label)).toEqual([lab('project_settings')]);
 
     store.undo();
     await store.flush();

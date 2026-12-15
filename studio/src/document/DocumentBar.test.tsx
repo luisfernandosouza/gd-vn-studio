@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { MemoryFs } from '../project-manager/memory-fs';
 import { useI18n } from '../i18n';
 import { DocumentBar } from './DocumentBar';
+import { lab } from './label';
 import { handleHistoryKey } from './history-keys';
 import { createDocumentStore, type DocumentStore } from './store';
 import type { LogicalDocument } from './logical-document';
@@ -88,6 +89,26 @@ describe('painel do histórico de desfazer (F5.10, #324)', () => {
     fireEvent.click(within(panel).getByRole('button', { name: 'Passo 3' }));
     expect(title(store)).toBe('D');
     expect(items()).toEqual(['current:Passo 3', 'done:Passo 2', 'done:Passo 1']);
+  });
+
+  it('mostra os rótulos traduzidos e os retraduz ao trocar o idioma da interface (#288)', () => {
+    useI18n.getState().setLocale('pt-BR');
+    const store = makeStore();
+    render(<DocumentBar store={store} />);
+    act(() => {
+      store.applyEdit([{ op: 'replace', path: '/project/title', value: 'B' }], { autoTest: true, label: lab('create_scene') });
+      store.applyEdit([{ op: 'replace', path: '/project/title', value: 'C' }], { autoTest: true, label: lab('gallery_section_on', { section: lab('gallery_section_music') }) });
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Histórico de ações' }));
+    const panel = screen.getByRole('region', { name: 'Histórico de ações' });
+    const items = () => [...panel.querySelectorAll('li')].map((li) => li.textContent);
+    expect(items()).toEqual(['Ligar a seção Músicas da galeria', 'Criar cena']);
+    act(() => useI18n.getState().setLocale('en'));
+    expect(items()).toEqual(['Turn on the Music section of the gallery', 'Create scene']);
+    // desfeita, a ação continua traduzida (parte "refazer" da lista)
+    fireEvent.click(within(screen.getByRole('region', { name: 'Action history' })).getByRole('button', { name: 'Create scene' }));
+    expect(items()).toEqual(['Turn on the Music section of the gallery', 'Create scene']);
+    expect(screen.getByRole('button', { name: 'Redo: Turn on the Music section of the gallery' })).toBeEnabled();
   });
 
   it('sem ações, diz que está vazio', () => {

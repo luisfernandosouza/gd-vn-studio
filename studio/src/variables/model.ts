@@ -1,6 +1,7 @@
 import type { Command, LogicalDocument, Operation } from '../document';
 import { formatPointer, VNError } from '../document';
 import { ID_PATTERN, slugify, uniqueName } from '../project-manager/ids';
+import { lab } from '../document/label';
 
 /**
  * Modelo puro do Gerenciador de variáveis (M6-07; Data Model §4 e §12; Req §2 e §5). Lista as variáveis
@@ -332,7 +333,7 @@ export interface CreateVariableArgs {
 
 export const createVariable: Command<CreateVariableArgs> = {
   id: 'variable.create',
-  label: 'Criar variável',
+  label: lab('var_create'),
   build(doc, a) {
     const key = str(a.def.key);
     if (!ID_PATTERN.test(key)) throw new VNError('INVALID_PATCH', `Chave inválida: ${key}.`);
@@ -354,7 +355,7 @@ export interface UpdateVariableArgs {
 /** Edita campos da definição (nome, descrição, padrão, persistência, limites, acesso). A chave não muda aqui. */
 export const updateVariable: Command<UpdateVariableArgs> = {
   id: 'variable.update',
-  label: (a) => `Editar variável ${a.rowId.split('/').pop()}`,
+  label: (a) => lab('var_edit', { row: a.rowId.split('/').pop() ?? '' }),
   build(doc, a) {
     const e = findEntry(doc, a.rowId);
     if (e.readOnly) throw new VNError('FORBIDDEN_PATH', 'Variáveis de plugin são somente leitura.');
@@ -375,7 +376,7 @@ export interface DeleteVariableArgs {
 /** Apaga a definição. Quem chama confere antes os usos: apagar uma variável usada deixa R005 no projeto. */
 export const deleteVariable: Command<DeleteVariableArgs> = {
   id: 'variable.delete',
-  label: 'Apagar variável',
+  label: lab('var_delete'),
   build(doc, a) {
     const e = findEntry(doc, a.rowId);
     if (e.readOnly) throw new VNError('FORBIDDEN_PATH', 'Variáveis de plugin são somente leitura.');
@@ -401,7 +402,7 @@ export interface RenameVariableArgs {
  */
 export const renameVariable: Command<RenameVariableArgs> = {
   id: 'variable.rename',
-  label: (a) => `Renomear variável para ${a.newKey}`,
+  label: (a) => lab('var_rename', { key: a.newKey }),
   build(doc, a) {
     const e = findEntry(doc, a.rowId);
     if (e.readOnly) throw new VNError('FORBIDDEN_PATH', 'Variáveis de plugin são somente leitura.');

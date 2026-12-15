@@ -60,7 +60,7 @@ func _initialize() -> void:
 func _main() -> void:
 	for t in [
 		"contrato", "titulo_condicoes", "titulo_novo_jogo", "titulo_continuar", "titulo_foco_teclado",
-		"titulo_on_open_set", "titulo_set_composto", "titulo_sair_confirma", "pilha_e_voltar", "settings_controles",
+		"titulo_on_open_set", "titulo_set_composto", "asset_assincrono_refaz_tela", "titulo_sair_confirma", "pilha_e_voltar", "settings_controles",
 		"settings_arquivo_invalido", "settings_sobrevivem_reinicio", "settings_legado_fullscreen",
 		"fps_novel_e_atividade", "settings_traducao", "credits_licencas", "extras_modo_livre",
 		"extras_recusado_no_jogo", "acoes_if_else", "acoes_confirm_then_else", "acoes_effects_titulo",
@@ -322,6 +322,41 @@ func _tex(size: Vector2i) -> Texture2D:
 	var img := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
 	img.fill(Color.WHITE)
 	return ImageTexture.create_from_image(img)
+
+
+## Painel (assets em modo URL): a textura pedida antes de o arquivo chegar
+## aparece quando o Assets emite asset_ready (issue #285).
+func test_asset_assincrono_refaz_tela() -> String:
+	var r := _setup()
+	var m: VNModules = r[0]
+	var ui: VNRuntimeUIManager = r[1]
+	var fa := m.assets as FakeAssets
+	var tex := {}
+	for id in ["bg/sky_day", "bg/sky_night", "bg/sea"]:
+		tex[id] = _tex(Vector2i(1920, 1080))
+	for id in ["obj/lamp_off", "obj/lamp_on"]:
+		tex[id] = _tex(Vector2i(220, 420))
+	tex["obj/shell"] = _tex(Vector2i(140, 120))
+	m.state.set_system_value("sys.endings.festival_ending", true)
+	_to_title(m)
+	await process_frame
+	var early := ui.top_screen().set_view
+	if early == null or early.layer_node("sea") != null:
+		return "antes de o arquivo chegar a camada fica sem textura"
+	for id: String in tex:
+		fa.resources[id] = tex[id]
+		fa.asset_ready.emit(id)
+	await process_frame
+	await process_frame
+	var view := ui.top_screen().set_view
+	if view == null or view.layer_node("sea") == null or (view.layer_node("sea") as Sprite2D).texture != tex["bg/sea"]:
+		return "a camada devia ganhar a textura depois de asset_ready"
+	# um id que a interface nunca pediu não refaz a tela
+	var before := ui.top_screen()
+	fa.asset_ready.emit("bg/desconhecido")
+	await process_frame
+	await process_frame
+	return "" if ui.top_screen() == before else "asset_ready de id não pedido não deve refazer a tela"
 
 
 ## O set beach_title atrás do título (M2-08): camadas, on_open, hotspot da

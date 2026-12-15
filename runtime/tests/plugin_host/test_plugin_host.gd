@@ -11,6 +11,7 @@ extends SceneTree
 
 const ROOT := "user://plugin_host_test/vn_plugins/"
 const Semver := preload("res://vn_runtime/plugin_host/vn_plugin_semver.gd")
+const HostBridge := preload("res://vn_runtime/plugin_host/vn_plugin_host_bridge.gd")
 
 var _passed := 0
 var _failed := 0
@@ -21,7 +22,7 @@ func _init() -> void:
 		"semver", "ordem_topologica_e_ciclo_de_vida", "falhas_de_carga_e_jogo_segue",
 		"confianca", "capacidades_e_variaveis", "permission_denied_e_jogo_segue",
 		"faulted_apos_cinco_erros", "erro_de_script_conta", "eventos_e_cenas",
-		"atividade_basica", "saves_ordem_do_load", "saves_retomam_o_estado", "saves_invalidos_e_versoes", "shutdown",
+		"atividade_basica", "asset_pronto_chega_ao_plugin", "saves_ordem_do_load", "saves_retomam_o_estado", "saves_invalidos_e_versoes", "shutdown",
 	]:
 		_run(t)
 	print("%d/%d testes do Plugin Host passaram." % [_passed, _passed + _failed])
@@ -472,6 +473,24 @@ class TestHandle:
 		host.fail_activity(token, reason)
 	func is_active() -> bool:
 		return host.is_activity_active(token)
+
+
+## Painel (assets em modo URL, issue #285): o asset que chega depois do primeiro
+## pedido é avisado ao plugin pela ponte, para ele pedir de novo.
+func test_asset_pronto_chega_ao_plugin() -> String:
+	var h := _host()
+	var m: VNModules = h.get_meta("modules")
+	var core := HostBridge.new(h, &"game")
+	var seen := []
+	core.asset_ready.connect(func(id: String) -> void: seen.append(id))
+	var fa := m.assets as FakeAssets
+	fa.asset_ready.emit("fish/sprite")
+	fa.asset_changed.emit("fish/sprite")
+	if seen != ["fish/sprite", "fish/sprite"]:
+		return "a ponte devia repassar asset_ready e asset_changed: %s" % [seen]
+	var res := Resource.new()
+	fa.resources["fish/sprite"] = res
+	return "" if core.load_asset("fish/sprite") == res else "depois do aviso o pedido devolve o recurso"
 
 
 func test_atividade_basica() -> String:

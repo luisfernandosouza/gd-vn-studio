@@ -119,6 +119,22 @@ func test_assets_capacidade_escolha_do_autor_e_filtro() -> void:
 
 # --- áudio --------------------------------------------------------------------------------
 
+## Painel do Studio (assets em modo URL, issue #285): o primeiro pedido vem
+## `null`; quando o arquivo chega, a ponte avisa e o plugin pede de novo.
+func test_assets_asset_ready_so_para_ids_pedidos() -> void:
+	var b := FakePluginBridge.new()
+	var ctx := _ctx([VNRuntimeSDK.CAP_ASSETS_READ], b)
+	var seen: Array[String] = []
+	ctx.assets.asset_ready.connect(func(id: String) -> void: seen.append(id))
+	check(ctx.assets.load_asset("fish") == null, "o arquivo ainda não chegou")
+	b.assets["fish"] = Resource.new()
+	b.asset_ready.emit("outro")
+	eq(seen, [] as Array[String], "id que o plugin não pediu não é repassado")
+	b.asset_ready.emit("fish")
+	eq(seen, ["fish"] as Array[String], "o aviso de asset_ready chega ao plugin")
+	check(ctx.assets.load_asset("fish") == b.assets["fish"], "depois do aviso o pedido devolve o recurso")
+
+
 func test_audio_exige_capacidade_e_canal() -> void:
 	var b := FakePluginBridge.new()
 	var ctx := _ctx([], b)

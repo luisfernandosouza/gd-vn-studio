@@ -21,6 +21,7 @@ import type {
   VariableInfo,
 } from '../../../sdk/editor/src/types';
 import { VNError, type DocumentStore, type Operation } from '../document';
+import { lab } from '../document/label';
 
 export type NotifyLevel = 'info' | 'warning' | 'error';
 
@@ -152,7 +153,7 @@ export function createExtensionHost(deps: ExtensionHostDeps): ExtensionHost {
             if (!doc().plugins[plugin.id]) throw new VNError('NOT_FOUND', `O plugin ${plugin.id} não está no projeto.`);
             const had = Object.hasOwn(doc().plugins[plugin.id] as object, 'config');
             deps.store.applyEdit([{ op: had ? 'replace' : 'add', path: `/plugins/${plugin.id}/config`, value: clone(params[0]) }], {
-              label: `Configuração de ${plugin.id}`,
+              label: lab('plugin_config', { plugin: plugin.id }),
               source: 'studio',
               autoTest: true,
             });
@@ -231,7 +232,7 @@ export function createExtensionHost(deps: ExtensionHostDeps): ExtensionHost {
           case 'narrative.applyEdit': {
             const edit = params[0] as ProjectEdit | undefined;
             if (!edit || !Array.isArray(edit.patch)) throw new VNError('INVALID_PATCH', 'applyEdit espera { patch: [...] }.');
-            deps.store.applyEdit(edit.patch as JsonPatchOperation[] as Operation[], { label: edit.label ?? `Edição de ${plugin.id}`, source: 'plugin' });
+            deps.store.applyEdit(edit.patch as JsonPatchOperation[] as Operation[], { label: edit.label ?? lab('plugin_edit', { plugin: plugin.id }), source: 'plugin' });
             return null;
           }
           case 'narrative.registerNodeInspector':
