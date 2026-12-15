@@ -53,8 +53,15 @@ export function createNode(type: NodeType, id: string): SceneNode {
 
 const text = (v: unknown): string => (typeof v === 'string' ? v : v && typeof v === 'object' ? JSON.stringify(v) : '');
 
+/** Textos traduzidos que o resumo usa (valor cru nunca aparece quando o chamador passa isto, F3.3). */
+export interface SummaryText {
+  t: (key: string, params?: Record<string, string | number>) => string;
+  sceneTitle: (id: string) => string;
+}
+
 /** Resumo de uma linha do nó, para a lista do roteiro e para o cartão do grafo. */
-export function summarizeNode(node: SceneNode, characterName: (id: string) => string = (id) => id): string {
+export function summarizeNode(node: SceneNode, characterName: (id: string) => string = (id) => id, tr?: SummaryText): string {
+  const enumText = (field: string, value: unknown): string => (tr && typeof value === 'string' ? tr.t(`studio/scene/enum/${field}/${value}`) : text(value));
   switch (node.type) {
     case 'line': {
       const who = typeof node.speaker === 'string' && node.speaker ? `${characterName(node.speaker)}: ` : '';
@@ -69,7 +76,7 @@ export function summarizeNode(node: SceneNode, characterName: (id: string) => st
     case 'hide':
       return node.character === '*' ? '*' : characterName(text(node.character));
     case 'audio':
-      return `${text(node.action)} · ${text(node.channel)}${node.asset ? ` · ${text(node.asset)}` : ''}`;
+      return `${enumText('action', node.action)} · ${enumText('channel', node.channel)}${node.asset ? ` · ${text(node.asset)}` : ''}`;
     case 'wait':
       return `${text(node.seconds)} s`;
     case 'emit':
@@ -78,8 +85,11 @@ export function summarizeNode(node: SceneNode, characterName: (id: string) => st
       return text(node.activity);
     case 'end': {
       const then = node.then;
-      if (then && typeof then === 'object') return 'scene';
-      return text(then ?? 'schedule');
+      const scene = then && typeof then === 'object' ? text((then as Json).scene) : null;
+      if (!tr) return scene !== null ? 'scene' : text(then ?? 'schedule');
+      if (scene !== null) return scene ? tr.t('studio/scene/summary/then_scene', { scene: tr.sceneTitle(scene) }) : '';
+      const kind = typeof then === 'string' && then ? then : 'schedule';
+      return ['schedule', 'end_chapter', 'end_game'].includes(kind) ? tr.t(`studio/scene/summary/then_${kind}`) : kind;
     }
     default:
       return '';

@@ -82,34 +82,35 @@ export function handlePath(node: SceneNode, handle: Handle): string | null {
 }
 
 /** Alças que o nó oferece no grafo, na ordem em que aparecem no cartão, com o rótulo de cada uma. */
-export function nodeHandles(node: SceneNode): { handle: Handle; label: string }[] {
+export function nodeHandles(node: SceneNode, tr?: (key: string, params?: Record<string, string | number>) => string): { handle: Handle; label: string }[] {
   const out: { handle: Handle; label: string }[] = [];
   const text = (v: unknown, fallback: string): string => (typeof v === 'string' && v ? v : fallback);
+  const named = (h: string, fallback: string): string => (tr ? tr(`studio/scene/handle/${h}`) : fallback);
   switch (node.type) {
     case 'jump':
-      return [{ handle: 'goto', label: '→' }];
+      return [{ handle: 'goto', label: named('goto', '→') }];
     case 'end':
       return [];
     case 'branch':
-      list(node.cases).forEach((c, i) => out.push({ handle: `case:${String(c.id)}`, label: `${i + 1}` }));
-      out.push({ handle: 'else', label: 'else' });
+      list(node.cases).forEach((c, i) => out.push({ handle: `case:${String(c.id)}`, label: tr ? tr('studio/scene/handle/case', { n: i + 1 }) : `${i + 1}` }));
+      out.push({ handle: 'else', label: named('else', 'else') });
       break;
     case 'choice':
       for (const o of list(node.options)) out.push({ handle: `option:${String(o.id)}`, label: text(o.text, '…') });
       break;
     case 'interact':
       for (const h of list(node.hotspots)) out.push({ handle: `hotspot:${String(h.id)}`, label: text(h.label, '…') });
-      out.push({ handle: 'exit', label: 'exit' });
+      out.push({ handle: 'exit', label: named('exit', 'exit') });
       break;
     case 'effects':
-      out.push({ handle: 'on_fail', label: 'on_fail' });
+      out.push({ handle: 'on_fail', label: named('on_fail', 'on_fail') });
       break;
     case 'plugin':
       for (const name of Object.keys(((node.on_result as Json | undefined)?.outcomes ?? {}) as Record<string, unknown>)) out.push({ handle: `outcome:${name}`, label: name });
-      out.push({ handle: 'on_error', label: 'on_error' });
+      out.push({ handle: 'on_error', label: named('on_error', 'on_error') });
       break;
   }
-  return [{ handle: 'next', label: 'next' }, ...out];
+  return [{ handle: 'next', label: named('next', 'next') }, ...out];
 }
 
 /**
