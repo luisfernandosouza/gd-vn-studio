@@ -102,6 +102,13 @@ function redact(pointer: string, value: unknown): unknown {
   return copy;
 }
 
+const STALE = Symbol('stale');
+/** Esquece o que se sabe do disco: o próximo `planSave` regrava todas as seções, entidades e traduções. */
+function forgetDisk(disk: DiskState): void {
+  disk.savedTexts.clear();
+  for (const key of disk.savedRefs.keys()) disk.savedRefs.set(key, STALE);
+}
+
 export function createDocumentStore(options: DocumentStoreOptions): DocumentStore {
   const { fs, root } = options;
   const saveDelay = options.saveDelayMs ?? 1000;
@@ -115,6 +122,8 @@ export function createDocumentStore(options: DocumentStoreOptions): DocumentStor
   let timer: ReturnType<typeof setTimeout> | null = null;
   let inFlight: Promise<void> | null = null;
   let disposed = false;
+  /** Uma gravação que estourou o tempo terminou depois: o que se sabe do disco não vale mais e tudo é regravado (#282). */
+  let needsFullRewrite = false;
 
   const store = createStore<DocumentState>()(() => ({
     doc: options.doc,
@@ -133,18 +142,37 @@ export function createDocumentStore(options: DocumentStoreOptions): DocumentStor
     }, delay);
   };
 
-  /** Espera `work`, mas desiste depois de `saveTimeout`: uma gravação que nunca responde não pode prender o autosave (#282). */
+  /**
+   * Espera `work`, mas desiste depois de `saveTimeout`: uma gravação que nunca responde não pode prender o autosave (#282).
+   * Se a gravação abandonada terminar mais tarde (com sucesso ou erro), ela pode ter escrito arquivos antigos por cima dos novos
+   * e apagado o diário da gravação nova; por isso marca o disco como desconhecido e agenda uma regravação completa.
+   */
   const withTimeout = <T,>(work: Promise<T>): Promise<T> =>
     new Promise<T>((resolve, reject) => {
-      const handle = setTimeout(() => reject(new Error(t('studio/save/timeout', { seconds: Math.round(saveTimeout / 1000) }))), saveTimeout);
+      let abandoned = false;
+      const handle = setTimeout(() => {
+        abandoned = true;
+        reject(new Error(t('studio/save/timeout', { seconds: Math.round(saveTimeout / 1000) })));
+      }, saveTimeout);
+      const late = (): void => {
+        if (!abandoned || disposed) return;
+        needsFullRewrite = true;
+        if (!inFlight) {
+          savedRevision = -1;
+          store.setState((s) => (s.saveStatus === 'error' ? s : { saveStatus: 'dirty' }));
+        }
+        schedule(saveDelay);
+      };
       work.then(
         (v) => {
           clearTimeout(handle);
           resolve(v);
+          late();
         },
         (e: unknown) => {
           clearTimeout(handle);
           reject(e);
+          late();
         },
       );
     });
@@ -158,8 +186,11 @@ export function createDocumentStore(options: DocumentStoreOptions): DocumentStor
           const { doc, revision } = store.getState();
           store.setState({ saveStatus: 'saving' });
           let trial: DiskState;
+          const full = needsFullRewrite;
+          needsFullRewrite = false;
           try {
             trial = cloneDiskState(disk);
+            if (full) forgetDisk(trial);
             await withTimeout(commitSave(fs, root, planSave(doc, trial), trial));
           } catch (e) {
             store.setState({ saveStatus: 'error', saveError: e instanceof Error ? e.message : String(e) });
@@ -167,7 +198,8 @@ export function createDocumentStore(options: DocumentStoreOptions): DocumentStor
             return;
           }
           disk = trial;
-          savedRevision = revision;
+          // Uma gravação abandonada terminou durante esta: mais uma volta, regravando tudo.
+          savedRevision = needsFullRewrite ? -1 : revision;
           store.setState({ saveStatus: savedRevision === store.getState().revision ? 'saved' : 'dirty', saveError: null });
         }
       } finally {
