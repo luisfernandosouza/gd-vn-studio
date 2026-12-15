@@ -345,8 +345,10 @@ describe('undo/redo e autosave', () => {
     await vi.advanceTimersByTimeAsync(2500);
     expect(fs.files.get('/demo/project.json')).toContain('Novo');
     // a gravação abandonada destrava e escreve o texto antigo; a primeira regravação completa falha
-    mode = 'fail';
     for (const release of stuck.splice(0)) await release();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(fs.files.get('/demo/project.json')).toContain('Antigo');
+    mode = 'fail';
     await vi.advanceTimersByTimeAsync(1500);
     expect(store.getState().saveStatus).toBe('error');
     mode = 'ok';
