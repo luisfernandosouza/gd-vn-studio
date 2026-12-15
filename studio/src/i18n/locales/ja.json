@@ -156,6 +156,8 @@
     "studio/scene/f/next": "次のステップ",
     "studio/scene/f/note": "作者メモ",
     "studio/scene/f/censor": "配信モード",
+    "studio/scene/start_badge": "開始",
+    "studio/scene/start_here": "ここからシーンを始める",
     "studio/logic/all": "次のすべてが真",
     "studio/logic/any": "次のうち少なくとも1つが真",
     "studio/logic/not": "次が真ではない",

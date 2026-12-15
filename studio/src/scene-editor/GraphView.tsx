@@ -9,14 +9,16 @@ import '../stream-mode/stream-mode.css';
 import { canCensor } from '../stream-mode/model';
 import { summarizeNode, type SceneNode } from './nodes';
 
-type CardData = { node: SceneNode; summary: string; typeLabel: string; handles: ReturnType<typeof nodeHandles>; band?: string };
+type CardData = { node: SceneNode; summary: string; typeLabel: string; handles: ReturnType<typeof nodeHandles>; band?: string; isStart?: boolean };
 
 function SceneNodeCard({ data, selected }: NodeProps<Node<CardData>>) {
+  const t = useT();
   const handles = data.handles;
   return (
     <div className={`se-card${selected ? ' selected' : ''}`} data-type={data.node.type}>
       <Handle type="target" position={Position.Left} />
       <strong>{data.typeLabel}</strong>
+      {data.isStart && <span className="se-start">{t('studio/scene/start_badge')}</span>}
       {canCensor(data.node) && (data.node.censor === 'only' || data.node.censor === 'skip') && (
         <span className={`sm-band sm-band-${data.node.censor as string}`}>{data.band}</span>
       )}
@@ -53,6 +55,7 @@ export function GraphView({ nodes, start, selected, onSelect, onError }: { nodes
         summary: summarizeNode(node, name, { t, sceneTitle, stepName: (id) => ctx.nodeLabels[id] ?? id }),
         typeLabel: t(`studio/scene/node/${node.type}`),
         handles: nodeHandles(node, t),
+        isStart: node.id === start,
         band: node.censor === 'only' ? t('studio/stream/only_censored') : t('studio/stream/only_uncensored'),
       },
     }));
