@@ -159,6 +159,7 @@
     "studio/scene/f/ending": "Ending",
     "studio/scene/f/next": "Next step",
     "studio/scene/f/note": "Author note",
+    "studio/scene/notes_filter": "Only steps with a note ({count})",
     "studio/scene/f/censor": "Stream mode",
     "studio/scene/start_badge": "Start",
     "studio/scene/flow/came_from": "Coming from: {steps}",

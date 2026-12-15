@@ -159,6 +159,7 @@
     "studio/scene/f/ending": "结局",
     "studio/scene/f/next": "下一步",
     "studio/scene/f/note": "作者备注",
+    "studio/scene/notes_filter": "仅显示有备注的步骤（{count}）",
     "studio/scene/f/censor": "直播模式",
     "studio/scene/start_badge": "开始",
     "studio/scene/flow/came_from": "来自：{steps}",
