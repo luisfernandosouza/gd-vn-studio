@@ -45,6 +45,10 @@ export interface AddNodeArgs {
   afterId?: string;
   /** Com `afterId` ausente: entra antes do "Fim da cena" que fecha a lista, em vez de depois dele (botão "Adicionar passo"). */
   beforeFinalEnd?: boolean;
+  /** Id do primeiro item de Escolha, Desvio ou Interação: com ele o nó nasce válido (o schema exige ao menos um item). */
+  itemId?: string;
+  /** Com `itemId` num Desvio sem passo seguinte: id do "Fim da cena" criado logo depois dele e alvo do primeiro caso. */
+  companionId?: string;
   /** Campos a mesclar no nó novo (usado ao recriar ou colar nós). */
   fields?: Json;
 }
@@ -58,20 +62,34 @@ export const addNode: Command<AddNodeArgs> = {
   label: 'Adicionar nó',
   build(doc, a) {
     const nodes = sceneNodes(doc, a.sceneId);
-    const node: SceneNode = { ...createNode(a.type, a.id), ...a.fields };
     const ops: Operation[] = [];
     let afterId = a.afterId;
+    // O primeiro caso de um Desvio precisa de destino, e nunca pode apontar para trás nem para o próprio Desvio (laço infinito).
+    // Aponta para o passo que vem depois do ponto de inserção; só se não houver nenhum (cena vazia ou fim da lista sem "Fim
+    // da cena") cria junto um "Fim da cena", no mesmo passo de desfazer.
+    const last = nodes[nodes.length - 1];
+    const followingId =
+      afterId !== undefined ? nodes[nodes.findIndex((n) => n.id === afterId) + 1]?.id : a.beforeFinalEnd && last?.type === 'end' ? last.id : undefined;
+    const born = a.itemId !== undefined && a.type === 'branch';
+    const needsCompanion = born && followingId === undefined;
+    if (needsCompanion && !a.companionId) throw new VNError('VALIDATION_FAILED', 'Um Desvio novo no fim da cena precisa do id do "Fim da cena" que o acompanha.');
+    const node: SceneNode = { ...createNode(a.type, a.id, a.itemId ? { itemId: a.itemId, target: followingId ?? a.companionId ?? a.id } : undefined), ...a.fields };
+    const companion: SceneNode | null = needsCompanion ? createNode('end', a.companionId as string) : null;
+    /** Insere o nó (e o companheiro logo depois) antes de `path`. */
+    const place = (path: string): void => {
+      ops.push({ op: 'add', path, value: node });
+      if (companion) ops.push({ op: 'add', path, value: companion });
+    };
     if (afterId === undefined) {
-      const last = nodes[nodes.length - 1];
       if (a.beforeFinalEnd && last?.type === 'end') {
         const before = nodes[nodes.length - 2];
         if (before) afterId = before.id;
         else {
-          ops.push({ op: 'add', path: `/scenes/${a.sceneId}/nodes/@${last.id}`, value: node });
+          place(`/scenes/${a.sceneId}/nodes/@${last.id}`);
           return ops;
         }
       } else {
-        ops.push({ op: 'add', path: `/scenes/${a.sceneId}/nodes/-`, value: node });
+        place(`/scenes/${a.sceneId}/nodes/-`);
         return ops;
       }
     }
@@ -82,7 +100,7 @@ export const addNode: Command<AddNodeArgs> = {
       node.next ??= explicit;
       ops.push({ op: 'replace', path: `${nodeBase(a.sceneId, prev.id)}/next`, value: a.id });
     }
-    ops.push(following ? { op: 'add', path: `/scenes/${a.sceneId}/nodes/@${following.id}`, value: node } : { op: 'add', path: `/scenes/${a.sceneId}/nodes/-`, value: node });
+    place(following ? `/scenes/${a.sceneId}/nodes/@${following.id}` : `/scenes/${a.sceneId}/nodes/-`);
     return ops;
   },
 };

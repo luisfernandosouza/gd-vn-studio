@@ -1468,6 +1468,12 @@
     "studio/scene/summary/then_scene": "之後：前往 {scene}",
     "studio/scene/summary/then_end_chapter": "之後：結束本章",
     "studio/scene/summary/then_end_game": "之後：結束遊戲",
+    "studio/scene/summary/options": "選項：{count}",
+    "studio/scene/summary/hotspots": "可點擊區域：{count}",
+    "studio/scene/summary/cases": "情況：{count}",
+    "studio/scene/summary/effects": "效果：{count}",
+    "studio/scene/summary/jump": "前往 {target}",
+    "studio/scene/summary/all_characters": "所有角色",
     "studio/scene/stream_skipped": "（串流模式下不執行）"
   }
 }

@@ -1468,6 +1468,12 @@
     "studio/scene/summary/then_scene": "Depois: ir para {scene}",
     "studio/scene/summary/then_end_chapter": "Depois: encerrar o capítulo",
     "studio/scene/summary/then_end_game": "Depois: encerrar o jogo",
+    "studio/scene/summary/options": "Opções: {count}",
+    "studio/scene/summary/hotspots": "Áreas clicáveis: {count}",
+    "studio/scene/summary/cases": "Casos: {count}",
+    "studio/scene/summary/effects": "Efeitos: {count}",
+    "studio/scene/summary/jump": "Ir para {target}",
+    "studio/scene/summary/all_characters": "Todas as personagens",
     "studio/scene/stream_skipped": "(não roda no modo stream)"
   }
 }

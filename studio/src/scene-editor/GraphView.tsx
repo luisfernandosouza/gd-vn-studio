@@ -52,7 +52,7 @@ export function GraphView({ nodes, start, selected, onSelect, onError }: { nodes
       selected: node.id === selected,
       data: {
         node,
-        summary: summarizeNode(node, name, { t, sceneTitle }),
+        summary: summarizeNode(node, name, { t, sceneTitle, stepName: (id) => ctx.nodeLabels[id] ?? id }),
         typeLabel: t(`studio/scene/node/${node.type}`),
         handles: nodeHandles(node, t),
         isStart: node.id === start,

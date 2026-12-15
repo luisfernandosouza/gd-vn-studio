@@ -1468,6 +1468,12 @@
     "studio/scene/summary/then_scene": "Then: go to {scene}",
     "studio/scene/summary/then_end_chapter": "Then: end the chapter",
     "studio/scene/summary/then_end_game": "Then: end the game",
+    "studio/scene/summary/options": "Options: {count}",
+    "studio/scene/summary/hotspots": "Clickable areas: {count}",
+    "studio/scene/summary/cases": "Cases: {count}",
+    "studio/scene/summary/effects": "Effects: {count}",
+    "studio/scene/summary/jump": "Go to {target}",
+    "studio/scene/summary/all_characters": "All characters",
     "studio/scene/stream_skipped": "(does not run in stream mode)"
   }
 }

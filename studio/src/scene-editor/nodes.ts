@@ -18,7 +18,11 @@ export type NodeType = (typeof NODE_TYPES)[number];
 export const TERMINAL_TYPES: ReadonlySet<string> = new Set(['jump', 'end']);
 
 /** Nó novo do tipo pedido, só com o que o schema exige (scene.schema.json). */
-export function createNode(type: NodeType, id: string): SceneNode {
+export function createNode(type: NodeType, id: string, born?: { itemId: string; target: string }): SceneNode {
+  // Escolha, Desvio e Interação exigem ao menos um item no schema (minItems 1): quem passa `born` recebe o nó já válido (F3.6).
+  if (born && type === 'choice') return { id, type, options: [{ id: born.itemId, text: '' }] };
+  if (born && type === 'branch') return { id, type, cases: [{ id: born.itemId, conditions: [], goto: born.target }] };
+  if (born && type === 'interact') return { id, type, hotspots: [{ id: born.itemId, area: { rect: [0.4, 0.4, 0.2, 0.2] } }] };
   switch (type) {
     case 'line':
       return { id, type, text: '' };
@@ -57,6 +61,8 @@ const text = (v: unknown): string => (typeof v === 'string' ? v : v && typeof v 
 export interface SummaryText {
   t: (key: string, params?: Record<string, string | number>) => string;
   sceneTitle: (id: string) => string;
+  /** Nome curto de um passo ("3. Fala"), para "Ir para …" do Salto. */
+  stepName?: (id: string) => string;
 }
 
 /** Resumo de uma linha do nó, para a lista do roteiro e para o cartão do grafo. */
@@ -68,13 +74,33 @@ export function summarizeNode(node: SceneNode, characterName: (id: string) => st
       return who + text(node.text);
     }
     case 'choice':
-    case 'interact':
-      return text(node.prompt);
+    case 'interact': {
+      const prompt = text(node.prompt);
+      if (!tr) return prompt;
+      const key = node.type === 'choice' ? 'options' : 'hotspots';
+      const count = Array.isArray(node[key]) ? (node[key] as unknown[]).length : 0;
+      return [prompt, tr.t(`studio/scene/summary/${key}`, { count })].filter(Boolean).join(' · ');
+    }
+    case 'branch': {
+      if (!tr) return '';
+      const count = Array.isArray(node.cases) ? node.cases.length : 0;
+      return tr.t('studio/scene/summary/cases', { count });
+    }
+    case 'effects': {
+      if (!tr) return '';
+      const count = Array.isArray(node.effects) ? node.effects.length : 0;
+      return tr.t('studio/scene/summary/effects', { count });
+    }
+    case 'jump': {
+      if (!tr) return '';
+      const to = text(node.goto);
+      return to ? tr.t('studio/scene/summary/jump', { target: tr.stepName ? tr.stepName(to) : to }) : '';
+    }
     case 'background':
       return text(node.asset ?? node.set);
     case 'show':
     case 'hide':
-      return node.character === '*' ? '*' : characterName(text(node.character));
+      return node.character === '*' ? (tr ? tr.t('studio/scene/summary/all_characters') : '*') : characterName(text(node.character));
     case 'audio':
       return `${enumText('action', node.action)} · ${enumText('channel', node.channel)}${node.asset ? ` · ${text(node.asset)}` : ''}`;
     case 'wait':
