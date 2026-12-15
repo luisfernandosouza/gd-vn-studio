@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 import { useT } from '../i18n';
 import { handleHistoryKey } from './history-keys';
+import { HistoryList } from './HistoryList';
 import type { DocumentStore } from './store';
 
 /** Desfazer e Refazer do documento, com o nome da ação no botão (F1.7, #267). */
@@ -82,6 +83,7 @@ export function DocumentBar({ store }: { store: DocumentStore }) {
   return (
     <div className="document-bar" role="toolbar" aria-label={t('studio/document_bar/label')}>
       <HistoryButtons store={store} />
+      <HistoryList store={store} />
       <SaveIndicator store={store} />
     </div>
   );
