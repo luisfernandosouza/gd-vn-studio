@@ -837,3 +837,83 @@ describe('passo de plugin por formulário (F3.12, #304)', () => {
     }
   });
 });
+
+describe('seleção de vários passos (F5.1, #315)', () => {
+  const setup = () => {
+    const store = makeStore();
+    (store.getState().doc.scenes.s1 as { nodes: unknown[] }).nodes = [
+      { id: 'a', type: 'line', text: 'A' },
+      { id: 'b', type: 'line', text: 'B' },
+      { id: 'c', type: 'choice', prompt: 'Q', options: [{ id: 'o1', text: 'X', goto: 'b' }] },
+      { id: 'd', type: 'line', text: 'D' },
+      { id: 'e', type: 'end' },
+    ];
+    render(<SceneEditor store={store} initialSceneId="s1" initialNodeId="a" />);
+    return store;
+  };
+  const row = (id: string) => document.querySelector(`li[data-node="${id}"] .se-row`) as HTMLElement;
+  const ids = (s: DocumentStore) => (s.getState().doc.scenes.s1!.nodes as { id: string }[]).map((n) => n.id);
+
+  it('Ctrl+clique soma passos, Shift+clique pega o intervalo e Esc limpa', () => {
+    setup();
+    fireEvent.click(row('b'), { ctrlKey: true });
+    expect(screen.getByText('2 steps selected')).toBeVisible();
+    fireEvent.click(row('d'), { shiftKey: true });
+    expect(screen.getByText('4 steps selected')).toBeVisible();
+    fireEvent.click(row('c'));
+    expect(screen.queryByRole('toolbar', { name: 'Selected steps' })).toBeNull();
+  });
+
+  it('apagar vários passos é um só passo de desfazer', () => {
+    const store = setup();
+    fireEvent.click(row('b'));
+    fireEvent.click(row('d'), { ctrlKey: true });
+    const before = store.getState().undoStack.length;
+    fireEvent.click(within(screen.getByRole('toolbar', { name: 'Selected steps' })).getByRole('button', { name: 'Delete' }));
+    expect(ids(store)).toEqual(['a', 'c', 'e']);
+    expect(store.getState().undoStack).toHaveLength(before + 1);
+    store.undo();
+    expect(ids(store)).toEqual(['a', 'b', 'c', 'd', 'e']);
+  });
+
+  it('duplicar e colar criam cópias com ids novos, refazem as ligações entre elas e desfazem de uma vez', () => {
+    const store = setup();
+    fireEvent.click(row('b'));
+    fireEvent.click(row('c'), { ctrlKey: true });
+    const before = store.getState().undoStack.length;
+    fireEvent.click(within(screen.getByRole('toolbar', { name: 'Selected steps' })).getByRole('button', { name: 'Duplicate' }));
+    const list = store.getState().doc.scenes.s1!.nodes as { id: string; type: string; options?: { id: string; goto: string }[] }[];
+    expect(list.map((n) => n.type)).toEqual(['line', 'line', 'choice', 'line', 'choice', 'line', 'end']);
+    const [copyB, copyC] = [list[3]!, list[4]!];
+    expect(new Set(list.map((n) => n.id)).size).toBe(7);
+    // a opção copiada aponta para a cópia de "b" (também copiada), e o original continua apontando para "b"
+    expect(copyC.options![0]!.goto).toBe(copyB.id);
+    expect(copyC.options![0]!.id).not.toBe('o1');
+    expect(list[2]!.options![0]!.goto).toBe('b');
+    expect(store.getState().undoStack).toHaveLength(before + 1);
+    store.undo();
+    expect(ids(store)).toEqual(['a', 'b', 'c', 'd', 'e']);
+  });
+
+  it('Ctrl+C e Ctrl+V na linha copiam e colam; Delete apaga a seleção', () => {
+    const store = setup();
+    fireEvent.click(row('a'));
+    fireEvent.click(row('b'), { ctrlKey: true });
+    fireEvent.keyDown(row('b'), { key: 'c', ctrlKey: true });
+    fireEvent.keyDown(row('b'), { key: 'v', ctrlKey: true });
+    expect(ids(store)).toHaveLength(7);
+    const pasted = (store.getState().doc.scenes.s1!.nodes as { id: string; text?: string }[]).slice(2, 4).map((n) => n.text);
+    expect(pasted).toEqual(['A', 'B']);
+    fireEvent.keyDown(row(ids(store)[2]!), { key: 'Delete' });
+    expect(ids(store)).toHaveLength(5);
+  });
+
+  it('marca vários passos para o modo stream de uma vez', () => {
+    const store = setup();
+    fireEvent.click(row('a'));
+    fireEvent.click(row('b'), { shiftKey: true });
+    fireEvent.click(within(screen.getByRole('toolbar', { name: 'Selected steps' })).getByRole('button', { name: 'Only censored' }));
+    const nodes2 = store.getState().doc.scenes.s1!.nodes as { censor?: string }[];
+    expect([nodes2[0]!.censor, nodes2[1]!.censor, nodes2[2]!.censor]).toEqual(['only', 'only', undefined]);
+  });
+});
