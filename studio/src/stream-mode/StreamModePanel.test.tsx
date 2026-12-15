@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDocumentStore, type DocumentStore, type LogicalDocument } from '../document';
 import { useReveal } from '../navigation/reveal';
 import { MemoryFs } from '../project-manager/memory-fs';
-import { EditorCtx, type EditorContext } from '../scene-editor/context';
+import { EditorProvider, type EditorContext } from '../scene-editor/context';
 import { NodeInspector } from '../scene-editor/NodeInspector';
 import { SceneEditor } from '../scene-editor/SceneEditor';
 import { canCensor, collectMarks, stepView, viewAsset, viewText } from './model';
@@ -153,9 +153,9 @@ describe('editor de cenas com o modo stream (M7-02)', () => {
     const renderNode = (id: string) => {
       cleanup();
       render(
-        <EditorCtx.Provider value={ctx(nodes.map((n) => n.id))}>
+        <EditorProvider value={ctx(nodes.map((n) => n.id))}>
           <NodeInspector node={nodes.find((n) => n.id === id) as never} />
-        </EditorCtx.Provider>,
+        </EditorProvider>,
       );
     };
     renderNode('n2');

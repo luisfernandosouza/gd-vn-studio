@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useT } from '../i18n';
 import { uuidv7 } from '../project-manager/ids';
 import { addNode, moveNode, removeNode, runCommand, setField } from './commands';
+import type { DocumentStore } from '../document/store';
 import { useEditor } from './context';
 import { canMoveInFlow, flowOrder } from './flow';
+import { sceneEdges } from './graph';
 import { planMoveNode } from './move';
 import { Field } from './fields';
+import { rowRenders } from './render-probe';
 import { summarizeNode, type SceneNode } from './nodes';
 import { StepPicker } from './StepPicker';
 import { NODE_SPECS } from './inspector-spec';
@@ -13,9 +16,9 @@ import '../stream-mode/stream-mode.css';
 import { canCensor, stepView, viewText } from '../stream-mode/model';
 import { useStreamView } from '../stream-mode/view';
 
-export function AddNodeMenu({ afterId, label }: { afterId?: string; label?: string }) {
+/** "＋ Inserir passo". Recebe `store` e `sceneId` por props e é `memo`: não redesenha o seletor de cada linha a cada tecla (F6.2, #328). */
+export const AddNodeMenu = memo(function AddNodeMenu({ store, sceneId, afterId, label }: { store: DocumentStore; sceneId: string; afterId?: string; label?: string }) {
   const t = useT();
-  const { store, sceneId } = useEditor();
   return (
     <StepPicker
       label={label ?? t('studio/scene/add_step')}
@@ -23,7 +26,7 @@ export function AddNodeMenu({ afterId, label }: { afterId?: string; label?: stri
       onPick={(type) => runCommand(store, addNode, { sceneId, type, id: uuidv7(), itemId: uuidv7(), companionId: uuidv7(), afterId, beforeFinalEnd: afterId === undefined })}
     />
   );
-}
+});
 
 /** Vista de roteiro: os passos na ordem em que a história é jogada (F3.9), com a fala editável na própria linha. */
 export function ScriptView({ nodes, start, selected, onSelect, onError }: { nodes: SceneNode[]; start?: string; selected: string | null; onSelect: (id: string) => void; onError: (e: unknown) => void }) {
@@ -34,6 +37,9 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
   const sceneTitle = (id: string): string => ctx.scenes.find((s) => s.id === id)?.title ?? id;
   const tr = { t, sceneTitle, stepName: (id: string) => ctx.nodeLabels[id] ?? id };
   const rows = useMemo(() => flowOrder(nodes, start, t), [nodes, start, t]);
+  // as arestas e os índices valem para a cena toda: calculados uma vez, não por linha (F6.2, #328)
+  const edges = useMemo(() => sceneEdges(nodes), [nodes]);
+  const indexOf = useMemo(() => new Map(nodes.map((n, k) => [n.id, k])), [nodes]);
   const stepLabel = (id: string): string => (ctx.nodeLabels[id] ?? id).replace(/^\d+\.\s*/, '');
   const [moveNotice, setMoveNotice] = useState<string[]>([]);
   // F5.11: o filtro mostra só os passos com anotação do autor (a anotação em si aparece sob cada passo).
@@ -97,8 +103,8 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
   };
   const moveByKey = (r: number, dir: -1 | 1, where: 'row' | 'text'): void => {
     const row = rows[r];
-    if (!row || !canMoveInFlow(rows, nodes, r, dir)) return;
-    const i = nodes.findIndex((n) => n.id === row.node.id);
+    if (!row || !canMoveInFlow(rows, nodes, r, dir, edges)) return;
+    const i = indexOf.get(row.node.id) ?? -1;
     pendingFocus.current = { id: row.node.id, where };
     move(row.node.id, i + dir)();
   };
@@ -146,6 +152,21 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
       e.currentTarget.closest('li')?.querySelector<HTMLElement>('.se-row')?.focus();
     }
   };
+  // Objeto estável: as linhas (memo) chamam sempre a versão mais recente das funções sem receber funções novas a cada tecla.
+  const latest = useRef<RowHandlers | null>(null);
+  useEffect(() => {
+    latest.current = { onSelect, onRowKey, onTextKey, move: (id, to) => move(id, to)(), remove: (nodeId) => act(() => runCommand(ctx.store, removeNode, { sceneId: ctx.sceneId, nodeId }))() };
+  });
+  const handlers = useMemo<RowHandlers>(
+    () => ({
+      onSelect: (id) => latest.current?.onSelect(id),
+      onRowKey: (e, r) => latest.current?.onRowKey(e, r),
+      onTextKey: (e, r) => latest.current?.onTextKey(e, r),
+      move: (id, to) => latest.current?.move(id, to),
+      remove: (id) => latest.current?.remove(id),
+    }),
+    [],
+  );
   return (
     <>
     {moveNotice.length > 0 && (
@@ -169,59 +190,131 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
       {rows.map((row, r) => {
         const node = row.node;
         if (!isShown(node)) return null;
-        const i = nodes.findIndex((n) => n.id === node.id);
         const skipped = stepView(stream, node) === 'skipped';
-        const band = node.censor === 'only' ? t('studio/stream/only_censored') : node.censor === 'skip' ? t('studio/stream/only_uncensored') : null;
-        const speaker = typeof node.speaker === 'string' && node.speaker ? `${name(node.speaker)}: ` : '';
+        const summary = stream
+          ? node.type === 'line'
+            ? `${typeof node.speaker === 'string' && node.speaker ? `${name(node.speaker)}: ` : ''}${viewText(true, node.text, node.censored_text)}`
+            : summarizeNode({ ...node, prompt: viewText(true, node.prompt, node.censored_prompt) }, name, tr)
+          : node.type === 'line'
+            ? ''
+            : summarizeNode(node, name, tr);
         return (
-        <li key={node.id} data-node={node.id} data-depth={row.depth} className={[node.id === selected ? 'selected' : '', row.unreachable ? 'se-unreachable' : ''].filter(Boolean).join(' ') || undefined} style={row.depth ? { marginLeft: `${row.depth * 1.5}rem` } : undefined}>
-          {row.unreachable && !rows[r - 1]?.unreachable && <p className="se-flow-heading">{t('studio/scene/flow/unreachable_heading')}</p>}
-          {row.via !== undefined && <p className="se-via">↳ {row.via}</p>}
-          <div className="se-row" tabIndex={node.id === tabStop ? 0 : -1} aria-keyshortcuts="Enter Delete Alt+ArrowUp Alt+ArrowDown" onClick={() => onSelect(node.id)} onKeyDown={(e) => onRowKey(e, r)}>
-            <span className="se-type">{t(`studio/scene/node/${node.type}`)}</span>
-            {node.id === start && <span className="se-start">{t('studio/scene/start_badge')}</span>}
-            {row.unreachable && <span className="se-unreachable-badge">{t('studio/scene/flow/unreachable')}</span>}
-            {row.cameFrom.length > 0 && <span className="se-came-from">{t('studio/scene/flow/came_from', { steps: row.cameFrom.map(stepLabel).join(', ') })}</span>}
-            {band && canCensor(node) && (
-              <span className={`sm-band sm-band-${node.censor as string}`} title={t('studio/nav/stream_mark')}>
-                {band}
-              </span>
-            )}
-            {stream ? (
-              <span className={`se-summary${skipped ? ' sm-skipped' : ''}`} data-stream-view={skipped ? 'skipped' : 'shown'}>
-                {node.type === 'line' ? speaker + viewText(true, node.text, node.censored_text) : summarizeNode({ ...node, prompt: viewText(true, node.prompt, node.censored_prompt) }, name, tr)}
-                {skipped && ` ${t('studio/scene/stream_skipped')}`}
-              </span>
-            ) : node.type === 'line' ? (
-              <span className="se-inline" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => onTextKey(e, r)}>
-                <Field node={node} spec={NODE_SPECS.line.fields[0]!} />
-                <Field node={node} spec={NODE_SPECS.line.fields[1]!} />
-              </span>
-            ) : (
-              <span className="se-summary">{summarizeNode(node, name, tr)}</span>
-            )}
-            <span className="se-actions" onClick={(e) => e.stopPropagation()}>
-              <button type="button" aria-label={t('studio/scene/move_up')} disabled={!canMoveInFlow(rows, nodes, r, -1)} onClick={move(node.id, i - 1)}>
-                ↑
-              </button>
-              <button type="button" aria-label={t('studio/scene/move_down')} disabled={!canMoveInFlow(rows, nodes, r, 1)} onClick={move(node.id, i + 1)}>
-                ↓
-              </button>
-              <button type="button" aria-label={t('studio/scene/remove')} onClick={act(() => runCommand(ctx.store, removeNode, { sceneId: ctx.sceneId, nodeId: node.id }))}>
-                ✕
-              </button>
-            </span>
-          </div>
-          {noteOf(node).trim() !== '' && (
-            <p className="se-note" onClick={() => onSelect(node.id)}>
-              {noteOf(node)}
-            </p>
-          )}
-          <AddNodeMenu afterId={node.id} label={t('studio/scene/insert_after')} />
-        </li>
+          <ScriptRow
+            key={node.id}
+            node={node}
+            r={r}
+            i={indexOf.get(node.id) ?? -1}
+            depth={row.depth}
+            unreachable={row.unreachable}
+            headingBefore={row.unreachable && !rows[r - 1]?.unreachable}
+            via={row.via}
+            cameFrom={row.cameFrom.map(stepLabel).join(', ')}
+            isStart={node.id === start}
+            selected={node.id === selected}
+            tabStop={node.id === tabStop}
+            stream={stream}
+            skipped={skipped}
+            summary={summary}
+            canUp={canMoveInFlow(rows, nodes, r, -1, edges)}
+            canDown={canMoveInFlow(rows, nodes, r, 1, edges)}
+            store={ctx.store}
+            sceneId={ctx.sceneId}
+            handlers={handlers}
+          />
         );
       })}
     </ol>
     </>
   );
 }
+
+interface RowHandlers {
+  onSelect: (id: string) => void;
+  onRowKey: (e: KeyboardEvent<HTMLElement>, r: number) => void;
+  onTextKey: (e: KeyboardEvent<HTMLElement>, r: number) => void;
+  move: (nodeId: string, toIndex: number) => void;
+  remove: (nodeId: string) => void;
+}
+
+interface ScriptRowProps {
+  node: SceneNode;
+  r: number;
+  i: number;
+  depth: number;
+  unreachable: boolean;
+  headingBefore: boolean;
+  via: string | undefined;
+  cameFrom: string;
+  isStart: boolean;
+  selected: boolean;
+  tabStop: boolean;
+  stream: boolean;
+  skipped: boolean;
+  summary: string;
+  canUp: boolean;
+  canDown: boolean;
+  store: DocumentStore;
+  sceneId: string;
+  handlers: RowHandlers;
+}
+
+/**
+ * Uma linha do roteiro. É `memo` e só recebe valores simples (e o `node`, que o immer mantém igual quando a linha não
+ * mudou): digitar numa fala redesenha essa linha, não as outras 499 (F6.2, #328).
+ */
+const ScriptRow = memo(function ScriptRow(p: ScriptRowProps) {
+  useEffect(() => {
+    rowRenders.count++;
+  });
+  const t = useT();
+  const { node, r, handlers } = p;
+  const band = node.censor === 'only' ? t('studio/stream/only_censored') : node.censor === 'skip' ? t('studio/stream/only_uncensored') : null;
+  const noteText = typeof node.note === 'string' ? node.note : '';
+  return (
+    <li data-node={node.id} data-depth={p.depth} className={[p.selected ? 'selected' : '', p.unreachable ? 'se-unreachable' : ''].filter(Boolean).join(' ') || undefined} style={p.depth ? { marginLeft: `${p.depth * 1.5}rem` } : undefined}>
+      {p.headingBefore && <p className="se-flow-heading">{t('studio/scene/flow/unreachable_heading')}</p>}
+      {p.via !== undefined && <p className="se-via">↳ {p.via}</p>}
+      <div className="se-row" tabIndex={p.tabStop ? 0 : -1} aria-keyshortcuts="Enter Delete Alt+ArrowUp Alt+ArrowDown" onClick={() => handlers.onSelect(node.id)} onKeyDown={(e) => handlers.onRowKey(e, r)}>
+        <span className="se-type">{t(`studio/scene/node/${node.type}`)}</span>
+        {p.isStart && <span className="se-start">{t('studio/scene/start_badge')}</span>}
+        {p.unreachable && <span className="se-unreachable-badge">{t('studio/scene/flow/unreachable')}</span>}
+        {p.cameFrom !== '' && <span className="se-came-from">{t('studio/scene/flow/came_from', { steps: p.cameFrom })}</span>}
+        {band && canCensor(node) && (
+          <span className={`sm-band sm-band-${node.censor as string}`} title={t('studio/nav/stream_mark')}>
+            {band}
+          </span>
+        )}
+        {p.stream ? (
+          <span className={`se-summary${p.skipped ? ' sm-skipped' : ''}`} data-stream-view={p.skipped ? 'skipped' : 'shown'}>
+            {p.summary}
+            {p.skipped && ` ${t('studio/scene/stream_skipped')}`}
+          </span>
+        ) : node.type === 'line' ? (
+          <span className="se-inline" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => handlers.onTextKey(e, r)}>
+            <Field node={node} spec={NODE_SPECS.line.fields[0]!} />
+            <Field node={node} spec={NODE_SPECS.line.fields[1]!} />
+          </span>
+        ) : (
+          <span className="se-summary">{p.summary}</span>
+        )}
+        <span className="se-actions" onClick={(e) => e.stopPropagation()}>
+          <button type="button" aria-label={t('studio/scene/move_up')} disabled={!p.canUp} onClick={() => handlers.move(node.id, p.i - 1)}>
+            ↑
+          </button>
+          <button type="button" aria-label={t('studio/scene/move_down')} disabled={!p.canDown} onClick={() => handlers.move(node.id, p.i + 1)}>
+            ↓
+          </button>
+          <button type="button" aria-label={t('studio/scene/remove')} onClick={() => handlers.remove(node.id)}>
+            ✕
+          </button>
+        </span>
+      </div>
+      {noteText.trim() !== '' && (
+        <p className="se-note" onClick={() => handlers.onSelect(node.id)}>
+          {noteText}
+        </p>
+      )}
+      <AddNodeMenu store={p.store} sceneId={p.sceneId} afterId={node.id} label={t('studio/scene/insert_after')} />
+    </li>
+  );
+});
