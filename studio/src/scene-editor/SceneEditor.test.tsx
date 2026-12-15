@@ -349,3 +349,79 @@ describe('mover no Roteiro guiado pelo fluxo (F3.9, #301)', () => {
     }
   });
 });
+
+describe('teclado no Roteiro (F3.10, #302)', () => {
+  const textarea = (id: string) => document.querySelector(`.se-script [data-node="${id}"] .se-inline textarea`) as HTMLTextAreaElement;
+  const rowOf = (id: string) => document.querySelector(`.se-script [data-node="${id}"] .se-row`) as HTMLElement;
+  const lines = (store: DocumentStore) => nodes(store).filter((n) => n.type === 'line');
+
+  it('escreve 10 falas só com o teclado: Enter cria a seguinte e leva o foco para ela', () => {
+    const store = makeStore();
+    (store.getState().doc.scenes.s1 as { nodes: unknown[] }).nodes = [{ id: 'l1', type: 'line', text: '' }, { id: 'e', type: 'end' }];
+    render(<SceneEditor store={store} initialSceneId="s1" />);
+    let field = textarea('l1');
+    field.focus();
+    for (let k = 1; k <= 10; k++) {
+      expect(document.activeElement).toBe(field);
+      fireEvent.change(field, { target: { value: `fala ${k}` } });
+      if (k < 10) {
+        fireEvent.keyDown(field, { key: 'Enter' });
+        field = textarea(nodes(store).filter((n) => n.type === 'line')[k]!.id);
+      }
+    }
+    expect(lines(store).map((n) => n.text)).toEqual(Array.from({ length: 10 }, (_, k) => `fala ${k + 1}`));
+    expect(nodes(store).at(-1)?.type).toBe('end');
+  });
+
+  it('Shift+Enter não cria fala, e Tab troca a personagem (volta com Shift+Tab)', () => {
+    const store = makeStore();
+    render(<SceneEditor store={store} initialSceneId="s1" />);
+    const field = textarea('n1');
+    fireEvent.keyDown(field, { key: 'Enter', shiftKey: true });
+    expect(nodes(store)).toHaveLength(3);
+    const speaker = () => (nodes(store)[0] as { speaker?: string }).speaker;
+    expect(speaker()).toBe('alice');
+    fireEvent.keyDown(field, { key: 'Tab' }); // alice → sem personagem (ciclo: nenhuma, alice)
+    expect(speaker()).toBeUndefined();
+    fireEvent.keyDown(field, { key: 'Tab' });
+    expect(speaker()).toBe('alice');
+    fireEvent.keyDown(field, { key: 'Tab', shiftKey: true });
+    expect(speaker()).toBeUndefined();
+  });
+
+  it('a linha é focável; setas navegam, Alt+↑/↓ movem e Delete apaga', () => {
+    const store = makeStore();
+    (store.getState().doc.scenes.s1 as { nodes: unknown[] }).nodes = [
+      { id: 'a', type: 'line', text: 'um' },
+      { id: 'b', type: 'line', text: 'dois' },
+      { id: 'c', type: 'line', text: 'três' },
+      { id: 'e', type: 'end' },
+    ];
+    render(<SceneEditor store={store} initialSceneId="s1" />);
+    expect(rowOf('a').tabIndex).toBe(0);
+    expect(rowOf('b').tabIndex).toBe(-1);
+    rowOf('a').focus();
+    fireEvent.keyDown(rowOf('a'), { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(rowOf('b'));
+    fireEvent.keyDown(rowOf('b'), { key: 'ArrowDown', altKey: true });
+    expect(nodes(store).map((n) => n.id)).toEqual(['a', 'c', 'b', 'e']);
+    expect(document.activeElement).toBe(rowOf('b'));
+    fireEvent.keyDown(rowOf('b'), { key: 'ArrowUp', altKey: true });
+    expect(nodes(store).map((n) => n.id)).toEqual(['a', 'b', 'c', 'e']);
+    fireEvent.keyDown(rowOf('b'), { key: 'Delete' });
+    expect(nodes(store).map((n) => n.id)).toEqual(['a', 'c', 'e']);
+    expect(document.activeElement).toBe(rowOf('c'));
+    // Delete dentro do texto é do texto: não apaga o passo
+    fireEvent.keyDown(textarea('c'), { key: 'Delete' });
+    expect(nodes(store)).toHaveLength(3);
+  });
+  it('Enter na linha (fora do texto) cria uma fala depois dela, com a mesma personagem, e foca o texto', () => {
+    const store = makeStore();
+    render(<SceneEditor store={store} initialSceneId="s1" />);
+    rowOf('n1').focus();
+    fireEvent.keyDown(rowOf('n1'), { key: 'Enter' });
+    const created = nodes(store)[1] as { id: string; type: string; speaker?: string };
+    expect(created).toMatchObject({ type: 'line', speaker: 'alice' });
+    expect(document.activeElement).toBe(textarea(created.id));
+  });
+});

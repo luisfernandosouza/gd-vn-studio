@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useT } from '../i18n';
 import { uuidv7 } from '../project-manager/ids';
-import { addNode, moveNode, removeNode, runCommand } from './commands';
+import { addNode, moveNode, removeNode, runCommand, setField } from './commands';
 import { useEditor } from './context';
 import { canMoveInFlow, flowOrder } from './flow';
 import { planMoveNode } from './move';
@@ -68,6 +68,90 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
       if (warnings.unreachable.length) notes.push(t('studio/scene/move/unreachable', { steps: warnings.unreachable.map(label).join(', ') }));
       setMoveNotice(notes);
     });
+  // Teclado (F3.10): Enter cria fala, Tab troca a personagem, ↑/↓ navegam, Alt+↑/↓ movem, Delete apaga.
+  const pendingFocus = useRef<{ id: string; where: 'row' | 'text' } | null>(null);
+  useEffect(() => {
+    const want = pendingFocus.current;
+    if (!want) return;
+    pendingFocus.current = null;
+    const li = document.querySelector(`.se-script [data-node="${want.id}"]`);
+    const target = want.where === 'text' ? li?.querySelector<HTMLElement>('.se-inline textarea') : li?.querySelector<HTMLElement>('.se-row');
+    (target ?? li?.querySelector<HTMLElement>('.se-row'))?.focus();
+  });
+  const visibleRows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('.se-script .se-row')];
+  const focusNeighbor = (from: HTMLElement, dir: -1 | 1): void => {
+    const all = visibleRows();
+    const next = all[all.indexOf(from) + dir];
+    if (!next) return;
+    next.focus();
+    const id = next.closest('li')?.getAttribute('data-node');
+    if (id) onSelect(id);
+  };
+  const addLineAfter = (node: SceneNode): void => {
+    const id = uuidv7();
+    const speaker = node.type === 'line' && typeof node.speaker === 'string' && node.speaker ? node.speaker : undefined;
+    runCommand(ctx.store, addNode, { sceneId: ctx.sceneId, type: 'line', id, afterId: node.id, ...(speaker ? { fields: { speaker } } : {}) });
+    pendingFocus.current = { id, where: 'text' };
+    onSelect(id);
+  };
+  /** Troca a personagem da fala pela seguinte da lista (sem personagem → primeira → … → sem personagem). */
+  const cycleSpeaker = (node: SceneNode, back: boolean): void => {
+    const order: (string | undefined)[] = [undefined, ...ctx.characters.map((c) => c.id)];
+    const at = Math.max(0, order.indexOf(typeof node.speaker === 'string' && node.speaker ? node.speaker : undefined));
+    const next = order[(at + (back ? -1 : 1) + order.length) % order.length];
+    runCommand(ctx.store, setField, { sceneId: ctx.sceneId, nodeId: node.id, path: '/speaker', value: next });
+  };
+  const moveByKey = (r: number, dir: -1 | 1, where: 'row' | 'text'): void => {
+    const row = rows[r];
+    if (!row || !canMoveInFlow(rows, nodes, r, dir)) return;
+    const i = nodes.findIndex((n) => n.id === row.node.id);
+    pendingFocus.current = { id: row.node.id, where };
+    move(row.node.id, i + dir)();
+  };
+  const onRowKey = (e: KeyboardEvent<HTMLElement>, r: number): void => {
+    if (e.target !== e.currentTarget) return;
+    const node = rows[r]?.node;
+    if (!node) return;
+    if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      e.preventDefault();
+      moveByKey(r, e.key === 'ArrowUp' ? -1 : 1, 'row');
+    } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      focusNeighbor(e.currentTarget, e.key === 'ArrowUp' ? -1 : 1);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      act(() => addLineAfter(node))();
+    } else if (e.key === 'Delete') {
+      e.preventDefault();
+      const all = visibleRows();
+      const near = all[all.indexOf(e.currentTarget) + 1] ?? all[all.indexOf(e.currentTarget) - 1];
+      const nearId = near?.closest('li')?.getAttribute('data-node');
+      act(() => runCommand(ctx.store, removeNode, { sceneId: ctx.sceneId, nodeId: node.id }))();
+      if (nearId) {
+        pendingFocus.current = { id: nearId, where: 'row' };
+        onSelect(nearId);
+      }
+    }
+  };
+  /** Teclas dentro do texto da fala: Enter nova fala (Shift+Enter quebra linha), Tab personagem, Alt+↑/↓ move, Esc volta à linha. */
+  const onTextKey = (e: KeyboardEvent<HTMLElement>, r: number): void => {
+    if (!(e.target instanceof HTMLTextAreaElement)) return;
+    const node = rows[r]?.node;
+    if (!node) return;
+    if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      e.preventDefault();
+      moveByKey(r, e.key === 'ArrowUp' ? -1 : 1, 'text');
+    } else if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      act(() => addLineAfter(node))();
+    } else if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey && ctx.characters.length > 0) {
+      e.preventDefault();
+      act(() => cycleSpeaker(node, e.shiftKey))();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      e.currentTarget.closest('li')?.querySelector<HTMLElement>('.se-row')?.focus();
+    }
+  };
   return (
     <>
     {moveNotice.length > 0 && (
@@ -99,7 +183,7 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
         <li key={node.id} data-node={node.id} data-depth={row.depth} className={[node.id === selected ? 'selected' : '', row.unreachable ? 'se-unreachable' : ''].filter(Boolean).join(' ') || undefined} style={row.depth ? { marginLeft: `${row.depth * 1.5}rem` } : undefined}>
           {row.unreachable && !rows[r - 1]?.unreachable && <p className="se-flow-heading">{t('studio/scene/flow/unreachable_heading')}</p>}
           {row.via !== undefined && <p className="se-via">↳ {row.via}</p>}
-          <div className="se-row" onClick={() => onSelect(node.id)}>
+          <div className="se-row" tabIndex={node.id === (selected ?? rows[0]?.node.id) ? 0 : -1} aria-keyshortcuts="Enter Delete Alt+ArrowUp Alt+ArrowDown" onClick={() => onSelect(node.id)} onKeyDown={(e) => onRowKey(e, r)}>
             <span className="se-type">{t(`studio/scene/node/${node.type}`)}</span>
             {node.id === start && <span className="se-start">{t('studio/scene/start_badge')}</span>}
             {row.unreachable && <span className="se-unreachable-badge">{t('studio/scene/flow/unreachable')}</span>}
@@ -115,7 +199,7 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
                 {skipped && ` ${t('studio/scene/stream_skipped')}`}
               </span>
             ) : node.type === 'line' ? (
-              <span className="se-inline" onClick={(e) => e.stopPropagation()}>
+              <span className="se-inline" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => onTextKey(e, r)}>
                 <Field node={node} spec={NODE_SPECS.line.fields[0]!} />
                 <Field node={node} spec={NODE_SPECS.line.fields[1]!} />
               </span>
