@@ -1,8 +1,8 @@
-.scene-editor { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 1rem; text-align: left; min-height: calc(100vh - 12rem); }
+.scene-editor { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: 1rem; text-align: left; min-height: calc(100vh - 12rem); }
 .se-scenes ul { list-style: none; padding: 0; margin: 0 0 .5rem; }
 .se-scenes button[aria-current='true'] { font-weight: 700; }
 .se-toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .5rem; }
-.se-body { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 1rem; }
+.se-body { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; gap: 1rem; }
 .se-script { list-style: none; padding: 0; margin: 0; }
 .se-script li { border-bottom: 1px solid #8884; padding: .25rem 0; }
 .se-script li.selected { background: #4a90e222; }
@@ -70,6 +70,14 @@
 .se-side-tabs [role='tab'][aria-selected='true'] { border-color: #8886; background: #8882; font-weight: 600; }
 .se-problems { list-style: none; padding: 0; margin: 0; }
 .se-problems li { border-bottom: 1px solid #8884; padding: .4rem 0; }
+
+/* F3.11: coluna de cenas por capítulo */
+.se-scene-list input[type='search'] { width: 100%; box-sizing: border-box; margin-bottom: .4rem; }
+.se-scene-list h3 { margin: .6rem 0 .2rem; font-size: .75em; text-transform: uppercase; opacity: .65; }
+.se-scene-list ul { list-style: none; margin: 0; padding: 0; }
+.se-scene-row { display: flex; align-items: center; justify-content: space-between; gap: .25rem; }
+.se-scene-row > button:first-child { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.se-scene-none { opacity: .7; font-size: .9em; }
 
 .se-schema-form { display: grid; gap: .4rem; }
 .se-hint { opacity: .7; }

@@ -1,5 +1,5 @@
 import './shell.css';
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useStore } from 'zustand';
 import { MenuEditor } from '../menu-editor/MenuEditor';
 import { ExportWizard } from '../export';
@@ -23,6 +23,7 @@ import { ProblemsPanel } from '../validation/ProblemsPanel';
 import { useValidationSession } from '../validation/session';
 import { SplitPane } from '../ui';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
+import { attachErrorLog } from '../ui/error-log';
 import type { ProjectFs } from './fs';
 import { useProjectSession } from './session';
 import { SummaryCounts } from './SummaryCounts';
@@ -109,6 +110,9 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
   const current = useProjectSession((s) => s.current);
   const revealSeq = useReveal((s) => s.seq);
   const manifests = usePluginManifests(store, fs, current?.root);
+  // F6.6 (#332): os erros do projeto aberto vão para .vnstudio/logs/studio.log
+  const logRoot = current?.root;
+  useEffect(() => (fs && logRoot ? attachErrorLog(fs, logRoot) : undefined), [fs, logRoot]);
   const [seenReveal, setSeenReveal] = useState(revealSeq);
   const [variableKey, setVariableKey] = useState<string | undefined>(undefined);
   const [dock, setDock] = useState<Dock>(null);

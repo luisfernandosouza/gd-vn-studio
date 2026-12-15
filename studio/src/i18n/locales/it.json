@@ -74,6 +74,19 @@
     "studio/preview/debugger": "Debugger di Godot su 127.0.0.1:{port}",
     "studio/scene/title": "Scene",
     "studio/scene/new": "Nuova scena",
+    "studio/hist/duplicate_scene": "Duplica scena",
+    "studio/scenes/search": "Cerca scena",
+    "studio/scenes/global": "Scene globali",
+    "studio/scenes/none": "Nessuna scena corrisponde.",
+    "studio/scenes/actions": "Azioni per {title}",
+    "studio/scenes/rename": "Rinomina",
+    "studio/scenes/duplicate": "Duplica",
+    "studio/scenes/move_to": "Sposta nel capitolo: {chapter}",
+    "studio/scenes/move_global": "Rendi scena globale",
+    "studio/scenes/delete": "Elimina",
+    "studio/scenes/copy_title": "{title} (copia)",
+    "studio/scenes/rename_label": "Nuovo nome della scena",
+    "studio/scene/err/scene_in_use": "Altre scene finiscono andando a questa. Cambia la loro destinazione prima di eliminarla.",
     "studio/scene/default_title": "Nuova scena",
     "studio/scene/open": "Editor di scene",
     "studio/scene/back": "Torna al riepilogo",
@@ -1689,6 +1702,7 @@
     "studio/scene/test_node_hint": "Avvia l’anteprima dal passo selezionato (Maiusc+F5)",
     "studio/scene/test_no_preview": "Apri prima l’anteprima (pannello Anteprima → Apri) e riprova.",
     "studio/scene/test_not_ready": "L’anteprima si sta ancora avviando. Riprova tra un attimo.",
-    "studio/scene/test_failed": "Impossibile avviare il test: {detail}"
+    "studio/scene/test_failed": "Impossibile avviare il test: {detail}",
+    "studio/error_boundary/logged": "L'errore è stato salvato anche in {path}."
   }
 }

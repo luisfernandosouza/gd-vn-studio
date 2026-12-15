@@ -74,6 +74,19 @@
     "studio/preview/debugger": "Godot debugger on 127.0.0.1:{port}",
     "studio/scene/title": "Scenes",
     "studio/scene/new": "New scene",
+    "studio/hist/duplicate_scene": "Duplicate scene",
+    "studio/scenes/search": "Search scenes",
+    "studio/scenes/global": "Global scenes",
+    "studio/scenes/none": "No scene matches.",
+    "studio/scenes/actions": "Actions for {title}",
+    "studio/scenes/rename": "Rename",
+    "studio/scenes/duplicate": "Duplicate",
+    "studio/scenes/move_to": "Move to chapter: {chapter}",
+    "studio/scenes/move_global": "Make it a global scene",
+    "studio/scenes/delete": "Delete",
+    "studio/scenes/copy_title": "{title} (copy)",
+    "studio/scenes/rename_label": "New scene name",
+    "studio/scene/err/scene_in_use": "Other scenes end by going to this one. Change where they go before deleting it.",
     "studio/scene/default_title": "New scene",
     "studio/scene/open": "Scene editor",
     "studio/scene/back": "Back to summary",
@@ -1689,6 +1702,7 @@
     "studio/scene/test_node_hint": "Starts the Preview at the selected step (Shift+F5)",
     "studio/scene/test_no_preview": "Open the Preview first (Preview panel → Open), then try again.",
     "studio/scene/test_not_ready": "The Preview is still starting. Try again in a moment.",
-    "studio/scene/test_failed": "Could not start the test: {detail}"
+    "studio/scene/test_failed": "Could not start the test: {detail}",
+    "studio/error_boundary/logged": "The error was also saved to {path}."
   }
 }

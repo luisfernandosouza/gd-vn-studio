@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { flushPending } from './document/close-guard';
 import { ErrorBoundary } from './ui/ErrorBoundary';
+import { installGlobalErrorLog } from './ui/error-log';
 import './styles.css';
 
 const root = document.getElementById('root');
@@ -13,6 +14,8 @@ const reloadStudio = async () => {
   await flushPending();
   window.location.reload();
 };
+
+installGlobalErrorLog();
 
 createRoot(root).render(
   <StrictMode>

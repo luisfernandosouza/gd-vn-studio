@@ -74,6 +74,19 @@
     "studio/preview/debugger": "Depurador de Godot en 127.0.0.1:{port}",
     "studio/scene/title": "Escenas",
     "studio/scene/new": "Nueva escena",
+    "studio/hist/duplicate_scene": "Duplicar escena",
+    "studio/scenes/search": "Buscar escena",
+    "studio/scenes/global": "Escenas globales",
+    "studio/scenes/none": "Ninguna escena coincide.",
+    "studio/scenes/actions": "Acciones de {title}",
+    "studio/scenes/rename": "Renombrar",
+    "studio/scenes/duplicate": "Duplicar",
+    "studio/scenes/move_to": "Mover al capítulo: {chapter}",
+    "studio/scenes/move_global": "Hacer escena global",
+    "studio/scenes/delete": "Borrar",
+    "studio/scenes/copy_title": "{title} (copia)",
+    "studio/scenes/rename_label": "Nuevo nombre de la escena",
+    "studio/scene/err/scene_in_use": "Otras escenas terminan yendo a esta. Cambia su destino antes de borrarla.",
     "studio/scene/default_title": "Nueva escena",
     "studio/scene/open": "Editor de escenas",
     "studio/scene/back": "Volver al resumen",
@@ -1689,6 +1702,7 @@
     "studio/scene/test_node_hint": "Inicia la vista previa en el paso seleccionado (Mayús+F5)",
     "studio/scene/test_no_preview": "Abre antes la vista previa (panel Vista previa → Abrir) e inténtalo de nuevo.",
     "studio/scene/test_not_ready": "La vista previa aún se está iniciando. Inténtalo de nuevo en un momento.",
-    "studio/scene/test_failed": "No se pudo iniciar la prueba: {detail}"
+    "studio/scene/test_failed": "No se pudo iniciar la prueba: {detail}",
+    "studio/error_boundary/logged": "El error también se guardó en {path}."
   }
 }
