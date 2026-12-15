@@ -155,7 +155,8 @@ describe('SceneEditor', () => {
     const store = makeStore();
     render(<SceneEditor store={store} />);
     const row = document.querySelector('[data-node="n1"]') as HTMLElement;
-    fireEvent.change(within(row).getByRole('combobox', { name: /Insert step here/ }), { target: { value: 'audio' } });
+    fireEvent.click(within(row).getByRole('button', { name: /Insert step here/ }));
+    fireEvent.click(screen.getByRole('option', { name: 'Audio' }));
     expect(nodes(store).map((n) => n.type)).toEqual(['line', 'audio', 'choice', 'end']);
     const audioId = nodes(store)[1]?.id as string;
     // n3 é destino da opção de n2: o fluxo, não o array, dita onde ele aparece, então não há ↑ para ele
@@ -427,6 +428,56 @@ describe('teclado no Roteiro (F3.10, #302)', () => {
     const created = nodes(store)[1] as { id: string; type: string; speaker?: string };
     expect(created).toMatchObject({ type: 'line', speaker: 'alice' });
     expect(document.activeElement).toBe(textarea(created.id));
+  });
+});
+
+describe('menu de passos com busca e "+" entre linhas (F3.8, #300)', () => {
+  const plus = (id: string) => within(document.querySelector(`.se-script [data-node="${id}"]`) as HTMLElement).getByRole('button', { name: 'Insert step here' });
+  it('abre agrupado por tipo, filtra digitando, escolhe com Enter e devolve o foco ao "+"', () => {
+    const store = makeStore();
+    render(<SceneEditor store={store} initialSceneId="s1" />);
+    fireEvent.click(plus('n1'));
+    const list = screen.getByRole('listbox');
+    expect(within(list).getAllByRole('group').map((g) => g.getAttribute('aria-labelledby') && document.getElementById(g.getAttribute('aria-labelledby') as string)?.textContent)).toEqual(['Dialogue', 'Flow', 'Scene, image and sound', 'Logic and plugins']);
+    expect(within(list).getAllByRole('option')).toHaveLength(14);
+    const search = screen.getByRole('combobox', { name: 'Search step types' });
+    expect(search).toHaveFocus();
+    fireEvent.change(search, { target: { value: 'wai' } });
+    expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual(['Wait']);
+    fireEvent.change(search, { target: { value: 'zzz' } });
+    expect(screen.getByText('No step type matches.')).toBeVisible();
+    fireEvent.change(search, { target: { value: 'ev' } });
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(nodes(store).map((n) => n.type)).toEqual(['line', 'emit', 'choice', 'end']);
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(plus('n1')).toHaveFocus();
+  });
+
+  it('setas mudam a opção ativa e Esc fecha sem criar nada', () => {
+    const store = makeStore();
+    render(<SceneEditor store={store} initialSceneId="s1" />);
+    fireEvent.click(plus('n1'));
+    const search = screen.getByRole('combobox', { name: 'Search step types' });
+    fireEvent.keyDown(search, { key: 'ArrowDown' });
+    expect(screen.getAllByRole('option').filter((o) => o.getAttribute('aria-selected') === 'true').map((o) => o.textContent)).toEqual(['Choice']);
+    fireEvent.keyDown(search, { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(nodes(store)).toHaveLength(3);
+    expect(plus('n1')).toHaveFocus();
+  });
+
+  it('com o filtro de anotações escondendo o passo selecionado, ainda há uma linha na ordem de Tab (F3.10)', () => {
+    const store = makeStore();
+    (store.getState().doc.scenes.s1 as { nodes: unknown[] }).nodes = [
+      { id: 'a', type: 'line', text: 'sem nota' },
+      { id: 'b', type: 'line', text: 'com nota', note: 'lembrar' },
+    ];
+    render(<SceneEditor store={store} initialSceneId="s1" initialNodeId="a" />);
+    fireEvent.click(screen.getByRole('checkbox', { name: /with a note/i }));
+    expect(document.querySelector('.se-script [data-node="a"]')).toBeNull();
+    const stops = [...document.querySelectorAll<HTMLElement>('.se-script .se-row')].filter((r) => r.tabIndex === 0);
+    expect(stops).toHaveLength(1);
+    expect(stops[0]?.closest('li')?.getAttribute('data-node')).toBe('b');
   });
 });
 
