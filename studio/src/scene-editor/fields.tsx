@@ -9,6 +9,9 @@ import type { Json, SceneNode } from './nodes';
 
 const labelKey = (path: string): string => `studio/scene/f/${path.slice(1).replace(/\//g, '_').replace(/[@]/g, '')}`;
 
+/** Texto traduzido de um valor de enum (F3.3): o valor cru nunca aparece na tela. */
+const enumKey = (path: string, value: string): string => (path === '/censor' ? (value === 'only' ? 'studio/stream/only_censored' : 'studio/stream/only_uncensored') : `studio/scene/enum/${path.split('/').pop()}/${value}`);
+
 function useWrite(node: SceneNode, base: string, spec: FieldSpec) {
   const { store, sceneId } = useEditor();
   const path = `${base}${spec.path}`;
@@ -111,7 +114,7 @@ export function Field({ node, spec, base = '' }: { node: SceneNode; spec: FieldS
           {spec.optional && none}
           {spec.options?.map((o) => (
             <option key={o} value={o}>
-              {o}
+              {t(enumKey(spec.path, o))}
             </option>
           ))}
         </select>

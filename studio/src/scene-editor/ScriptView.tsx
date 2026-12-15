@@ -39,6 +39,8 @@ export function ScriptView({ nodes, selected, onSelect, onError }: { nodes: Scen
   const ctx = useEditor();
   const stream = useStreamView((s) => s.on);
   const name = (id: string): string => ctx.characters.find((c) => c.id === id)?.name ?? id;
+  const sceneTitle = (id: string): string => ctx.scenes.find((s) => s.id === id)?.title ?? id;
+  const tr = { t, sceneTitle };
   const [moveNotice, setMoveNotice] = useState<string[]>([]);
   const act = (fn: () => void) => (): void => {
     try {
@@ -75,7 +77,7 @@ export function ScriptView({ nodes, selected, onSelect, onError }: { nodes: Scen
     <ol className="se-script" aria-label={t('studio/scene/view_script')}>
       {nodes.map((node, i) => {
         const skipped = stepView(stream, node) === 'skipped';
-        const band = node.censor === 'only' ? 'Só com censura' : node.censor === 'skip' ? 'Só sem censura' : null;
+        const band = node.censor === 'only' ? t('studio/stream/only_censored') : node.censor === 'skip' ? t('studio/stream/only_uncensored') : null;
         const speaker = typeof node.speaker === 'string' && node.speaker ? `${name(node.speaker)}: ` : '';
         return (
         <li key={node.id} data-node={node.id} className={node.id === selected ? 'selected' : undefined}>
@@ -88,8 +90,8 @@ export function ScriptView({ nodes, selected, onSelect, onError }: { nodes: Scen
             )}
             {stream ? (
               <span className={`se-summary${skipped ? ' sm-skipped' : ''}`} data-stream-view={skipped ? 'skipped' : 'shown'}>
-                {node.type === 'line' ? speaker + viewText(true, node.text, node.censored_text) : summarizeNode({ ...node, prompt: viewText(true, node.prompt, node.censored_prompt) }, name)}
-                {skipped && ' (não roda no modo stream)'}
+                {node.type === 'line' ? speaker + viewText(true, node.text, node.censored_text) : summarizeNode({ ...node, prompt: viewText(true, node.prompt, node.censored_prompt) }, name, tr)}
+                {skipped && ` ${t('studio/scene/stream_skipped')}`}
               </span>
             ) : node.type === 'line' ? (
               <span className="se-inline" onClick={(e) => e.stopPropagation()}>
@@ -97,7 +99,7 @@ export function ScriptView({ nodes, selected, onSelect, onError }: { nodes: Scen
                 <Field node={node} spec={NODE_SPECS.line.fields[1]!} />
               </span>
             ) : (
-              <span className="se-summary">{summarizeNode(node, name)}</span>
+              <span className="se-summary">{summarizeNode(node, name, tr)}</span>
             )}
             <span className="se-actions" onClick={(e) => e.stopPropagation()}>
               <button type="button" aria-label={t('studio/scene/move_up')} disabled={i === 0} onClick={move(node.id, i - 1)}>
