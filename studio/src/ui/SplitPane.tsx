@@ -1,5 +1,5 @@
 import './ui.css';
-import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 
 export interface SplitPaneProps {
   /** `horizontal`: um painel ao lado do outro; `vertical`: um em cima do outro. */
@@ -16,6 +16,28 @@ export interface SplitPaneProps {
   /** Esconde o segundo painel e o divisor sem desmontá-los (o estado do que está dentro continua). */
   collapseSecond?: boolean;
   className?: string;
+}
+
+/** Painel do divisor. Quando o conteúdo rola, o painel entra na tabulação para o teclado também rolar (WCAG 2.1.1). */
+function Pane({ children, hidden }: { children: ReactNode; hidden?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = (): void => setScrolls(el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    for (const child of Array.from(el.children)) observer.observe(child);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className="ui-split-pane" hidden={hidden} {...(scrolls ? { tabIndex: 0 } : {})}>
+      {children}
+    </div>
+  );
 }
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -58,7 +80,7 @@ export function SplitPane({ direction = 'horizontal', first, second, label, init
   const sizes = { [horizontal ? 'gridTemplateColumns' : 'gridTemplateRows']: collapseSecond ? '1fr 0 0' : `${fraction}fr 6px ${1 - fraction}fr` };
   return (
     <div ref={box} className={['ui-split', `ui-split-${direction}`, className].filter(Boolean).join(' ')} style={sizes}>
-      <div className="ui-split-pane">{first}</div>
+      <Pane>{first}</Pane>
       <div
         hidden={collapseSecond}
         role="separator"
@@ -73,9 +95,7 @@ export function SplitPane({ direction = 'horizontal', first, second, label, init
         onPointerMove={onPointerMove}
         onKeyDown={onKeyDown}
       />
-      <div className="ui-split-pane" hidden={collapseSecond}>
-        {second}
-      </div>
+      <Pane hidden={collapseSecond}>{second}</Pane>
     </div>
   );
 }
