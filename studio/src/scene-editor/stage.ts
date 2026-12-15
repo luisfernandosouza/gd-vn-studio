@@ -63,3 +63,14 @@ export function stageAt(nodes: readonly SceneNode[], nodeId: string, sets: Recor
   }
   return { background, actors };
 }
+
+/** Retângulo `[x, y, largura, altura]` (frações do palco) entre dois pontos de um arrasto, já dentro de [0, 1]. */
+export function rectFromDrag(a: { x: number; y: number }, b: { x: number; y: number }): [number, number, number, number] {
+  const c = (v: number): number => Math.min(1, Math.max(0, v));
+  const x1 = c(Math.min(a.x, b.x));
+  const y1 = c(Math.min(a.y, b.y));
+  const x2 = c(Math.max(a.x, b.x));
+  const y2 = c(Math.max(a.y, b.y));
+  const r = (v: number): number => Math.round(v * 10000) / 10000;
+  return [r(x1), r(y1), r(x2 - x1), r(y2 - y1)];
+}

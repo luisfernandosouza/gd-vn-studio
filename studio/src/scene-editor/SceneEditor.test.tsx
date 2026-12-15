@@ -1060,3 +1060,48 @@ describe('texto com {variável} (F5.8, #322)', () => {
     expect((nodes(store)[0] as unknown as { text: string }).text).toBe('Tenho {global.dinheiro}');
   });
 });
+
+describe('mini-palco e área desenhada (F5.5/F5.6, #319, #320)', () => {
+  const setup = () => {
+    const store = makeStore();
+    const doc = store.getState().doc as unknown as { assets: Record<string, unknown>; scenes: Record<string, { nodes: unknown[] }> };
+    doc.assets['bg/praia'] = { path: 'backgrounds/praia.png', type: 'background' };
+    doc.scenes.s1!.nodes = [
+      { id: 'bg', type: 'background', asset: 'bg/praia' },
+      { id: 'i', type: 'interact', hotspots: [{ id: 'h1', label: 'Concha', area: { rect: [0.1, 0.1, 0.2, 0.2] } }, { id: 'h2', label: 'Barco', area: { rect: [0.5, 0.5, 0.2, 0.2] } }] },
+    ];
+    render(<SceneEditor store={store} initialSceneId="s1" initialNodeId="i" />);
+    return store;
+  };
+
+  it('mostra o palco do passo e as áreas dos hotspots sobre o cenário', () => {
+    setup();
+    expect(screen.getByText('Stage at this step')).toBeVisible();
+    expect(document.querySelectorAll('.mini-area')).toHaveLength(2);
+    expect(document.querySelector('[data-hotspot="h1"]')).toHaveClass('mini-area-on');
+  });
+
+  it('arrastar sobre a imagem redesenha a área do hotspot escolhido (um passo de desfazer)', () => {
+    const store = setup();
+    fireEvent.change(screen.getByLabelText('Area to draw'), { target: { value: 'h2' } });
+    const frame = document.querySelector('.mini-stage-frame') as HTMLElement;
+    frame.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 100, right: 200, bottom: 100, x: 0, y: 0, toJSON: () => ({}) });
+    const svg = document.querySelector('.mini-stage-areas') as SVGElement;
+    fireEvent.pointerDown(svg, { clientX: 40, clientY: 20, pointerId: 1 });
+    fireEvent.pointerMove(svg, { clientX: 120, clientY: 80, pointerId: 1 });
+    fireEvent.pointerUp(svg, { clientX: 120, clientY: 80, pointerId: 1 });
+    const hs = (nodes(store)[1] as unknown as { hotspots: { id: string; area: { rect: number[] } }[] }).hotspots;
+    expect(hs.find((h) => h.id === 'h2')!.area.rect).toEqual([0.2, 0.2, 0.4, 0.6]);
+    expect(hs.find((h) => h.id === 'h1')!.area.rect).toEqual([0.1, 0.1, 0.2, 0.2]);
+    store.undo();
+    expect((nodes(store)[1] as unknown as { hotspots: { id: string; area: { rect: number[] } }[] }).hotspots[1]!.area.rect).toEqual([0.5, 0.5, 0.2, 0.2]);
+  });
+
+  it('um clique sem arrastar não mexe na área', () => {
+    const store = setup();
+    const svg = document.querySelector('.mini-stage-areas') as SVGElement;
+    fireEvent.pointerDown(svg, { clientX: 5, clientY: 5, pointerId: 1 });
+    fireEvent.pointerUp(svg, { clientX: 5, clientY: 5, pointerId: 1 });
+    expect((nodes(store)[1] as unknown as { hotspots: { area: { rect: number[] } }[] }).hotspots[0]!.area.rect).toEqual([0.1, 0.1, 0.2, 0.2]);
+  });
+});
