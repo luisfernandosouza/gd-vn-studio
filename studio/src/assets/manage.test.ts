@@ -6,7 +6,7 @@ import { assetUsages, groupUsages, idForType, removeAsset, renameAssetId, replac
 const ROOT = '/p';
 function makeStore(fs = new MemoryFs()): DocumentStore {
   const doc = {
-    project: { chapters: ['c1'], title: 'x', icon: 'img/logo' }, variables: {}, theme: {}, plugins: {}, ui: { menu: { id: 'menu', background: 'bg/praia' } }, locales: {}, sets: {}, characters: {},
+    project: { chapters: ['c1'], title: 'x', endings: [{ id: 'bom', title: 'Bom', image: 'img/logo' }] }, variables: {}, theme: { logo: 'img/logo', sounds: { click: 'sfx/waves' } }, plugins: {}, ui: { menu: { id: 'menu', background: 'bg/praia' } }, locales: {}, sets: {}, characters: {},
     assets: {
       'bg/praia': { path: 'backgrounds/praia.png', type: 'background', hash: 'abc', gallery: true, gallery_order: 0 },
       'bg/praia_safe': { path: 'backgrounds/praia_safe.png', type: 'background' },
@@ -37,7 +37,48 @@ describe('usos', () => {
       { owner: 'ui/menu', count: 1 },
     ]);
     expect(assetUsages(s.getState().doc, 'img/logo2').map((u) => u.pointer)).toEqual(['/assets/img~1logo/censored/replace_with']);
-    expect(assetUsages(s.getState().doc, 'img/logo').map((u) => u.pointer)).toEqual(['/project/icon']);
+    expect(assetUsages(s.getState().doc, 'img/logo').map((u) => u.pointer).sort()).toEqual(['/project/endings/0/image', '/theme/logo']);
+  });
+});
+
+describe('só conta o que o validador trata como referência (#354)', () => {
+  function tricky(): DocumentStore {
+    const s = makeStore();
+    s.applyEdit(
+      [
+        { op: 'add', path: '/assets/logo', value: { path: 'images/l.png', type: 'image' } },
+        { op: 'add', path: '/ui/hud', value: { id: 'hud', elements: [{ id: 'logo', type: 'image', asset: 'logo' }, { id: 'b', type: 'button', label: 'logo', text: 'logo', value: 'logo' }] } },
+        { op: 'add', path: '/scenes/s3', value: { id: 's3', chapter: 'c1', title: 'logo', nodes: [{ id: 'n1', type: 'line', text: 'logo', speaker: null }, { id: 'n2', type: 'background', asset: 'logo' }, { id: 'n3', type: 'line', text: 'x', voice: 'logo' }] } },
+        { op: 'add', path: '/characters/ana', value: { id: 'ana', key: 'ana', name: 'logo', expressions: { normal: 'logo' }, voice: { blip: 'logo' } } },
+        { op: 'add', path: '/project/content_filter', value: { placeholder: 'logo' } },
+      ],
+      { label: 'x' },
+    );
+    return s;
+  }
+  it('id, label, text e value iguais ao ID não são usos', () => {
+    const pointers = assetUsages(tricky().getState().doc, 'logo').map((u) => u.pointer).sort();
+    expect(pointers).toEqual([
+      '/characters/ana/expressions/normal',
+      '/characters/ana/voice/blip',
+      '/project/content_filter/placeholder',
+      '/scenes/s3/nodes/1/asset',
+      '/scenes/s3/nodes/2/voice',
+      '/ui/hud/elements/0/asset',
+    ]);
+  });
+  it('renomear não mexe no id do elemento, no rótulo, nas falas nem no título', () => {
+    const s = tricky();
+    s.run(renameAssetId, { id: 'logo', to: 'img/marca' });
+    const d = s.getState().doc as unknown as { ui: { hud: { elements: Record<string, unknown>[] } }; scenes: { s3: { title: string; nodes: Record<string, unknown>[] } }; characters: { ana: Record<string, unknown> } };
+    expect(d.ui.hud.elements[0]).toMatchObject({ id: 'logo', asset: 'img/marca' });
+    expect(d.ui.hud.elements[1]).toMatchObject({ label: 'logo', text: 'logo', value: 'logo' });
+    expect(d.scenes.s3.title).toBe('logo');
+    expect(d.scenes.s3.nodes[0]).toMatchObject({ text: 'logo' });
+    expect(d.scenes.s3.nodes[1]).toMatchObject({ asset: 'img/marca' });
+    expect(d.scenes.s3.nodes[2]).toMatchObject({ voice: 'img/marca', text: 'x' });
+    expect(d.characters.ana).toMatchObject({ name: 'logo', expressions: { normal: 'img/marca' }, voice: { blip: 'img/marca' } });
+    expect((s.getState().doc.project as { content_filter: { placeholder: string } }).content_filter.placeholder).toBe('img/marca');
   });
 });
 
@@ -84,7 +125,7 @@ describe('trocar tipo', () => {
     const d = doc(s);
     expect(d.assets['sfx/waves']).toBeUndefined();
     expect(d.assets['music/waves']).toMatchObject({ type: 'audio_music', path: 'audio/sfx/waves.ogg' });
-    expect(assetUsages(d, 'music/waves').map((u) => u.pointer)).toEqual(['/scenes/s1/nodes/1/asset']);
+    expect(assetUsages(d, 'music/waves').map((u) => u.pointer).sort()).toEqual(['/scenes/s1/nodes/1/asset', '/theme/sounds/click']);
     s.undo();
     expect(doc(s).assets['sfx/waves']?.type).toBe('audio_sfx');
   });

@@ -14,9 +14,8 @@ import { assetsOf, type AssetRecord, type AssetType, gallerySectionOf } from './
 
 export const ASSET_ID_PATTERN = /^[a-z][a-z0-9_./-]{0,127}$/;
 
-/** Seções do documento onde um asset pode ser citado (o próprio `assets` entra por `censored.replace_with`). */
-const SECTIONS = ['scenes', 'chapters', 'ui', 'sets', 'characters', 'project', 'theme', 'plugins', 'assets'] as const;
-type Section = (typeof SECTIONS)[number];
+/** Seções do documento onde um asset pode ser citado. */
+type Section = 'scenes' | 'characters' | 'assets' | 'project' | 'theme' | 'ui' | 'sets';
 
 export interface AssetUsage {
   section: Section;
@@ -26,27 +25,67 @@ export interface AssetUsage {
   owner: string;
 }
 
-function sectionRoot(doc: LogicalDocument, section: Section): unknown {
-  return (doc as unknown as Record<string, unknown>)[section];
+// As regras abaixo são as do Content Validator (cli/src/validate/core.ts: ASSET_KEYS, ASSET_CTX, ASSET_SKIP e as
+// checagens de nós, personagens, censored.replace_with e content_filter.placeholder). Só o que o validador trata como
+// referência a asset conta como uso: um `id`, um `label` ou um `text` com o mesmo texto do ID NÃO é uso, e por isso
+// nunca é reescrito ao renomear.
+const ASSET_KEY_NAMES = new Set([
+  'image', 'background', 'overlay', 'logo', 'icon', 'splash', 'button', 'button_hover', 'button_disabled', 'advance_indicator',
+  'locked_image', 'music', 'click', 'hover', 'choice', 'dialogue', 'name', 'ui', 'font', 'cursor', 'locked_asset', 'asset',
+]);
+/** Subárvores em que toda string é asset (sons e fontes). */
+const ASSET_CTX_KEYS = new Set(['sounds', 'fonts', 'fallbacks']);
+/** Chaves cujo valor nunca é percorrido (condições, efeitos e textos). */
+const ASSET_SKIP = new Set(['if', 'visible_if', 'enabled_if', 'effects', 'payload', 'value', 'options', 'text', 'label', 'tooltip']);
+
+type Path = (string | number)[];
+
+/** Percorre uma árvore de tema, tela, set ou projeto como o `assetRefs` do validador. */
+function walkAssetRefs(value: unknown, path: Path, ctx: boolean, hit: (path: Path) => void, id: string): void {
+  if (Array.isArray(value)) {
+    value.forEach((v, i) => walkAssetRefs(v, [...path, i], ctx, hit, id));
+    return;
+  }
+  if (!value || typeof value !== 'object') return;
+  const o = value as Record<string, unknown>;
+  for (const [k, v] of Object.entries(o)) {
+    if (k === '$schema' || k === 'id' || k === 'description' || k.startsWith('_')) continue;
+    const sub = ctx || ASSET_CTX_KEYS.has(k) || (k === 'image' && typeof v === 'object' && v !== null && !Array.isArray(v)) || (k === 'asset' && o.do === 'play_sfx');
+    if (typeof v === 'string') {
+      if ((sub || ASSET_KEY_NAMES.has(k)) && v === id) hit([...path, k]);
+    } else if (!ASSET_SKIP.has(k)) walkAssetRefs(v, [...path, k], sub, hit, id);
+  }
 }
 
-/** Todos os valores de texto iguais ao `id`, no documento inteiro (menos o registro do próprio asset). */
+/**
+ * Onde o asset é citado, pelas mesmas regras do validador: tema, telas e sets (chaves de asset), `project.endings`,
+ * `project.build`, `content_filter.placeholder`, personagens (`expressions`, `voice.blip`), nós de cena
+ * (`asset` e `voice`) e o `censored.replace_with` de outros assets.
+ */
 export function assetUsages(doc: LogicalDocument, id: string): AssetUsage[] {
   const out: AssetUsage[] = [];
-  const visit = (section: Section, value: unknown, path: (string | number)[]): void => {
-    if (value === id) {
-      const ownerParts = ['scenes', 'chapters', 'ui', 'sets', 'characters', 'plugins'].includes(section) ? path.slice(0, 1) : path.slice(0, 2);
-      out.push({ section, pointer: formatPointer([section, ...path]), owner: [section, ...ownerParts].join('/') });
-    } else if (Array.isArray(value)) value.forEach((v, i) => visit(section, v, [...path, i]));
-    else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) visit(section, v, [...path, k]);
-  };
-  for (const section of SECTIONS) {
-    const root = sectionRoot(doc, section);
-    if (section === 'assets') {
-      // no registro, só `censored.replace_with` de OUTROS assets conta como uso
-      for (const [aid, rec] of Object.entries(assetsOf(doc))) if (aid !== id && rec.censored?.replace_with === id) visit(section, rec.censored.replace_with, [aid, 'censored', 'replace_with']);
-    } else visit(section, root, []);
+  const add = (section: Section, path: Path, ownerDepth: number): void => void out.push({ section, pointer: formatPointer([section, ...path]), owner: [section, ...path.slice(0, ownerDepth)].join('/') });
+  const entities = (section: 'scenes' | 'characters' | 'ui' | 'sets'): [string, Record<string, unknown>][] => Object.entries((doc as unknown as Record<string, Record<string, unknown>>)[section] ?? {}) as [string, Record<string, unknown>][];
+
+  for (const [sid, scene] of entities('scenes')) {
+    const nodes = ((scene as { nodes?: unknown }).nodes ?? []) as Record<string, unknown>[];
+    nodes.forEach((n, i) => {
+      for (const key of ['asset', 'voice']) if (n[key] === id) add('scenes', [sid, 'nodes', i, key], 1);
+    });
   }
+  for (const [cid, c] of entities('characters')) {
+    const ch = c as { expressions?: Record<string, unknown>; voice?: { blip?: unknown } };
+    for (const [expr, a] of Object.entries(ch.expressions ?? {})) if (a === id) add('characters', [cid, 'expressions', expr], 1);
+    if (ch.voice?.blip === id) add('characters', [cid, 'voice', 'blip'], 1);
+  }
+  for (const [aid, rec] of Object.entries(assetsOf(doc))) if (aid !== id && rec.censored?.replace_with === id) add('assets', [aid, 'censored', 'replace_with'], 1);
+  const project = (doc.project ?? {}) as Record<string, unknown>;
+  const filter = project.content_filter as { placeholder?: unknown } | undefined;
+  if (filter?.placeholder === id) add('project', ['content_filter', 'placeholder'], 1);
+  for (const key of ['endings', 'build']) walkAssetRefs(project[key], [key], false, (p) => add('project', p, 1), id);
+  walkAssetRefs(doc.theme, [], false, (p) => add('theme', p, 0), id);
+  for (const [uid, screen] of entities('ui')) walkAssetRefs(screen, [uid], false, (p) => add('ui', p, 1), id);
+  for (const [setId, set] of entities('sets')) walkAssetRefs(set, [setId], false, (p) => add('sets', p, 1), id);
   return out;
 }
 
