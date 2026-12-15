@@ -162,16 +162,16 @@ describe('documento lógico e gravação', () => {
     expect(all.writes.size).toBeGreaterThan(0);
   });
 
-  it('grava só o arquivo editado, no caminho de origem', async () => {
+  it('grava só o arquivo editado, no caminho de origem (campo que não é título nem capítulo)', async () => {
     const { fs, opened, doc, disk } = await demo();
     const store = createDocumentStore({ fs, root: '/demo', doc, disk });
-    store.applyEdit([{ op: 'add', path: `/scenes/${sceneId}/title`, value: 'Novo título' }]);
+    store.applyEdit([{ op: 'add', path: `/scenes/${sceneId}/note`, value: 'Rever o ritmo' }]);
     const before = new Map(fs.files);
     await store.flush();
     const changed = [...fs.files].filter(([k, v]) => before.get(k) !== v).map(([k]) => k);
     expect(changed).toHaveLength(1);
     expect(opened.entities.scenes.some((f) => changed[0] === `/demo/${f}`)).toBe(true);
-    expect(JSON.parse(fs.files.get(changed[0] as string) as string).title).toBe('Novo título');
+    expect(JSON.parse(fs.files.get(changed[0] as string) as string).note).toBe('Rever o ritmo');
     expect(store.getState().saveStatus).toBe('saved');
   });
 
@@ -220,6 +220,93 @@ describe('documento lógico e gravação', () => {
     expect(reopened.doc.project.title).toBe('Jogo');
     expect((reopened.doc.scenes[sceneId] as { title: string }).title).toBe('Salvo');
     expect(fs.files.has('/demo/.vnstudio/journal.json')).toBe(false);
+  });
+});
+
+async function reopen(fs: MemoryFs) {
+  const again = await openProject(fs, '/demo');
+  if (again.status !== 'opened') throw new Error('não reabriu');
+  return again.project;
+}
+
+describe('renomear o arquivo com o título e o capítulo (F4.11, #314)', () => {
+  const chapterOfScene = (doc: LogicalDocument): string => (doc.scenes[sceneId] as unknown as { chapter: string }).chapter;
+
+  it('mudar o título da cena grava o arquivo novo e apaga o antigo no mesmo lote, com o mesmo id', async () => {
+    const { fs, doc, disk } = await demo();
+    const store = createDocumentStore({ fs, root: '/demo', doc, disk });
+    const oldRel = disk.entityFiles.get(`scenes/${sceneId}`) as string;
+    store.applyEdit([{ op: 'add', path: `/scenes/${sceneId}/title`, value: 'Chegada ao Farol' }]);
+    const plan = planSave(store.getState().doc, cloneDiskState(disk));
+    const folder = oldRel.slice(0, oldRel.lastIndexOf('/'));
+    expect([...plan.writes.keys()]).toEqual([`${folder}/chegada_ao_farol.json`]);
+    expect(plan.deletes).toEqual([oldRel]);
+    await store.flush();
+    expect(fs.files.has(`/demo/${oldRel}`)).toBe(false);
+    expect(fs.files.has(`/demo/${folder}/chegada_ao_farol.json`)).toBe(true);
+    // reabrir lê a cena renomeada pelo mesmo id
+    const reopened = await loadLogicalDocument(fs, await reopen(fs));
+    expect((reopened.doc.scenes[sceneId] as unknown as { title: string }).title).toBe('Chegada ao Farol');
+    // salvar de novo sem editar não renomeia nem grava nada
+    expect(planSave(reopened.doc, cloneDiskState(reopened.disk))).toEqual({ writes: new Map(), deletes: [] });
+  });
+
+  it('o nome não muda quando o título não muda, nem em edições de outros campos', async () => {
+    const { fs, doc, disk } = await demo();
+    const store = createDocumentStore({ fs, root: '/demo', doc, disk });
+    store.applyEdit([{ op: 'add', path: `/scenes/${sceneId}/note`, value: 'x' }]);
+    const plan = planSave(store.getState().doc, cloneDiskState(disk));
+    expect(plan.deletes).toEqual([]);
+    expect([...plan.writes.keys()]).toEqual([disk.entityFiles.get(`scenes/${sceneId}`)]);
+  });
+
+  it('mover a cena de capítulo muda o arquivo para a pasta do outro capítulo', async () => {
+    const { fs, doc, disk } = await demo();
+    const store = createDocumentStore({ fs, root: '/demo', doc, disk });
+    const from = chapterOfScene(doc);
+    const to = Object.keys(doc.chapters).find((c) => c !== from) as string;
+    const oldRel = disk.entityFiles.get(`scenes/${sceneId}`) as string;
+    const target = (disk.entityFiles.get(`chapters/${to}`) as string).slice('chapters/'.length, -'.json'.length);
+    store.applyEdit([{ op: 'add', path: `/scenes/${sceneId}/chapter`, value: to }]);
+    const plan = planSave(store.getState().doc, cloneDiskState(disk));
+    expect(plan.deletes).toEqual([oldRel]);
+    const [written] = [...plan.writes.keys()];
+    expect(written?.startsWith(`scenes/${target}/`)).toBe(true);
+  });
+
+  it('renomear o capítulo renomeia o arquivo dele e leva as cenas para a pasta nova', async () => {
+    const { fs, doc, disk } = await demo();
+    const store = createDocumentStore({ fs, root: '/demo', doc, disk });
+    const chapter = chapterOfScene(doc);
+    const chapterRel = disk.entityFiles.get(`chapters/${chapter}`) as string;
+    const inChapter = Object.keys(doc.scenes).filter((id) => (doc.scenes[id] as unknown as { chapter: string }).chapter === chapter);
+    store.applyEdit([{ op: 'add', path: `/chapters/${chapter}/title`, value: 'Um Verão Inteiro' }]);
+    const plan = planSave(store.getState().doc, cloneDiskState(disk));
+    expect(plan.deletes).toContain(chapterRel);
+    expect(plan.writes.has('chapters/um_verao_inteiro.json')).toBe(true);
+    for (const id of inChapter) {
+      expect(plan.deletes).toContain(disk.entityFiles.get(`scenes/${id}`));
+    }
+    expect([...plan.writes.keys()].filter((k) => k.startsWith('scenes/um_verao_inteiro/'))).toHaveLength(inChapter.length);
+    await store.flush();
+    const reopened = await loadLogicalDocument(fs, await reopen(fs));
+    expect(Object.keys(reopened.doc.scenes).sort()).toEqual(Object.keys(doc.scenes).sort());
+    expect(fs.files.has(`/demo/${chapterRel}`)).toBe(false);
+  });
+
+  it('dois títulos iguais não colidem no mesmo arquivo', async () => {
+    const { fs, doc, disk } = await demo();
+    const store = createDocumentStore({ fs, root: '/demo', doc, disk });
+    const same = Object.keys(doc.scenes).filter((id) => (doc.scenes[id] as unknown as { chapter: string }).chapter === chapterOfScene(doc));
+    const [a, b] = same;
+    if (!a || !b) throw new Error('a demo deveria ter duas cenas no capítulo');
+    store.applyEdit([
+      { op: 'add', path: `/scenes/${a}/title`, value: 'Igual' },
+      { op: 'add', path: `/scenes/${b}/title`, value: 'Igual' },
+    ]);
+    const plan = planSave(store.getState().doc, cloneDiskState(disk));
+    const names = [...plan.writes.keys()].map((k) => k.split('/').pop());
+    expect(names.sort()).toEqual(['igual.json', 'igual_2.json']);
   });
 });
 

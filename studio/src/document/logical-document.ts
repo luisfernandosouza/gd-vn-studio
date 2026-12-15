@@ -3,7 +3,7 @@ import { joinPath, type ProjectFs } from '../project-manager/fs';
 import { slugify, uniqueName } from '../project-manager/ids';
 import { formatJson } from '../project-manager/json';
 import { EDITOR_DIR, ROOT_FILES, schemaUrl } from '../project-manager/layout';
-import type { OpenedProject } from '../project-manager/open';
+import { listEntityFiles, type OpenedProject } from '../project-manager/open';
 
 /**
  * Documento lógico do projeto (Plugin SDK §10.4.1): a união dos arquivos num único objeto JSON, com as
@@ -46,6 +46,8 @@ const WRAPPED: Partial<Record<SectionKey, string>> = { assets: 'assets', plugins
 
 type EntityKind = 'characters' | 'chapters' | 'scenes' | 'ui' | 'sets';
 const ENTITY_KINDS: readonly EntityKind[] = ['characters', 'chapters', 'scenes', 'ui', 'sets'];
+/** Entidades cujo arquivo nasce do título e é renomeado quando ele (ou o capítulo) muda. */
+const RENAMES_WITH_TITLE = new Set<EntityKind>(['chapters', 'scenes']);
 const ENTITY_SCHEMA: Record<EntityKind, string> = { characters: 'character', chapters: 'chapter', scenes: 'scene', ui: 'ui-screen', sets: 'set' };
 
 /** Acompanha o que já está no disco: de qual arquivo veio cada entidade e o que foi gravado por último. */
@@ -121,9 +123,11 @@ export async function recoverPendingSave(fs: ProjectFs, root: string): Promise<b
   return true;
 }
 
-export async function loadLogicalDocument(fs: ProjectFs, opened: OpenedProject): Promise<LoadedDocument> {
-  const { root } = opened;
+export async function loadLogicalDocument(fs: ProjectFs, openedIn: OpenedProject): Promise<LoadedDocument> {
+  const { root } = openedIn;
   const recovered = await recoverPendingSave(fs, root);
+  // a recuperação pode ter criado ou apagado arquivos (um salvamento que renomeia entidades): lista de novo
+  const opened = recovered ? { ...openedIn, entities: await listEntityFiles(fs, root) } : openedIn;
   const disk: DiskState = { entityFiles: new Map(), savedRefs: new Map(), savedTexts: new Map(), localeFiles: new Map(), localeFileList: new Map() };
   const doc: LogicalDocument = { project: {}, variables: {}, assets: {}, theme: {}, plugins: {}, ui: {}, sets: {}, characters: {}, chapters: {}, scenes: {}, locales: {} };
 
@@ -226,15 +230,30 @@ export function planSave(doc: LogicalDocument, disk: DiskState): SavePlan {
   }
 
   const taken = new Set<string>([...disk.entityFiles.values()]);
+  // capítulos que mudaram de arquivo neste salvamento: as cenas deles mudam de pasta junto (F4.11, #314)
+  const movedChapters = new Set<string>();
   for (const kind of ENTITY_KINDS) {
     for (const [id, entity] of Object.entries(doc[kind])) {
       const refKey = `${kind}/${id}`;
-      if (disk.savedRefs.get(refKey) === entity) continue;
+      const previous = disk.savedRefs.get(refKey) as Json | undefined;
+      const folderMoved = kind === 'scenes' && typeof entity.chapter === 'string' && movedChapters.has(entity.chapter);
+      if (previous === entity && !folderMoved) continue;
       let rel = disk.entityFiles.get(refKey);
       if (!rel) {
         rel = entityPath(kind, entity, disk, taken);
         taken.add(rel);
         disk.entityFiles.set(refKey, rel);
+      } else if (RENAMES_WITH_TITLE.has(kind) && (folderMoved || (previous && (previous.title !== entity.title || previous.chapter !== entity.chapter)))) {
+        // Req §2: o arquivo acompanha o título (e a pasta do capítulo da cena); grava o novo e apaga o antigo no mesmo lote
+        taken.delete(rel);
+        const wanted = entityPath(kind, entity, disk, taken);
+        taken.add(wanted);
+        if (wanted !== rel) {
+          deletes.push(rel);
+          disk.entityFiles.set(refKey, wanted);
+          if (kind === 'chapters') movedChapters.add(id);
+          rel = wanted;
+        }
       }
       put(rel, formatJson(withSchema(ENTITY_SCHEMA[kind], entity)));
       disk.savedRefs.set(refKey, entity);
