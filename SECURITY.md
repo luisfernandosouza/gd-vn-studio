@@ -2,11 +2,11 @@
 
 ## Como reportar uma vulnerabilidade
 
-**Não abra uma issue pública.** Use o relato privado do GitHub: na página do repositório, **Security → Report a vulnerability** (Security Advisories). Só o mantenedor e quem ele convidar veem o relato.
+**Não abra uma issue pública** com detalhes de uma falha explorável.
 
-Inclua: o que acontece, em qual versão (Studio, CLI, runtime ou plugin), como reproduzir e o efeito que você vê (por exemplo, execução de código, leitura ou escrita fora da pasta do projeto, vazamento de chave de saves).
+> **Canal ainda não configurado (pendente do mantenedor).** O relato privado do GitHub (Security → Report a vulnerability) está **desligado** neste repositório e não há e-mail de segurança publicado. Enquanto isso não for resolvido, abra uma issue pública **sem detalhes técnicos** (por exemplo, "encontrei um problema de segurança no componente X, como falo com vocês em privado?") e o mantenedor combina um canal privado. O mantenedor precisa ligar o relato privado nas configurações do repositório (Settings → Code security → Private vulnerability reporting) ou acrescentar aqui um e-mail de contato.
 
-> **Pendente do mantenedor.** Não há endereço de e-mail público de segurança configurado neste repositório. Se quiser um canal por e-mail, acrescente-o aqui. Enquanto isso, o relato privado do GitHub é o único canal.
+Quando houver canal, o relato deve incluir: o que acontece, em qual versão (Studio, CLI, runtime ou plugin), como reproduzir e o efeito que você vê (por exemplo, execução de código, leitura ou escrita fora da pasta do projeto, vazamento de chave de saves).
 
 ## O que está no escopo
 
