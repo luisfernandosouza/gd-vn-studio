@@ -28,6 +28,7 @@ import {
   withSaveKeyId,
   type BuildDraft,
 } from './model';
+import { nativePluginIo } from '../plugin-manager/native-io';
 import { validateForExport } from './validate';
 
 type Json = Record<string, unknown>;
@@ -89,7 +90,7 @@ export function ExportWizard({ fs, store: given, io: givenIo, validate, onClose 
   const runValidation = useCallback(async () => {
     if (!doc) return [];
     setProblems(null);
-    const list = await (validate ? validate(doc) : validateForExport(fs, root, doc));
+    const list = await (validate ? validate(doc) : validateForExport(fs, root, doc, await nativePluginIo(fs)));
     setProblems(list);
     return list;
   }, [doc, fs, root, validate]);

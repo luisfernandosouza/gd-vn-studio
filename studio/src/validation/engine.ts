@@ -2,7 +2,7 @@ import { validateWithEnv, type Diagnostic } from '../../../cli/src/validate/core
 import { memoryBackend } from '../../../cli/src/validate/memory-backend';
 import type { LogicalDocument } from '../document';
 import type { RevealTarget } from '../navigation/reveal';
-import { buildProjectFiles, normalizeRoot } from './files';
+import { buildProjectFiles, manifestDirs, normalizeRoot } from './files';
 import { describePlace, friendlyMessage, locate } from './locate';
 import { PRESETS_DIR, type ValidatorSpecs } from './specs';
 
@@ -38,7 +38,7 @@ export interface ValidationInput {
 export function validateDocument(specs: ValidatorSpecs, input: ValidationInput): Problem[] {
   const root = normalizeRoot(input.root);
   const { files, index } = buildProjectFiles(input.doc, root, input.external, specs.presetFiles);
-  const result = validateWithEnv({ fs: memoryBackend(files), schemas: specs.schemas, presets: PRESETS_DIR }, root, [], { export: input.export });
+  const result = validateWithEnv({ fs: memoryBackend(files), schemas: specs.schemas, presets: PRESETS_DIR }, root, manifestDirs(root, input.external), { export: input.export });
   const seen = new Map<string, number>();
   const make = (d: Diagnostic): Problem => {
     const target = locate(d.where, root, index, input.doc);

@@ -4,6 +4,7 @@ import type { ProjectFs } from '../project-manager/fs';
 import { validateDocument, type Problem } from './engine';
 import { readExternalFiles } from './external';
 import { loadValidatorSpecs, type ValidatorSpecs } from './specs';
+import type { PluginManagerIo } from '../plugin-manager/io';
 
 export interface ValidationState {
   /** `idle`: ainda não rodou; `running`: carregando as regras ou validando; `ready`: a lista está em dia. */
@@ -33,6 +34,8 @@ export interface ValidationOptions {
   root: string;
   /** Espera após a última edição antes de validar. */
   debounceMs?: number;
+  /** Disco, cache e rede do Plugin Manager: com ele, plugins de catálogo, GitHub e pacote trazem o manifesto (F2.2, #238). */
+  manifestIo?: PluginManagerIo;
   /** Troca o carregamento das regras (testes). */
   loadSpecs?: () => Promise<ValidatorSpecs>;
 }
@@ -43,7 +46,7 @@ export interface ValidationOptions {
  * sequência (digitar) viram uma rodada só.
  */
 export function createValidationController(options: ValidationOptions): ValidationController {
-  const { fs, root, debounceMs = 300, loadSpecs = loadValidatorSpecs } = options;
+  const { fs, root, debounceMs = 300, loadSpecs = loadValidatorSpecs, manifestIo } = options;
   const store = createStore<ValidationState>(() => ({ status: 'idle', problems: [], revision: -1, failure: null }));
   let specs: ValidatorSpecs | null = null;
   let external: Map<string, string> = new Map();
@@ -63,7 +66,7 @@ export function createValidationController(options: ValidationOptions): Validati
       specs = await loadSpecs();
       const doc = docStore?.getState().doc;
       if (doc) {
-        external = await readExternalFiles(fs, root, doc);
+        external = await readExternalFiles(fs, root, doc, manifestIo);
         externalKey = pluginsKey(doc);
       }
     })();
@@ -84,7 +87,7 @@ export function createValidationController(options: ValidationOptions): Validati
       await ensure();
       const { doc, revision } = docStore.getState();
       if (pluginsKey(doc) !== externalKey) {
-        external = await readExternalFiles(fs, root, doc);
+        external = await readExternalFiles(fs, root, doc, manifestIo);
         externalKey = pluginsKey(doc);
         cache = null;
       }

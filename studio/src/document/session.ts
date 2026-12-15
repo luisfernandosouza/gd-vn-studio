@@ -4,6 +4,7 @@ import type { OpenedProject } from '../project-manager/open';
 import { applyRetention, tryCreateAutoPoint } from '../history/points';
 import { loadLogicalDocument } from './logical-document';
 import { createValidationController } from '../validation/controller';
+import { nativePluginIo } from '../plugin-manager/native-io';
 import { useValidationSession } from '../validation/session';
 import { createDocumentStore, type DocumentStore } from './store';
 
@@ -17,7 +18,7 @@ export async function openDocumentSession(fs: ProjectFs, project: OpenedProject)
   // Ponto automático a cada sessão (Req §8); depois de uma recuperação, o estado refeito vira o ponto.
   await tryCreateAutoPoint(fs, project.root, recovered ? 'recovery' : 'session');
   await applyRetention(fs, project.root).catch(() => undefined);
-  const validation = createValidationController({ fs, root: project.root });
+  const validation = createValidationController({ fs, root: project.root, manifestIo: await nativePluginIo(fs) });
   const store = createDocumentStore({ fs, root: project.root, doc, disk, guard: validation.guard });
   useDocumentSession.setState({ store });
   useValidationSession.setState({ controller: validation });
