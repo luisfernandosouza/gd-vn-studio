@@ -4,9 +4,9 @@ As CLIs `vnstudio` (build e validação de projetos de jogo) e `vnplugin` (criar
 
 Tag `cli-v<versão>`, publicada no npm (`vnstudio`, `vnplugin`). Os schemas vêm de `docs/specs/schemas/` no build, sem cópia editada à mão: `docs/specs/tools/sync_generated_copies.py cli` gera `cli/schemas/`, fora do Git, para o pacote npm.
 
-O pacote `@vnstudio/cli` faz parte do workspace npm da raiz (M0-06) e usa os tipos de [`@vnstudio/plugin-schema`](../sdk/plugin-schema/README.md) (`Scene`, `Variables`, `Variable`), gerados de `docs/specs/schemas/`. Há `vnstudio info <pasta>` (resumo das cenas e variáveis de um projeto), `vnstudio validate` (abaixo) e `--version`; os demais comandos do Build System e do Plugin SDK §13 chegam com as tarefas M3 e M5. O nome publicado no npm é decidido na tarefa de publicação.
+O pacote `@vnstudio/cli` faz parte do workspace npm da raiz (M0-06) e usa os tipos de [`@vnstudio/plugin-schema`](../sdk/plugin-schema/README.md) (`Scene`, `Variables`, `Variable`), gerados de `docs/specs/schemas/`. Os comandos de `vnstudio` são `info`, `validate`, `compile`, `stage`, `export`, `build`, `save-key` e `sign-profile`, e os de `vnplugin` estão na seção da M5-12; ambos aceitam `--version`. O pacote é publicado no npm como `@vnstudio/cli` (tag `cli-v<versão>`).
 
-`src/plugins/` (M5-05) tem a resolução de dependências de plugins: as quatro origens da [spec 09 §3.1](../docs/specs/09-repositories-and-code-layout.md) (`catalog:official` contra [`catalog/official.json`](../catalog/README.md), `github:` com o token de `VNSTUDIO_GITHUB_TOKEN` ou do chaveiro, pacote guardado e embutido), o Dependency Resolver que gera o `plugin-lock.json` (Plugin SDK §11.3), o cache em `~/.vnstudio/cache/plugins/` e a etapa de dependências do build (Build System §3.2: B002, B003, B015 e P013). Os comandos `vnplugin install` e `vnstudio build` que a usam chegam com M5-11 e M5-12.
+`src/plugins/` (M5-05) tem a resolução de dependências de plugins: as quatro origens da [spec 09 §3.1](../docs/specs/09-repositories-and-code-layout.md) (`catalog:official` contra [`catalog/official.json`](../catalog/README.md), `github:` com o token de `VNSTUDIO_GITHUB_TOKEN` ou do chaveiro, pacote guardado e embutido), o Dependency Resolver que gera o `plugin-lock.json` (Plugin SDK §11.3), o cache em `~/.vnstudio/cache/plugins/` e a etapa de dependências do build (Build System §3.2: B002, B003, B015 e P013). Os comandos `vnplugin install` e `vnstudio build` (M5-11 e M5-12) a usam.
 
 ```bash
 npm ci                                       # na raiz do repositório
@@ -39,7 +39,7 @@ Os testes conferem os 7 vetores de `conformance/canonical.json`, os 8 de `confor
 
 ## Build Staging (`src/build/`, M5-06)
 
-`vnstudio stage <projeto> --out <pasta> [--plugin <pasta>...] [--offline] [--edition ...]` monta o Build Staging do [Build System §4](../docs/specs/05-build-system-specification.md) e para aí (`vnstudio build`, a M5-11, junta stage e export). Além do projeto Godot, o staging traz o `export_presets.cfg` (BS §7), um preset por plataforma de `build.platforms` (ou `--platform`). Sem `--plugin`, os plugins vêm do `plugin-lock.json` pela etapa de dependências (M5-05); com ele, das pastas dadas (desenvolvimento e testes).
+`vnstudio stage <projeto> --out <pasta> [--plugin <pasta>...] [--offline] [--edition ...]` monta o Build Staging do [Build System §4](../docs/specs/05-build-system-specification.md) e para aí (`vnstudio build` junta stage e export). Além do projeto Godot, o staging traz o `export_presets.cfg` (BS §7), um preset por plataforma de `build.platforms` (ou `--platform`). Sem `--plugin`, os plugins vêm do `plugin-lock.json` pela etapa de dependências (M5-05); com ele, das pastas dadas (desenvolvimento e testes).
 
 | Módulo | O que faz |
 |---|---|
@@ -47,7 +47,7 @@ Os testes conferem os 7 vetores de `conformance/canonical.json`, os 8 de `confor
 | `build-config.ts` | `build_config.gd` com as constantes de `VNBuildConfig` (BS §4.4) |
 | `staging.ts` | `stageBuild`: template do runtime e do SDK, `vn_content/` (bundle, idiomas, plugins, licenças, assets, `build.json`), `vn_plugins/<namespace>/` só com `plugin.json`, `LICENSE` e `runtime/` (BS §4.5), `build_id`, B005, B014, B018 |
 
-Escolhas onde a spec é omissa: o bundle entra na forma canônica em JSON (o runtime de debug a lê, RT §2.1) porque o staging ainda não usa o `writeVnbBundle` da M5-03 (a ligação, com as chaves da M5-10, vem com o build de release), então o tipo `release` é recusado por enquanto; `CONTENT_HASHES` já traz o hash do JSON canônico de cada `.vnb`; sem `autoload/*`, porque o runtime não tem scripts de autoload (a cena `boot.tscn` monta os módulos); sem splash, `boot_splash/show_image=false` com a cor `colors.background` do tema, ou preto se o tema não a define; todos os assets de `assets.json` são copiados (a seleção só dos usados é a M5-07). A workflow [`cli-staging.yml`](../.github/workflows/cli-staging.yml) monta o staging de um projeto de teste das fixtures (a demo é privada) e roda nele o `--vn-selfcheck` do Godot 4.7.2 (BS §12, M5-08: bundle, caminhos de asset, plugins e um novo jogo até o primeiro ponto de seleção).
+Escolhas onde a spec é omissa: o bundle entra na forma canônica em JSON (o runtime de debug a lê, RT §2.1) porque o staging ainda não usa o `writeVnbBundle` da M5-03 (o tipo `release`, com `.vnb` cifrado e as chaves da M5-10, usa o `writeVnbBundle`); `CONTENT_HASHES` já traz o hash do JSON canônico de cada `.vnb`; sem `autoload/*`, porque o runtime não tem scripts de autoload (a cena `boot.tscn` monta os módulos); sem splash, `boot_splash/show_image=false` com a cor `colors.background` do tema, ou preto se o tema não a define; todos os assets de `assets.json` são copiados (a seleção só dos usados é a M5-07). A workflow [`cli-staging.yml`](../.github/workflows/cli-staging.yml) monta o staging de um projeto de teste das fixtures (a demo é privada) e roda nele o `--vn-selfcheck` do Godot 4.7.2 (BS §12, M5-08: bundle, caminhos de asset, plugins e um novo jogo até o primeiro ponto de seleção).
 
 ### Formato `.vnb` (M5-03)
 
@@ -57,7 +57,7 @@ Escolhas onde a spec é omissa: o bundle entra na forma canônica em JSON (o run
 
 - `project.json → build.locales` limita os idiomas do build ([BS §5.3](../docs/specs/05-build-system-specification.md)): só esses `locales/<idioma>.json` são gerados e `bundle.project.locales` traz a mesma lista (na ordem de `project.locales`), então o `content_hash` muda com ela. Sem o campo entram todos. O `compile_bundle.py` faz o mesmo.
 - `--edition censored` (BS §5.4) tira os originais: [`stage.ts`](src/bundle/stage.ts) (`assetFilesFor`, `stageAssets`) não copia o arquivo de um asset com `censored.hide`, e o de um com `censored.replace_with` nem é referenciado, pois o bundle aponta para a substituta.
-- `vnstudio compile [--edition standard|censored] [--stage] <projeto> <saída> [<plugin>...]` valida, compila e, com `--stage`, copia os assets. É o equivalente em TypeScript do `compile_bundle.py`; o `vnstudio build` completo é o M5-11.
+- `vnstudio compile [--edition standard|censored] [--stage] <projeto> <saída> [<plugin>...]` valida, compila e, com `--stage`, copia os assets. É o equivalente em TypeScript do `compile_bundle.py`; o `vnstudio build` completo está na seção M5-11.
 
 ## Validador de conteúdo (M5-01)
 
@@ -114,4 +114,4 @@ Os comandos do [Plugin SDK §13.1](../docs/specs/03-plugin-sdk-specification.md)
 
 O Godot vem de `--godot`, de `VNSTUDIO_GODOT`, do instalado por `godot install` ou do `godot` no PATH. O addon do SDK vem de `--sdk`, de `VNSTUDIO_SDK`, do monorepo ou de uma cópia `sdk-addon/` do pacote.
 
-O `validate` sem projeto usa dois códigos que só a CLI emite por enquanto: `W026` (`compatibility.godot` não inclui o Godot fixado, SDK §2.4) e `W027` (`editor/dist/` ainda não compilado, mas há `editor/src/`).
+O `validate` sem projeto usa dois códigos que só a CLI emite: `W026` (`compatibility.godot` não inclui o Godot fixado, SDK §2.4) e `W027` (`editor/dist/` ainda não compilado, mas há `editor/src/`).
