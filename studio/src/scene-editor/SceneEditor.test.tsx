@@ -40,6 +40,23 @@ function makeStore(): DocumentStore {
 const nodes = (s: DocumentStore) => (s.getState().doc.scenes.s1!.nodes as { id: string; type: string; text?: string }[]);
 
 describe('SceneEditor', () => {
+  it('escolhe o passo inicial e marca "Start" no roteiro (F3.5)', () => {
+    const store = makeStore();
+    render(<SceneEditor store={store} initialNodeId="n2" />);
+    const row = (id: string) => document.querySelector(`li[data-node="${id}"] .se-row`) as HTMLElement;
+    expect(within(row('n1')).getByText('Start')).toBeVisible();
+    expect(within(row('n2')).queryByText('Start')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Start the scene here' }));
+    expect((store.getState().doc.scenes.s1 as { start?: string }).start).toBe('n2');
+    expect(within(row('n2')).getByText('Start')).toBeVisible();
+    expect(within(row('n1')).queryByText('Start')).toBeNull();
+    // voltar ao primeiro passo apaga `start` (é o padrão)
+    fireEvent.click(row('n1'));
+    fireEvent.click(screen.getByRole('button', { name: 'Start the scene here' }));
+    expect('start' in store.getState().doc.scenes.s1!).toBe(false);
+    expect(within(row('n1')).getByText('Start')).toBeVisible();
+  });
+
   it('oferece o painel Disponibilidade em qualquer cena (M6-12), sem Preview aberto', () => {
     render(<SceneEditor store={makeStore()} />);
     const toggle = screen.getByRole('button', { name: 'Availability' });

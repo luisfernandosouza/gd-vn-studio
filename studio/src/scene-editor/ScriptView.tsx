@@ -34,7 +34,7 @@ export function AddNodeMenu({ afterId, label }: { afterId?: string; label?: stri
 }
 
 /** Vista de roteiro: a lista plana de nós na ordem do array, com a fala editável na própria linha. */
-export function ScriptView({ nodes, selected, onSelect, onError }: { nodes: SceneNode[]; selected: string | null; onSelect: (id: string) => void; onError: (e: unknown) => void }) {
+export function ScriptView({ nodes, start, selected, onSelect, onError }: { nodes: SceneNode[]; start?: string; selected: string | null; onSelect: (id: string) => void; onError: (e: unknown) => void }) {
   const t = useT();
   const ctx = useEditor();
   const stream = useStreamView((s) => s.on);
@@ -83,6 +83,7 @@ export function ScriptView({ nodes, selected, onSelect, onError }: { nodes: Scen
         <li key={node.id} data-node={node.id} className={node.id === selected ? 'selected' : undefined}>
           <div className="se-row" onClick={() => onSelect(node.id)}>
             <span className="se-type">{t(`studio/scene/node/${node.type}`)}</span>
+            {node.id === start && <span className="se-start">{t('studio/scene/start_badge')}</span>}
             {band && canCensor(node) && (
               <span className={`sm-band sm-band-${node.censor as string}`} title={t('studio/nav/stream_mark')}>
                 {band}
