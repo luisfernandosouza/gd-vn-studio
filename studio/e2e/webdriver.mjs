@@ -2,7 +2,7 @@
 const BASE = process.env.TAURI_DRIVER_URL ?? 'http://127.0.0.1:4444';
 
 async function call(method, path, body) {
-  const res = await fetch(`${BASE}${path}`, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const res = await fetch(`${BASE}${path}`, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(45000) });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`${method} ${path}: ${json?.value?.message ?? res.status}`);
   return json.value;

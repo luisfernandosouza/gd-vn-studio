@@ -72,7 +72,12 @@ jobs:
         run: |
           $d = Start-Process tauri-driver -PassThru -RedirectStandardOutput ..\tauri-driver.log -RedirectStandardError ..\tauri-driver.err
           Start-Sleep -Seconds 2
-          try { npm run test:e2e } finally { Stop-Process -Id $d.Id -ErrorAction SilentlyContinue }
+          try { npm run test:e2e } finally {
+            Stop-Process -Id $d.Id -ErrorAction SilentlyContinue
+            Write-Output '--- tauri-driver (saída)'; Get-Content ..\tauri-driver.log -ErrorAction SilentlyContinue
+            Write-Output '--- tauri-driver (erro)'; Get-Content ..\tauri-driver.err -ErrorAction SilentlyContinue
+            Write-Output '--- msedgedriver'; (Get-Command msedgedriver -ErrorAction SilentlyContinue | Format-List | Out-String)
+          }
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
