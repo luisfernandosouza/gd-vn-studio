@@ -64,3 +64,10 @@ Sem certificado de assinatura configurado, o Windows e o macOS saem sem assinatu
 ## Quando algo dá errado
 
 O painel de problemas descreve cada erro em português claro e tem **Ir até lá**, que abre a cena, a variável ou o arquivo onde ele está. O texto técnico fica em "Detalhes" para quem for pedir ajuda.
+
+## Mais ajuda
+
+- [Glossário](glossario.md): o nome técnico de cada coisa e como o Studio a mostra.
+- [Política de revisão de plugins](politica-de-revisao-de-plugins.md): em que confiar antes de instalar um plugin de terceiros.
+- [Plano de testes](plano-de-testes.md): como testar o jogo e o Studio, e em quais plataformas.
+- [Política de segurança](../../SECURITY.md): como relatar uma vulnerabilidade.
