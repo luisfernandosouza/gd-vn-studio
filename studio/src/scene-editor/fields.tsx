@@ -3,7 +3,7 @@ import { getValue } from '../document';
 import { useT } from '../i18n';
 import { Notice } from '../ui';
 import { runCommand, setField } from './commands';
-import { useEditor } from './context';
+import { useEditor, useEditorLite, type EditorContext, type EditorLiteContext } from './context';
 import { useJsonDrafts } from './json-drafts';
 import { ConditionsEditor, EffectsEditor } from './LogicEditor';
 import type { FieldSpec } from './inspector-spec';
@@ -49,8 +49,8 @@ const labelKey = (path: string): string => `studio/scene/f/${path.slice(1).repla
 /** Texto traduzido de um valor de enum (F3.3): o valor cru nunca aparece na tela. */
 const enumKey = (path: string, value: string): string => (path === '/censor' ? (value === 'only' ? 'studio/stream/only_censored' : 'studio/stream/only_uncensored') : `studio/scene/enum/${path.split('/').pop()}/${value}`);
 
-function useWrite(node: SceneNode, base: string, spec: FieldSpec) {
-  const { store, sceneId } = useEditor();
+function useWrite(ctx: Pick<EditorLiteContext, 'store' | 'sceneId'>, node: SceneNode, base: string, spec: FieldSpec) {
+  const { store, sceneId } = ctx;
   const path = `${base}${spec.path}`;
   const read = (): unknown => getValue(node, path);
   const write = (value: unknown, coalesce = false): void => {
@@ -108,10 +108,28 @@ function JsonField({ value, onCommit, label, draftKey }: { value: unknown; onCom
 }
 
 /** Um campo do inspetor, ligado a um comando do documento (cada edição vira passo de undo). */
-export function Field({ node, spec, base = '' }: { node: SceneNode; spec: FieldSpec; base?: string }) {
-  const t = useT();
+export function Field(props: { node: SceneNode; spec: FieldSpec; base?: string }) {
+  return LIGHT_KINDS.has(props.spec.kind) ? <LightField {...props} /> : <FullField {...props} />;
+}
+
+/** Campos que só precisam do documento e das personagens: não se redesenham a cada edição em outro passo (F6.2, #328). */
+const LIGHT_KINDS = new Set<FieldSpec['kind']>(['text', 'textarea', 'number', 'bool', 'enum', 'character']);
+
+function LightField(props: { node: SceneNode; spec: FieldSpec; base?: string }) {
+  const lite = useEditorLite();
+  return <FieldBody {...props} ctx={lite as FieldCtx} />;
+}
+
+function FullField(props: { node: SceneNode; spec: FieldSpec; base?: string }) {
   const ctx = useEditor();
-  const { value, write } = useWrite(node, base, spec);
+  return <FieldBody {...props} ctx={ctx} />;
+}
+
+type FieldCtx = EditorLiteContext & Partial<Omit<EditorContext, keyof EditorLiteContext>>;
+
+function FieldBody({ node, spec, base = '', ctx }: { node: SceneNode; spec: FieldSpec; base?: string; ctx: FieldCtx }) {
+  const t = useT();
+  const { value, write } = useWrite(ctx, node, base, spec);
   const label = t(labelKey(spec.path));
   const str = typeof value === 'string' ? value : '';
   const none = <option value="">—</option>;
@@ -181,7 +199,7 @@ export function Field({ node, spec, base = '' }: { node: SceneNode; spec: FieldS
       control = (
         <select aria-label={label} value={str} onChange={(e) => write(e.target.value)}>
           {none}
-          {ctx.sets.map((a) => (
+          {(ctx.sets ?? []).map((a) => (
             <option key={a} value={a}>
               {a}
             </option>
@@ -213,11 +231,11 @@ export function Field({ node, spec, base = '' }: { node: SceneNode; spec: FieldS
       control = (
         <select aria-label={label} value={str} onChange={(e) => write(e.target.value)}>
           {none}
-          {ctx.nodeIds
+          {(ctx.nodeIds ?? [])
             .filter((id) => id !== node.id)
             .map((id) => (
               <option key={id} value={id}>
-                {ctx.nodeLabels[id]}
+                {ctx.nodeLabels?.[id]}
               </option>
             ))}
         </select>

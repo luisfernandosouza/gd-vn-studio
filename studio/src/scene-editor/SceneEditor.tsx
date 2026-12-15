@@ -8,7 +8,7 @@ import { Notice } from '../ui';
 import { uuidv7 } from '../project-manager/ids';
 import { ImportScript } from '../script-import/ImportScript';
 import { createScene, runCommand, setSceneField } from './commands';
-import { EditorCtx, type EditorContext } from './context';
+import { EditorProvider, type EditorContext } from './context';
 import { friendlyError, type FriendlyError } from './friendly-error';
 import { buildCatalog, entitySysVars } from './logic';
 import { GraphView } from './GraphView';
@@ -135,7 +135,7 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
           />
         )}
         {ctx && sceneId && scene ? (
-          <EditorCtx.Provider value={ctx}>
+          <EditorProvider value={ctx}>
             <header className="se-toolbar">
               <input
                 aria-label={t('studio/scene/f/title')}
@@ -150,7 +150,7 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
                 ))}
               </div>
               <TestFromButtons sceneId={sceneId} nodeId={selectedNode?.id ?? null} />
-              <AddNodeMenu />
+              <AddNodeMenu store={store} sceneId={sceneId} />
             </header>
             {error && (
               <Notice tone="error" closeLabel={t('studio/scene/err/close')} onClose={() => setError(null)}>
@@ -181,7 +181,7 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
               </div>
               <SidePanel store={store} sceneId={sceneId} selectedNode={selectedNode ?? null} start={startId} onGoNode={setSelected} onOpenScene={(id) => { setChosen(id); setSelected(null); }} emptyHint={t('studio/scene/select_hint')} />
             </div>
-          </EditorCtx.Provider>
+          </EditorProvider>
         ) : (
           <p>{t('studio/scene/empty')}</p>
         )}
