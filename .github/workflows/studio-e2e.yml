@@ -1,0 +1,83 @@
+name: Studio E2E (app empacotado)
+
+# F7.1 (#333): abre o binário do Studio com `tauri-driver` (WebDriver) e percorre o caminho do autor: projeto recente, editor de
+# cenas, edição de fala gravada em disco, paleta Ctrl+K e doca. Windows e Linux.
+on:
+  pull_request:
+    paths:
+      - 'studio/**'
+      - '.github/workflows/studio-e2e.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'studio/**'
+      - '.github/workflows/studio-e2e.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: studio-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: E2E (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Dependências no Linux (Tauri, WebKitWebDriver, Xvfb)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev webkit2gtk-driver xvfb
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: studio/src-tauri
+      - run: npm ci
+      - name: Ícones gerados
+        run: npm run icons -w @vnstudio/studio
+      - name: Build do app
+        working-directory: studio
+        run: npx tauri build --no-bundle -- --locked
+      - name: tauri-driver
+        run: cargo install tauri-driver --locked
+      - name: Edge Driver (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cargo install --git https://github.com/chippers/msedgedriver-tool
+          & "$HOME/.cargo/bin/msedgedriver-tool.exe"
+          Add-Content $env:GITHUB_PATH "$PWD"
+      - name: E2E (Linux)
+        if: runner.os == 'Linux'
+        working-directory: studio
+        env:
+          LANG: en_US.UTF-8
+        # o tauri-driver e o app precisam enxergar o mesmo display: os dois rodam dentro do xvfb-run
+        run: |
+          xvfb-run -a bash -c 'tauri-driver > ../tauri-driver.log 2>&1 & d=$!; sleep 2; npm run test:e2e; r=$?; kill $d; exit $r'
+      - name: E2E (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: studio
+        run: |
+          $d = Start-Process tauri-driver -PassThru -RedirectStandardOutput ..\tauri-driver.log -RedirectStandardError ..\tauri-driver.err
+          Start-Sleep -Seconds 2
+          try { npm run test:e2e } finally { Stop-Process -Id $d.Id -ErrorAction SilentlyContinue }
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: tauri-driver-log-${{ runner.os }}
+          path: |
+            tauri-driver.log
+            tauri-driver.err
+          if-no-files-found: ignore
