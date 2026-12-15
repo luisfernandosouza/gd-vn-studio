@@ -1,0 +1,66 @@
+# Exemplo de workflow de CI para o autor de um jogo: valida e exporta o projeto com `vnstudio build`
+# (Build System §11). Copie este arquivo para `.github/workflows/build.yml` e o `build-jogo.sh` (mesma pasta deste exemplo) para
+# `.github/vnstudio/build-jogo.sh` no repositório do SEU jogo. O guia (docs/guias/ci-do-autor.md) explica cada passo.
+#
+# Segredo obrigatório: VNSTUDIO_SAVE_KEY (32 bytes da chave de saves, em base64; veja o guia). Sem ele, um projeto
+# que já tem `build.protection.save_key_id` para com B017: a CLI nunca gera chave nova sozinha (BS §8.1).
+name: Exportar o jogo
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+env:
+  # Versão do Godot que o runtime do Studio fixa (BS §2.1). Mude só quando atualizar a versão do Studio abaixo.
+  GODOT_VERSION: 4.7.2-stable
+  # Plataformas deste workflow. Windows e macOS saem sem assinatura (aviso B010) sem os segredos de assinatura.
+  PLATFORMS: windows,linux,web
+  # Versão do gd-vn-studio (tag) que traz a CLI e o template do runtime. Use a do Studio que você usa para editar.
+  VNSTUDIO_REF: studio-v1.0.3
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Baixa a CLI e o template do runtime (gd-vn-studio, versão fixa)
+        uses: actions/checkout@v5
+        with:
+          repository: luisfernandosouza/gd-vn-studio
+          ref: ${{ env.VNSTUDIO_REF }}
+          path: .vnstudio-tooling
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Cache do Godot e dos templates
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cache/godot-bin
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}
+
+      - name: Valida e exporta
+        env:
+          VNSTUDIO_TOOLING: ${{ github.workspace }}/.vnstudio-tooling
+          # Chave de saves do jogo, em base64: Settings > Secrets and variables > Actions (veja o guia).
+          VNSTUDIO_SAVE_KEY: ${{ secrets.VNSTUDIO_SAVE_KEY }}
+          # Opcional: só para plugins `github:` de repositórios privados.
+          VNSTUDIO_GITHUB_TOKEN: ${{ secrets.VNSTUDIO_GITHUB_TOKEN }}
+        run: bash .github/vnstudio/build-jogo.sh . "$RUNNER_TEMP/saida"
+
+      - name: Guarda as entregas e o manifesto
+        uses: actions/upload-artifact@v5
+        with:
+          name: jogo-${{ github.ref_name }}
+          path: ${{ runner.temp }}/saida/
+          if-no-files-found: error

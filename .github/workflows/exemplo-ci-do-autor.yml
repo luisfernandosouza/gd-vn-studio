@@ -1,0 +1,84 @@
+# Prova o exemplo de CI do autor (docs/exemplos/ci, issue #242): roda o MESMO `build-jogo.sh` do exemplo sobre o projeto de
+# teste `dialogue` (fixtures do runtime; a demo é privada) e confere o resultado, inclusive o B017 sem a chave de saves.
+name: Exemplo de CI do autor
+
+on:
+  pull_request:
+    paths:
+      - docs/exemplos/ci/**
+      - docs/guias/ci-do-autor.md
+      - cli/**
+      - runtime/**
+      - sdk/runtime/**
+      - docs/specs/tools/**
+      - .github/workflows/exemplo-ci-do-autor.yml
+  push:
+    branches: [main]
+    paths:
+      - docs/exemplos/ci/**
+      - cli/**
+      - .github/workflows/exemplo-ci-do-autor.yml
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+
+concurrency:
+  group: exemplo-ci-do-autor-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  exemplo:
+    name: vnstudio build (Linux) pelo script do exemplo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: O workflow de exemplo é YAML válido e chama o script
+        run: |
+          python -m pip install -q pyyaml
+          python - <<'PY'
+          import yaml
+          w = yaml.safe_load(open('docs/exemplos/ci/vnstudio-build.yml'))
+          steps = w['jobs']['build']['steps']
+          assert any('build-jogo.sh' in str(s.get('run', '')) for s in steps), 'o exemplo não chama build-jogo.sh'
+          PY
+      - name: Cache do Godot e dos templates
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cache/godot-bin
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-exemplo
+      - name: Projeto de teste (runtime/tests/fixtures, M0-08)
+        run: |
+          python -m pip install -q fonttools==4.60.1 'jsonschema>=4.18'
+          python - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, 'runtime/tests/fixtures')
+          import generate
+          generate.assemble('dialogue', Path('jogo'), {})
+          PY
+      - name: Sem a chave de saves o exemplo para com B017 (código 2), como o guia explica
+        run: |
+          set +e
+          VNSTUDIO_TOOLING="$GITHUB_WORKSPACE" PLATFORMS=linux bash docs/exemplos/ci/build-jogo.sh jogo "$RUNNER_TEMP/sem-chave" 2>&1 | tee "$RUNNER_TEMP/sem-chave.log"
+          code=${PIPESTATUS[0]}
+          test "$code" -ne 0
+          grep -q 'B017' "$RUNNER_TEMP/sem-chave.log"
+      - name: Com a chave (segredo) o exemplo exporta o Linux
+        run: |
+          set -euo pipefail
+          export VNSTUDIO_SAVE_KEY="$(head -c 32 /dev/urandom | base64)"
+          VNSTUDIO_TOOLING="$GITHUB_WORKSPACE" PLATFORMS=linux bash docs/exemplos/ci/build-jogo.sh jogo "$RUNNER_TEMP/saida"
+          test "$(jq -r .type "$RUNNER_TEMP/saida/build-manifest.json")" = release
+          ls "$RUNNER_TEMP"/saida/*-linux.tar.gz
+          jq -r '.outputs[].file' "$RUNNER_TEMP/saida/build-manifest.json" | while IFS= read -r f; do test -s "$RUNNER_TEMP/saida/$f"; done
