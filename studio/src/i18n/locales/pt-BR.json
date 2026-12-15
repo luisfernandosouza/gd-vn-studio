@@ -1644,6 +1644,13 @@
     "studio/menu/group": "Grupo {id}",
     "studio/menu/gallery_unlocked": "{source}: tudo desbloqueado",
     "studio/menu/gallery_locked": "{source}: bloqueado até o jogador ver",
-    "studio/menu/image_hidden": "imagem escondida"
+    "studio/menu/image_hidden": "imagem escondida",
+    "studio/scene/test_scene": "Testar desta cena",
+    "studio/scene/test_scene_hint": "Começa o Preview no início desta cena (F5)",
+    "studio/scene/test_node": "Testar deste passo",
+    "studio/scene/test_node_hint": "Começa o Preview no passo selecionado (Shift+F5)",
+    "studio/scene/test_no_preview": "Abra o Preview antes (painel Preview → Abrir) e tente de novo.",
+    "studio/scene/test_not_ready": "O Preview ainda está iniciando. Tente de novo em instantes.",
+    "studio/scene/test_failed": "Não foi possível começar o teste: {detail}"
   }
 }

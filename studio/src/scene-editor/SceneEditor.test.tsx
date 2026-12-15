@@ -1,9 +1,11 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createDocumentStore, type DocumentStore, type LogicalDocument } from '../document';
 import { MemoryFs } from '../project-manager/memory-fs';
 import { DocumentBar } from '../document/DocumentBar';
 import { SceneEditor } from './SceneEditor';
+import { usePreviewStore } from '../../preview/store';
+import type { PreviewSession } from '../../preview/session';
 
 beforeAll(() => {
   // o React Flow mede o contêiner; o jsdom não tem essas APIs
@@ -290,6 +292,50 @@ describe('campo JSON nunca descarta texto em silêncio (F1.6, #266)', () => {
     fireEvent.change(payload(), { target: { value: 'lixo' } });
     fireEvent.click(screen.getByRole('button', { name: 'Discard my text' }));
     expect(payload().value).toContain('"peso": 3');
+  });
+
+  describe('testar a partir daqui (F4.7)', () => {
+    function fakeSession(runState: string | null = 'LOADED') {
+      const calls: string[] = [];
+      const session = {
+        client: { onNotification: () => () => undefined },
+        subscribe: () => () => undefined,
+        getSnapshot: () => ({ status: 'ready', runState, phase: null, scene: null, node: null }),
+        stop: async () => void calls.push('stop'),
+        start: async (p: unknown) => void calls.push(`start ${JSON.stringify(p)}`),
+      } as unknown as PreviewSession;
+      usePreviewStore.setState({ session });
+      return calls;
+    }
+    afterEach(() => usePreviewStore.setState({ session: null }));
+
+    it('F5 e o botão começam o Preview na cena; Shift+F5 e o botão do passo, no nó selecionado', async () => {
+      const calls = fakeSession();
+      render(<SceneEditor store={makeStore()} initialSceneId="s1" />);
+      expect(screen.getByRole('button', { name: 'Test from this step' })).toBeDisabled();
+      fireEvent.keyDown(window, { key: 'F5' });
+      await waitFor(() => expect(calls).toEqual(['start {"scene":"s1"}']));
+      fireEvent.click(document.querySelector('[data-node="n1"] .se-row') as HTMLElement);
+      expect(screen.getByRole('button', { name: 'Test from this step' })).toBeEnabled();
+      fireEvent.keyDown(window, { key: 'F5', shiftKey: true });
+      await waitFor(() => expect(calls).toHaveLength(2));
+      expect(calls[1]).toBe('start {"scene":"s1","node":"n1"}');
+      fireEvent.click(screen.getByRole('button', { name: 'Test from this step' }));
+      await waitFor(() => expect(calls).toHaveLength(3));
+    });
+
+    it('com um jogo em andamento, para antes de começar de novo', async () => {
+      const calls = fakeSession('RUNNING');
+      render(<SceneEditor store={makeStore()} initialSceneId="s1" />);
+      fireEvent.click(screen.getByRole('button', { name: 'Test from this scene' }));
+      await waitFor(() => expect(calls).toEqual(['stop', 'start {"scene":"s1"}']));
+    });
+
+    it('sem Preview aberto, explica o que fazer', async () => {
+      render(<SceneEditor store={makeStore()} initialSceneId="s1" />);
+      fireEvent.keyDown(window, { key: 'F5' });
+      expect(await screen.findByRole('status')).toHaveTextContent('Open the Preview first');
+    });
   });
 });
 

@@ -1644,6 +1644,13 @@
     "studio/menu/group": "群組 {id}",
     "studio/menu/gallery_unlocked": "{source}：全部已解鎖",
     "studio/menu/gallery_locked": "{source}：玩家看到之前保持鎖定",
-    "studio/menu/image_hidden": "已隱藏的圖片"
+    "studio/menu/image_hidden": "已隱藏的圖片",
+    "studio/scene/test_scene": "從此場景測試",
+    "studio/scene/test_scene_hint": "從此場景開頭啟動預覽 (F5)",
+    "studio/scene/test_node": "從此步驟測試",
+    "studio/scene/test_node_hint": "從所選步驟啟動預覽 (Shift+F5)",
+    "studio/scene/test_no_preview": "請先開啟預覽（預覽面板 → 開啟），然後重試。",
+    "studio/scene/test_not_ready": "預覽仍在啟動，請稍後重試。",
+    "studio/scene/test_failed": "無法開始測試：{detail}"
   }
 }
