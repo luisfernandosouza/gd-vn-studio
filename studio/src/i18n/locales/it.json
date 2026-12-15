@@ -159,6 +159,7 @@
     "studio/scene/f/ending": "Finale",
     "studio/scene/f/next": "Passo successivo",
     "studio/scene/f/note": "Nota dell'autore",
+    "studio/scene/notes_filter": "Solo passi con nota ({count})",
     "studio/scene/f/censor": "Modalità stream",
     "studio/scene/start_badge": "Inizio",
     "studio/scene/start_here": "Inizia la scena da qui",

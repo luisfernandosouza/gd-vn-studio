@@ -42,6 +42,10 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
   const sceneTitle = (id: string): string => ctx.scenes.find((s) => s.id === id)?.title ?? id;
   const tr = { t, sceneTitle, stepName: (id: string) => ctx.nodeLabels[id] ?? id };
   const [moveNotice, setMoveNotice] = useState<string[]>([]);
+  // F5.11: o filtro mostra só os passos com anotação do autor (a anotação em si aparece sob cada passo).
+  const [onlyNotes, setOnlyNotes] = useState(false);
+  const noteOf = (n: SceneNode): string => (typeof n.note === 'string' ? n.note : '');
+  const withNotes = nodes.filter((n) => noteOf(n).trim() !== '').length;
   const act = (fn: () => void) => (): void => {
     try {
       fn();
@@ -74,8 +78,15 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
         </button>
       </div>
     )}
+    {withNotes > 0 && (
+      <label className="se-notes-filter">
+        <input type="checkbox" checked={onlyNotes} onChange={(e) => setOnlyNotes(e.target.checked)} />
+        {t('studio/scene/notes_filter', { count: withNotes })}
+      </label>
+    )}
     <ol className="se-script" aria-label={t('studio/scene/view_script')}>
       {nodes.map((node, i) => {
+        if (onlyNotes && noteOf(node).trim() === '') return null;
         const skipped = stepView(stream, node) === 'skipped';
         const band = node.censor === 'only' ? t('studio/stream/only_censored') : node.censor === 'skip' ? t('studio/stream/only_uncensored') : null;
         const speaker = typeof node.speaker === 'string' && node.speaker ? `${name(node.speaker)}: ` : '';
@@ -114,6 +125,11 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
               </button>
             </span>
           </div>
+          {noteOf(node).trim() !== '' && (
+            <p className="se-note" onClick={() => onSelect(node.id)}>
+              {noteOf(node)}
+            </p>
+          )}
           <AddNodeMenu afterId={node.id} label={t('studio/scene/insert_after')} />
         </li>
         );

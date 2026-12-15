@@ -159,6 +159,7 @@
     "studio/scene/f/ending": "エンディング",
     "studio/scene/f/next": "次のステップ",
     "studio/scene/f/note": "作者メモ",
+    "studio/scene/notes_filter": "メモのあるステップだけ（{count}）",
     "studio/scene/f/censor": "配信モード",
     "studio/scene/start_badge": "開始",
     "studio/scene/start_here": "ここからシーンを始める",

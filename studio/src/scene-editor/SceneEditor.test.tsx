@@ -40,6 +40,19 @@ function makeStore(): DocumentStore {
 const nodes = (s: DocumentStore) => (s.getState().doc.scenes.s1!.nodes as { id: string; type: string; text?: string }[]);
 
 describe('SceneEditor', () => {
+  it('mostra a anotação do autor no roteiro e filtra os passos com anotação (F5.11)', () => {
+    const store = makeStore();
+    store.applyEdit([{ op: 'add', path: '/scenes/s1/nodes/@n2/note', value: 'Rever o tom desta pergunta' }], { label: 'nota', autoTest: true });
+    render(<SceneEditor store={store} />);
+    expect(screen.getByText('Rever o tom desta pergunta')).toBeVisible();
+    expect(document.querySelectorAll('ol.se-script > li')).toHaveLength(3);
+    fireEvent.click(screen.getByLabelText('Only steps with a note (1)'));
+    expect(document.querySelectorAll('ol.se-script > li')).toHaveLength(1);
+    expect(document.querySelector('li[data-node="n2"]')).not.toBeNull();
+    fireEvent.click(screen.getByLabelText('Only steps with a note (1)'));
+    expect(document.querySelectorAll('ol.se-script > li')).toHaveLength(3);
+  });
+
   it('oferece a versão censurada da pergunta e da opção, e do rótulo, da saída e da legenda (F3.13)', () => {
     const store = makeStore();
     render(<SceneEditor store={store} initialNodeId="n2" />);
