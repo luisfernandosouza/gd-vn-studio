@@ -2,6 +2,7 @@ import type { LogicalDocument } from '../document';
 import type { ProjectFs } from '../project-manager/fs';
 import { validateDocument, type Problem } from '../validation/engine';
 import { readExternalFiles } from '../validation/external';
+import type { PluginManagerIo } from '../plugin-manager/io';
 import { loadValidatorSpecs } from '../validation/specs';
 
 /**
@@ -25,7 +26,7 @@ export function demoteUnverifiable(problems: readonly Problem[]): Problem[] {
 }
 
 /** Content Validator com as regras de exportação (BS §3.1 passo 1; R021, P013, W013 e U009 como erro). */
-export async function validateForExport(fs: ProjectFs, root: string, doc: LogicalDocument): Promise<Problem[]> {
-  const [specs, external] = await Promise.all([loadValidatorSpecs(), readExternalFiles(fs, root, doc)]);
+export async function validateForExport(fs: ProjectFs, root: string, doc: LogicalDocument, io?: PluginManagerIo): Promise<Problem[]> {
+  const [specs, external] = await Promise.all([loadValidatorSpecs(), readExternalFiles(fs, root, doc, io)]);
   return demoteUnverifiable(validateDocument(specs, { doc, root, external, export: true }));
 }
