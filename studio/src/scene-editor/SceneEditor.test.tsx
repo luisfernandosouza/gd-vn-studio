@@ -61,6 +61,7 @@ describe('SceneEditor', () => {
       render(<SceneEditor store={s2} initialNodeId="n2" />);
       expect(screen.getByLabelText(f.label)).toBeVisible();
     }
+  });
 
   it('escolhe o passo inicial e marca "Start" no roteiro (F3.5)', () => {
     const store = makeStore();
