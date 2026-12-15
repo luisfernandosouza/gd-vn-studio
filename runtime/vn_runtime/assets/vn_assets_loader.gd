@@ -41,15 +41,6 @@ extends VNAssets
 ##
 ## Specs: RT §2, §5.5, §11; PP §1.3, §3; BS §6.2; DM §10.1, §10.4. Tarefa: M4-07.
 
-## Um asset pedido por [method load_asset] no modo assíncrono (painel) chegou;
-## [method load_asset] agora o devolve.
-signal asset_ready(asset_id: String)
-## Não foi possível ler ou decodificar o asset ([param message] em linguagem simples).
-signal asset_failed(asset_id: String, message: String)
-## Há uma versão nova do asset (troca [code]/assets/<id>[/code]): quem o mostra
-## deve pedir de novo por [method load_asset].
-signal asset_changed(asset_id: String)
-
 ## Prefixo dos assets do projeto no bundle (RT §2, PP §1.3).
 const PROJECT_PREFIX := "res://vn_content/assets/"
 ## Limite padrão do cache (spike M4-01: LRU de 16 fundos ≈ 134 MiB).
