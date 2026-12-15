@@ -75,12 +75,14 @@ function MenuList({ items, label, onClose, style }: MenuListProps) {
 export interface MenuProps {
   /** Texto do botão que abre o menu (e nome do menu). */
   label: string;
+  /** Nome acessível do botão, quando o texto é só um símbolo ("⋯"). */
+  ariaLabel?: string;
   items: MenuItem[];
   className?: string;
 }
 
 /** Botão que abre um menu de ações, com teclado e foco de volta ao botão ao fechar (F2.4, #291). */
-export function Menu({ label, items, className }: MenuProps) {
+export function Menu({ label, ariaLabel, items, className }: MenuProps) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -103,6 +105,7 @@ export function Menu({ label, items, className }: MenuProps) {
         ref={button}
         type="button"
         aria-haspopup="menu"
+        aria-label={ariaLabel}
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((o) => !o)}
@@ -117,7 +120,7 @@ export function Menu({ label, items, className }: MenuProps) {
       </button>
       {open && (
         <div id={id} className="ui-menu-popup">
-          <MenuList items={items} label={label} onClose={close} />
+          <MenuList items={items} label={ariaLabel ?? label} onClose={close} />
         </div>
       )}
     </div>
