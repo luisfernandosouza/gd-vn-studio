@@ -154,3 +154,9 @@ Cada ação é um comando de `model.ts` (JSON Patch, um passo de undo). O teste 
 - **Motor.** O build roda `vnstudio build --result-json` (comandos `export_*` em `src-tauri/src/export_native.rs`; a CLI vem de `VNSTUDIO_CLI`, do motor embutido no instalador ou do PATH). Atrás da porta `ExportIo` (`io.ts`) para teste.
 - **Limites conhecidos.** Os templates do Godot que o Studio instala são os da versão fixada pelo runtime; com um build de outra versão do Godot a CLI devolve B001. A validação do assistente trata P002, P020 e U001 de plugins sem manifesto na memória como aviso; o build confere de verdade. O `.vnkey` se importa pelo botão "Importar chave de saves" da etapa Proteção, que usa o mesmo motor da CLI (`vnstudio save-key import`).
 - **Histórico antes do build.** Antes de cada build o assistente cria um ponto automático no histórico (BS §9.3) e anota nele o `build_id` gerado; se o ponto não puder ser criado, o log do build diz o motivo e o build segue.
+
+## E2E do app empacotado (F7.1, #333)
+
+`e2e/app.e2e.mjs` abre o binário de verdade (`target/release/vn-studio`) pelo `tauri-driver` (WebDriver) e percorre: gerenciador de projetos, abrir um projeto recente (cópia da demo), abas dos editores, editar uma fala no editor de cenas (confere que o texto chegou ao disco), paleta Ctrl+K e a doca. `e2e/webdriver.mjs` é um cliente W3C mínimo, sem dependências.
+
+Local (Linux): `sudo apt install webkit2gtk-driver xvfb && cargo install tauri-driver --locked`, `npx tauri build --no-bundle`, e então `xvfb-run -a bash -c 'tauri-driver & sleep 2; npm run test:e2e'` (o driver e o app precisam do mesmo display). Na CI, `.github/workflows/studio-e2e.yml` roda no Linux em todo PR; o Windows (com o Edge Driver da versão do WebView2) só roda a mão, por `workflow_dispatch`, porque a sessão do msedgedriver ainda não conclui (#333).
