@@ -79,6 +79,10 @@ var _playing: Dictionary = {}            # canal → chave do som do canal que e
 var _captions: Dictionary = {}           # canal → { path, source, censored, asset, remaining }
 var _shown: Dictionary = {}              # canal → legenda mostrada
 var _ui_connected: VNUIManager = null
+var _assets_connected: Object = null
+## Painel (assets em modo URL): sons pedidos antes de o arquivo chegar (issue #285).
+var _awaiting: Dictionary = {}           # canal → id do som que o canal rastreado espera
+var _awaiting_once: Array = []           # [{ id, channel, volume, fade }] sons avulsos esperando
 
 var _root: Node = null
 var _channels: Dictionary = {}           # canal → VNAudioChannel
@@ -88,6 +92,7 @@ var _view: VNCaptionView = null
 func bind(p_modules: VNModules) -> void:
 	super.bind(p_modules)
 	_connect_settings()
+	_connect_assets()
 
 
 func load_bundle(bundle: Dictionary) -> void:
@@ -99,6 +104,7 @@ func load_bundle(bundle: Dictionary) -> void:
 	if _censored_edition:
 		_content_filter = true
 	_connect_settings()
+	_connect_assets()
 	apply_settings()
 
 
@@ -120,6 +126,7 @@ func attach(parent: Node) -> void:
 	_view = VNCaptionView.new()
 	_root.add_child(_view)
 	parent.add_child(_root)
+	_connect_assets()
 	_apply_volumes()
 	_playing.clear()
 	for ch in _state:
@@ -137,6 +144,8 @@ func detach() -> void:
 	_channels.clear()
 	_view = null
 	_playing.clear()
+	_awaiting.clear()
+	_awaiting_once.clear()
 
 
 ## O [VNAudioChannel] do canal (depois de [method attach]).
@@ -203,8 +212,11 @@ func run_audio_node(node: Dictionary) -> void:
 		_playing.erase(ch)
 		var c := channel_node(ch)
 		if c != null:
-			var stream := _load_stream(_resolve(asset))
-			if ch == SFX:
+			var id := _resolve(asset)
+			var stream := _load_stream(id)
+			if stream == null and _is_pending(id):
+				_awaiting_once.append({"id": id, "channel": ch, "volume": volume, "fade": fade})
+			elif ch == SFX:
 				c.play_one_shot(stream, volume)
 			else:
 				c.play_main(stream, false, volume, fade)
@@ -252,6 +264,9 @@ func play(asset: String, channel: StringName = SFX, volume: float = 1.0) -> Audi
 		if id.is_empty():
 			return null
 		stream = _load_stream(id)
+		if stream == null and _is_pending(id):
+			_awaiting_once.append({"id": id, "channel": channel, "volume": volume, "fade": 0.0})
+			return null
 	if stream == null:
 		push_warning("Audio: som '%s' não encontrado." % asset)
 		return null
@@ -260,6 +275,8 @@ func play(asset: String, channel: StringName = SFX, volume: float = 1.0) -> Audi
 
 func stop_channel(channel: StringName, fade: float = 0.0) -> void:
 	_state.erase(channel)
+	_awaiting.erase(channel)
+	_awaiting_once = _awaiting_once.filter(func(w: Dictionary) -> bool: return w.channel != channel)
 	_playing.erase(channel)
 	var c := channel_node(channel)
 	if c != null:
@@ -338,6 +355,8 @@ func restore(audio: Dictionary) -> void:
 			c.stop_all(0.0)
 	_state.clear()
 	_playing.clear()
+	_awaiting.clear()
+	_awaiting_once.clear()
 	_captions.clear()
 	for key in audio:
 		var ch := StringName(String(key))
@@ -426,9 +445,14 @@ func _sync_channel(ch: StringName, fade: float, force: bool = false) -> void:
 	else:
 		var stream := _load_stream(id)
 		if stream == null:
-			push_warning("Audio: som '%s' não encontrado." % id)
+			_awaiting.erase(ch)
+			if _is_pending(id):
+				_awaiting[ch] = id   # toca quando o arquivo chegar (asset_ready)
+			else:
+				push_warning("Audio: som '%s' não encontrado." % id)
 			c.stop_main(fade)
 		else:
+			_awaiting.erase(ch)
 			c.play_main(stream, bool(e.loop), float(e.volume), fade)
 
 
@@ -476,6 +500,58 @@ func _load_stream(asset_id: String) -> AudioStream:
 		if ResourceLoader.exists(path):
 			res = load(path)
 	return res as AudioStream
+
+
+## Painel: o Assets em modo URL devolve [code]null[/code] no primeiro pedido e
+## emite [signal VNAssets.asset_ready] quando o arquivo chega (issue #285).
+func _is_pending(asset_id: String) -> bool:
+	return not asset_id.is_empty() and modules() != null and modules().assets != null and modules().assets.has_asset(asset_id)
+
+
+func _connect_assets() -> void:
+	var m := modules()
+	if m == null or m.assets == null or _assets_connected == m.assets:
+		return
+	if _assets_connected != null and is_instance_valid(_assets_connected):
+		var old := _assets_connected as VNAssets
+		if old.asset_ready.is_connected(_on_asset_arrived):
+			old.asset_ready.disconnect(_on_asset_arrived)
+		if old.asset_changed.is_connected(_on_asset_arrived):
+			old.asset_changed.disconnect(_on_asset_arrived)
+		if old.asset_failed.is_connected(_on_asset_failed):
+			old.asset_failed.disconnect(_on_asset_failed)
+	_assets_connected = m.assets
+	m.assets.asset_ready.connect(_on_asset_arrived)
+	m.assets.asset_changed.connect(_on_asset_arrived)
+	m.assets.asset_failed.connect(_on_asset_failed)
+
+
+## O arquivo chegou (ou foi trocado): toca o que estava esperando por ele.
+func _on_asset_arrived(asset_id: String) -> void:
+	for ch in _awaiting.keys():
+		if _awaiting[ch] == asset_id:
+			_awaiting.erase(ch)
+			_sync_channel(ch, 0.0, true)
+	var waiting := _awaiting_once.filter(func(w: Dictionary) -> bool: return w.id == asset_id)
+	if waiting.is_empty():
+		return
+	_awaiting_once = _awaiting_once.filter(func(w: Dictionary) -> bool: return w.id != asset_id)
+	var stream := _load_stream(asset_id)
+	for w: Dictionary in waiting:
+		var c := channel_node(w.channel)
+		if c == null or stream == null:
+			continue
+		if w.channel == SFX:
+			c.play_one_shot(stream, w.volume)
+		else:
+			c.play_main(stream, false, w.volume, w.fade)
+
+
+func _on_asset_failed(asset_id: String, _message: String) -> void:
+	for ch in _awaiting.keys():
+		if _awaiting[ch] == asset_id:
+			_awaiting.erase(ch)
+	_awaiting_once = _awaiting_once.filter(func(w: Dictionary) -> bool: return w.id != asset_id)
 
 
 func _stream_length(asset_id: String) -> float:
