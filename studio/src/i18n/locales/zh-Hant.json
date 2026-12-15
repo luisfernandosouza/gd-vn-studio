@@ -156,6 +156,8 @@
     "studio/scene/f/next": "下一步",
     "studio/scene/f/note": "作者備註",
     "studio/scene/f/censor": "直播模式",
+    "studio/scene/start_badge": "開始",
+    "studio/scene/start_here": "從這裡開始場景",
     "studio/logic/all": "以下全部為真",
     "studio/logic/any": "以下至少一項為真",
     "studio/logic/not": "以下不成立",

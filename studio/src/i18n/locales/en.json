@@ -156,6 +156,8 @@
     "studio/scene/f/next": "Next step",
     "studio/scene/f/note": "Author note",
     "studio/scene/f/censor": "Stream mode",
+    "studio/scene/start_badge": "Start",
+    "studio/scene/start_here": "Start the scene here",
     "studio/logic/all": "All of these are true",
     "studio/logic/any": "At least one of these is true",
     "studio/logic/not": "It is not true that",
