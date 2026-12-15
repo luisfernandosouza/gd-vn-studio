@@ -1,4 +1,5 @@
 import { useT } from '../i18n';
+import { IconButton } from '../ui';
 import { useEditor } from './context';
 import {
   EFFECT_OPS,
@@ -444,9 +445,7 @@ function EffectRow({ value, onChange, onRemove, allowResult }: { value: Json; on
           <ExprEditor value={value.value} expected={info.type} info={info} allowResult={allowResult} onChange={(v, typing) => onChange({ ...value, value: v }, typing)} />
         </>
       )}
-      <button type="button" aria-label={t('studio/scene/remove')} onClick={onRemove}>
-        ✕
-      </button>
+      <IconButton label={t('studio/scene/remove')} icon="✕" onClick={onRemove} />
     </li>
   );
 }
