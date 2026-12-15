@@ -32,7 +32,7 @@ if ! command -v godot >/dev/null || ! godot --headless --version | grep -q "^${g
   tmp="$(mktemp -d)"
   mkdir -p ~/.cache/godot-bin ~/.local/share/godot/export_templates
   curl -fsSL --retry 3 -o "$tmp/godot.zip" "$base/Godot_v${godot_version}_linux.x86_64.zip"
-  unzip -q "$tmp/godot.zip" -d ~/.cache/godot-bin
+  unzip -q -o "$tmp/godot.zip" -d ~/.cache/godot-bin
   if [ ! -d ~/.local/share/godot/export_templates/"${godot_version/-/.}" ]; then
     curl -fsSL --retry 3 -o "$tmp/templates.tpz" "$base/Godot_v${godot_version}_export_templates.tpz"
     mkdir -p "$tmp/tpl"
