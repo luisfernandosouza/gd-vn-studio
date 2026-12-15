@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useT } from '../i18n';
 import { uuidv7 } from '../project-manager/ids';
 import { addNode, moveNode, removeNode, runCommand, setField } from './commands';
+import type { DocumentStore } from '../document/store';
 import { useEditor } from './context';
 import { canMoveInFlow, flowOrder } from './flow';
+import { sceneEdges } from './graph';
 import { planMoveNode } from './move';
 import { Field } from './fields';
 import { summarizeNode, type SceneNode } from './nodes';
@@ -13,9 +15,9 @@ import '../stream-mode/stream-mode.css';
 import { canCensor, stepView, viewText } from '../stream-mode/model';
 import { useStreamView } from '../stream-mode/view';
 
-export function AddNodeMenu({ afterId, label }: { afterId?: string; label?: string }) {
+/** "＋ Inserir passo". Recebe `store` e `sceneId` por props e é `memo`: não redesenha o seletor de cada linha a cada tecla (F6.2, #328). */
+export const AddNodeMenu = memo(function AddNodeMenu({ store, sceneId, afterId, label }: { store: DocumentStore; sceneId: string; afterId?: string; label?: string }) {
   const t = useT();
-  const { store, sceneId } = useEditor();
   return (
     <StepPicker
       label={label ?? t('studio/scene/add_step')}
@@ -23,7 +25,7 @@ export function AddNodeMenu({ afterId, label }: { afterId?: string; label?: stri
       onPick={(type) => runCommand(store, addNode, { sceneId, type, id: uuidv7(), itemId: uuidv7(), companionId: uuidv7(), afterId, beforeFinalEnd: afterId === undefined })}
     />
   );
-}
+});
 
 /** Vista de roteiro: os passos na ordem em que a história é jogada (F3.9), com a fala editável na própria linha. */
 export function ScriptView({ nodes, start, selected, onSelect, onError }: { nodes: SceneNode[]; start?: string; selected: string | null; onSelect: (id: string) => void; onError: (e: unknown) => void }) {
@@ -34,6 +36,9 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
   const sceneTitle = (id: string): string => ctx.scenes.find((s) => s.id === id)?.title ?? id;
   const tr = { t, sceneTitle, stepName: (id: string) => ctx.nodeLabels[id] ?? id };
   const rows = useMemo(() => flowOrder(nodes, start, t), [nodes, start, t]);
+  // as arestas e os índices valem para a cena toda: calculados uma vez, não por linha (F6.2, #328)
+  const edges = useMemo(() => sceneEdges(nodes), [nodes]);
+  const indexOf = useMemo(() => new Map(nodes.map((n, k) => [n.id, k])), [nodes]);
   const stepLabel = (id: string): string => (ctx.nodeLabels[id] ?? id).replace(/^\d+\.\s*/, '');
   const [moveNotice, setMoveNotice] = useState<string[]>([]);
   // F5.11: o filtro mostra só os passos com anotação do autor (a anotação em si aparece sob cada passo).
@@ -97,8 +102,8 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
   };
   const moveByKey = (r: number, dir: -1 | 1, where: 'row' | 'text'): void => {
     const row = rows[r];
-    if (!row || !canMoveInFlow(rows, nodes, r, dir)) return;
-    const i = nodes.findIndex((n) => n.id === row.node.id);
+    if (!row || !canMoveInFlow(rows, nodes, r, dir, edges)) return;
+    const i = indexOf.get(row.node.id) ?? -1;
     pendingFocus.current = { id: row.node.id, where };
     move(row.node.id, i + dir)();
   };
@@ -169,7 +174,7 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
       {rows.map((row, r) => {
         const node = row.node;
         if (!isShown(node)) return null;
-        const i = nodes.findIndex((n) => n.id === node.id);
+        const i = indexOf.get(node.id) ?? -1;
         const skipped = stepView(stream, node) === 'skipped';
         const band = node.censor === 'only' ? t('studio/stream/only_censored') : node.censor === 'skip' ? t('studio/stream/only_uncensored') : null;
         const speaker = typeof node.speaker === 'string' && node.speaker ? `${name(node.speaker)}: ` : '';
@@ -201,10 +206,10 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
               <span className="se-summary">{summarizeNode(node, name, tr)}</span>
             )}
             <span className="se-actions" onClick={(e) => e.stopPropagation()}>
-              <button type="button" aria-label={t('studio/scene/move_up')} disabled={!canMoveInFlow(rows, nodes, r, -1)} onClick={move(node.id, i - 1)}>
+              <button type="button" aria-label={t('studio/scene/move_up')} disabled={!canMoveInFlow(rows, nodes, r, -1, edges)} onClick={move(node.id, i - 1)}>
                 ↑
               </button>
-              <button type="button" aria-label={t('studio/scene/move_down')} disabled={!canMoveInFlow(rows, nodes, r, 1)} onClick={move(node.id, i + 1)}>
+              <button type="button" aria-label={t('studio/scene/move_down')} disabled={!canMoveInFlow(rows, nodes, r, 1, edges)} onClick={move(node.id, i + 1)}>
                 ↓
               </button>
               <button type="button" aria-label={t('studio/scene/remove')} onClick={act(() => runCommand(ctx.store, removeNode, { sceneId: ctx.sceneId, nodeId: node.id }))}>
@@ -217,7 +222,7 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
               {noteOf(node)}
             </p>
           )}
-          <AddNodeMenu afterId={node.id} label={t('studio/scene/insert_after')} />
+          <AddNodeMenu store={ctx.store} sceneId={ctx.sceneId} afterId={node.id} label={t('studio/scene/insert_after')} />
         </li>
         );
       })}
