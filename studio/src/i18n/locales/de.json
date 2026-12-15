@@ -156,6 +156,8 @@
     "studio/scene/f/next": "Nächster Schritt",
     "studio/scene/f/note": "Autorennotiz",
     "studio/scene/f/censor": "Stream-Modus",
+    "studio/scene/start_badge": "Start",
+    "studio/scene/start_here": "Szene hier beginnen",
     "studio/logic/all": "Alle diese sind wahr",
     "studio/logic/any": "Mindestens eine ist wahr",
     "studio/logic/not": "Es ist nicht wahr, dass",

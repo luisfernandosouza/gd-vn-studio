@@ -156,6 +156,8 @@
     "studio/scene/f/next": "Siguiente paso",
     "studio/scene/f/note": "Nota del autor",
     "studio/scene/f/censor": "Modo stream",
+    "studio/scene/start_badge": "Inicio",
+    "studio/scene/start_here": "Empezar la escena aquí",
     "studio/logic/all": "Todas estas son verdaderas",
     "studio/logic/any": "Al menos una es verdadera",
     "studio/logic/not": "No es verdad que",

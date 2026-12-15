@@ -35,6 +35,8 @@ export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: D
   const sceneId = chosen && doc.scenes[chosen] ? chosen : scenes[0]?.id;
   const scene = sceneId ? doc.scenes[sceneId] : undefined;
   const nodes = useMemo(() => (scene?.nodes ?? []) as SceneNode[], [scene]);
+  // Passo em que a cena começa: `start` quando existe e aponta para um passo real; senão o primeiro (Data Model §8.1).
+  const startId = nodes.find((n) => n.id === scene?.start)?.id ?? nodes[0]?.id;
   const characters = useMemo(() => entries(doc.characters).map((c) => ({ id: String(c.id), name: String(c.name ?? c.id) })), [doc.characters]);
   const ctx = useMemo<EditorContext | null>(() => {
     if (!sceneId) return null;
@@ -149,12 +151,12 @@ export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: D
             <div className="se-body">
               <div className="se-view">
                 {view === 'script' ? (
-                  <ScriptView nodes={nodes} selected={selected} onSelect={setSelected} onError={fail} />
+                  <ScriptView nodes={nodes} start={startId} selected={selected} onSelect={setSelected} onError={fail} />
                 ) : (
-                  <GraphView nodes={nodes} start={scene.start as string | undefined} selected={selected} onSelect={setSelected} onError={fail} />
+                  <GraphView nodes={nodes} start={startId} selected={selected} onSelect={setSelected} onError={fail} />
                 )}
               </div>
-              <div className="se-side">{selectedNode ? <NodeInspector key={selectedNode.id} node={selectedNode} /> : <p>{t('studio/scene/select_hint')}</p>}
+              <div className="se-side">{selectedNode ? <NodeInspector key={selectedNode.id} node={selectedNode} start={startId} /> : <p>{t('studio/scene/select_hint')}</p>}
                 <div hidden={!showAvailability}>
                   <ConnectedAvailabilityPanel store={store} sceneId={sceneId} onOpenScene={(id) => { setChosen(id); setSelected(null); }} />
                 </div>
