@@ -4,6 +4,9 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Studio 1.0.3: Preview do painel
+- Preview no painel: o fundo e os sprites pedidos pela primeira vez não ficam mais pretos; o palco redesenha quando o arquivo chega ou é trocado (#281, PR #283).
+
 ### Studio 1.0.2: confiabilidade (Fase 1 do `PROJECT_ROADMAP.md`)
 - Fechar a janela grava o que estiver pendente; se a gravação falhar, o Studio pergunta antes de sair. A atualização automática também grava antes de instalar (#261).
 - Um erro num editor não derruba o app: o editor mostra "Recarregar este editor" e "Copiar detalhes" (#262).
