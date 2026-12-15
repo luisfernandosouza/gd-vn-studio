@@ -31,11 +31,11 @@ export function flowOrder(nodes: readonly SceneNode[], start?: string, tr?: Tr):
   const edges = sceneEdges(nodes);
   const outs = new Map<string, { handle: Handle; target: string }[]>();
   const sources = new Map<string, Set<string>>();
-  for (const e of edges) {
+  // ramos na ordem das alças; o "próximo" só entra se nenhum ramo já vai ao mesmo passo
+  for (const e of [...edges.filter((x) => x.handle !== 'next'), ...edges.filter((x) => x.handle === 'next')]) {
     const list = outs.get(e.source) ?? [];
-    // um mesmo destino por alça só conta uma vez por passo (duas opções para o mesmo lugar são um ramo só)
-    if (!list.some((o) => o.target === e.target)) list.push({ handle: e.handle, target: e.target });
     outs.set(e.source, list);
+    if (!list.some((o) => o.target === e.target)) list.push({ handle: e.handle, target: e.target });
     if (e.source !== e.target) (sources.get(e.target) ?? sources.set(e.target, new Set()).get(e.target)!).add(e.source);
   }
   const labelOf = (node: SceneNode, handle: Handle): string => nodeHandles(node, tr).find((h) => h.handle === handle)?.label ?? handle;
@@ -44,6 +44,8 @@ export function flowOrder(nodes: readonly SceneNode[], start?: string, tr?: Tr):
   const rows: FlowRow[] = [];
   const placed = new Set<string>();
   const parentOf = new Map<string, string>();
+  /** Passos cujos ramos ainda estão sendo percorridos. */
+  const open = new Set<string>();
 
   interface Ctx {
     joins: string[];
@@ -54,6 +56,8 @@ export function flowOrder(nodes: readonly SceneNode[], start?: string, tr?: Tr):
     rows.push({ node, depth, ...(via !== undefined ? { via } : {}), cameFrom: [], unreachable: false });
     return node;
   };
+  const ownedByOpenAncestor = (target: string, self: string): boolean =>
+    [...open].some((a) => a !== self && (outs.get(a) ?? []).some((o) => o.target === target && o.handle !== 'next' && o.handle !== 'goto'));
   const isJoin = (id: string): boolean => (sources.get(id)?.size ?? 0) > 1;
 
   /** Percorre o fio a partir de `id`; devolve nada. `ctx` junta as junções que pertencem a um ramo de fora. */
@@ -65,8 +69,9 @@ export function flowOrder(nodes: readonly SceneNode[], start?: string, tr?: Tr):
       const node: SceneNode = place(id, depth, label);
       label = undefined;
       const targets: { handle: Handle; target: string }[] = outs.get(id) ?? [];
-      const arms = targets.filter((t) => t.handle !== 'next');
-      const next: string | undefined = targets.find((t) => t.handle === 'next')?.target;
+      // `goto` do jump é a continuação do fio, não um ramo
+      const arms = targets.filter((t) => t.handle !== 'next' && t.handle !== 'goto');
+      const next: string | undefined = targets.find((t) => t.handle === 'next' || t.handle === 'goto')?.target;
       parent = id;
       if (arms.length === 0) {
         if (!next || placed.has(next)) return;
@@ -79,13 +84,15 @@ export function flowOrder(nodes: readonly SceneNode[], start?: string, tr?: Tr):
       }
       // passo que ramifica: cada destino num nível a mais; o fio normal (`next`) é tratado como junção
       const inner: Ctx = { joins: [] };
+      open.add(id);
       for (const arm of arms) {
         if (placed.has(arm.target)) continue;
-        if (isJoin(arm.target) && arm.target !== next) {
-          // destino compartilhado com outro passo: fica depois dos ramos (ou com o ramo de fora)
+        // destino que também é ramo direto de um passo de fora ainda em ramificação: é dele, fica "vindo de…" aqui
+        if (ownedByOpenAncestor(arm.target, id)) {
           if (!inner.joins.includes(arm.target)) inner.joins.push(arm.target);
           continue;
         }
+        // todo destino direto de um ramo abre o seu ramo aqui; o que outro passo também alcança fica "vindo de…"
         walk(arm.target, depth + 1, inner, labelOf(node, arm.handle), id);
       }
       if (next && !placed.has(next) && !inner.joins.includes(next)) inner.joins.push(next);
@@ -93,10 +100,12 @@ export function flowOrder(nodes: readonly SceneNode[], start?: string, tr?: Tr):
       const pending: string[] = [];
       for (const j of inner.joins) {
         if (placed.has(j)) continue;
-        const ready = [...(sources.get(j) ?? [])].every((s) => placed.has(s));
+        // pronta: todos os que chegam nela já foram listados e nenhum é um passo de fora ainda em ramificação
+        const ready = [...(sources.get(j) ?? [])].every((s) => placed.has(s) && (!open.has(s) || s === id));
         if (ready || !ctx) walk(j, depth, ctx, undefined, id);
         else pending.push(j);
       }
+      open.delete(id);
       for (const j of pending) if (ctx && !ctx.joins.includes(j)) ctx.joins.push(j);
       return;
     }
@@ -114,4 +123,21 @@ export function flowOrder(nodes: readonly SceneNode[], start?: string, tr?: Tr):
     row.cameFrom = row.unreachable ? [] : from;
   }
   return rows;
+}
+
+/**
+ * ↑/↓ no Roteiro movem o passo na ordem do array, que só dita a ordem jogada onde o fluxo segue o array
+ * (aresta implícita entre vizinhos no mesmo nível). Onde o destino vem de uma alça (opção, caso, `next`
+ * explícito), trocar posições no array não mudaria o que o autor vê, então o botão fica desligado.
+ */
+export function canMoveInFlow(rows: readonly FlowRow[], nodes: readonly SceneNode[], r: number, dir: -1 | 1): boolean {
+  const row = rows[r];
+  const other = rows[r + dir];
+  if (!row || !other || row.unreachable !== other.unreachable) return false;
+  const i = nodes.findIndex((n) => n.id === row.node.id);
+  const j = nodes.findIndex((n) => n.id === other.node.id);
+  if (j !== i + dir) return false;
+  const [first, second] = dir === -1 ? [other, row] : [row, other];
+  if (first.depth !== second.depth || second.via !== undefined) return false;
+  return sceneEdges(nodes).some((e) => e.source === first.node.id && e.target === second.node.id && e.handle === 'next' && e.implicit);
 }

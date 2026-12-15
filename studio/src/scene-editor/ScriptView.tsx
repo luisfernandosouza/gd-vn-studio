@@ -3,7 +3,7 @@ import { useT } from '../i18n';
 import { uuidv7 } from '../project-manager/ids';
 import { addNode, moveNode, removeNode, runCommand } from './commands';
 import { useEditor } from './context';
-import { flowOrder } from './flow';
+import { canMoveInFlow, flowOrder } from './flow';
 import { planMoveNode } from './move';
 import { Field } from './fields';
 import { NODE_TYPES, summarizeNode, type NodeType, type SceneNode } from './nodes';
@@ -112,10 +112,10 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
               <span className="se-summary">{summarizeNode(node, name, tr)}</span>
             )}
             <span className="se-actions" onClick={(e) => e.stopPropagation()}>
-              <button type="button" aria-label={t('studio/scene/move_up')} disabled={i === 0} onClick={move(node.id, i - 1)}>
+              <button type="button" aria-label={t('studio/scene/move_up')} disabled={!canMoveInFlow(rows, nodes, r, -1)} onClick={move(node.id, i - 1)}>
                 ↑
               </button>
-              <button type="button" aria-label={t('studio/scene/move_down')} disabled={i === nodes.length - 1} onClick={move(node.id, i + 1)}>
+              <button type="button" aria-label={t('studio/scene/move_down')} disabled={!canMoveInFlow(rows, nodes, r, 1)} onClick={move(node.id, i + 1)}>
                 ↓
               </button>
               <button type="button" aria-label={t('studio/scene/remove')} onClick={act(() => runCommand(ctx.store, removeNode, { sceneId: ctx.sceneId, nodeId: node.id }))}>
