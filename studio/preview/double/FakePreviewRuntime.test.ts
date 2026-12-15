@@ -6,6 +6,7 @@ import { DEMO, demoStory } from './story';
 import { TestClient } from './testing';
 import type { JsonObject } from './types';
 import recording from './recordings/dev-notifications.json';
+import sceneFestival from '../../../docs/specs/examples/demo-project/scenes/ch02/scene_festival.json';
 
 const schema = loadProtocolSchema();
 const BUNDLE_URL = 'vnpreview://localhost/project/preview/narrative/';
@@ -219,13 +220,15 @@ describe('jogo (§3, §4)', () => {
     await client.ok('preview.input', { action: 'advance' });
     // "once": a lâmpada sumiu.
     expect(await client.ok('preview.input', { action: 'click', hotspot: DEMO.hotspots.lamp })).toEqual({ accepted: false });
-    // Saída da interação → efeitos → fim → sai do capítulo → festival → final.
+    // Saída da interação → efeitos → fim → sai do capítulo → festival → escolha "Dançar com Alice" → final.
     await client.ok('preview.input', { action: 'advance' });
     await client.ok('preview.input', { action: 'advance' });
+    await client.ok('preview.input', { action: 'advance' });
+    expect(await client.ok('preview.input', { action: 'choose', option: (sceneFestival.nodes[2] as { options: { id: string }[] }).options[0]!.id })).toEqual({ accepted: true });
     const end = client.trace();
     expect(end.slice(end.lastIndexOf('chapter.ended') - 2)).toEqual([
       'scene.ended', 'scheduler.evaluated', 'chapter.ended', 'chapter.started', 'scene.started',
-      'node.entered', 'node.entered', 'node.entered', 'scene.ended', 'event.emitted', 'game.ended',
+      'node.entered', 'node.entered', 'node.entered', 'node.entered', 'scene.ended', 'event.emitted', 'game.ended',
     ]);
     expect(client.notifications('game.ended')[0]).toMatchObject({ ending: 'festival_ending', phase: 'GAME_END' });
   });

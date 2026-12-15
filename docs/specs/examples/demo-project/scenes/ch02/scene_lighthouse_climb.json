@@ -1,0 +1,89 @@
+{
+  "$schema": "https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/scene.schema.json",
+  "id": "019a7b0a-9dd9-7adc-9a52-2a1733cb6be0",
+  "chapter": "019a7a00-07d0-79cc-8832-8bb38a8122f3",
+  "title": "A subida ao farol",
+  "scheduling": {
+    "priority": 80,
+    "conditions": [
+      {
+        "variable": "global.lighthouse_route",
+        "operator": "equals",
+        "value": true
+      },
+      {
+        "variable": "global.lighthouse_climbed",
+        "operator": "equals",
+        "value": false
+      }
+    ],
+    "max_plays": 1
+  },
+  "nodes": [
+    {
+      "id": "019a7b14-c90c-77fa-a095-8b87caa9e2c2",
+      "type": "background",
+      "asset": "bg/sea",
+      "transition": {
+        "kind": "fade",
+        "duration": 0.5
+      }
+    },
+    {
+      "id": "019a7b15-58f3-7a08-9e68-e876fffde4f3",
+      "type": "line",
+      "text": "A música do festival fica para trás, e só o vento acompanha a trilha até o farol."
+    },
+    {
+      "id": "019a7b16-afab-7b13-8220-c843330e74ee",
+      "type": "line",
+      "text": "Cada degrau range. No alto, uma luz amarela gira devagar sobre o mar."
+    },
+    {
+      "id": "019a7b17-a3ad-7a49-9fea-71ec13e1d412",
+      "type": "branch",
+      "cases": [
+        {
+          "id": "019a7b28-28e1-76e8-a52a-07ce51ae17af",
+          "conditions": [
+            {
+              "variable": "global.fishing_won",
+              "operator": "equals",
+              "value": true
+            }
+          ],
+          "goto": "019a7b18-1327-7fc8-b2dc-4726ea58f51a"
+        }
+      ],
+      "else": "019a7b19-649e-7dff-bb9a-c44e00fc3dd0"
+    },
+    {
+      "id": "019a7b18-1327-7fc8-b2dc-4726ea58f51a",
+      "type": "line",
+      "text": "Lá embaixo, no cais, o mestre pescador levanta o chapéu para você.",
+      "next": "019a7b1a-27a4-745f-8e3e-121294ef9274"
+    },
+    {
+      "id": "019a7b19-649e-7dff-bb9a-c44e00fc3dd0",
+      "type": "line",
+      "text": "Lá embaixo, o cais está vazio. Você pensa no peixe que não pescou.",
+      "next": "019a7b1a-27a4-745f-8e3e-121294ef9274"
+    },
+    {
+      "id": "019a7b1a-27a4-745f-8e3e-121294ef9274",
+      "type": "effects",
+      "effects": [
+        {
+          "op": "set",
+          "variable": "global.lighthouse_climbed",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "019a7b1b-773f-73f9-971b-abb516103bde",
+      "type": "end",
+      "then": "schedule"
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "$schema": "https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/scene.schema.json",
+  "id": "019a7b0b-cbaa-7d06-902a-6c0bf8fb4d5c",
+  "chapter": "019a7a00-07d0-79cc-8832-8bb38a8122f3",
+  "title": "No alto do farol",
+  "scheduling": {
+    "priority": 90,
+    "conditions": [
+      {
+        "variable": "global.lighthouse_climbed",
+        "operator": "equals",
+        "value": true
+      }
+    ],
+    "max_plays": 1
+  },
+  "nodes": [
+    {
+      "id": "019a7b3c-0e22-701e-8db4-a40e256dd77f",
+      "type": "background",
+      "asset": "bg/sky_night",
+      "transition": {
+        "kind": "fade",
+        "duration": 0.5
+      }
+    },
+    {
+      "id": "019a7b3d-4153-7d34-9ef0-0c512ce3eda3",
+      "type": "line",
+      "text": "O faroleiro não se vira quando você chega. \"Fecha a porta, o vento entra\", diz ele."
+    },
+    {
+      "id": "019a7b3e-4eb5-7f08-b0f2-6c540992ea25",
+      "type": "line",
+      "text": "Por um tempo, os dois olham o mar sem falar."
+    },
+    {
+      "id": "019a7b3f-6c33-740d-a6a9-9c4b4670f53d",
+      "type": "choice",
+      "prompt": "O que você diz?",
+      "options": [
+        {
+          "id": "019a7b50-7616-77f9-80d6-e122dfb5f92e",
+          "text": "Contar do festival.",
+          "value": "tell",
+          "goto": "019a7b40-fdb3-79d8-8527-5f4db8150a1c"
+        },
+        {
+          "id": "019a7b51-09ee-7196-af97-f8318cd0284c",
+          "text": "Ficar em silêncio.",
+          "value": "silence",
+          "goto": "019a7b42-fae0-7e5b-b479-005b057ed26f"
+        }
+      ]
+    },
+    {
+      "id": "019a7b40-fdb3-79d8-8527-5f4db8150a1c",
+      "type": "line",
+      "text": "Ele ri baixinho. \"Faz anos que não escuto música de longe.\" Ele acende uma segunda lamparina para você."
+    },
+    {
+      "id": "019a7b41-37cf-7d7c-8e14-44a6b035b128",
+      "type": "end",
+      "then": "end_game",
+      "ending": "lighthouse_ending"
+    },
+    {
+      "id": "019a7b42-fae0-7e5b-b479-005b057ed26f",
+      "type": "line",
+      "text": "O silêncio se encaixa na noite como uma peça que faltava."
+    },
+    {
+      "id": "019a7b43-4288-7634-82a3-99c80d38310f",
+      "type": "end",
+      "then": "end_game",
+      "ending": "lighthouse_quiet_ending"
+    }
+  ]
+}

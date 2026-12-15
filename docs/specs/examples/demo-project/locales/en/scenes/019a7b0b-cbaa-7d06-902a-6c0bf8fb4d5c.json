@@ -1,0 +1,13 @@
+{
+  "$schema": "https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/locale.schema.json",
+  "locale": "en",
+  "strings": {
+    "019a7b0b-cbaa-7d06-902a-6c0bf8fb4d5c/019a7b3d-4153-7d34-9ef0-0c512ce3eda3": "The keeper does not turn around when you arrive. \"Close the door, the wind gets in,\" he says.",
+    "019a7b0b-cbaa-7d06-902a-6c0bf8fb4d5c/019a7b3e-4eb5-7f08-b0f2-6c540992ea25": "For a while, the two of you watch the sea without a word.",
+    "019a7b0b-cbaa-7d06-902a-6c0bf8fb4d5c/019a7b3f-6c33-740d-a6a9-9c4b4670f53d": "What do you say?",
+    "019a7b0b-cbaa-7d06-902a-6c0bf8fb4d5c/019a7b3f-6c33-740d-a6a9-9c4b4670f53d/019a7b50-7616-77f9-80d6-e122dfb5f92e": "Tell him about the festival.",
+    "019a7b0b-cbaa-7d06-902a-6c0bf8fb4d5c/019a7b3f-6c33-740d-a6a9-9c4b4670f53d/019a7b51-09ee-7196-af97-f8318cd0284c": "Stay silent.",
+    "019a7b0b-cbaa-7d06-902a-6c0bf8fb4d5c/019a7b40-fdb3-79d8-8527-5f4db8150a1c": "He chuckles. \"I haven't heard music from afar in years.\" He lights a second lamp for you.",
+    "019a7b0b-cbaa-7d06-902a-6c0bf8fb4d5c/019a7b42-fae0-7e5b-b479-005b057ed26f": "The silence fits into the night like a missing piece."
+  }
+}
