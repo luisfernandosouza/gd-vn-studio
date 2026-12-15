@@ -951,3 +951,22 @@ describe('busca na cena e no projeto (F5.2, #316)', () => {
     expect(screen.getByText('Nothing found.')).toBeVisible();
   });
 });
+
+describe('grafo: organizar (F5.3, #317)', () => {
+  it('o botão Organizar apaga as posições salvas num só passo de desfazer, sem tocar o resto de editor', () => {
+    const store = makeStore();
+    const list = store.getState().doc.scenes.s1!.nodes as { id: string; editor?: Record<string, unknown> }[];
+    list[0]!.editor = { x: 10, y: 20 };
+    list[1]!.editor = { x: 30, y: 40, color: 'red' };
+    render(<SceneEditor store={store} initialSceneId="s1" />);
+    act(() => fireEvent.click(screen.getByRole('tab', { name: 'Graph' })));
+    const before = store.getState().undoStack.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Organize' }));
+    const after = store.getState().doc.scenes.s1!.nodes as { editor?: Record<string, unknown> }[];
+    expect(after[0]!.editor).toBeUndefined();
+    expect(after[1]!.editor).toEqual({ color: 'red' });
+    expect(store.getState().undoStack).toHaveLength(before + 1);
+    store.undo();
+    expect((store.getState().doc.scenes.s1!.nodes as { editor?: unknown }[])[0]!.editor).toEqual({ x: 10, y: 20 });
+  });
+});
