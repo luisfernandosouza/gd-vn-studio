@@ -1,3 +1,6 @@
+import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { nodeHandles } from './graph';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createDocumentStore, type DocumentStore, type LogicalDocument } from '../document';
@@ -631,5 +634,74 @@ describe('seletores por nome (F3.4, #296)', () => {
   it('atividade sem plugin com manifesto cai no texto', () => {
     setup([{ id: 'p', type: 'plugin', activity: 'x.y' }]);
     expect((screen.getByLabelText('Activity') as HTMLInputElement).tagName).toBe('INPUT');
+  });
+});
+
+describe('passo de plugin por formulário (F3.12, #304)', () => {
+  const fishing = JSON.parse(readFileSync(resolve(process.cwd(), '../docs/specs/examples/fishing-plugin/plugin.json'), 'utf8')) as Record<string, unknown>;
+  const manifests = new Map([['fishing', fishing]]);
+  const setup = (withVars = true) => {
+    const store = makeStore();
+    const doc = store.getState().doc as unknown as Record<string, Record<string, unknown>>;
+    (doc.scenes!.s1 as { nodes: unknown[]; variables?: unknown }).nodes = [
+      { id: 'p', type: 'plugin', activity: 'fishing.fishing_game' },
+      { id: 'a', type: 'line', text: 'Venceu' },
+      { id: 'b', type: 'line', text: 'Perdeu' },
+    ];
+    if (withVars) (doc.scenes!.s1 as { variables?: unknown }).variables = [{ key: 'won', name: 'Ganhou', type: 'boolean', default: false }, { key: 'caught', name: 'Peixes', type: 'integer', default: 0 }];
+    render(<SceneEditor store={store} initialSceneId="s1" initialNodeId="p" manifests={manifests as never} />);
+    return store;
+  };
+  const node = (s: DocumentStore) => nodes(s)[0] as unknown as { params?: Record<string, unknown>; on_result?: { outcomes?: Record<string, string>; effects?: unknown[] } };
+
+  it('configura o minigame de pesca sem escrever JSON', () => {
+    const store = setup();
+    expect(document.querySelector('.se-side textarea.se-json')).toBeNull();
+    const diff = screen.getByLabelText('Difficulty *');
+    expect([...(diff as HTMLSelectElement).options].map((o) => o.textContent)).toEqual(['—', 'easy', 'normal', 'hard']);
+    fireEvent.change(diff, { target: { value: 'hard' } });
+    fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '120' } });
+    expect(node(store).params).toEqual({ difficulty: 'hard', duration_seconds: 120 });
+    // fora do intervalo do schema: aviso e nada gravado
+    fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '5' } });
+    expect(screen.getByText('Must be between 10 and 300.')).toBeVisible();
+    expect(node(store).params).toEqual({ difficulty: 'hard', duration_seconds: 120 });
+    fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '' } });
+    expect(node(store).params).toEqual({ difficulty: 'hard' });
+    // "Para onde ir" por desfecho, com o rótulo do manifesto e não o nome técnico
+    expect(screen.getByText('Where to go')).toBeVisible();
+    fireEvent.change(screen.getByLabelText('Won'), { target: { value: 'a' } });
+    fireEvent.change(screen.getByLabelText('Lost'), { target: { value: 'b' } });
+    expect(node(store).on_result?.outcomes).toEqual({ won: 'a', lost: 'b' });
+    fireEvent.change(screen.getByLabelText('Won'), { target: { value: '' } });
+    expect(node(store).on_result?.outcomes).toEqual({ lost: 'b' });
+  });
+
+  it('avisa que pular vale como o desfecho padrão e se ele não tem destino', () => {
+    setup();
+    expect(screen.getByText('Skipping counts as “Lost”, but that outcome has no destination, so the story just continues.')).toBeVisible();
+    fireEvent.change(screen.getByLabelText('Lost'), { target: { value: 'b' } });
+    expect(screen.getByText('The player can skip this activity. When skipped, the result is “Lost”.')).toBeVisible();
+  });
+
+  it('oferece os efeitos sugeridos como frases e o autor só escolhe a variável', () => {
+    const store = setup();
+    fireEvent.change(screen.getByLabelText('Add a suggested effect…'), { target: { value: 'won_flag' } });
+    expect(node(store).on_result?.effects).toEqual([{ op: 'set', variable: 'scene.won', value: { result: 'won' } }]);
+    fireEvent.change(screen.getByLabelText('Add a suggested effect…'), { target: { value: 'fish_count' } });
+    expect(node(store).on_result?.effects?.[1]).toEqual({ op: 'add', variable: 'scene.caught', value: { result: 'fish_count' } });
+  });
+
+  it('sem variável do tipo pedido, explica em vez de gravar um efeito inválido', () => {
+    const store = setup(false);
+    fireEvent.change(screen.getByLabelText('Add a suggested effect…'), { target: { value: 'won_flag' } });
+    expect(screen.getByText('Create a variable of type boolean first to use “Store whether the player won”.')).toBeVisible();
+    expect(node(store).on_result).toBeUndefined();
+  });
+
+  it('o grafo mostra os desfechos do manifesto, com o rótulo do autor', () => {
+    const labels = nodeHandles({ id: 'p', type: 'plugin', activity: 'fishing.fishing_game' } as never, undefined, () => ({ outcomes: ['won', 'lost'], labels: { won: 'Won', lost: 'Lost' } })).map((h) => `${h.handle}=${h.label}`);
+    expect(labels).toContain('outcome:won=Won');
+    expect(labels).toContain('outcome:lost=Lost');
   });
 });

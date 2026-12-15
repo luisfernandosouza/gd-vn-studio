@@ -9,9 +9,10 @@ import { Notice } from '../ui';
 import { uuidv7 } from '../project-manager/ids';
 import { ImportScript } from '../script-import/ImportScript';
 import { createScene, runCommand, setSceneField } from './commands';
-import { EditorCtx, type EditorContext } from './context';
+import { EditorCtx, type ActivityDef, type EditorContext } from './context';
 import { friendlyError, type FriendlyError } from './friendly-error';
 import { buildCatalog, entitySysVars } from './logic';
+import type { FormSchema } from '../ui/SchemaForm';
 import { GraphView } from './GraphView';
 import { NodeInspector } from './NodeInspector';
 import { pendingDrafts, useJsonDrafts } from './json-drafts';
@@ -73,6 +74,22 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
       endings: (((doc.project as Json).endings ?? []) as Json[]).map((e) => ({ id: String(e.id), title: String(e.title ?? e.id) })),
       events: (((doc.project as Json).events ?? []) as Json[]).map((e) => ({ name: String(e.name), ...(typeof e.description === 'string' ? { description: e.description } : {}) })),
       activities,
+      activityDefs: Object.fromEntries(
+        [...(manifests ?? new Map<string, PluginManifest>()).values()].flatMap((m) =>
+          (m.activities ?? []).map((a) => [
+            `${m.namespace}.${a.id}`,
+            {
+              name: a.name || a.id,
+              params_schema: a.params_schema as FormSchema | undefined,
+              outcomes: [...(a.outcomes ?? [])],
+              outcome_labels: { ...(a.outcome_labels ?? {}) },
+              suggested_effects: (a.suggested_effects ?? []).map((e) => ({ id: e.id, label: e.label, op: e.op, variable_type: e.variable_type, value: e.value })),
+              skippable: a.skippable === true,
+              default_outcome: a.default_outcome,
+            } satisfies ActivityDef,
+          ]),
+        ),
+      ),
       pluginEvents: [...(manifests ?? new Map<string, PluginManifest>()).values()].flatMap((m) => (m.events?.emits ?? []).map((e) => ({ name: e.name, plugin: m.name || m.id }))),
     };
   }, [store, sceneId, nodes, characters, doc, scenes, t, manifests]);

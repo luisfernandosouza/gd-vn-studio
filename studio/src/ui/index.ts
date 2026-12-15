@@ -6,3 +6,4 @@ export { IconButton, type IconButtonProps } from './IconButton';
 export { Notice, type NoticeProps, type NoticeTone } from './Notice';
 export { Panel, type PanelProps } from './Panel';
 export { SplitPane, type SplitPaneProps } from './SplitPane';
+export { SchemaForm, type FormatSlot, type FormSchema, type RenderFormat } from './SchemaForm';
