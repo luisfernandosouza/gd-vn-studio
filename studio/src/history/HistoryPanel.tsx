@@ -167,6 +167,7 @@ export function HistoryPanel({ fs, root, store, git: gitProp, reload = reloadPro
             <li key={p.id} data-kind={p.kind}>
               <time dateTime={new Date(p.at).toISOString()}>{new Date(p.at).toLocaleString()}</time> <span className="history-kind">{kindLabel(p)}</span>
               {p.name && <strong> {p.name}</strong>}
+              {p.buildIds && p.buildIds.length > 0 && <small> {t('studio/history/build_ids', { ids: p.buildIds.join(', ') })}</small>}
               <button type="button" disabled={busy} onClick={() => void restore(p)} aria-label={t('studio/history/restore_aria', { when: new Date(p.at).toLocaleString() })}>
                 {t('studio/history/restore')}
               </button>

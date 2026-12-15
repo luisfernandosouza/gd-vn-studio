@@ -40,6 +40,46 @@ function makeStore(): DocumentStore {
 const nodes = (s: DocumentStore) => (s.getState().doc.scenes.s1!.nodes as { id: string; type: string; text?: string }[]);
 
 describe('SceneEditor', () => {
+  it('oferece a versão censurada da pergunta e da opção, e do rótulo, da saída e da legenda (F3.13)', () => {
+    const store = makeStore();
+    render(<SceneEditor store={store} initialNodeId="n2" />);
+    const side = within(document.querySelector('.se-side') as HTMLElement);
+    fireEvent.change(side.getByLabelText('Censored question'), { target: { value: 'O que fazer?' } });
+    const item = document.querySelector('[data-item="o1"]') as HTMLElement;
+    fireEvent.change(within(item).getByLabelText('Censored text'), { target: { value: 'Abraçar' } });
+    const choice = nodes(store)[1] as unknown as { censored_prompt: string; options: { censored_text: string }[] };
+    expect(choice.censored_prompt).toBe('O que fazer?');
+    expect(choice.options[0]?.censored_text).toBe('Abraçar');
+    for (const f of [
+      { type: 'audio', extra: { action: 'play', channel: 'sfx' }, label: 'Censored caption' },
+      { type: 'interact', extra: { hotspots: [{ id: 'h1', area: { rect: [0, 0, 1, 1] } }] }, label: 'Censored label' },
+      { type: 'interact', extra: { hotspots: [] }, label: 'Censored exit label' },
+    ]) {
+      const s2 = makeStore();
+      (s2.getState().doc.scenes.s1!.nodes as unknown[])[1] = { id: 'n2', type: f.type, ...f.extra };
+      cleanup();
+      render(<SceneEditor store={s2} initialNodeId="n2" />);
+      expect(screen.getByLabelText(f.label)).toBeVisible();
+    }
+  });
+
+  it('escolhe o passo inicial e marca "Start" no roteiro (F3.5)', () => {
+    const store = makeStore();
+    render(<SceneEditor store={store} initialNodeId="n2" />);
+    const row = (id: string) => document.querySelector(`li[data-node="${id}"] .se-row`) as HTMLElement;
+    expect(within(row('n1')).getByText('Start')).toBeVisible();
+    expect(within(row('n2')).queryByText('Start')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Start the scene here' }));
+    expect((store.getState().doc.scenes.s1 as { start?: string }).start).toBe('n2');
+    expect(within(row('n2')).getByText('Start')).toBeVisible();
+    expect(within(row('n1')).queryByText('Start')).toBeNull();
+    // voltar ao primeiro passo apaga `start` (é o padrão)
+    fireEvent.click(row('n1'));
+    fireEvent.click(screen.getByRole('button', { name: 'Start the scene here' }));
+    expect('start' in store.getState().doc.scenes.s1!).toBe(false);
+    expect(within(row('n1')).getByText('Start')).toBeVisible();
+  });
+
   it('oferece o painel Disponibilidade em qualquer cena (M6-12), sem Preview aberto', () => {
     render(<SceneEditor store={makeStore()} />);
     const toggle = screen.getByRole('button', { name: 'Availability' });
