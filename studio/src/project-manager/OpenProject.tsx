@@ -13,6 +13,9 @@ import { ChapterManager } from '../chapter-manager/ChapterManager';
 import { usePluginManifests } from '../plugin-manager/use-manifests';
 import { SceneEditor } from '../scene-editor/SceneEditor';
 import { useT } from '../i18n';
+import type { DocumentStore } from '../document';
+import { SaveIndicator } from '../document/DocumentBar';
+import { useSelectionInfo } from '../navigation/selection-info';
 import { useDockRequest } from '../navigation/dock';
 import { useReveal } from '../navigation/reveal';
 import { PluginManagerScreen } from '../plugin-manager/PluginManagerScreen';
@@ -75,8 +78,9 @@ function EditorTabs({ view, onSelect, tabs }: { view: ProjectView; onSelect: (v:
 type Dock = 'problems' | 'preview' | 'extensions' | null;
 
 /** Barra da doca: Problemas (com a contagem) e Preview, disponíveis em qualquer editor (F2.5, #292). */
-function DockBar({ dock, onToggle, hasPreview, hasExtensions }: { dock: Dock; onToggle: (d: 'problems' | 'preview' | 'extensions') => void; hasPreview: boolean; hasExtensions: boolean }) {
+function DockBar({ dock, onToggle, hasPreview, hasExtensions, store }: { dock: Dock; onToggle: (d: 'problems' | 'preview' | 'extensions') => void; hasPreview: boolean; hasExtensions: boolean; store: DocumentStore | null }) {
   const t = useT();
+  const info = useSelectionInfo((s) => s.info);
   const controller = useValidationSession((s) => s.controller);
   return (
     <div className="dock-bar" role="toolbar" aria-label={t('studio/dock/bar')}>
@@ -91,6 +95,15 @@ function DockBar({ dock, onToggle, hasPreview, hasExtensions }: { dock: Dock; on
           {t('studio/ext/title')}
         </button>
       )}
+      {/* Rodapé de status (F5.7): seleção atual à esquerda do estado da gravação */}
+      <span className="dock-status">
+        {info && (
+          <span className="dock-selection">
+            {info.step ? t('studio/status/step', { scene: info.scene, n: info.step.n, total: info.step.total, type: t(`studio/scene/node/${info.step.type}`) }) : t('studio/status/scene', { scene: info.scene })}
+          </span>
+        )}
+        {store && <SaveIndicator store={store} />}
+      </span>
     </div>
   );
 }
@@ -244,7 +257,7 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
     <section className="project-shell" aria-label={project.title}>
       <EditorTabs view={view} onSelect={select} tabs={tabs} />
       <SplitPane direction="vertical" label={t('studio/dock/resize')} first={content} second={dockPanels} initial={0.6} collapseSecond={dock === null} className="project-split" />
-      <DockBar dock={dock} onToggle={toggleDock} hasPreview={Boolean(fs)} hasExtensions={Boolean(fs && store && manifests.size > 0)} />
+      <DockBar store={store} dock={dock} onToggle={toggleDock} hasPreview={Boolean(fs)} hasExtensions={Boolean(fs && store && manifests.size > 0)} />
     </section>
   );
 }

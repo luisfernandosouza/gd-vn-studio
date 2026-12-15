@@ -151,3 +151,18 @@ describe('Project Manager na janela', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('newer version of the Studio'));
   });
 });
+
+describe('rodapé de status (F5.7, #321)', () => {
+  it('mostra a seleção do editor de cenas e o estado da gravação na barra de baixo', async () => {
+    const fs = new MemoryFs();
+    await createProject(fs, { root: '/jogos/rodape', title: 'Rodape', defaultLocale: 'en' });
+    render(<App io={{ fs, pickFolder: async () => '/jogos/rodape' }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open project…' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Scene editor' }));
+    const bar = screen.getByRole('toolbar', { name: 'Panels' });
+    await waitFor(() => expect(bar.querySelector('.dock-selection')?.textContent).toMatch(/^Scene “.+”/));
+    expect(bar.querySelector('.save-indicator')).not.toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Home' }));
+    await waitFor(() => expect(bar.querySelector('.dock-selection')).toBeNull());
+  });
+});

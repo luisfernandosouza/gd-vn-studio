@@ -1491,6 +1491,8 @@
     "studio/history_list/empty": "まだ操作はありません。",
     "studio/document_bar/label": "プロジェクト",
     "studio/save/saved": "すべて保存済み",
+    "studio/status/step": "シーン「{scene}」· ステップ {n}/{total}（{type}）",
+    "studio/status/scene": "シーン「{scene}」",
     "studio/save/saving": "保存中…",
     "studio/save/timeout": "ディスクが {seconds} 秒間応答しませんでした",
     "studio/save/error": "保存できませんでした: {error}。Studio は再試行を続けます。",

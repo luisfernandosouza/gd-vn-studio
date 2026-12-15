@@ -4,6 +4,7 @@ import { testFrom } from '../../preview/test-from';
 import { useStore } from 'zustand';
 import { type DocumentStore } from '../document';
 import { useI18n, useT } from '../i18n';
+import { useSelectionInfo } from '../navigation/selection-info';
 import { localizeParams, pluginText } from '../plugin-manager/locale';
 import { Notice } from '../ui';
 import { uuidv7 } from '../project-manager/ids';
@@ -96,6 +97,16 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
     };
   }, [store, sceneId, nodes, characters, doc, scenes, t, manifests, locale]);
 
+  // rodapé de status (F5.7)
+  const publishSelection = useSelectionInfo((x) => x.set);
+  const selTitle = String(scene?.title ?? '');
+  const selIndex = nodes.findIndex((n) => n.id === selected);
+  const selType = selIndex >= 0 ? nodes[selIndex]!.type : '';
+  useEffect(() => {
+    if (!sceneId) return publishSelection(null);
+    publishSelection({ scene: selTitle, step: selIndex >= 0 ? { n: selIndex + 1, total: nodes.length, type: selType } : null });
+  }, [sceneId, selTitle, selIndex, selType, nodes.length, publishSelection]);
+  useEffect(() => () => publishSelection(null), [publishSelection]);
   const fail = (e: unknown): void => setError(friendlyError(e));
   const safe = (fn: () => void): void => {
     setError(null);

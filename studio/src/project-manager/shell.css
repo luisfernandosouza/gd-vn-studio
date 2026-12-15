@@ -14,3 +14,4 @@
 .dock-count { margin-left: 8px; opacity: 0.8; font-size: 0.85em; }
 .dock-panels { padding: 8px 12px; }
 .dock-panels [hidden] { display: none; }
+.dock-status { margin-left: auto; display: flex; gap: 1rem; align-items: center; font-size: .85em; }

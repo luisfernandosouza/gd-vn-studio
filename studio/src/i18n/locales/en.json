@@ -1491,6 +1491,8 @@
     "studio/history_list/empty": "No actions yet.",
     "studio/document_bar/label": "Project",
     "studio/save/saved": "All changes saved",
+    "studio/status/step": "Scene “{scene}” · step {n} of {total} ({type})",
+    "studio/status/scene": "Scene “{scene}”",
     "studio/save/saving": "Saving…",
     "studio/save/timeout": "the disk did not respond for {seconds} s",
     "studio/save/error": "Could not save: {error}. The Studio keeps trying.",
