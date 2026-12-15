@@ -1719,6 +1719,17 @@
     "studio/plugins/config/no_variables": "Aucune variable compatible (créez-en une dans Variables)",
     "studio/plugins/config/no_assets": "Aucun asset compatible (importez-en un dans Assets)",
     "studio/plugins/config/perm_intro": "{name} a besoin d’accéder à la variable choisie.",
-    "studio/plugins/config/save": "Enregistrer et autoriser"
+    "studio/plugins/config/save": "Enregistrer et autoriser",
+    "studio/ext/title": "Extensions",
+    "studio/ext/none": "Aucun plugin de ce projet n’a d’extension d’éditeur exécutable.",
+    "studio/ext/status_loading": "démarrage…",
+    "studio/ext/status_ready": "en cours",
+    "studio/ext/status_failed": "échec du démarrage",
+    "studio/ext/status_unavailable": "ne s’exécute pas (désactivé, non confirmé, sans autorisation ou sans le code sur cet ordinateur)",
+    "studio/ext/commands": "Commandes des plugins",
+    "studio/ext/panels": "Panneaux des plugins",
+    "studio/ext/run": "Exécuter {id}",
+    "studio/ext/show_panel": "Afficher le panneau {id}",
+    "studio/ext/message": "{name} : {message}"
   }
 }

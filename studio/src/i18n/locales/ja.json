@@ -1719,6 +1719,17 @@
     "studio/plugins/config/no_variables": "該当する変数がありません（「変数」で作成してください）",
     "studio/plugins/config/no_assets": "該当するアセットがありません（「アセット」で取り込んでください）",
     "studio/plugins/config/perm_intro": "{name} は選んだ変数へのアクセスが必要です。",
-    "studio/plugins/config/save": "保存して許可"
+    "studio/plugins/config/save": "保存して許可",
+    "studio/ext/title": "拡張機能",
+    "studio/ext/none": "このプロジェクトには実行できるエディター拡張を持つプラグインがありません。",
+    "studio/ext/status_loading": "起動中…",
+    "studio/ext/status_ready": "実行中",
+    "studio/ext/status_failed": "起動に失敗",
+    "studio/ext/status_unavailable": "実行されていません（オフ、未確認、権限なし、またはこのコンピューターにコードがありません）",
+    "studio/ext/commands": "プラグインのコマンド",
+    "studio/ext/panels": "プラグインのパネル",
+    "studio/ext/run": "{id} を実行",
+    "studio/ext/show_panel": "パネル {id} を表示",
+    "studio/ext/message": "{name}: {message}"
   }
 }

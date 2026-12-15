@@ -1719,6 +1719,17 @@
     "studio/plugins/config/no_variables": "还没有匹配的变量（请在“变量”中创建）",
     "studio/plugins/config/no_assets": "还没有匹配的素材（请在“素材”中导入）",
     "studio/plugins/config/perm_intro": "{name} 需要访问你所选的变量。",
-    "studio/plugins/config/save": "保存并允许"
+    "studio/plugins/config/save": "保存并允许",
+    "studio/ext/title": "扩展",
+    "studio/ext/none": "此项目中没有可运行编辑器扩展的插件。",
+    "studio/ext/status_loading": "启动中…",
+    "studio/ext/status_ready": "运行中",
+    "studio/ext/status_failed": "启动失败",
+    "studio/ext/status_unavailable": "未运行（已关闭、未确认、无权限或此电脑上没有代码）",
+    "studio/ext/commands": "插件命令",
+    "studio/ext/panels": "插件面板",
+    "studio/ext/run": "运行 {id}",
+    "studio/ext/show_panel": "显示面板 {id}",
+    "studio/ext/message": "{name}：{message}"
   }
 }
