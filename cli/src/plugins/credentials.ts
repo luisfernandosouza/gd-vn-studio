@@ -77,6 +77,17 @@ export function githubTokenProvider(
   return async () => env[GITHUB_TOKEN_ENV]?.trim() || (await keychain());
 }
 
+/**
+ * `vnstudio github-token`: imprime o token (`VNSTUDIO_GITHUB_TOKEN` ou o chaveiro) e sai com 0; sem token, não imprime nada e
+ * sai com 1. É como o Studio lê o token do chaveiro (#237): o app chama a CLI embutida, a mesma que o build usa.
+ */
+export async function runGithubToken(provider: TokenProvider = githubTokenProvider(), write: (line: string) => void = (l) => console.log(l)): Promise<number> {
+  const token = await provider();
+  if (!token) return 1;
+  write(token);
+  return 0;
+}
+
 /** Mensagem de quando falta o token (spec 09 §3.1: "explica como criar um token só de leitura"). */
 export function tokenHelp(repo: string): string {
   return (

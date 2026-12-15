@@ -4,6 +4,7 @@ import { runSignProfile, SIGN_PROFILE_USAGE } from '../build/signing-cli.js';
 import { runSaveKey, SAVE_KEY_USAGE } from '../build/savekey-cli.js';
 import { BUILD_USAGE, EXPORT_USAGE, runBuild, runExport, runStage, STAGE_USAGE } from '../build/cli.js';
 import { runCompile } from '../bundle/cli.js';
+import { runGithubToken } from '../plugins/credentials.js';
 import { runValidate } from '../validate/cli.js';
 import { CLI_VERSION } from '../version.js';
 
@@ -22,6 +23,7 @@ const USAGE = `uso: vnstudio <comando>
                                        exporta, importa ou confere a chave de saves (.vnkey, BS §8.1)
   sign-profile set|list|remove ...
                                        perfis de assinatura de código no cofre do sistema (BS §3 passo 9)
+  github-token                         imprime o token de leitura do GitHub (VNSTUDIO_GITHUB_TOKEN ou o chaveiro); sai com 1 se não houver
   compile [--edition standard|censored] [--stage] <pasta> <saída> [<plugin>...]
                                        gera o bundle (BS §5.1, §5.3, §5.4)
   --version                            versão da CLI
@@ -43,6 +45,8 @@ if (cmd === '--version' || cmd === '-v') {
   process.exitCode = args.includes('--help') ? (console.log(SAVE_KEY_USAGE), 0) : await runSaveKey(args);
 } else if (cmd === 'sign-profile') {
   process.exitCode = args.includes('--help') ? (console.log(SIGN_PROFILE_USAGE), 0) : await runSignProfile(args);
+} else if (cmd === 'github-token') {
+  process.exitCode = await runGithubToken();
 } else if (cmd === 'validate') {
   process.exitCode = runValidate(args);
 } else if (cmd === 'compile') {
