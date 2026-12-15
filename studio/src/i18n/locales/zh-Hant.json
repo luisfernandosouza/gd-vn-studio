@@ -122,6 +122,7 @@
     "studio/scene/multi/delete": "刪除",
     "studio/scene/multi/both": "兩種模式都顯示",
     "studio/scene/multi/clear": "清除選取",
+    "studio/scene/multi/dropped": "貼上的步驟中有 {count} 個指向本場景不存在步驟的連線被省略了，請重新連接。",
     "studio/scene/empty": "此專案還沒有場景。",
     "studio/scene/list/options": "選項",
     "studio/scene/list/cases": "分支",

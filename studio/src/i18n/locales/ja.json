@@ -122,6 +122,7 @@
     "studio/scene/multi/delete": "削除",
     "studio/scene/multi/both": "両方のモード",
     "studio/scene/multi/clear": "選択を解除",
+    "studio/scene/multi/dropped": "この場面にないステップへの接続 {count} 件は、貼り付けたステップから除外されました。つなぎ直してください。",
     "studio/scene/empty": "このプロジェクトにはまだシーンがありません。",
     "studio/scene/list/options": "選択肢",
     "studio/scene/list/cases": "ケース",

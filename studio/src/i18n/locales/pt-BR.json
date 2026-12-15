@@ -122,6 +122,7 @@
     "studio/scene/multi/delete": "Apagar",
     "studio/scene/multi/both": "Nos dois modos",
     "studio/scene/multi/clear": "Limpar seleção",
+    "studio/scene/multi/dropped": "{count} ligação(ões) para passos que não existem nesta cena ficaram de fora dos passos colados. Ligue-as de novo.",
     "studio/scene/empty": "Este projeto ainda não tem cenas.",
     "studio/scene/list/options": "Opções",
     "studio/scene/list/cases": "Casos",

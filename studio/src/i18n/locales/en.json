@@ -122,6 +122,7 @@
     "studio/scene/multi/delete": "Delete",
     "studio/scene/multi/both": "In both modes",
     "studio/scene/multi/clear": "Clear selection",
+    "studio/scene/multi/dropped": "{count} link(s) to steps that do not exist in this scene were left out of the pasted steps. Connect them again.",
     "studio/scene/empty": "This project has no scenes yet.",
     "studio/scene/list/options": "Options",
     "studio/scene/list/cases": "Cases",

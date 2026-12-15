@@ -83,7 +83,9 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
     const copied = stepClipboard.get();
     if (copied.length === 0) return;
     const made: string[] = [];
-    runCommand(ctx.store, pasteNodes, { sceneId: ctx.sceneId, nodes: copied, afterId, newId: () => (made[made.length] = uuidv7()) });
+    let dropped = 0;
+    runCommand(ctx.store, pasteNodes, { sceneId: ctx.sceneId, nodes: copied, afterId, newId: () => (made[made.length] = uuidv7()), onDrop: () => dropped++ });
+    setMoveNotice(dropped > 0 ? [t('studio/scene/multi/dropped', { count: dropped })] : []);
     const first = made[0];
     if (first) {
       onSelect(first);

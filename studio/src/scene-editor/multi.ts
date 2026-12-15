@@ -41,7 +41,7 @@ export const removeNodes: Command<NodesRef> = {
 const REF_KEYS = new Set(['next', 'goto', 'else', 'on_fail', 'on_error']);
 
 /** Cópia profunda do passo com ids novos: os itens (opções, casos, áreas) ganham id novo e as ligações entre os passos copiados são refeitas. */
-export function cloneForPaste(node: SceneNode, remap: Map<string, string>, newId: (old: string) => string): SceneNode {
+export function cloneForPaste(node: SceneNode, remap: Map<string, string>, newId: (old: string) => string, exists: (id: string) => boolean = () => true, onDrop: () => void = () => {}): SceneNode {
   const walk = (value: unknown, key: string | null, inOutcomes: boolean): unknown => {
     if (Array.isArray(value)) return value.map((v) => walk(v, key, inOutcomes));
     if (!value || typeof value !== 'object') {
@@ -51,6 +51,7 @@ export function cloneForPaste(node: SceneNode, remap: Map<string, string>, newId
     const out: Json = {};
     for (const [k, v] of Object.entries(value as Json)) {
       if (k === 'id' && typeof v === 'string' && key !== null && ['options', 'cases', 'hotspots'].includes(key)) out[k] = newId(v);
+      else if (typeof v === 'string' && (inOutcomes || REF_KEYS.has(k)) && !remap.has(v) && !exists(v)) onDrop();
       else out[k] = walk(v, k, inOutcomes || k === 'outcomes');
     }
     return out;
@@ -68,16 +69,18 @@ export interface PasteArgs {
   afterId?: string;
   /** Gera ids novos (injetado para o teste). */
   newId: () => string;
+  /** Chamado uma vez por ligação a passo inexistente na cena de destino, que a cópia descarta. */
+  onDrop?: () => void;
 }
 
 /** Cola (ou duplica) passos com ids novos, na ordem, no mesmo passo de desfazer. */
 export const pasteNodes: Command<PasteArgs> = {
   id: 'scene.node.paste',
   label: lab('paste_nodes'),
-  build(doc, { sceneId, nodes, afterId, newId }) {
-    sceneNodes(doc, sceneId);
+  build(doc, { sceneId, nodes, afterId, newId, onDrop }) {
+    const here = new Set(sceneNodes(doc, sceneId).map((n) => n.id));
     const remap = new Map(nodes.map((n) => [n.id, newId()]));
-    const copies = nodes.map((n) => cloneForPaste(n, remap, () => newId()));
+    const copies = nodes.map((n) => cloneForPaste(n, remap, () => newId(), (id) => here.has(id), onDrop));
     let prev = afterId;
     return sequence(doc, copies, (cur, copy) => {
       const { id, type, ...fields } = copy;
