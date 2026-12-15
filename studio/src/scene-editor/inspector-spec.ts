@@ -5,7 +5,7 @@ import type { NodeType } from './nodes';
  * então um campo novo do schema entra aqui e não em código de interface. Condições e efeitos viram
  * frases (Condition Editor, M6-06); só o que não tem editor próprio ainda aparece como JSON.
  */
-export type FieldKind = 'text' | 'textarea' | 'number' | 'bool' | 'enum' | 'character' | 'asset' | 'set' | 'expression' | 'ending' | 'event' | 'cursor' | 'activity' | 'variable' | 'node' | 'json' | 'conditions' | 'effects' | 'onresult';
+export type FieldKind = 'text' | 'textarea' | 'number' | 'bool' | 'enum' | 'character' | 'asset' | 'set' | 'expression' | 'ending' | 'event' | 'cursor' | 'activity' | 'variable' | 'node' | 'params' | 'json' | 'conditions' | 'effects' | 'onresult';
 
 export interface FieldSpec {
   /** Caminho dentro do nó (ou do item da lista), ex.: `/text`, `/transition/kind`. */
@@ -135,7 +135,7 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
   plugin: {
     fields: [
       { path: '/activity', kind: 'activity' },
-      { path: '/params', kind: 'json', optional: true },
+      { path: '/params', kind: 'params', optional: true },
       { path: '/on_result', kind: 'onresult', optional: true },
       { path: '/on_error', kind: 'node', optional: true },
     ],

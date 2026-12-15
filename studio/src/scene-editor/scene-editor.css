@@ -70,3 +70,7 @@
 .se-side-tabs [role='tab'][aria-selected='true'] { border-color: #8886; background: #8882; font-weight: 600; }
 .se-problems { list-style: none; padding: 0; margin: 0; }
 .se-problems li { border-bottom: 1px solid #8884; padding: .4rem 0; }
+
+.se-schema-form { display: grid; gap: .4rem; }
+.se-hint { opacity: .7; }
+.se-outcomes { border: 1px solid #8884; margin: 0 0 .5rem; }

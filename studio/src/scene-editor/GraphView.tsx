@@ -60,14 +60,17 @@ export function GraphView({ nodes, start, selected, onSelect, onError }: { nodes
         note: typeof node.note === 'string' && node.note.trim() ? node.note : undefined,
         summary: summarizeNode(node, name, { t, sceneTitle, stepName: (id) => ctx.nodeLabels[id] ?? id }),
         typeLabel: t(`studio/scene/node/${node.type}`),
-        handles: nodeHandles(node, t),
+        handles: nodeHandles(node, t, (n) => {
+          const d = ctx.activityDefs?.[String(n.activity ?? '')];
+          return d ? { outcomes: d.outcomes, labels: d.outcome_labels } : undefined;
+        }),
         isStart: node.id === start,
         band: node.censor === 'only' ? t('studio/stream/only_censored') : t('studio/stream/only_uncensored'),
       },
     }));
     // `name` e `t` mudam de identidade a cada render sem mudar o resultado
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nodes, start, selected, ctx.characters, ctx.scenes]);
+  }, [nodes, start, selected, ctx.characters, ctx.scenes, ctx.activityDefs]);
   const flowEdges = useMemo<Edge[]>(
     () => sceneEdges(nodes).map((e) => ({ id: e.id, source: e.source, target: e.target, sourceHandle: e.handle, deletable: !e.implicit, animated: !e.implicit, data: { handle: e.handle } })),
     [nodes],
