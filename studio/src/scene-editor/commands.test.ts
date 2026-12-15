@@ -38,25 +38,24 @@ describe('addNode', () => {
 });
 
 describe('addNode: Escolha, Desvio e Interação nascem válidos (F3.6)', () => {
-  it('com itemId, a Escolha traz uma opção, a Interação uma área e o Desvio um caso que aponta para um "Fim da cena" criado junto', () => {
+  it('com itemId, a Escolha traz uma opção, a Interação uma área e o Desvio no meio da cena um caso que aponta para o passo seguinte (nenhum passo novo além dele)', () => {
     const r = rig([{ id: 'a', type: 'line', text: '' }, { id: 'b', type: 'end' }]);
     run(r, addNode, { sceneId: 's', type: 'choice', id: 'c', itemId: 'o1', afterId: 'a' });
     run(r, addNode, { sceneId: 's', type: 'interact', id: 'i', itemId: 'h1', afterId: 'a' });
-    run(r, addNode, { sceneId: 's', type: 'branch', id: 'd', itemId: 'k1', companionId: 'f', afterId: 'a' });
+    run(r, addNode, { sceneId: 's', type: 'branch', id: 'd', itemId: 'k1', afterId: 'a' });
     const byId = (id: string) => r.nodes().find((n) => n.id === id) as unknown as Record<string, { id: string }[]>;
     expect(byId('c').options).toEqual([{ id: 'o1', text: '' }]);
     expect(byId('i').hotspots?.[0]).toMatchObject({ id: 'h1', area: { rect: [0.4, 0.4, 0.2, 0.2] } });
-    expect(byId('d').cases).toEqual([{ id: 'k1', conditions: [], goto: 'f' }]);
-    expect(ids(r.nodes())).toEqual(['a', 'd', 'f', 'i', 'c', 'b']);
-    expect(r.nodes()[2]).toMatchObject({ id: 'f', type: 'end' });
+    expect(byId('d').cases).toEqual([{ id: 'k1', conditions: [], goto: 'i' }]);
+    expect(ids(r.nodes())).toEqual(['a', 'd', 'i', 'c', 'b']);
   });
 
-  it('o Desvio e o "Fim da cena" que o acompanha são um passo só de desfazer, no fim da cena e numa cena vazia', () => {
+  it('um Desvio no fim da cena cria junto um "Fim da cena" (um passo só de desfazer), também numa cena vazia', () => {
     const r = rig([{ id: 'a', type: 'line', text: '' }]);
     run(r, addNode, { sceneId: 's', type: 'branch', id: 'd', itemId: 'k1', companionId: 'f' });
     expect(ids(r.nodes())).toEqual(['a', 'd', 'f']);
-    const goto = (r.nodes()[1] as unknown as { cases: { goto: string }[] }).cases[0]?.goto;
-    expect(goto).toBe('f');
+    expect((r.nodes()[1] as unknown as { cases: { goto: string }[] }).cases[0]?.goto).toBe('f');
+    expect(r.nodes()[2]).toMatchObject({ id: 'f', type: 'end' });
     r.store.undo();
     expect(ids(r.nodes())).toEqual(['a']);
 
@@ -66,13 +65,17 @@ describe('addNode: Escolha, Desvio e Interação nascem válidos (F3.6)', () => 
     expect((empty.nodes()[0] as unknown as { cases: { goto: string }[] }).cases[0]?.goto).toBe('f');
   });
 
-  it('antes do "Fim da cena" final, o Desvio e o seu fim entram antes dele', () => {
+  it('antes do "Fim da cena" final, o caso aponta para ele e nenhum passo novo é criado', () => {
     const r = rig([{ id: 'a', type: 'line', text: '' }, { id: 'e', type: 'end' }]);
-    run(r, addNode, { sceneId: 's', type: 'branch', id: 'd', itemId: 'k1', companionId: 'f', beforeFinalEnd: true });
-    expect(ids(r.nodes())).toEqual(['a', 'd', 'f', 'e']);
+    run(r, addNode, { sceneId: 's', type: 'branch', id: 'd', itemId: 'k1', beforeFinalEnd: true });
+    expect(ids(r.nodes())).toEqual(['a', 'd', 'e']);
+    expect((r.nodes()[1] as unknown as { cases: { goto: string }[] }).cases[0]?.goto).toBe('e');
+    const only = rig([{ id: 'e', type: 'end' }]);
+    run(only, addNode, { sceneId: 's', type: 'branch', id: 'd', itemId: 'k1', beforeFinalEnd: true });
+    expect(ids(only.nodes())).toEqual(['d', 'e']);
   });
 
-  it('um Desvio novo sem o id do "Fim da cena" é recusado, em vez de apontar para si mesmo', () => {
+  it('um Desvio novo sem passo seguinte e sem o id do "Fim da cena" é recusado, em vez de apontar para si mesmo', () => {
     const r = rig([{ id: 'a', type: 'line', text: '' }]);
     expect(() => run(r, addNode, { sceneId: 's', type: 'branch', id: 'd', itemId: 'k1' })).toThrow(/Fim da cena/);
   });
