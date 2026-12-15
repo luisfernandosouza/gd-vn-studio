@@ -153,8 +153,11 @@ describe('SceneEditor', () => {
     const row = document.querySelector('[data-node="n1"]') as HTMLElement;
     fireEvent.change(within(row).getByRole('combobox', { name: /Insert step here/ }), { target: { value: 'audio' } });
     expect(nodes(store).map((n) => n.type)).toEqual(['line', 'audio', 'choice', 'end']);
-    fireEvent.click(within(document.querySelector('[data-node="n3"]') as HTMLElement).getByRole('button', { name: 'Move up' }));
-    expect(nodes(store).map((n) => n.id).slice(-2)).toEqual(['n3', 'n2']);
+    const audioId = nodes(store)[1]?.id as string;
+    // n3 é destino da opção de n2: o fluxo, não o array, dita onde ele aparece, então não há ↑ para ele
+    expect(within(document.querySelector('[data-node="n3"]') as HTMLElement).getByRole('button', { name: 'Move up' })).toBeDisabled();
+    fireEvent.click(within(document.querySelector(`[data-node="${audioId}"]`) as HTMLElement).getByRole('button', { name: 'Move up' }));
+    expect(nodes(store).map((n) => n.id).slice(0, 2)).toEqual([audioId, 'n1']);
     fireEvent.click(within(document.querySelector('[data-node="n3"]') as HTMLElement).getByRole('button', { name: 'Remove' }));
     expect(nodes(store)).toHaveLength(3);
   });
@@ -287,5 +290,62 @@ describe('campo JSON nunca descarta texto em silêncio (F1.6, #266)', () => {
     fireEvent.change(payload(), { target: { value: 'lixo' } });
     fireEvent.click(screen.getByRole('button', { name: 'Discard my text' }));
     expect(payload().value).toContain('"peso": 3');
+  });
+});
+
+describe('Roteiro na ordem do fluxo (F3.9, #301)', () => {
+  it('recua os ramos, põe a junção depois deles e marca "vindo de" e os passos inalcançáveis', () => {
+    const store = makeStore();
+    const scene = store.getState().doc.scenes.s1 as { nodes: unknown[] };
+    scene.nodes = [
+      { id: 'q', type: 'choice', options: [{ id: 'o1', text: 'Sim', goto: 'x' }, { id: 'o2', text: 'Não', goto: 'y' }] },
+      { id: 'j', type: 'line', text: 'junção', next: 'e' },
+      { id: 'x', type: 'line', text: 'ramo sim', next: 'j' },
+      { id: 'y', type: 'line', text: 'ramo não', next: 'j' },
+      { id: 'e', type: 'end' },
+      { id: 'o', type: 'line', text: 'órfão' },
+    ];
+    render(<SceneEditor store={store} initialSceneId="s1" />);
+    const items = [...document.querySelectorAll('.se-script > li')].map((li) => `${li.getAttribute('data-depth')}:${li.getAttribute('data-node')}`);
+    expect(items).toEqual(['0:q', '1:x', '1:y', '0:j', '0:e', '0:o']);
+    expect(document.querySelector('[data-node="x"] .se-via')?.textContent).toBe('↳ Sim');
+    expect(document.querySelector('[data-node="j"] .se-came-from')?.textContent).toMatch(/^Coming from: .+, .+$/);
+    expect(document.querySelector('[data-node="o"] .se-unreachable-badge')).not.toBeNull();
+    // mover continua sendo pela ordem do array: o passo "o" sobe uma posição no array
+    expect(nodes(store).map((n) => n.id)).toEqual(['q', 'j', 'x', 'y', 'e', 'o']);
+  });
+});
+
+describe('mover no Roteiro guiado pelo fluxo (F3.9, #301)', () => {
+  const shown = () => [...document.querySelectorAll('.se-script > li')].map((li) => li.getAttribute('data-node'));
+  it('onde o fluxo segue o array, ↑/↓ movem e a ordem mostrada muda junto', () => {
+    const store = makeStore();
+    (store.getState().doc.scenes.s1 as { nodes: unknown[] }).nodes = [
+      { id: 'a', type: 'line', text: 'um' },
+      { id: 'b', type: 'line', text: 'dois' },
+      { id: 'c', type: 'end' },
+    ];
+    render(<SceneEditor store={store} initialSceneId="s1" />);
+    const up = (id: string) => within(document.querySelector(`[data-node="${id}"] .se-row`) as HTMLElement).getByRole('button', { name: 'Move up' });
+    fireEvent.click(up('b'));
+    expect(nodes(store).map((n) => n.id)).toEqual(['b', 'a', 'c']);
+    expect(shown()).toEqual(['b', 'a', 'c']);
+  });
+
+  it('onde o destino vem de uma opção ou de "next", os botões ficam desligados (mover não mudaria o que se vê)', () => {
+    const store = makeStore();
+    (store.getState().doc.scenes.s1 as { nodes: unknown[] }).nodes = [
+      { id: 'q', type: 'choice', options: [{ id: 'o1', text: 'Sim', goto: 'x' }, { id: 'o2', text: 'Não', goto: 'y' }] },
+      { id: 'j', type: 'line', text: 'junção', next: 'e' },
+      { id: 'x', type: 'line', text: 'ramo sim', next: 'j' },
+      { id: 'y', type: 'line', text: 'ramo não', next: 'j' },
+      { id: 'e', type: 'end' },
+    ];
+    render(<SceneEditor store={store} initialSceneId="s1" />);
+    const btn = (id: string, name: string) => within(document.querySelector(`[data-node="${id}"] .se-row`) as HTMLElement).getByRole('button', { name }) as HTMLButtonElement;
+    for (const id of ['x', 'y', 'j']) {
+      expect(btn(id, 'Move up').disabled, `${id} up`).toBe(true);
+      expect(btn(id, 'Move down').disabled, `${id} down`).toBe(true);
+    }
   });
 });

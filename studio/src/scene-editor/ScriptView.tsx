@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useT } from '../i18n';
 import { uuidv7 } from '../project-manager/ids';
 import { addNode, moveNode, removeNode, runCommand } from './commands';
 import { useEditor } from './context';
+import { canMoveInFlow, flowOrder } from './flow';
 import { planMoveNode } from './move';
 import { Field } from './fields';
 import { NODE_TYPES, summarizeNode, type NodeType, type SceneNode } from './nodes';
@@ -33,7 +34,7 @@ export function AddNodeMenu({ afterId, label }: { afterId?: string; label?: stri
   );
 }
 
-/** Vista de roteiro: a lista plana de nós na ordem do array, com a fala editável na própria linha. */
+/** Vista de roteiro: os passos na ordem em que a história é jogada (F3.9), com a fala editável na própria linha. */
 export function ScriptView({ nodes, start, selected, onSelect, onError }: { nodes: SceneNode[]; start?: string; selected: string | null; onSelect: (id: string) => void; onError: (e: unknown) => void }) {
   const t = useT();
   const ctx = useEditor();
@@ -41,6 +42,8 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
   const name = (id: string): string => ctx.characters.find((c) => c.id === id)?.name ?? id;
   const sceneTitle = (id: string): string => ctx.scenes.find((s) => s.id === id)?.title ?? id;
   const tr = { t, sceneTitle, stepName: (id: string) => ctx.nodeLabels[id] ?? id };
+  const rows = useMemo(() => flowOrder(nodes, start, t), [nodes, start, t]);
+  const stepLabel = (id: string): string => (ctx.nodeLabels[id] ?? id).replace(/^\d+\.\s*/, '');
   const [moveNotice, setMoveNotice] = useState<string[]>([]);
   // F5.11: o filtro mostra só os passos com anotação do autor (a anotação em si aparece sob cada passo).
   const [onlyNotes, setOnlyNotes] = useState(false);
@@ -85,16 +88,22 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
       </label>
     )}
     <ol className="se-script" aria-label={t('studio/scene/view_script')}>
-      {nodes.map((node, i) => {
+      {rows.map((row, r) => {
+        const node = row.node;
         if (onlyNotes && noteOf(node).trim() === '') return null;
+        const i = nodes.findIndex((n) => n.id === node.id);
         const skipped = stepView(stream, node) === 'skipped';
         const band = node.censor === 'only' ? t('studio/stream/only_censored') : node.censor === 'skip' ? t('studio/stream/only_uncensored') : null;
         const speaker = typeof node.speaker === 'string' && node.speaker ? `${name(node.speaker)}: ` : '';
         return (
-        <li key={node.id} data-node={node.id} className={node.id === selected ? 'selected' : undefined}>
+        <li key={node.id} data-node={node.id} data-depth={row.depth} className={[node.id === selected ? 'selected' : '', row.unreachable ? 'se-unreachable' : ''].filter(Boolean).join(' ') || undefined} style={row.depth ? { marginLeft: `${row.depth * 1.5}rem` } : undefined}>
+          {row.unreachable && !rows[r - 1]?.unreachable && <p className="se-flow-heading">{t('studio/scene/flow/unreachable_heading')}</p>}
+          {row.via !== undefined && <p className="se-via">↳ {row.via}</p>}
           <div className="se-row" onClick={() => onSelect(node.id)}>
             <span className="se-type">{t(`studio/scene/node/${node.type}`)}</span>
             {node.id === start && <span className="se-start">{t('studio/scene/start_badge')}</span>}
+            {row.unreachable && <span className="se-unreachable-badge">{t('studio/scene/flow/unreachable')}</span>}
+            {row.cameFrom.length > 0 && <span className="se-came-from">{t('studio/scene/flow/came_from', { steps: row.cameFrom.map(stepLabel).join(', ') })}</span>}
             {band && canCensor(node) && (
               <span className={`sm-band sm-band-${node.censor as string}`} title={t('studio/nav/stream_mark')}>
                 {band}
@@ -114,10 +123,10 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
               <span className="se-summary">{summarizeNode(node, name, tr)}</span>
             )}
             <span className="se-actions" onClick={(e) => e.stopPropagation()}>
-              <button type="button" aria-label={t('studio/scene/move_up')} disabled={i === 0} onClick={move(node.id, i - 1)}>
+              <button type="button" aria-label={t('studio/scene/move_up')} disabled={!canMoveInFlow(rows, nodes, r, -1)} onClick={move(node.id, i - 1)}>
                 ↑
               </button>
-              <button type="button" aria-label={t('studio/scene/move_down')} disabled={i === nodes.length - 1} onClick={move(node.id, i + 1)}>
+              <button type="button" aria-label={t('studio/scene/move_down')} disabled={!canMoveInFlow(rows, nodes, r, 1)} onClick={move(node.id, i + 1)}>
                 ↓
               </button>
               <button type="button" aria-label={t('studio/scene/remove')} onClick={act(() => runCommand(ctx.store, removeNode, { sceneId: ctx.sceneId, nodeId: node.id }))}>

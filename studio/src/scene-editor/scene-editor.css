@@ -38,6 +38,12 @@
 
 .se-start { font-size: .75em; padding: 0 .4rem; border-radius: .5rem; background: #bbf7d0; color: #14532d; margin-left: .3rem; }
 
+/* F3.9: Roteiro na ordem do fluxo */
+.se-via { margin: .25rem 0 0; font-size: .8em; opacity: .75; }
+.se-came-from { font-size: .75em; opacity: .75; margin-left: .3rem; }
+.se-flow-heading { margin: .75rem 0 .25rem; font-size: .8em; font-weight: 600; opacity: .8; }
+.se-unreachable { opacity: .7; }
+.se-unreachable-badge { font-size: .75em; padding: 0 .4rem; border-radius: .5rem; background: #fde68a; color: #78350f; margin-left: .3rem; }
 .se-note { margin: .15rem 0 0 6rem; font-size: .8em; font-style: italic; color: #92400e; white-space: pre-wrap; }
 .se-card .se-note { margin: .25rem 0 0; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .se-notes-filter { display: flex; gap: .4rem; align-items: center; font-size: .85em; margin: .25rem 0; }
