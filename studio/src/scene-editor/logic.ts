@@ -22,6 +22,8 @@ export interface VarInfo {
   values?: string[];
   labels?: Record<string, string>;
   writable: boolean;
+  /** `on_overflow: reject`: um efeito que passa do limite desfaz a transação (F3.14). */
+  reject?: boolean;
 }
 
 export const VAR_GROUPS = ['global', 'character', 'chapter', 'scene', 'sys', 'other'] as const;
@@ -49,7 +51,7 @@ interface VarDef extends Json {
   key: string;
   name?: string;
   type: VarType;
-  constraints?: { min?: number; max?: number; values?: string[]; labels?: Record<string, string> };
+  constraints?: { min?: number; max?: number; values?: string[]; labels?: Record<string, string>; on_overflow?: string };
   derived?: unknown;
   characters?: string[];
 }
@@ -65,6 +67,7 @@ function fromDef(def: VarDef, id: string, label: string, group: VarInfo['group']
     ...(c.max !== undefined && { max: c.max }),
     ...(c.values && { values: c.values }),
     ...(c.labels && { labels: c.labels }),
+    ...(c.on_overflow === 'reject' && { reject: true }),
     writable: def.derived === undefined,
   };
 }

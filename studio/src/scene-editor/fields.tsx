@@ -5,6 +5,7 @@ import { Notice, SchemaForm } from '../ui';
 import { runCommand, setField } from './commands';
 import { useEditor, useEditorLite, type EditorContext, type EditorLiteContext } from './context';
 import { useJsonDrafts } from './json-drafts';
+import { effectMayFail, guardFor } from './failure-hints';
 import { FormatField, PluginOutcomes } from './PluginForm';
 import { ConditionsEditor, EffectsEditor } from './LogicEditor';
 import type { FieldSpec } from './inspector-spec';
@@ -248,9 +249,28 @@ function FieldBody({ node, spec, base = '', ctx }: { node: SceneNode; spec: Fiel
     case 'conditions':
       control = <ConditionsEditor value={value} onChange={(v, typing) => write(Array.isArray(v) && v.length === 0 && spec.optional ? undefined : v, typing)} />;
       break;
-    case 'effects':
-      control = <EffectsEditor value={value} onChange={(v, typing) => write(v.length === 0 && spec.optional ? undefined : v, typing)} />;
+    case 'effects': {
+      const risky = (Array.isArray(value) ? (value as Json[]) : []).filter((e) => effectMayFail(e, ctx.variables ?? []));
+      const inItem = base.startsWith('/options') || base.startsWith('/hotspots');
+      const guards = risky.map((e) => guardFor(e, ctx.variables ?? [])).filter((g): g is Json => g !== undefined);
+      control = (
+        <>
+          <EffectsEditor value={value} onChange={(v, typing) => write(v.length === 0 && spec.optional ? undefined : v, typing)} />
+          {risky.length > 0 && !inItem && node.type === 'effects' && !node.on_fail && <Notice tone="info">{t('studio/scene/hint/may_fail_node')}</Notice>}
+          {risky.length > 0 && inItem && getValue(node, `${base}/enabled_if`) === undefined && (
+            <Notice tone="info">
+              {t('studio/scene/hint/may_fail_item')}{' '}
+              {guards.length > 0 && (
+                <button type="button" onClick={() => runCommand(ctx.store, setField, { sceneId: ctx.sceneId, nodeId: node.id, path: `${base}/enabled_if`, value: guards })}>
+                  {t('studio/scene/hint/suggest_enabled_if')}
+                </button>
+              )}
+            </Notice>
+          )}
+        </>
+      );
       break;
+    }
     case 'params': {
       const def = ctx.activityDefs?.[String((node as Json).activity ?? '')];
       control = def?.params_schema?.properties ? (

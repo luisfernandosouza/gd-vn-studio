@@ -970,3 +970,35 @@ describe('grafo: organizar (F5.3, #317)', () => {
     expect((store.getState().doc.scenes.s1!.nodes as { editor?: unknown }[])[0]!.editor).toEqual({ x: 10, y: 20 });
   });
 });
+
+describe('efeito que pode falhar sugere Se falhar e Habilitada se (F3.14, #306)', () => {
+  const setup = (nodesList: unknown[]) => {
+    const store = makeStore();
+    const doc = store.getState().doc as unknown as { variables: unknown; scenes: Record<string, { nodes: unknown[] }> };
+    doc.variables = { global: [{ key: 'dinheiro', name: 'Dinheiro', type: 'integer', default: 50, constraints: { min: 0, on_overflow: 'reject' } }, { key: 'livre', name: 'Livre', type: 'integer', default: 0 }] };
+    doc.scenes.s1!.nodes = nodesList;
+    render(<SceneEditor store={store} initialSceneId="s1" initialNodeId={(nodesList[0] as { id: string }).id} />);
+    return store;
+  };
+
+  it('passo de efeitos: avisa para definir Se falhar, e some quando já há destino', () => {
+    setup([{ id: 'f', type: 'effects', effects: [{ op: 'subtract', variable: 'global.dinheiro', value: 10 }] }, { id: 'e', type: 'end' }]);
+    expect(screen.getByText(/This effect can fail/)).toBeVisible();
+    cleanup();
+    setup([{ id: 'f', type: 'effects', on_fail: 'e', effects: [{ op: 'subtract', variable: 'global.dinheiro', value: 10 }] }, { id: 'e', type: 'end' }]);
+    expect(screen.queryByText(/This effect can fail/)).toBeNull();
+  });
+
+  it('variável sem reject não avisa', () => {
+    setup([{ id: 'f', type: 'effects', effects: [{ op: 'subtract', variable: 'global.livre', value: 10 }] }, { id: 'e', type: 'end' }]);
+    expect(screen.queryByText(/This effect can fail/)).toBeNull();
+  });
+
+  it('opção que pode falhar: sugere a condição "tem pelo menos o que será tirado"', () => {
+    const store = setup([{ id: 'c', type: 'choice', prompt: 'Comprar?', options: [{ id: 'o1', text: 'Comprar', effects: [{ op: 'subtract', variable: 'global.dinheiro', value: 10 }] }] }]);
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest the condition' }));
+    const opt = (nodes(store)[0] as unknown as { options: { enabled_if?: unknown }[] }).options[0]!;
+    expect(opt.enabled_if).toEqual([{ variable: 'global.dinheiro', operator: 'greater_than_or_equal', value: 10 }]);
+    expect(screen.queryByText(/This effect can fail/)).toBeNull();
+  });
+});
