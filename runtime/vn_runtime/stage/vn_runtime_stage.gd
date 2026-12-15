@@ -103,6 +103,8 @@ var _backdrop: ColorRect = null
 var _bg_holder: Node2D = null
 var _bg_view: Node2D = null
 var _ui_connected: Object = null
+var _assets_connected: Object = null
+var _assets_redraw_pending := false
 
 ## Cenário atual: { asset: String | null, set: String | null, set_states: {} }.
 var _bg: Dictionary = {"asset": null, "set": null, "set_states": {}}
@@ -185,11 +187,14 @@ func attach(parent: Node) -> void:
 	_root.tree_exiting.connect(_on_tree_exiting)
 	parent.add_child(_root)
 	_connect_ui()
+	_connect_assets()
 	_redraw_all()
 
 
 func detach() -> void:
 	_disconnect_ui()
+	_disconnect_assets()
+	_assets_redraw_pending = false
 	_kill_tweens()
 	if _interaction != null:
 		_interaction.detach()
@@ -453,6 +458,49 @@ func _connect_ui() -> void:
 	if m.ui.has_signal("set_target_action"):
 		m.ui.connect("set_target_action", _on_set_target_action)
 	m.ui.connect("setting_changed", _on_setting_changed)
+
+
+## No painel, o Assets lê os arquivos de forma assíncrona: o primeiro
+## [code]load_asset[/code] devolve [code]null[/code] e o palco desenharia vazio.
+## Ao chegar (asset_ready) ou ao ser trocado (asset_changed), o palco redesenha.
+func _connect_assets() -> void:
+	var m := modules()
+	if m == null or m.assets == null or _assets_connected == m.assets:
+		return
+	_disconnect_assets()
+	_assets_connected = m.assets
+	m.assets.asset_ready.connect(_on_asset_arrived)
+	m.assets.asset_changed.connect(_on_asset_arrived)
+
+
+func _disconnect_assets() -> void:
+	if _assets_connected != null and is_instance_valid(_assets_connected):
+		var a := _assets_connected as VNAssets
+		if a.asset_ready.is_connected(_on_asset_arrived):
+			a.asset_ready.disconnect(_on_asset_arrived)
+		if a.asset_changed.is_connected(_on_asset_arrived):
+			a.asset_changed.disconnect(_on_asset_arrived)
+	_assets_connected = null
+
+
+func _on_asset_arrived(asset_id: String) -> void:
+	if _root == null:
+		return
+	var t := String((_assets_meta.get(asset_id, {}) as Dictionary).get("type", ""))
+	if t.begins_with("audio_") or t == "font":
+		return   # som e fonte não são desenhados pelo palco
+	if _assets_redraw_pending:
+		return
+	_assets_redraw_pending = true
+	_flush_assets_redraw.call_deferred()
+
+
+## Redesenha uma vez por quadro, mesmo que vários assets cheguem juntos.
+func _flush_assets_redraw() -> void:
+	if not _assets_redraw_pending:
+		return
+	_assets_redraw_pending = false
+	_redraw_all()
 
 
 func _disconnect_ui() -> void:

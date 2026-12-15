@@ -42,6 +42,7 @@ func _run_all() -> void:
 		"conteudo_sensivel", "clear_e_detach",
 		"stream_vetores_da_spec", "stream_snapshot_e_restore", "stream_cenario_sem_base_usa_placeholder",
 		"stream_substituta_ao_voltar_a_base", "galeria_marca_cenario",
+		"asset_assincrono_redesenha",
 	]:
 		_run(t)
 	print("%d/%d testes do Stage passaram." % [_passed, _passed + _failed])
@@ -780,4 +781,40 @@ func test_galeria_marca_cenario() -> String:
 	st2.restore({"background": "bg/train_beach", "characters": []})
 	if (m2.saves as FakeSaveManager).profile().get("seen_assets", []) != ["bg/train_beach"]:
 		return "o cenário restaurado também conta"
+	return ""
+
+
+## Painel: o asset chega depois do primeiro pedido (asset_ready) e o palco
+## redesenha, em vez de ficar com o fundo e o sprite vazios (issue #281).
+func test_asset_assincrono_redesenha() -> String:
+	var m := _make()
+	var st := _stage(m)
+	var fa := m.assets as FakeAssets
+	var bg_tex: Texture2D = fa.resources["bg/train_beach"] if fa.resources.has("bg/train_beach") else fa.resources["test/placeholder"]
+	var bg_id := "bg/train_beach" if fa.resources.has("bg/train_beach") else "test/placeholder"
+	var sprite_id := "char/alice/sad"
+	var sprite_tex: Texture2D = fa.resources[sprite_id]
+	fa.resources.erase(bg_id)
+	fa.resources.erase(sprite_id)
+	st.set_background({"asset": bg_id})
+	st.show_character({"character": ALICE, "expression": "sad"})
+	if _bg_view(st).get_node_or_null("Image") != null or _sprite(st, ALICE) != null:
+		return "nada devia ser desenhado antes de o asset chegar"
+	fa.resources[bg_id] = bg_tex
+	fa.resources[sprite_id] = sprite_tex
+	fa.asset_ready.emit(bg_id)
+	fa.asset_ready.emit(sprite_id)
+	st._flush_assets_redraw()
+	var img := _bg_view(st).get_node_or_null("Image") as Sprite2D
+	if img == null or img.texture != bg_tex:
+		return "fundo não redesenhado depois de asset_ready"
+	if _sprite(st, ALICE) == null or _sprite(st, ALICE).texture != sprite_tex:
+		return "sprite não redesenhado depois de asset_ready"
+	# Troca do arquivo (asset_changed) também redesenha.
+	var tex2 := _texture(Vector2i(10, 10))
+	fa.resources[bg_id] = tex2
+	fa.asset_changed.emit(bg_id)
+	st._flush_assets_redraw()
+	if (_bg_view(st).get_node("Image") as Sprite2D).texture != tex2:
+		return "fundo não redesenhado depois de asset_changed"
 	return ""

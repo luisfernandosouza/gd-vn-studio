@@ -20,6 +20,16 @@ extends VNModule
 ## troca [code]/assets/<id>[/code]); DM §10.1, §10.4. Tarefa: M4-07.
 
 
+## Um asset pedido por [method load_asset] no modo assíncrono (painel) chegou;
+## [method load_asset] agora o devolve.
+signal asset_ready(asset_id: String)
+## Não foi possível ler ou decodificar o asset ([param message] em linguagem simples).
+signal asset_failed(asset_id: String, message: String)
+## Há uma versão nova do asset (troca [code]/assets/<id>[/code]): quem o mostra
+## deve pedir de novo por [method load_asset].
+signal asset_changed(asset_id: String)
+
+
 func module_id() -> StringName:
 	return &"assets"
 
