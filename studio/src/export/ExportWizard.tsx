@@ -2,6 +2,7 @@ import '../settings/settings.css';
 import './export.css';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { DocumentStore, LogicalDocument } from '../document';
+import { createPoint, tagPointWithBuild, type HistoryPoint } from '../history';
 import { useT } from '../i18n';
 import { useDocumentSession } from '../document/session';
 import { useReveal } from '../navigation/reveal';
@@ -224,6 +225,15 @@ export function ExportWizard({ fs, store: given, io: givenIo, validate, onClose 
         setStep(0);
         return;
       }
+      // Ponto automático antes de cada build (BS §9.3): grava o que falta e guarda o estado que vai gerar o build.
+      let point: HistoryPoint | null = null;
+      try {
+        await store.flush();
+        point = await createPoint(fs, root, { kind: 'build', reason: 'before-build' });
+      } catch (e) {
+        // o ponto é uma segurança a mais; não impede o build, mas o autor vê que ele não foi criado
+        setLog((prev) => [...prev, t('studio/export/point_failed', { error: e instanceof Error ? e.message : String(e) })]);
+      }
       const results: { title?: string; outcome: BuildOutcome }[] = [];
       for (const ed of editions) {
         const both = editions.length > 1;
@@ -231,6 +241,12 @@ export function ExportWizard({ fs, store: given, io: givenIo, validate, onClose 
           { projectRoot: root, platforms: draft.platforms, outDir: both ? `${outDir}/${ed === 'standard' ? 'completa' : 'censurada'}` : outDir, edition: ed, newSaveKey: newKey, ...(pckTemplatesDir() ? { pckTemplates: pckTemplatesDir() as string } : {}) },
           (l) => setLog((prev) => [...prev, l]),
         );
+        const buildId = outcome.manifest?.build_id;
+        if (point && buildId) {
+          await tagPointWithBuild(fs, root, point.id, buildId).catch((e: unknown) =>
+            setLog((prev) => [...prev, t('studio/export/point_tag_failed', { id: buildId, error: e instanceof Error ? e.message : String(e) })]),
+          );
+        }
         results.push({ ...(both ? { title: t(ed === 'standard' ? 'studio/export/edition_full' : 'studio/export/edition_censored') } : {}), outcome });
         // A impressão digital da chave vai para o project.json no primeiro build de release (BS §8.1); o Git a leva às outras máquinas.
         const id = outcome.manifest?.protection?.save_key_id;

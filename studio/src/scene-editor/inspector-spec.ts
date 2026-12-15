@@ -53,6 +53,7 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
   choice: {
     fields: [
       { path: '/prompt', kind: 'textarea', optional: true },
+      { path: '/censored_prompt', kind: 'textarea', optional: true },
       { path: '/speaker', kind: 'character', optional: true },
       { path: '/record', kind: 'text', optional: true, format: 'varref' },
     ],
@@ -60,6 +61,7 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
       key: 'options',
       fields: [
         { path: '/text', kind: 'text' },
+        { path: '/censored_text', kind: 'text', optional: true },
         { path: '/value', kind: 'text', optional: true, format: 'id' },
         { path: '/goto', kind: 'node', optional: true },
         { path: '/visible_if', kind: 'conditions', optional: true },
@@ -79,12 +81,14 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
   interact: {
     fields: [
       { path: '/prompt', kind: 'textarea', optional: true },
+      { path: '/censored_prompt', kind: 'textarea', optional: true },
       { path: '/record', kind: 'text', optional: true, format: 'varref' },
     ],
     list: {
       key: 'hotspots',
       fields: [
         { path: '/label', kind: 'text', optional: true },
+        { path: '/censored_label', kind: 'text', optional: true },
         { path: '/value', kind: 'text', optional: true, format: 'id' },
         { path: '/area', kind: 'json' },
         { path: '/cursor', kind: 'text', optional: true },
@@ -97,6 +101,7 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
     },
     after: [
       { path: '/exit/label', kind: 'text', optional: true },
+      { path: '/exit/censored_label', kind: 'text', optional: true },
       { path: '/exit/goto', kind: 'node', optional: true },
     ],
   },
@@ -118,6 +123,7 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
       { path: '/volume', kind: 'number', optional: true, min: 0, max: 1 },
       { path: '/fade', kind: 'number', optional: true, min: 0 },
       { path: '/caption', kind: 'text', optional: true },
+      { path: '/censored_caption', kind: 'text', optional: true },
     ],
   },
   wait: { fields: [{ path: '/seconds', kind: 'number', min: 0 }, { path: '/skippable', kind: 'bool', optional: true }] },
