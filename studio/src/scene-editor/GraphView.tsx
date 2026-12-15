@@ -9,7 +9,7 @@ import '../stream-mode/stream-mode.css';
 import { canCensor } from '../stream-mode/model';
 import { summarizeNode, type SceneNode } from './nodes';
 
-type CardData = { node: SceneNode; summary: string; typeLabel: string; handles: ReturnType<typeof nodeHandles>; band?: string; isStart?: boolean };
+type CardData = { node: SceneNode; note?: string; summary: string; typeLabel: string; handles: ReturnType<typeof nodeHandles>; band?: string; isStart?: boolean };
 
 function SceneNodeCard({ data, selected }: NodeProps<Node<CardData>>) {
   const t = useT();
@@ -23,6 +23,11 @@ function SceneNodeCard({ data, selected }: NodeProps<Node<CardData>>) {
         <span className={`sm-band sm-band-${data.node.censor as string}`}>{data.band}</span>
       )}
       <p>{data.summary}</p>
+      {data.note && (
+        <p className="se-note" title={data.note}>
+          {data.note}
+        </p>
+      )}
       <ul>
         {handles.map(({ handle, label }) => (
           <li key={handle}>
@@ -52,6 +57,7 @@ export function GraphView({ nodes, start, selected, onSelect, onError }: { nodes
       selected: node.id === selected,
       data: {
         node,
+        note: typeof node.note === 'string' && node.note.trim() ? node.note : undefined,
         summary: summarizeNode(node, name, { t, sceneTitle }),
         typeLabel: t(`studio/scene/node/${node.type}`),
         handles: nodeHandles(node, t),

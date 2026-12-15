@@ -155,6 +155,7 @@
     "studio/scene/f/ending": "Final",
     "studio/scene/f/next": "Próximo passo",
     "studio/scene/f/note": "Anotação do autor",
+    "studio/scene/notes_filter": "Só passos com anotação ({count})",
     "studio/scene/f/censor": "Modo stream",
     "studio/scene/start_badge": "Início",
     "studio/scene/start_here": "Começar a cena aqui",
