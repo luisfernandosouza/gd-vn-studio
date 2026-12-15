@@ -7,7 +7,9 @@ import { MemoryFs } from '../project-manager/memory-fs';
 import { openProject } from '../project-manager/open';
 import { OpenProjectSummary } from '../project-manager/OpenProject';
 import { useProjectSession } from '../project-manager/session';
+import { App } from '../App';
 import { CommandPalette } from './CommandPalette';
+import { allCommands } from './palette-registry';
 import { filterCommands, type PaletteCommand } from './palette-filter';
 
 useI18n.setState({ locale: 'en' });
@@ -41,7 +43,7 @@ describe('paleta de comandos (F5.9, #323)', () => {
     const before = screen.getByRole('button', { name: 'antes' });
     before.focus();
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
-    const box = screen.getByRole('combobox');
+    const box = screen.getByRole('combobox', { name: 'Type a command or a scene name' });
     expect(box).toHaveAttribute('aria-activedescendant');
     expect(screen.getAllByRole('option')[0]).toHaveAttribute('aria-selected', 'true');
     fireEvent.keyDown(box, { key: 'ArrowDown' });
@@ -51,9 +53,9 @@ describe('paleta de comandos (F5.9, #323)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
 
     fireEvent.keyDown(window, { key: 'k', metaKey: true });
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'zzz' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Type a command or a scene name' }), { target: { value: 'zzz' } });
     expect(screen.getByRole('status')).toHaveTextContent('Nothing found.');
-    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' });
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Type a command or a scene name' }), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -64,12 +66,48 @@ describe('paleta de comandos (F5.9, #323)', () => {
     if (opened.status !== 'opened') throw new Error('não abriu');
     useProjectSession.setState({ current: opened.project });
     await openDocumentSession(fs, opened.project);
-    render(<OpenProjectSummary />);
+    render(
+      <>
+        <CommandPalette getCommands={allCommands} />
+        <OpenProjectSummary />
+      </>,
+    );
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'variab' } });
-    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Type a command or a scene name' }), { target: { value: 'variab' } });
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Type a command or a scene name' }), { key: 'Enter' });
     expect(screen.getByRole('tab', { name: /Variables/ })).toHaveAttribute('aria-selected', 'true');
+    // Problemas e Preview sempre abrem (não alternam): escolher duas vezes deixa o painel aberto
+    for (let i = 0; i < 2; i++) {
+      fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+      fireEvent.change(screen.getByRole('combobox', { name: 'Type a command or a scene name' }), { target: { value: 'problems' } });
+      fireEvent.keyDown(screen.getByRole('combobox', { name: 'Type a command or a scene name' }), { key: 'Enter' });
+      expect(screen.getByRole('button', { name: /Problems/ })).toHaveAttribute('aria-pressed', 'true');
+    }
     act(() => undefined);
+    await closeDocumentSession();
+    useProjectSession.setState({ current: null });
+  });
+
+  it('as ações do menu do app (Preferências, Fechar projeto) também estão na paleta', async () => {
+    const fs = new MemoryFs();
+    await createProject(fs, { root: '/p', title: 'Café', defaultLocale: 'pt-BR' });
+    const opened = await openProject(fs, '/p');
+    if (opened.status !== 'opened') throw new Error('não abriu');
+    useProjectSession.setState({ current: opened.project });
+    await openDocumentSession(fs, opened.project);
+    render(<App io={{ fs, pickFolder: async () => null }} />);
+    const ask = (text: string): void => {
+      fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+      fireEvent.change(screen.getByRole('combobox', { name: 'Type a command or a scene name' }), { target: { value: text } });
+    };
+    ask('preferences');
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Type a command or a scene name' }), { key: 'Enter' });
+    ask('back');
+    expect(screen.getAllByRole('option').some((o) => /Back/.test(o.textContent ?? ''))).toBe(true);
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Type a command or a scene name' }), { key: 'Enter' });
+    ask('close project');
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Type a command or a scene name' }), { key: 'Enter' });
+    expect(await screen.findByRole('form', { name: 'New project' })).toBeInTheDocument();
     await closeDocumentSession();
     useProjectSession.setState({ current: null });
   });

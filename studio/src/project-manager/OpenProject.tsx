@@ -18,7 +18,7 @@ import { SaveIndicator } from '../document/DocumentBar';
 import { useSelectionInfo } from '../navigation/selection-info';
 import { useDockRequest } from '../navigation/dock';
 import { useReveal } from '../navigation/reveal';
-import { CommandPalette } from '../navigation/CommandPalette';
+import { CommandSource } from '../navigation/CommandSource';
 import type { PaletteCommand } from '../navigation/palette-filter';
 import { PluginManagerScreen } from '../plugin-manager/PluginManagerScreen';
 import { ProjectSettings } from '../settings/ProjectSettings';
@@ -260,8 +260,8 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
     const panels = t('studio/palette/group_panels');
     const edit = t('studio/palette/group_edit');
     const out: PaletteCommand[] = tabs.map((tab) => ({ id: `tab:${tab.id}`, label: t(tab.label), group: go, run: () => select(tab.id) }));
-    out.push({ id: 'dock:problems', label: t('studio/validation/title'), group: panels, run: () => toggleDock('problems') });
-    if (fs) out.push({ id: 'dock:preview', label: t('studio/preview/panel'), group: panels, run: () => toggleDock('preview') });
+    out.push({ id: 'dock:problems', label: t('studio/validation/title'), group: panels, run: () => setDock('problems') });
+    if (fs) out.push({ id: 'dock:preview', label: t('studio/preview/panel'), group: panels, run: () => setDock('preview') });
     if (store) {
       out.push({ id: 'undo', label: t('studio/scene/undo'), group: edit, run: () => void store.undo() });
       out.push({ id: 'redo', label: t('studio/scene/redo'), group: edit, run: () => void store.redo() });
@@ -273,7 +273,7 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
   };
   return (
     <section className="project-shell" aria-label={project.title}>
-      <CommandPalette getCommands={paletteCommands} />
+      <CommandSource name="project" getCommands={paletteCommands} />
       <EditorTabs view={view} onSelect={select} tabs={tabs} />
       <SplitPane direction="vertical" label={t('studio/dock/resize')} first={content} second={dockPanels} initial={0.6} collapseSecond={dock === null} className="project-split" />
       <DockBar store={store} dock={dock} onToggle={toggleDock} hasPreview={Boolean(fs)} hasExtensions={Boolean(fs && store && manifests.size > 0)} />

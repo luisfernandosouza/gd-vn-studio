@@ -1686,6 +1686,7 @@
     "studio/palette/group_panels": "Paneles",
     "studio/palette/group_edit": "Editar",
     "studio/palette/group_scene": "Escena",
+    "studio/palette/group_app": "Aplicación",
     "studio/assets/manage": "Gestionar",
     "studio/assets/usages": "Dónde se usa",
     "studio/assets/unused": "Todavía no se usa en ningún sitio.",
