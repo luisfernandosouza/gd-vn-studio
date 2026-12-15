@@ -1578,6 +1578,10 @@
     "studio/scene/summary/effects": "Effects: {count}",
     "studio/scene/summary/jump": "Go to {target}",
     "studio/scene/summary/all_characters": "All characters",
-    "studio/scene/stream_skipped": "(does not run in stream mode)"
+    "studio/scene/stream_skipped": "(does not run in stream mode)",
+    "studio/scene/stream_skipped": "(does not run in stream mode)",
+    "studio/media/missing": "File not found for {name}",
+    "studio/media/play": "Play {name}",
+    "studio/media/stop": "Stop {name}"
   }
 }

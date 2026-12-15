@@ -25,4 +25,12 @@ describe('CSP do Studio empacotado', () => {
     }
     expect(connect).not.toMatch(/https:(\s|$)|\*\.|https:\/\/\*/);
   });
+
+  it('libera o protocolo do projeto aberto para imagens e sons (F2.1), sem liberar o disco', () => {
+    for (const name of ['img-src', 'media-src']) {
+      expect(directive(name)).toContain('vnpreview:');
+      expect(directive(name)).toContain('http://vnpreview.localhost');
+      expect(directive(name)).not.toMatch(/file:|\*/);
+    }
+  });
 });

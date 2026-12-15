@@ -1,7 +1,7 @@
 # Visual Novel Studio — Documento de Arquitetura e Especificação Técnica
 
 - **Versão:** 0.1
-- **Status:** Documento inicial de arquitetura
+- **Status:** Documento inicial de arquitetura. **Superado pela [v0.2](00-architecture-design-document-v0.2.md)**; fica como registro histórico.
 - **Objetivo:** Consolidar decisões arquiteturais, especificações propostas e pendências do Visual Novel Studio.
 
 ---

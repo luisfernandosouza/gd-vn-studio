@@ -1578,6 +1578,10 @@
     "studio/scene/summary/effects": "Effetti: {count}",
     "studio/scene/summary/jump": "Vai a {target}",
     "studio/scene/summary/all_characters": "Tutti i personaggi",
-    "studio/scene/stream_skipped": "(non viene eseguito in modalità stream)"
+    "studio/scene/stream_skipped": "(non viene eseguito in modalità stream)",
+    "studio/scene/stream_skipped": "(non viene eseguito in modalità stream)",
+    "studio/media/missing": "File di {name} non trovato",
+    "studio/media/play": "Ascolta {name}",
+    "studio/media/stop": "Ferma {name}"
   }
 }

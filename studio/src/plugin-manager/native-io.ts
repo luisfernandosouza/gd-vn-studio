@@ -18,9 +18,19 @@ function tauriBytes(fs: ProjectFs): BinaryFs {
   };
 }
 
+/** O token do GitHub pelo comando nativo; qualquer falha vira "sem token", nunca erro de instalação. */
+export async function githubTokenFromApp(call: (cmd: string) => Promise<string | null | undefined>): Promise<string | undefined> {
+  try {
+    return (await call('github_token_read')) || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Disco, rede e cache do app. O cache fica em `~/.vnstudio/cache/plugins` (Build System §10.2).
- * O token do GitHub ainda não é lido do chaveiro pelo app: sem ele só repositórios públicos funcionam.
+ * O token do GitHub vem da CLI embutida (`vnstudio github-token`: `VNSTUDIO_GITHUB_TOKEN` ou o chaveiro do sistema, #237);
+ * sem token só repositórios públicos funcionam.
  */
 export async function nativePluginIo(fs: ProjectFs): Promise<PluginManagerIo> {
   if (isTauri()) {
@@ -28,7 +38,7 @@ export async function nativePluginIo(fs: ProjectFs): Promise<PluginManagerIo> {
       fs,
       bytes: tauriBytes(fs),
       http: webHttpGet,
-      githubToken: async () => undefined,
+      githubToken: () => githubTokenFromApp((cmd) => invoke<string | null>(cmd)),
       cacheRoot: await join(await homeDir(), '.vnstudio', 'cache', 'plugins'),
     };
   }

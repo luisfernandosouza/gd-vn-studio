@@ -422,7 +422,7 @@ vnstudio build <pasta-do-projeto> \
 
 A CLI nunca gera chave de saves nova por conta própria quando `build.protection.save_key_id` existe: sem a chave no cofre nem em `VNSTUDIO_SAVE_KEY`, sai com B017 (código 2).
 
-Assinatura na CLI: os perfis são lidos do cofre como no Studio, ou de variáveis de ambiente `VNSTUDIO_SIGN_<PLATAFORMA>_*` para CI (§3.3). O `.github/workflows` de exemplo fica para a próxima revisão.
+Assinatura na CLI: os perfis são lidos do cofre como no Studio, ou de variáveis de ambiente `VNSTUDIO_SIGN_<PLATAFORMA>_*` para CI (§3.3). Um workflow de exemplo para o GitHub Actions está em [`docs/exemplos/ci/vnstudio-build.yml`](../exemplos/ci/vnstudio-build.yml), explicado no [guia da CI](../guias/ci-do-autor.md).
 
 ### 11.1. Build de debug
 

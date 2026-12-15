@@ -1,3 +1,4 @@
+import { AssetThumb } from '../media';
 import '../settings/settings.css';
 import './asset-manager.css';
 import { useMemo, useState, useSyncExternalStore } from 'react';
@@ -292,6 +293,10 @@ export function AssetManager({ fs, pickFolder, pickFiles, initialAssetId }: Asse
           {visible.map((r) => (
             <li key={r.id}>
               <button type="button" aria-current={selected === r.id} onClick={() => setSelected(r.id)}>
+                {/* O nome vem do texto ao lado: a miniatura é só para ver (F2.1). */}
+                <span aria-hidden="true">
+                  <AssetThumb path={r.asset.path} type={r.asset.type} alt={r.id} size={32} />
+                </span>
                 <span className="am-id">{r.id}</span>
                 <span className="am-type">{assetTypeLabel(r.asset.type)}</span>
                 {streamView && r.asset.censored && (

@@ -7,13 +7,21 @@ export async function runtimeAvailable(): Promise<boolean> {
   return isTauri() && (await invoke<boolean>('preview_runtime_available'));
 }
 
+/**
+ * Quantos usuários (Preview do painel, miniaturas de mídia) mantêm o mapa do `vnpreview` aberto. O mapa só
+ * fecha quando o último sai: o Preview não derruba as miniaturas ao parar, e vice-versa (F2.1, #289).
+ */
+let projectUsers = 0;
+
 /** Aponta o mapa de três prefixos do `vnpreview` para o projeto aberto (PP §1.1). */
 export async function openPreviewProject(root: string): Promise<void> {
+  projectUsers += 1;
   if (isTauri()) await invoke('preview_open_project', { root });
 }
 
 export async function closePreviewProject(): Promise<void> {
-  if (isTauri()) await invoke('preview_close_project');
+  projectUsers = Math.max(0, projectUsers - 1);
+  if (projectUsers === 0 && isTauri()) await invoke('preview_close_project');
 }
 
 /** Preview em janela (PP §1.2, M6-11). */

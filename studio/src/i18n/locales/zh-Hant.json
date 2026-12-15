@@ -1578,6 +1578,10 @@
     "studio/scene/summary/effects": "效果：{count}",
     "studio/scene/summary/jump": "前往 {target}",
     "studio/scene/summary/all_characters": "所有角色",
-    "studio/scene/stream_skipped": "（串流模式下不執行）"
+    "studio/scene/stream_skipped": "（串流模式下不執行）",
+    "studio/scene/stream_skipped": "（串流模式下不執行）",
+    "studio/media/missing": "找不到 {name} 的檔案",
+    "studio/media/play": "播放 {name}",
+    "studio/media/stop": "停止 {name}"
   }
 }

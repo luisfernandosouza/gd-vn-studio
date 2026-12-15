@@ -1578,6 +1578,10 @@
     "studio/scene/summary/effects": "効果：{count}",
     "studio/scene/summary/jump": "{target} へ移動",
     "studio/scene/summary/all_characters": "すべてのキャラクター",
-    "studio/scene/stream_skipped": "（ストリームモードでは実行されません）"
+    "studio/scene/stream_skipped": "（ストリームモードでは実行されません）",
+    "studio/scene/stream_skipped": "（ストリームモードでは実行されません）",
+    "studio/media/missing": "{name}のファイルが見つかりません",
+    "studio/media/play": "{name}を再生",
+    "studio/media/stop": "{name}を停止"
   }
 }
