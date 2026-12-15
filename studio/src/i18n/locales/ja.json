@@ -1433,6 +1433,8 @@
     "studio/history_buttons/redo_action": "やり直す: {action}",
     "studio/history_buttons/nothing_undo": "元に戻す操作はありません",
     "studio/history_buttons/nothing_redo": "やり直す操作はありません",
+    "studio/history_list/button": "操作履歴",
+    "studio/history_list/empty": "まだ操作はありません。",
     "studio/document_bar/label": "プロジェクト",
     "studio/save/saved": "すべて保存済み",
     "studio/save/saving": "保存中…",
