@@ -1491,7 +1491,7 @@
     "studio/hist/move_in_graph": "Move in graph",
     "studio/hist/import_translation": "Import translation ({lang})",
     "studio/hist/plugin_edit": "Edit by {plugin}",
-    "studio/hist/plugin_config": "Configuration of {plugin}",
+    "studio/hist/plugin_config": "Change settings of plugin {id}",
     "studio/hist/import_asset": "Import asset",
     "studio/hist/import_assets": "Import {count} assets",
     "studio/hist/asset_field": "Change {key} of {id}",
@@ -1697,6 +1697,9 @@
     "studio/scene/test_no_preview": "Open the Preview first (Preview panel → Open), then try again.",
     "studio/scene/test_not_ready": "The Preview is still starting. Try again in a moment.",
     "studio/scene/test_failed": "Could not start the test: {detail}",
-    "studio/error_boundary/logged": "The error was also saved to {path}."
+    "studio/error_boundary/logged": "The error was also saved to {path}.",
+    "studio/plugins/config/title": "Configure {name}",
+    "studio/plugins/config/no_variables": "No matching variables yet (create one in Variables)",
+    "studio/plugins/config/no_assets": "No matching assets yet (import one in Assets)"
   }
 }

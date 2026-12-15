@@ -1491,7 +1491,7 @@
     "studio/hist/move_in_graph": "Mover en el grafo",
     "studio/hist/import_translation": "Importar traducción ({lang})",
     "studio/hist/plugin_edit": "Edición de {plugin}",
-    "studio/hist/plugin_config": "Configuración de {plugin}",
+    "studio/hist/plugin_config": "Cambiar la configuración del plugin {id}",
     "studio/hist/import_asset": "Importar recurso",
     "studio/hist/import_assets": "Importar {count} recursos",
     "studio/hist/asset_field": "Cambiar {key} de {id}",
@@ -1697,6 +1697,9 @@
     "studio/scene/test_no_preview": "Abre antes la vista previa (panel Vista previa → Abrir) e inténtalo de nuevo.",
     "studio/scene/test_not_ready": "La vista previa aún se está iniciando. Inténtalo de nuevo en un momento.",
     "studio/scene/test_failed": "No se pudo iniciar la prueba: {detail}",
-    "studio/error_boundary/logged": "El error también se guardó en {path}."
+    "studio/error_boundary/logged": "El error también se guardó en {path}.",
+    "studio/plugins/config/title": "Configurar {name}",
+    "studio/plugins/config/no_variables": "Aún no hay variables compatibles (cree una en Variables)",
+    "studio/plugins/config/no_assets": "Aún no hay assets compatibles (importe uno en Assets)"
   }
 }
