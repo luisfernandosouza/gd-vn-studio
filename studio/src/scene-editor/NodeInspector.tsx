@@ -1,7 +1,7 @@
 import { getValue } from '../document';
 import { useT } from '../i18n';
 import { uuidv7 } from '../project-manager/ids';
-import { addItem, removeItem, runCommand, setBackgroundSource, setField, type AddItemArgs } from './commands';
+import { addItem, removeItem, runCommand, setBackgroundSource, setField, setSceneField, type AddItemArgs } from './commands';
 import { useEditor } from './context';
 import { Field } from './fields';
 import { canCensor } from '../stream-mode/model';
@@ -110,8 +110,21 @@ function EndThen({ node }: { node: SceneNode }) {
   );
 }
 
+/** F3.5 (#297): escolhe em qual passo a cena começa. Escolher o primeiro passo apaga `start` (é o padrão). */
+function StartControl({ node, start }: { node: SceneNode; start?: string }) {
+  const t = useT();
+  const ctx = useEditor();
+  if (node.id === start) return <span className="se-start">{t('studio/scene/start_badge')}</span>;
+  const first = ctx.nodeIds[0];
+  return (
+    <button type="button" className="se-start-btn" onClick={() => runCommand(ctx.store, setSceneField, { sceneId: ctx.sceneId, path: '/start', value: node.id === first ? undefined : node.id })}>
+      {t('studio/scene/start_here')}
+    </button>
+  );
+}
+
 /** Inspetor do nó selecionado: campos do tipo (inspector-spec.ts), listas (opções, casos, áreas) e os campos comuns. */
-export function NodeInspector({ node }: { node: SceneNode }) {
+export function NodeInspector({ node, start }: { node: SceneNode; start?: string }) {
   const t = useT();
   const ctx = useEditor();
   const spec = NODE_SPECS[node.type as NodeType];
@@ -122,6 +135,7 @@ export function NodeInspector({ node }: { node: SceneNode }) {
   return (
     <div className="se-inspector" data-node={node.id}>
       <h3>{t(`studio/scene/node/${node.type}`)}</h3>
+      <StartControl node={node} start={start} />
       {node.type === 'background' && <BackgroundSource node={node} />}
       {spec.fields.map((f) => (
         <Field key={f.path} node={node} spec={f} />
