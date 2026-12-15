@@ -380,6 +380,7 @@
     "studio/history/kind/named": "命名",
     "studio/history/kind/build": "构建",
     "studio/history/kind/restore": "还原",
+    "studio/history/build_ids": "（构建 {ids}）",
     "studio/history/git/title": "Git",
     "studio/history/git/send": "发送",
     "studio/history/git/receive": "接收",

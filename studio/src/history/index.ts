@@ -9,6 +9,7 @@ export {
   listPoints,
   pointsToKeep,
   restorePoint,
+  tagPointWithBuild,
   tryCreateAutoPoint,
   type CreatePointOptions,
   type HistoryPoint,

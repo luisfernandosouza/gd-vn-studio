@@ -380,6 +380,7 @@
     "studio/history/kind/named": "Named",
     "studio/history/kind/build": "Build",
     "studio/history/kind/restore": "Restore",
+    "studio/history/build_ids": "(build {ids})",
     "studio/history/git/title": "Git",
     "studio/history/git/send": "Send",
     "studio/history/git/receive": "Receive",

@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { demoMemoryFs, PROJECT_ROOT } from '../../preview/testing';
 import { closeDocumentSession, openDocumentSession } from '../document/session';
+import { listPoints } from '../history';
 import { openProject } from '../project-manager/open';
 import { useProjectSession } from '../project-manager/session';
 import { ExportWizard } from './ExportWizard';
@@ -96,7 +97,7 @@ afterEach(async () => {
 describe('ExportWizard (M7-06)', () => {
   it('exporta a demo para Windows, Linux e Web e mostra o relatório por plataforma', async () => {
     const io = fakeIo();
-    const { store } = await setup(io);
+    const { store, fs } = await setup(io);
     await screen.findByText(/O projeto está pronto para exportar/);
     await advance(1);
     // informações: versão e ícone já estão na demo
@@ -119,6 +120,10 @@ describe('ExportWizard (M7-06)', () => {
       expect(within(row).getByText('5,0 MB')).toBeTruthy();
       expect(within(row).getByText('1 min 05 s')).toBeTruthy();
     }
+    // BS §9.3: um ponto automático antes do build guarda o build_id
+    const points = (await listPoints(fs, PROJECT_ROOT)).filter((p) => p.kind === 'build');
+    expect(points).toHaveLength(1);
+    expect(points[0]).toMatchObject({ reason: 'before-build', buildIds: ['20261129-100000-9f2c1a7b'] });
     expect(screen.getByText(/Studio 1\.0\.0, runtime 1\.0\.0, Godot 4\.7\.2-stable/)).toBeTruthy();
     expect(screen.getByText('vnstudio.fishing 1.0.0')).toBeTruthy();
     expect(screen.getByText(/não foi assinado/)).toBeTruthy();
