@@ -1696,6 +1696,7 @@
     "studio/scene/test_node_hint": "Starts the Preview at the selected step (Shift+F5)",
     "studio/scene/test_no_preview": "Open the Preview first (Preview panel → Open), then try again.",
     "studio/scene/test_not_ready": "The Preview is still starting. Try again in a moment.",
-    "studio/scene/test_failed": "Could not start the test: {detail}"
+    "studio/scene/test_failed": "Could not start the test: {detail}",
+    "studio/error_boundary/logged": "The error was also saved to {path}."
   }
 }

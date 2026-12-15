@@ -1696,6 +1696,7 @@
     "studio/scene/test_node_hint": "Avvia l’anteprima dal passo selezionato (Maiusc+F5)",
     "studio/scene/test_no_preview": "Apri prima l’anteprima (pannello Anteprima → Apri) e riprova.",
     "studio/scene/test_not_ready": "L’anteprima si sta ancora avviando. Riprova tra un attimo.",
-    "studio/scene/test_failed": "Impossibile avviare il test: {detail}"
+    "studio/scene/test_failed": "Impossibile avviare il test: {detail}",
+    "studio/error_boundary/logged": "L'errore è stato salvato anche in {path}."
   }
 }

@@ -1696,6 +1696,7 @@
     "studio/scene/test_node_hint": "Startet die Vorschau beim gewählten Schritt (Umschalt+F5)",
     "studio/scene/test_no_preview": "Öffnen Sie zuerst die Vorschau (Vorschau-Bereich → Öffnen) und versuchen Sie es erneut.",
     "studio/scene/test_not_ready": "Die Vorschau startet noch. Versuchen Sie es gleich noch einmal.",
-    "studio/scene/test_failed": "Der Test konnte nicht gestartet werden: {detail}"
+    "studio/scene/test_failed": "Der Test konnte nicht gestartet werden: {detail}",
+    "studio/error_boundary/logged": "Der Fehler wurde auch in {path} gespeichert."
   }
 }
