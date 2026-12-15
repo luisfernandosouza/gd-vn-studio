@@ -74,6 +74,19 @@
     "studio/preview/debugger": "Débogueur Godot sur 127.0.0.1:{port}",
     "studio/scene/title": "Scènes",
     "studio/scene/new": "Nouvelle scène",
+    "studio/hist/duplicate_scene": "Dupliquer la scène",
+    "studio/scenes/search": "Rechercher une scène",
+    "studio/scenes/global": "Scènes globales",
+    "studio/scenes/none": "Aucune scène ne correspond.",
+    "studio/scenes/actions": "Actions pour {title}",
+    "studio/scenes/rename": "Renommer",
+    "studio/scenes/duplicate": "Dupliquer",
+    "studio/scenes/move_to": "Déplacer vers le chapitre : {chapter}",
+    "studio/scenes/move_global": "En faire une scène globale",
+    "studio/scenes/delete": "Supprimer",
+    "studio/scenes/copy_title": "{title} (copie)",
+    "studio/scenes/rename_label": "Nouveau nom de la scène",
+    "studio/scene/err/scene_in_use": "D’autres scènes se terminent en allant vers celle-ci. Changez leur destination avant de la supprimer.",
     "studio/scene/default_title": "Nouvelle scène",
     "studio/scene/open": "Éditeur de scènes",
     "studio/scene/back": "Retour au résumé",
@@ -1693,6 +1706,7 @@
     "studio/scene/test_node_hint": "Lance l’aperçu à l’étape sélectionnée (Maj+F5)",
     "studio/scene/test_no_preview": "Ouvrez d’abord l’aperçu (panneau Aperçu → Ouvrir), puis réessayez.",
     "studio/scene/test_not_ready": "L’aperçu démarre encore. Réessayez dans un instant.",
-    "studio/scene/test_failed": "Impossible de lancer le test : {detail}"
+    "studio/scene/test_failed": "Impossible de lancer le test : {detail}",
+    "studio/error_boundary/logged": "L'erreur a aussi été enregistrée dans {path}."
   }
 }

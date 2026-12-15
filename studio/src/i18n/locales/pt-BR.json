@@ -74,6 +74,19 @@
     "studio/preview/debugger": "Depurador do Godot em 127.0.0.1:{port}",
     "studio/scene/title": "Cenas",
     "studio/scene/new": "Nova cena",
+    "studio/hist/duplicate_scene": "Duplicar cena",
+    "studio/scenes/search": "Buscar cena",
+    "studio/scenes/global": "Cenas globais",
+    "studio/scenes/none": "Nenhuma cena combina.",
+    "studio/scenes/actions": "Ações de {title}",
+    "studio/scenes/rename": "Renomear",
+    "studio/scenes/duplicate": "Duplicar",
+    "studio/scenes/move_to": "Mover para o capítulo: {chapter}",
+    "studio/scenes/move_global": "Tornar cena global",
+    "studio/scenes/delete": "Apagar",
+    "studio/scenes/copy_title": "{title} (cópia)",
+    "studio/scenes/rename_label": "Novo nome da cena",
+    "studio/scene/err/scene_in_use": "Outras cenas terminam indo para esta. Mude para onde elas vão antes de apagar.",
     "studio/scene/default_title": "Nova cena",
     "studio/scene/open": "Editor de cenas",
     "studio/scene/back": "Voltar ao resumo",
@@ -1693,6 +1706,7 @@
     "studio/scene/test_node_hint": "Começa o Preview no passo selecionado (Shift+F5)",
     "studio/scene/test_no_preview": "Abra o Preview antes (painel Preview → Abrir) e tente de novo.",
     "studio/scene/test_not_ready": "O Preview ainda está iniciando. Tente de novo em instantes.",
-    "studio/scene/test_failed": "Não foi possível começar o teste: {detail}"
+    "studio/scene/test_failed": "Não foi possível começar o teste: {detail}",
+    "studio/error_boundary/logged": "O erro também foi gravado em {path}."
   }
 }

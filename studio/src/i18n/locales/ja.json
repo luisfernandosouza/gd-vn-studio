@@ -74,6 +74,19 @@
     "studio/preview/debugger": "Godotデバッガ 127.0.0.1:{port}",
     "studio/scene/title": "シーン",
     "studio/scene/new": "新しいシーン",
+    "studio/hist/duplicate_scene": "シーンを複製",
+    "studio/scenes/search": "シーンを検索",
+    "studio/scenes/global": "グローバルシーン",
+    "studio/scenes/none": "一致するシーンがありません。",
+    "studio/scenes/actions": "{title} の操作",
+    "studio/scenes/rename": "名前を変更",
+    "studio/scenes/duplicate": "複製",
+    "studio/scenes/move_to": "章へ移動：{chapter}",
+    "studio/scenes/move_global": "グローバルシーンにする",
+    "studio/scenes/delete": "削除",
+    "studio/scenes/copy_title": "{title}（コピー）",
+    "studio/scenes/rename_label": "新しいシーン名",
+    "studio/scene/err/scene_in_use": "他のシーンがこのシーンへ移って終わります。削除する前に、その行き先を変更してください。",
     "studio/scene/default_title": "新しいシーン",
     "studio/scene/open": "シーンエディター",
     "studio/scene/back": "概要に戻る",
@@ -1693,6 +1706,7 @@
     "studio/scene/test_node_hint": "選択したステップからプレビューを開始します (Shift+F5)",
     "studio/scene/test_no_preview": "先にプレビューを開いてください（プレビューパネル → 開く）。",
     "studio/scene/test_not_ready": "プレビューはまだ起動中です。しばらくしてからもう一度お試しください。",
-    "studio/scene/test_failed": "テストを開始できませんでした: {detail}"
+    "studio/scene/test_failed": "テストを開始できませんでした: {detail}",
+    "studio/error_boundary/logged": "このエラーは {path} にも保存されました。"
   }
 }

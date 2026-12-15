@@ -3,7 +3,7 @@ import { createDocumentStore, type DocumentStore, type LogicalDocument } from '.
 import { planSave } from '../document/logical-document';
 import { MemoryFs } from '../project-manager/memory-fs';
 import { runCommand } from '../scene-editor/commands';
-import { addChapterGroup, deleteChapter, applyPreset, createChapter, deleteScene, moveScene, removeChapterGroup, setChapterField, setOnExhausted, setSceneGroup, setSchedulingField } from './commands';
+import { addChapterGroup, deleteChapter, applyPreset, createChapter, deleteScene, duplicateScene, moveScene, removeChapterGroup, setChapterField, setOnExhausted, setSceneGroup, setSchedulingField } from './commands';
 import { detectPreset, priorityLevel, PRESETS } from './model';
 
 function makeStore(): DocumentStore {
@@ -186,3 +186,54 @@ describe('apagar capítulo (F4.2)', () => {
     expect(() => t.run(deleteChapter, { chapterId: 'c1', scenes: 'global' })).not.toThrow();
   });
 });
+
+type CopyNode = { id: string; next?: string; options: { id: string; goto?: string }[]; on_result: { outcomes: Record<string, string> }; on_error?: string; cases: { id: string; goto: string }[]; else?: string; params: unknown };
+
+describe('duplicateScene (F3.11)', () => {
+  const graph = {
+    id: 'orig', chapter: 'c1', title: 'Original', start: 'b',
+    nodes: [
+      { id: 'a', type: 'line', text: 'oi', next: 'c' },
+      { id: 'b', type: 'choice', options: [{ id: 'o1', text: 'x', goto: 'c' }, { id: 'o2', text: 'y' }] },
+      { id: 'c', type: 'plugin', activity: 'fishing.game', params: { id: 'a' }, on_result: { outcomes: { won: 'a', lost: 'd' } }, on_error: 'd' },
+      { id: 'd', type: 'branch', cases: [{ id: 'k1', conditions: [], goto: 'a' }], else: 'e' },
+      { id: 'e', type: 'end' },
+    ],
+  };
+  const dup = () => {
+    const s = makeStore();
+    s.applyEdit([{ op: 'add', path: '/scenes/orig', value: graph }], { label: 'x', autoTest: true });
+    let n = 0;
+    runCommand(s, duplicateScene, { sceneId: 'orig', newId: 'copia', title: 'Original (cópia)', makeId: () => `novo${++n}` });
+    return s;
+  };
+
+  it('copia a cena com ids novos e reaponta tudo para dentro da cópia, sem mexer no original', () => {
+    const s = dup();
+    const copy = s.getState().doc.scenes.copia as { id: string; title: string; chapter: string; start: string; nodes: CopyNode[] };
+    expect(copy).toMatchObject({ id: 'copia', title: 'Original (cópia)', chapter: 'c1' });
+    const ids = copy.nodes.map((n) => n.id as string);
+    expect(new Set(ids).size).toBe(5);
+    expect(ids.every((id) => id.startsWith('novo'))).toBe(true);
+    const [a, b, c, d] = copy.nodes;
+    expect(copy.start).toBe(b!.id);
+    expect(a!.next).toBe(c!.id);
+    expect(b!.options[0]!.goto).toBe(c!.id);
+    expect(c!.on_result.outcomes).toEqual({ won: a!.id, lost: d!.id });
+    expect(c!.on_error).toBe(d!.id);
+    expect(d!.cases[0]!.goto).toBe(a!.id);
+    expect(d!.else).toBe(ids[4]);
+    // itens ganham id novo; `id` dentro de params de plugin é dado do autor e fica
+    expect(b!.options.map((o: { id: string }) => o.id).every((id: string) => id.startsWith('novo'))).toBe(true);
+    expect(c!.params).toEqual({ id: 'a' });
+    expect((s.getState().doc.scenes.orig as { nodes: { id: string }[] }).nodes.map((n) => n.id)).toEqual(['a', 'b', 'c', 'd', 'e']);
+  });
+
+  it('não vira entry_scene de ninguém e Ctrl+Z remove a cópia num passo', () => {
+    const s = dup();
+    expect((s.getState().doc.chapters.c1 as { entry_scene?: string }).entry_scene).toBe('s1');
+    s.undo();
+    expect(s.getState().doc.scenes.copia).toBeUndefined();
+  });
+});
+
