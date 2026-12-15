@@ -1,4 +1,5 @@
 import { AssetThumb } from '../media';
+import { AssetManage } from './AssetManage';
 import '../settings/settings.css';
 import './asset-manager.css';
 import { useMemo, useState, useSyncExternalStore } from 'react';
@@ -327,6 +328,8 @@ export function AssetManager({ fs, pickFolder, pickFiles, initialAssetId }: Asse
             sections={sections}
             pickFiles={pickFiles}
             onStatus={setStatus}
+            onRenamed={setSelected}
+            onRemoved={() => setSelected(null)}
           />
         )}
       </div>
@@ -334,7 +337,7 @@ export function AssetManager({ fs, pickFolder, pickFiles, initialAssetId }: Asse
   );
 }
 
-function AssetDetail({ id, asset, doc, store, fs, root, sections, pickFiles, onStatus }: {
+function AssetDetail({ id, asset, doc, store, fs, root, sections, pickFiles, onStatus, onRenamed, onRemoved }: {
   id: string;
   asset: AssetRecord;
   doc: LogicalDocument;
@@ -344,6 +347,8 @@ function AssetDetail({ id, asset, doc, store, fs, root, sections, pickFiles, onS
   sections: string[];
   pickFiles?: (title: string) => Promise<string[] | null>;
   onStatus: (s: { kind: 'ok' | 'error'; text: string } | null) => void;
+  onRenamed: (to: string) => void;
+  onRemoved: () => void;
 }) {
   const t = useT();
   const run = <A,>(fn: () => A) => {
@@ -366,6 +371,8 @@ function AssetDetail({ id, asset, doc, store, fs, root, sections, pickFiles, onS
       <p>
         <code>{asset.path}</code> · {assetTypeLabel(asset.type)}
       </p>
+
+      <AssetManage id={id} asset={asset} doc={doc} store={store} fs={fs} root={root} pickFiles={pickFiles} run={run} onStatus={onStatus} onRenamed={onRenamed} onRemoved={onRemoved} />
 
       <fieldset className="ps-section">
         <legend>{t('studio/assets/credit_title')}</legend>

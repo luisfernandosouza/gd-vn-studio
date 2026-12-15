@@ -11,10 +11,13 @@ import type { Json } from '../scene-editor/nodes';
 import {
   addChapterGroup,
   applyPreset,
+  chaptersPointingTo,
   createChapter,
+  deleteChapter,
   deleteScene,
   moveScene,
   removeChapterGroup,
+  scenesOfChapter,
   setChapterField,
   setOnExhausted,
   setSceneGroup,
@@ -194,6 +197,14 @@ export function ChapterManager({ store, initialChapterId }: { store: DocumentSto
               members={(id) => chapterScenes.filter((s) => ((doc.scenes[s.id] as Json).scheduling as Scheduling | undefined)?.exclusive_groups?.includes(id))}
               onAdd={(id) => safe(() => runSceneCommand(store, addChapterGroup, { chapterId: current, id }))}
               onRemove={(id) => safe(() => runSceneCommand(store, removeChapterGroup, { chapterId: current, id }))}
+            />
+            <DeleteChapter
+              key={current}
+              title={titleOf(chapter)}
+              sceneCount={scenesOfChapter(doc, current).length}
+              pointedBy={chaptersPointingTo(doc, current).length}
+              last={chapters.length <= 1}
+              onDelete={(mode) => safe(() => runSceneCommand(store, deleteChapter, { chapterId: current, scenes: mode }))}
             />
           </fieldset>
         )}
@@ -395,4 +406,38 @@ function LogicScope({ store, sceneId, chapterId, withoutSceneVars, children }: {
     };
   }, [doc, store, sceneId, chapterId, withoutSceneVars, t]);
   return <EditorCtx.Provider value={ctx}>{children}</EditorCtx.Provider>;
+}
+
+/** "Apagar capítulo…" (F4.2, #308): pede confirmação e a escolha sobre as cenas do capítulo. */
+function DeleteChapter({ title, sceneCount, pointedBy, last, onDelete }: { title: string; sceneCount: number; pointedBy: number; last: boolean; onDelete: (mode: 'delete' | 'global') => void }) {
+  const t = useT();
+  const [confirming, setConfirming] = useState(false);
+  const [mode, setMode] = useState<'delete' | 'global'>('global');
+  if (!confirming) {
+    return (
+      <button type="button" className="cm-delete-chapter" disabled={last} title={last ? t('studio/chapters/delete_last') : undefined} onClick={() => setConfirming(true)}>
+        {t('studio/chapters/delete_chapter')}
+      </button>
+    );
+  }
+  return (
+    <div role="group" aria-label={t('studio/chapters/delete_confirm')} className="cm-confirm">
+      <p role="alert">
+        {t('studio/chapters/delete_text', { title })}
+        {pointedBy > 0 && ` ${t('studio/chapters/delete_pointed', { count: pointedBy })}`}
+      </p>
+      {sceneCount > 0 && (
+        <div role="radiogroup" aria-label={t('studio/chapters/delete_scenes', { count: sceneCount })}>
+          <label>
+            <input type="radio" name="cm-del-mode" checked={mode === 'global'} onChange={() => setMode('global')} /> {t('studio/chapters/delete_keep', { count: sceneCount })}
+          </label>
+          <label>
+            <input type="radio" name="cm-del-mode" checked={mode === 'delete'} onChange={() => setMode('delete')} /> {t('studio/chapters/delete_with', { count: sceneCount })}
+          </label>
+        </div>
+      )}
+      <button type="button" onClick={() => onDelete(sceneCount > 0 ? mode : 'delete')}>{t('studio/chapters/delete_yes')}</button>
+      <button type="button" onClick={() => setConfirming(false)}>{t('studio/chapters/delete_cancel')}</button>
+    </div>
+  );
 }
