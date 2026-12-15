@@ -1738,6 +1738,14 @@
     "studio/ext/panels": "Panneaux des plugins",
     "studio/ext/run": "Exécuter {id}",
     "studio/ext/show_panel": "Afficher le panneau {id}",
-    "studio/ext/message": "{name} : {message}"
+    "studio/ext/message": "{name} : {message}",
+    "studio/avail/make": "Rendre cette scène disponible",
+    "studio/avail/make_intro": "L’aperçu redémarrera sur cette scène avec :",
+    "studio/avail/make_set": "{variable} devient {value}",
+    "studio/avail/make_cannot": "Les variables seules ne suffisent pas à rendre cette scène disponible :",
+    "studio/avail/make_conflict": "Les conditions sur {variable} demandent des valeurs différentes en même temps.",
+    "studio/avail/make_failed": "L’aperçu n’a pas pu redémarrer avec ces valeurs.",
+    "studio/avail/make_not_running": "Le jeu ne tourne pas dans l’aperçu. Lancez-le d’abord.",
+    "studio/avail/make_remaining": "Même avec les changements, la scène n’est toujours pas disponible :"
   }
 }

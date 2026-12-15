@@ -1738,6 +1738,14 @@
     "studio/ext/panels": "Painéis dos plugins",
     "studio/ext/run": "Executar {id}",
     "studio/ext/show_panel": "Mostrar o painel {id}",
-    "studio/ext/message": "{name}: {message}"
+    "studio/ext/message": "{name}: {message}",
+    "studio/avail/make": "Tornar esta cena disponível",
+    "studio/avail/make_intro": "O Preview vai recomeçar nesta cena com:",
+    "studio/avail/make_set": "{variable} passa a ser {value}",
+    "studio/avail/make_cannot": "Só com variáveis não dá para tornar esta cena disponível:",
+    "studio/avail/make_conflict": "As condições sobre {variable} pedem valores diferentes ao mesmo tempo.",
+    "studio/avail/make_failed": "O Preview não conseguiu recomeçar com estes valores.",
+    "studio/avail/make_not_running": "O jogo não está rodando no Preview. Comece o jogo antes.",
+    "studio/avail/make_remaining": "Mesmo com as mudanças, a cena ainda não está disponível:"
   }
 }
