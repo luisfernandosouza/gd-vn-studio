@@ -84,6 +84,11 @@
 .se-hint { opacity: .7; }
 .se-outcomes { border: 1px solid #8884; margin: 0 0 .5rem; }
 
+.se-search { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-bottom: .5rem; }
+.se-search-results { flex-basis: 100%; max-height: 14rem; overflow: auto; border: 1px solid #8884; border-radius: .3rem; padding: .3rem; }
+.se-search-results ul { list-style: none; margin: 0; padding: 0; }
+.se-search-results button { width: 100%; text-align: left; background: transparent; border: 0; color: inherit; cursor: pointer; padding: .2rem; }
+
 /* F5.4: cor e ícone por tipo de passo */
 .se-type { border-left: .25rem solid hsl(var(--step-hue, 0) 65% 55%); padding-left: .4rem; }
 .se-type-icon { display: inline-block; width: 1.3em; text-align: center; }
