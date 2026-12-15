@@ -48,6 +48,7 @@ describe('cobertura de tradução do editor de cenas (F3.3)', () => {
     expect(sum({ type: 'branch', cases: [] })).toBe(tr('studio/scene/summary/cases', { count: 0 }));
     expect(sum({ type: 'effects', effects: [{}, {}] })).toBe(tr('studio/scene/summary/effects', { count: 2 }));
     expect(sum({ type: 'jump', goto: 'n3' })).toBe(tr('studio/scene/summary/jump', { target: '«n3»' }));
+    expect(sum({ type: 'hide', character: '*' })).toBe(tr('studio/scene/summary/all_characters'));
     expect(sum({ type: 'interact', hotspots: [] })).toBe(tr('studio/scene/summary/hotspots', { count: 0 }));
   });
 

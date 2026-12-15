@@ -100,7 +100,7 @@ export function summarizeNode(node: SceneNode, characterName: (id: string) => st
       return text(node.asset ?? node.set);
     case 'show':
     case 'hide':
-      return node.character === '*' ? '*' : characterName(text(node.character));
+      return node.character === '*' ? (tr ? tr.t('studio/scene/summary/all_characters') : '*') : characterName(text(node.character));
     case 'audio':
       return `${enumText('action', node.action)} · ${enumText('channel', node.channel)}${node.asset ? ` · ${text(node.asset)}` : ''}`;
     case 'wait':

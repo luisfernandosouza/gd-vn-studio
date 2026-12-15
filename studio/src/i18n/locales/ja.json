@@ -1463,6 +1463,7 @@
     "studio/scene/summary/cases": "ケース：{count}",
     "studio/scene/summary/effects": "効果：{count}",
     "studio/scene/summary/jump": "{target} へ移動",
+    "studio/scene/summary/all_characters": "すべてのキャラクター",
     "studio/scene/stream_skipped": "（ストリームモードでは実行されません）"
   }
 }

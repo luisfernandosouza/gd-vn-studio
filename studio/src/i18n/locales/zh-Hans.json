@@ -1463,6 +1463,7 @@
     "studio/scene/summary/cases": "情况：{count}",
     "studio/scene/summary/effects": "效果：{count}",
     "studio/scene/summary/jump": "前往 {target}",
+    "studio/scene/summary/all_characters": "所有角色",
     "studio/scene/stream_skipped": "（流媒体模式下不运行）"
   }
 }

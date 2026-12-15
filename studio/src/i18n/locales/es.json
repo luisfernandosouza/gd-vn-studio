@@ -1463,6 +1463,7 @@
     "studio/scene/summary/cases": "Casos: {count}",
     "studio/scene/summary/effects": "Efectos: {count}",
     "studio/scene/summary/jump": "Ir a {target}",
+    "studio/scene/summary/all_characters": "Todos los personajes",
     "studio/scene/stream_skipped": "(no se ejecuta en modo stream)"
   }
 }
