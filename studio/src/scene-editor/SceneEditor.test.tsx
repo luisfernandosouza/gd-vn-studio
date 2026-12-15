@@ -917,3 +917,21 @@ describe('seleção de vários passos (F5.1, #315)', () => {
     expect([nodes2[0]!.censor, nodes2[1]!.censor, nodes2[2]!.censor]).toEqual(['only', 'only', undefined]);
   });
 });
+
+describe('busca na cena e no projeto (F5.2, #316)', () => {
+  it('acha sem ligar para acento ou caixa e o resultado leva ao passo, inclusive em outra cena', () => {
+    const store = makeStore();
+    const doc = store.getState().doc as unknown as { scenes: Record<string, unknown> };
+    doc.scenes.s2 = { id: 's2', chapter: 'c1', title: 'Cidade', nodes: [{ id: 'x1', type: 'line', text: 'Pescar é bom!' }, { id: 'x2', type: 'end' }] };
+    render(<SceneEditor store={store} initialSceneId="s1" />);
+    fireEvent.change(screen.getByLabelText('Search text'), { target: { value: 'PESCAR' } });
+    // nesta cena: a opção "Pescar" da escolha
+    expect(screen.getByText('1 found')).toBeVisible();
+    fireEvent.change(screen.getByLabelText('Where to search'), { target: { value: 'project' } });
+    expect(screen.getByText('2 found')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /Cidade · step 1/ }));
+    expect(document.querySelector('li[data-node="x1"]')).toHaveClass('selected');
+    fireEvent.change(screen.getByLabelText('Search text'), { target: { value: 'zzz' } });
+    expect(screen.getByText('Nothing found.')).toBeVisible();
+  });
+});

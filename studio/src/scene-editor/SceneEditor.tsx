@@ -15,6 +15,7 @@ import { friendlyError, type FriendlyError } from './friendly-error';
 import { buildCatalog, entitySysVars } from './logic';
 import type { FormSchema } from '../ui/SchemaForm';
 import { GraphView } from './GraphView';
+import { SearchBar } from './SearchBar';
 import { SidePanel } from './SidePanel';
 import { pendingDrafts, useJsonDrafts } from './json-drafts';
 import { AddNodeMenu, ScriptView } from './ScriptView';
@@ -174,6 +175,15 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
               <TestFromButtons sceneId={sceneId} nodeId={selectedNode?.id ?? null} />
               <AddNodeMenu store={store} sceneId={sceneId} />
             </header>
+            <SearchBar
+              doc={doc}
+              sceneId={sceneId}
+              onGo={(sid, nid) => {
+                setChosen(sid);
+                setSelected(nid);
+                requestAnimationFrame(() => document.querySelector(`[data-node="${nid}"]`)?.scrollIntoView?.({ block: 'center' }));
+              }}
+            />
             {error && (
               <Notice tone="error" closeLabel={t('studio/scene/err/close')} onClose={() => setError(null)}>
                 <p>{t(error.key)}</p>
