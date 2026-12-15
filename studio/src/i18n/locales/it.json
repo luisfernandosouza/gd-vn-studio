@@ -1497,7 +1497,7 @@
     "studio/hist/move_in_graph": "Sposta nel grafo",
     "studio/hist/import_translation": "Importa traduzione ({lang})",
     "studio/hist/plugin_edit": "Modifica di {plugin}",
-    "studio/hist/plugin_config": "Configurazione di {plugin}",
+    "studio/hist/plugin_config": "Modifica la configurazione del plugin {id}",
     "studio/hist/import_asset": "Importa asset",
     "studio/hist/import_assets": "Importa {count} asset",
     "studio/hist/asset_field": "Modifica {key} di {id}",
@@ -1703,6 +1703,11 @@
     "studio/scene/test_no_preview": "Apri prima l’anteprima (pannello Anteprima → Apri) e riprova.",
     "studio/scene/test_not_ready": "L’anteprima si sta ancora avviando. Riprova tra un attimo.",
     "studio/scene/test_failed": "Impossibile avviare il test: {detail}",
-    "studio/error_boundary/logged": "L'errore è stato salvato anche in {path}."
+    "studio/error_boundary/logged": "L'errore è stato salvato anche in {path}.",
+    "studio/plugins/config/title": "Configura {name}",
+    "studio/plugins/config/no_variables": "Nessuna variabile compatibile (creane una in Variabili)",
+    "studio/plugins/config/no_assets": "Nessun asset compatibile (importane uno in Asset)",
+    "studio/plugins/config/perm_intro": "{name} ha bisogno di accedere alla variabile scelta.",
+    "studio/plugins/config/save": "Salva e consenti"
   }
 }

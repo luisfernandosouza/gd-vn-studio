@@ -1497,7 +1497,7 @@
     "studio/hist/move_in_graph": "Mover no grafo",
     "studio/hist/import_translation": "Importar tradução ({lang})",
     "studio/hist/plugin_edit": "Edição de {plugin}",
-    "studio/hist/plugin_config": "Configuração de {plugin}",
+    "studio/hist/plugin_config": "Alterar a configuração do plugin {id}",
     "studio/hist/import_asset": "Importar asset",
     "studio/hist/import_assets": "Importar {count} assets",
     "studio/hist/asset_field": "Alterar {key} de {id}",
@@ -1703,6 +1703,11 @@
     "studio/scene/test_no_preview": "Abra o Preview antes (painel Preview → Abrir) e tente de novo.",
     "studio/scene/test_not_ready": "O Preview ainda está iniciando. Tente de novo em instantes.",
     "studio/scene/test_failed": "Não foi possível começar o teste: {detail}",
-    "studio/error_boundary/logged": "O erro também foi gravado em {path}."
+    "studio/error_boundary/logged": "O erro também foi gravado em {path}.",
+    "studio/plugins/config/title": "Configurar {name}",
+    "studio/plugins/config/no_variables": "Ainda não há variável compatível (crie uma em Variáveis)",
+    "studio/plugins/config/no_assets": "Ainda não há asset compatível (importe um em Assets)",
+    "studio/plugins/config/perm_intro": "{name} precisa de acesso à variável que você escolheu.",
+    "studio/plugins/config/save": "Salvar e permitir"
   }
 }

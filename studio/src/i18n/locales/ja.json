@@ -1497,7 +1497,7 @@
     "studio/hist/move_in_graph": "グラフ内で移動",
     "studio/hist/import_translation": "翻訳をインポート（{lang}）",
     "studio/hist/plugin_edit": "{plugin}による編集",
-    "studio/hist/plugin_config": "{plugin}の設定",
+    "studio/hist/plugin_config": "プラグイン {id} の設定を変更",
     "studio/hist/import_asset": "アセットをインポート",
     "studio/hist/import_assets": "アセット{count}件をインポート",
     "studio/hist/asset_field": "{id}の{key}を変更",
@@ -1703,6 +1703,11 @@
     "studio/scene/test_no_preview": "先にプレビューを開いてください（プレビューパネル → 開く）。",
     "studio/scene/test_not_ready": "プレビューはまだ起動中です。しばらくしてからもう一度お試しください。",
     "studio/scene/test_failed": "テストを開始できませんでした: {detail}",
-    "studio/error_boundary/logged": "このエラーは {path} にも保存されました。"
+    "studio/error_boundary/logged": "このエラーは {path} にも保存されました。",
+    "studio/plugins/config/title": "{name} を設定",
+    "studio/plugins/config/no_variables": "該当する変数がありません（「変数」で作成してください）",
+    "studio/plugins/config/no_assets": "該当するアセットがありません（「アセット」で取り込んでください）",
+    "studio/plugins/config/perm_intro": "{name} は選んだ変数へのアクセスが必要です。",
+    "studio/plugins/config/save": "保存して許可"
   }
 }

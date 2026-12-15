@@ -30,3 +30,23 @@ export function localizeParams(manifest: Parameters<typeof pluginText>[0], local
   );
   return { ...schema, properties };
 }
+
+/** `config_schema` com `title`/`description` traduzidos (`config/<prop>/title|description` em `plugin_locales`, Plugin SDK §4.4). */
+export function localizeConfig(manifest: Parameters<typeof pluginText>[0], locale: string, schema: FormSchema): FormSchema {
+  if (!schema.properties) return schema;
+  const properties = Object.fromEntries(
+    Object.entries(schema.properties).map(([prop, p]) => {
+      const title = pluginText(manifest, locale, `config/${prop}/title`, p.title ?? '');
+      const description = pluginText(manifest, locale, `config/${prop}/description`, p.description ?? '');
+      return [prop, { ...p, ...(title ? { title } : {}), ...(description ? { description } : {}) }];
+    }),
+  );
+  return { ...schema, properties };
+}
+
+/** O plugin declara campos de configuração? (sem `properties`, não há formulário a mostrar.) */
+export function hasConfigForm(manifest: { config_schema?: unknown } | undefined): boolean {
+  const schema = manifest?.config_schema as FormSchema | undefined;
+  return !!schema?.properties && Object.keys(schema.properties).length > 0;
+}
+

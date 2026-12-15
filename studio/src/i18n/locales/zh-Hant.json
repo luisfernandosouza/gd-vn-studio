@@ -1497,7 +1497,7 @@
     "studio/hist/move_in_graph": "在圖中移動",
     "studio/hist/import_translation": "匯入翻譯（{lang}）",
     "studio/hist/plugin_edit": "{plugin} 的編輯",
-    "studio/hist/plugin_config": "{plugin} 的設定",
+    "studio/hist/plugin_config": "變更外掛 {id} 的設定",
     "studio/hist/import_asset": "匯入資源",
     "studio/hist/import_assets": "匯入 {count} 個資源",
     "studio/hist/asset_field": "變更 {id} 的 {key}",
@@ -1703,6 +1703,11 @@
     "studio/scene/test_no_preview": "請先開啟預覽（預覽面板 → 開啟），然後重試。",
     "studio/scene/test_not_ready": "預覽仍在啟動，請稍後重試。",
     "studio/scene/test_failed": "無法開始測試：{detail}",
-    "studio/error_boundary/logged": "該錯誤也已儲存到 {path}。"
+    "studio/error_boundary/logged": "該錯誤也已儲存到 {path}。",
+    "studio/plugins/config/title": "設定 {name}",
+    "studio/plugins/config/no_variables": "還沒有符合的變數（請在「變數」中建立）",
+    "studio/plugins/config/no_assets": "還沒有符合的素材（請在「素材」中匯入）",
+    "studio/plugins/config/perm_intro": "{name} 需要存取你所選的變數。",
+    "studio/plugins/config/save": "儲存並允許"
   }
 }

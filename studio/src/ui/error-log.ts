@@ -67,10 +67,19 @@ export function flushErrorLog(): Promise<void> {
   return queue;
 }
 
+/** `JSON.stringify` que não lança (referência circular, BigInt): o log nunca pode ser a causa de um novo erro. */
+function safeStringify(v: unknown): string {
+  try {
+    return JSON.stringify(v) ?? String(v);
+  } catch {
+    return String(v);
+  }
+}
+
 /** Erros fora do React (promessas rejeitadas, exceções em eventos) também vão para o log. */
 export function installGlobalErrorLog(win: Window = window): () => void {
   const describe = (kind: string, reason: unknown): string => {
-    const e = reason instanceof Error ? reason : new Error(typeof reason === 'string' ? reason : JSON.stringify(reason) ?? String(reason));
+    const e = reason instanceof Error ? reason : new Error(typeof reason === 'string' ? reason : safeStringify(reason));
     return [`Visual Novel Studio — ${kind}`, `${e.name}: ${e.message}`, '', e.stack ?? '(no stack)', '', new Date().toISOString()].join('\n');
   };
   const onError = (ev: ErrorEvent): void => void logError(describe('window.onerror', ev.error ?? ev.message));

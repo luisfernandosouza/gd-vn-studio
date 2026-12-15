@@ -19,6 +19,8 @@ export interface FormSchema {
 
 /** Como o chamador desenha os formatos `vn-*` (variável, asset, cena, personagem). Sem isso, vira campo de texto. */
 export interface FormatSlot {
+  /** Nome da propriedade no schema (a chave no objeto). */
+  name: string;
   label: string;
   value: string;
   schema: FormSchema;
@@ -125,7 +127,7 @@ export function SchemaForm({ schema, value, onChange, renderFormat }: { schema: 
         const cur = obj[key];
         const str = typeof cur === 'string' ? cur : '';
         let control: ReactNode;
-        const custom = p.format && renderFormat ? renderFormat(p.format, { label, value: str, schema: p, onChange: (v) => set(key, v) }) : null;
+        const custom = p.format && renderFormat ? renderFormat(p.format, { name: key, label, value: str, schema: p, onChange: (v) => set(key, v) }) : null;
         if (custom) control = custom;
         else if (Array.isArray(p.enum))
           control = (
