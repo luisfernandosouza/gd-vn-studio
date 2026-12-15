@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useStore } from 'zustand';
+import { createStore } from 'zustand/vanilla';
 import { ConnectedAvailabilityPanel } from '../availability/AvailabilityPanel';
 import type { DocumentStore } from '../document';
 import { useT } from '../i18n';
@@ -91,18 +92,10 @@ export function SidePanel({ store, sceneId, selectedNode, start, onGoNode, onOpe
   );
 }
 
+const NO_PROBLEMS = createStore(() => ({ problems: [] as readonly { target: { kind: string; sceneId?: string } }[] }));
+
 /** Quantos problemas a validação já achou nesta cena (o número da aba). */
 function useSceneProblemCount(sceneId: string): number {
   const controller = useValidationSession((s) => s.controller);
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    if (!controller) {
-      setN(0);
-      return;
-    }
-    const count = (st: { problems: readonly { target: { kind: string; sceneId?: string } }[] }): number => st.problems.filter((p) => p.target.kind === 'scene' && p.target.sceneId === sceneId).length;
-    setN(count(controller.store.getState()));
-    return controller.store.subscribe((st) => setN(count(st)));
-  }, [controller, sceneId]);
-  return n;
+  return useStore(controller?.store ?? NO_PROBLEMS, (st) => st.problems.filter((p) => p.target.kind === 'scene' && p.target.sceneId === sceneId).length);
 }

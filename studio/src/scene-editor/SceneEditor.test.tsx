@@ -1,3 +1,6 @@
+import { createStore } from 'zustand/vanilla';
+import { useDockRequest } from '../navigation/dock';
+import { useValidationSession } from '../validation/session';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createDocumentStore, type DocumentStore, type LogicalDocument } from '../document';
@@ -95,12 +98,42 @@ describe('SceneEditor', () => {
     expect(within(row('n1')).getByText('Start')).toBeVisible();
   });
 
-  it('oferece o painel Disponibilidade em qualquer cena (M6-12), sem Preview aberto', () => {
-    render(<SceneEditor store={makeStore()} />);
-    const toggle = screen.getByRole('button', { name: 'Availability' });
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  it('o painel direito tem abas Passo, Disponibilidade e Problemas da cena; a Disponibilidade abre o Preview (F3.2)', () => {
+    render(<SceneEditor store={makeStore()} initialSceneId="s1" initialNodeId="n1" />);
+    const tabs = screen.getAllByRole('tab', { name: /^(Step|Availability|Scene problems)/ });
+    expect(tabs.map((x) => x.textContent)).toEqual(['Step', 'Availability', 'Scene problems']);
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+    expect(within(screen.getByRole('tabpanel')).getAllByLabelText('Text').length).toBeGreaterThan(0);
+    fireEvent.click(tabs[1]!);
+    expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText(/Open the Preview to see why/)).toBeVisible();
+    const before = useDockRequest.getState().seq;
+    fireEvent.click(screen.getByRole('button', { name: 'Open Preview' }));
+    expect(useDockRequest.getState()).toMatchObject({ dock: 'preview', seq: before + 1 });
+    // setas movem entre as abas
+    fireEvent.keyDown(tabs[1]!, { key: 'ArrowRight' });
+    expect(screen.getAllByRole('tab', { name: /Scene problems/ })[0]).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('No problems found in this scene.')).toBeVisible();
+  });
+
+  it('a aba Problemas da cena lista só os da cena aberta e leva ao passo (F3.2)', () => {
+    const problems = [
+      { key: 'a', severity: 'error', code: 'R001', message: 'Passo sem destino', place: 'o passo 2', detail: '', target: { kind: 'scene', sceneId: 's1', nodeId: 'n2' } },
+      { key: 'b', severity: 'warning', code: 'W001', message: 'Outra cena', place: 'x', detail: '', target: { kind: 'scene', sceneId: 'other', nodeId: 'z' } },
+    ];
+    const controller = { store: createStore(() => ({ status: 'ready', problems, revision: 1, failure: null })) } as never;
+    useValidationSession.setState({ controller });
+    try {
+      render(<SceneEditor store={makeStore()} initialSceneId="s1" initialNodeId="n1" />);
+      fireEvent.click(screen.getByRole('tab', { name: 'Scene problems (1)' }));
+      expect(screen.getByText('Passo sem destino')).toBeVisible();
+      expect(screen.queryByText('Outra cena')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Go there' }));
+      expect(screen.getByRole('tab', { name: 'Step' })).toHaveAttribute('aria-selected', 'true');
+      expect(document.querySelector('li[data-node="n2"]')).toHaveClass('selected');
+    } finally {
+      useValidationSession.setState({ controller: null });
+    }
   });
 
   it('o inspetor só grava texto no formato que o schema aceita: Valor e Gravar resposta em (#286)', () => {
