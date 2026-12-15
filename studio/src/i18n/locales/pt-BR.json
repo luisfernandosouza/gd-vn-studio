@@ -1617,6 +1617,17 @@
     "studio/hist/asset_remove": "Apagar asset {id}",
     "studio/hist/asset_rename": "Renomear asset {id} para {to}",
     "studio/hist/asset_retype": "Trocar tipo de {id} para {type}",
-    "studio/hist/asset_replace": "Substituir arquivo de {id}"
+    "studio/hist/asset_replace": "Substituir arquivo de {id}",
+    "studio/chapters/delete_chapter": "Apagar capítulo…",
+    "studio/chapters/delete_last": "O projeto precisa de pelo menos um capítulo.",
+    "studio/chapters/delete_confirm": "Confirmar exclusão do capítulo",
+    "studio/chapters/delete_text": "Apagar o capítulo “{title}”? Desfazer traz o capítulo de volta.",
+    "studio/chapters/delete_pointed": "{count} outro(s) capítulo(s) o listam como próximo; essas entradas serão removidas.",
+    "studio/chapters/delete_scenes": "O que fazer com as {count} cena(s)",
+    "studio/chapters/delete_keep": "Manter as {count} cena(s) como cenas globais",
+    "studio/chapters/delete_with": "Apagar também as {count} cena(s)",
+    "studio/chapters/delete_yes": "Apagar capítulo",
+    "studio/chapters/delete_cancel": "Cancelar",
+    "studio/hist/chapter_delete": "Apagar capítulo"
   }
 }

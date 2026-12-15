@@ -1617,6 +1617,17 @@
     "studio/hist/asset_remove": "删除资源 {id}",
     "studio/hist/asset_rename": "将资源 {id} 重命名为 {to}",
     "studio/hist/asset_retype": "将 {id} 的类型改为 {type}",
-    "studio/hist/asset_replace": "替换 {id} 的文件"
+    "studio/hist/asset_replace": "替换 {id} 的文件",
+    "studio/chapters/delete_chapter": "删除章节…",
+    "studio/chapters/delete_last": "项目至少需要一个章节。",
+    "studio/chapters/delete_confirm": "确认删除章节",
+    "studio/chapters/delete_text": "删除章节“{title}”？撤销可恢复。",
+    "studio/chapters/delete_pointed": "另有 {count} 个章节将其列为下一章；这些条目会被移除。",
+    "studio/chapters/delete_scenes": "如何处理这 {count} 个场景",
+    "studio/chapters/delete_keep": "将 {count} 个场景保留为全局场景",
+    "studio/chapters/delete_with": "同时删除这 {count} 个场景",
+    "studio/chapters/delete_yes": "删除章节",
+    "studio/chapters/delete_cancel": "取消",
+    "studio/hist/chapter_delete": "删除章节"
   }
 }

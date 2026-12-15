@@ -1617,6 +1617,17 @@
     "studio/hist/asset_remove": "Delete asset {id}",
     "studio/hist/asset_rename": "Rename asset {id} to {to}",
     "studio/hist/asset_retype": "Change type of {id} to {type}",
-    "studio/hist/asset_replace": "Replace file of {id}"
+    "studio/hist/asset_replace": "Replace file of {id}",
+    "studio/chapters/delete_chapter": "Delete chapter…",
+    "studio/chapters/delete_last": "The project needs at least one chapter.",
+    "studio/chapters/delete_confirm": "Confirm chapter deletion",
+    "studio/chapters/delete_text": "Delete the chapter “{title}”? Undo brings it back.",
+    "studio/chapters/delete_pointed": "{count} other chapter(s) list it as next; those entries are removed.",
+    "studio/chapters/delete_scenes": "What to do with the {count} scene(s)",
+    "studio/chapters/delete_keep": "Keep the {count} scene(s) as global scenes",
+    "studio/chapters/delete_with": "Delete the {count} scene(s) too",
+    "studio/chapters/delete_yes": "Delete chapter",
+    "studio/chapters/delete_cancel": "Cancel",
+    "studio/hist/chapter_delete": "Delete chapter"
   }
 }

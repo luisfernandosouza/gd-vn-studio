@@ -85,4 +85,19 @@ describe('ChapterManager', () => {
     fireEvent.click(within(legend.closest('fieldset') as HTMLElement).getByRole('button', { name: /Add condition/ }));
     expect(store.getState().doc.chapters.c1).toMatchObject({ completion: { conditions: [{ variable: 'global.skill' }] } });
   });
+
+  it('apagar capítulo: pede confirmação, avisa e deixa as cenas como globais ou apaga junto (F4.2)', () => {
+    const store = makeStore();
+    render(<ChapterManager store={store} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete chapter…' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Delete the chapter “Praia”?');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(store.getState().doc.chapters.c1).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete chapter…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete chapter' }));
+    expect(store.getState().doc.chapters.c1).toBeUndefined();
+    expect((store.getState().doc.scenes.s1 as { chapter: unknown }).chapter).toBeNull();
+    // o capítulo que sobrou não pode ser apagado
+    expect(screen.getByRole('button', { name: 'Delete chapter…' })).toBeDisabled();
+  });
 });

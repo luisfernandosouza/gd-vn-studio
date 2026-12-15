@@ -1617,6 +1617,17 @@
     "studio/hist/asset_remove": "アセット {id} を削除",
     "studio/hist/asset_rename": "アセット {id} を {to} に変更",
     "studio/hist/asset_retype": "{id} の種類を {type} に変更",
-    "studio/hist/asset_replace": "{id} のファイルを置き換え"
+    "studio/hist/asset_replace": "{id} のファイルを置き換え",
+    "studio/chapters/delete_chapter": "章を削除…",
+    "studio/chapters/delete_last": "プロジェクトには少なくとも1つの章が必要です。",
+    "studio/chapters/delete_confirm": "章の削除の確認",
+    "studio/chapters/delete_text": "章「{title}」を削除しますか？ 元に戻すで復元できます。",
+    "studio/chapters/delete_pointed": "他の{count}個の章が次の章として指定しています。その項目は削除されます。",
+    "studio/chapters/delete_scenes": "{count}個のシーンの扱い",
+    "studio/chapters/delete_keep": "{count}個のシーンをグローバルシーンとして残す",
+    "studio/chapters/delete_with": "{count}個のシーンも削除",
+    "studio/chapters/delete_yes": "章を削除",
+    "studio/chapters/delete_cancel": "キャンセル",
+    "studio/hist/chapter_delete": "章を削除"
   }
 }

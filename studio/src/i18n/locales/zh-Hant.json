@@ -1617,6 +1617,17 @@
     "studio/hist/asset_remove": "刪除資源 {id}",
     "studio/hist/asset_rename": "將資源 {id} 重新命名為 {to}",
     "studio/hist/asset_retype": "將 {id} 的類型改為 {type}",
-    "studio/hist/asset_replace": "取代 {id} 的檔案"
+    "studio/hist/asset_replace": "取代 {id} 的檔案",
+    "studio/chapters/delete_chapter": "刪除章節…",
+    "studio/chapters/delete_last": "專案至少需要一個章節。",
+    "studio/chapters/delete_confirm": "確認刪除章節",
+    "studio/chapters/delete_text": "刪除章節「{title}」？復原可還原。",
+    "studio/chapters/delete_pointed": "另有 {count} 個章節將其列為下一章；這些項目會被移除。",
+    "studio/chapters/delete_scenes": "如何處理這 {count} 個場景",
+    "studio/chapters/delete_keep": "將 {count} 個場景保留為全域場景",
+    "studio/chapters/delete_with": "同時刪除這 {count} 個場景",
+    "studio/chapters/delete_yes": "刪除章節",
+    "studio/chapters/delete_cancel": "取消",
+    "studio/hist/chapter_delete": "刪除章節"
   }
 }

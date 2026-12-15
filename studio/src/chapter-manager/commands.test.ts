@@ -3,7 +3,7 @@ import { createDocumentStore, type DocumentStore, type LogicalDocument } from '.
 import { planSave } from '../document/logical-document';
 import { MemoryFs } from '../project-manager/memory-fs';
 import { runCommand } from '../scene-editor/commands';
-import { addChapterGroup, applyPreset, createChapter, deleteScene, moveScene, removeChapterGroup, setChapterField, setOnExhausted, setSceneGroup, setSchedulingField } from './commands';
+import { addChapterGroup, deleteChapter, applyPreset, createChapter, deleteScene, moveScene, removeChapterGroup, setChapterField, setOnExhausted, setSceneGroup, setSchedulingField } from './commands';
 import { detectPreset, priorityLevel, PRESETS } from './model';
 
 function makeStore(): DocumentStore {
@@ -124,5 +124,65 @@ describe('apagar cena', () => {
     const s = makeStore();
     s.applyEdit([{ op: 'add', path: '/scenes/s1/nodes/0/then', value: { scene: 's2' } }] as never);
     expect(() => runCommand(s, deleteScene, { sceneId: 's2' })).toThrow(/terminam indo/);
+  });
+});
+
+describe('apagar capítulo (F4.2)', () => {
+  function withTwo(): DocumentStore {
+    const s = makeStore();
+    s.applyEdit(
+      [
+        { op: 'add', path: '/chapters/c2/next', value: [{ chapter: 'c1' }, { chapter: 'c2' }] },
+        { op: 'add', path: '/chapters/c1/next', value: [{ chapter: 'c2' }] },
+        { op: 'add', path: '/chapters/c1/exclusive_groups', value: [{ id: 'g1' }] },
+        { op: 'add', path: '/scenes/s2/scheduling/exclusive_groups', value: ['g1'] },
+        { op: 'add', path: '/project/chapters/-', value: 'c2' },
+        { op: 'add', path: '/project/start_chapter', value: 'c1' },
+      ],
+      { label: 'x' },
+    );
+    return s;
+  }
+  const d = (s: DocumentStore) => s.getState().doc as LogicalDocument & { project: { chapters: string[]; start_chapter: string } };
+
+  it('apaga o capítulo e as cenas dele, limpa ordem, next e muda o capítulo inicial; undo volta tudo', () => {
+    const s = withTwo();
+    s.run(deleteChapter, { chapterId: 'c1', scenes: 'delete' });
+    expect(d(s).chapters.c1).toBeUndefined();
+    expect(d(s).scenes.s1).toBeUndefined();
+    expect(d(s).scenes.s2).toBeUndefined();
+    expect(d(s).project.chapters).toEqual(['c2']);
+    expect(d(s).project.start_chapter).toBe('c2');
+    expect((d(s).chapters.c2 as { next: unknown }).next).toEqual([{ chapter: 'c2' }]);
+    s.undo();
+    expect(d(s).chapters.c1).toBeDefined();
+    expect(d(s).scenes.s1).toBeDefined();
+    expect(d(s).project.chapters).toEqual(['c1', 'c2']);
+    expect(d(s).project.start_chapter).toBe('c1');
+  });
+
+  it('com "global" as cenas ficam sem capítulo e perdem os grupos do capítulo', () => {
+    const s = withTwo();
+    s.run(deleteChapter, { chapterId: 'c1', scenes: 'global' });
+    expect(d(s).scenes.s1).toMatchObject({ chapter: null });
+    expect(d(s).scenes.s2).toMatchObject({ chapter: null });
+    expect((d(s).scenes.s2 as { scheduling: Record<string, unknown> }).scheduling.exclusive_groups).toBeUndefined();
+  });
+
+  it('remove `next` inteiro quando só apontava para o apagado', () => {
+    const s = withTwo();
+    s.run(deleteChapter, { chapterId: 'c2', scenes: 'delete' });
+    expect((d(s).chapters.c1 as { next?: unknown }).next).toBeUndefined();
+    expect(d(s).project.chapters).toEqual(['c1']);
+  });
+
+  it('recusa apagar o último capítulo e cena apagada que outra cena usa como destino', () => {
+    const s = makeStore();
+    s.run(deleteChapter, { chapterId: 'c2', scenes: 'delete' });
+    expect(() => s.run(deleteChapter, { chapterId: 'c1', scenes: 'delete' })).toThrow(/pelo menos um capítulo/);
+    const t = withTwo();
+    t.applyEdit([{ op: 'add', path: '/scenes/g', value: { id: 'g', chapter: null, title: 'G', nodes: [{ id: 'n', type: 'end', then: { scene: 's1' } }] } }], { label: 'x' });
+    expect(() => t.run(deleteChapter, { chapterId: 'c1', scenes: 'delete' })).toThrow(/terminam indo/);
+    expect(() => t.run(deleteChapter, { chapterId: 'c1', scenes: 'global' })).not.toThrow();
   });
 });

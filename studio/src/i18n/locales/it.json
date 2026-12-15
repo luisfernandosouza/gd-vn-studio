@@ -1617,6 +1617,17 @@
     "studio/hist/asset_remove": "Elimina asset {id}",
     "studio/hist/asset_rename": "Rinomina asset {id} in {to}",
     "studio/hist/asset_retype": "Cambia tipo di {id} in {type}",
-    "studio/hist/asset_replace": "Sostituisci file di {id}"
+    "studio/hist/asset_replace": "Sostituisci file di {id}",
+    "studio/chapters/delete_chapter": "Elimina capitolo…",
+    "studio/chapters/delete_last": "Il progetto richiede almeno un capitolo.",
+    "studio/chapters/delete_confirm": "Conferma eliminazione del capitolo",
+    "studio/chapters/delete_text": "Eliminare il capitolo «{title}»? Annulla lo ripristina.",
+    "studio/chapters/delete_pointed": "{count} altro/i capitolo/i lo elencano come successivo; quelle voci verranno rimosse.",
+    "studio/chapters/delete_scenes": "Cosa fare delle {count} scena/e",
+    "studio/chapters/delete_keep": "Mantieni le {count} scena/e come scene globali",
+    "studio/chapters/delete_with": "Elimina anche le {count} scena/e",
+    "studio/chapters/delete_yes": "Elimina capitolo",
+    "studio/chapters/delete_cancel": "Annulla",
+    "studio/hist/chapter_delete": "Elimina capitolo"
   }
 }

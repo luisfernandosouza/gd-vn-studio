@@ -193,6 +193,75 @@ export const deleteScene: Command<{ sceneId: string }> = {
   },
 };
 
+export interface DeleteChapterArgs {
+  chapterId: string;
+  /** O que fazer com as cenas do capítulo: apagar junto, ou deixá-las como cenas globais. */
+  scenes: 'delete' | 'global';
+}
+
+/** Cenas que estão no capítulo. */
+export const scenesOfChapter = (doc: LogicalDocument, chapterId: string): string[] =>
+  Object.values(doc.scenes).filter((s) => s.chapter === chapterId).map((s) => String(s.id));
+
+/** Capítulos que listam este em `next`, para o aviso antes de apagar. */
+export const chaptersPointingTo = (doc: LogicalDocument, chapterId: string): string[] =>
+  Object.values(doc.chapters).filter((c) => c.id !== chapterId && ((c.next ?? []) as { chapter?: string }[]).some((n) => n.chapter === chapterId)).map((c) => String(c.id));
+
+/**
+ * Apaga o capítulo (F4.2, #308) e desfaz tudo que apontava para ele: a ordem em `project.chapters`, as entradas
+ * `next` de outros capítulos e, se era o capítulo inicial, passa o início para o primeiro que sobrar. Não apaga
+ * o último capítulo (o projeto exige `start_chapter`). Com `scenes: 'delete'`, recusa se uma cena de fora termina
+ * indo para uma cena que sumiria; com `'global'`, as cenas ficam sem capítulo e perdem os grupos dele (R008).
+ * Um passo de undo.
+ */
+export const deleteChapter: Command<DeleteChapterArgs> = {
+  id: 'chapter.delete',
+  label: lab('chapter_delete'),
+  build(doc, { chapterId, scenes }) {
+    chapterOf(doc, chapterId);
+    const others = Object.keys(doc.chapters).filter((id) => id !== chapterId);
+    if (others.length === 0) throw new VNError('VALIDATION_FAILED', 'O projeto precisa de pelo menos um capítulo.');
+    const mine = scenesOfChapter(doc, chapterId);
+    const ops: Operation[] = [];
+    if (scenes === 'delete') {
+      const going = new Set(mine);
+      for (const id of mine) {
+        const from = endsPointingTo(doc, id).filter((sid) => !going.has(sid));
+        if (from.length > 0) throw new VNError('VALIDATION_FAILED', `Outras cenas terminam indo para "${titleOfScene(doc, id)}" (${from.join(', ')}). Mude o destino delas antes de apagar o capítulo.`);
+      }
+      for (const id of mine) ops.push({ op: 'remove', path: `/scenes/${id}` });
+    } else {
+      const groupIds = new Set((((doc.chapters[chapterId] as Json).exclusive_groups ?? []) as { id: string }[]).map((g) => g.id));
+      for (const id of mine) {
+        const scene = sceneOf(doc, id);
+        const sched = scene.scheduling as Scheduling | undefined;
+        const kept = (sched?.exclusive_groups ?? []).filter((g) => !groupIds.has(g));
+        if (sched && kept.length !== (sched.exclusive_groups ?? []).length) ops.push(...setKey(`/scenes/${id}/scheduling`, sched, 'exclusive_groups', kept.length ? kept : undefined));
+        ops.push({ op: 'replace', path: `/scenes/${id}/chapter`, value: null });
+      }
+    }
+    // `next` de outros capítulos (do último índice para o primeiro, para os índices não andarem)
+    for (const cid of others) {
+      const next = ((doc.chapters[cid] as Json).next ?? []) as { chapter?: string }[];
+      const idx = next.map((n, i) => (n.chapter === chapterId ? i : -1)).filter((i) => i >= 0);
+      if (idx.length === next.length && idx.length > 0) ops.push({ op: 'remove', path: `/chapters/${cid}/next` });
+      else for (const i of idx.reverse()) ops.push({ op: 'remove', path: `/chapters/${cid}/next/${i}` });
+    }
+    const project = doc.project as Json;
+    const order = (Array.isArray(project.chapters) ? project.chapters : []) as string[];
+    const at = order.indexOf(chapterId);
+    if (at >= 0) ops.push({ op: 'remove', path: `/project/chapters/${at}` });
+    if (project.start_chapter === chapterId) {
+      const first = order.find((id) => id !== chapterId && doc.chapters[id]) ?? (others[0] as string);
+      ops.push({ op: 'replace', path: '/project/start_chapter', value: first });
+    }
+    ops.push({ op: 'remove', path: `/chapters/${chapterId}` });
+    return ops;
+  },
+};
+
+const titleOfScene = (doc: LogicalDocument, id: string): string => String((doc.scenes[id] as Json | undefined)?.title ?? id);
+
 export interface ChapterGroupArgs {
   chapterId: string;
   id: string;
