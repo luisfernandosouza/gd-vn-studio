@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, within, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MemoryFs } from '../project-manager/memory-fs';
 import { useI18n } from '../i18n';
@@ -65,6 +65,36 @@ describe('desfazer e refazer globais (F1.7, #267)', () => {
     });
     fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
     expect(title(store)).toBe('A');
+  });
+});
+
+describe('painel do histórico de desfazer (F5.10, #324)', () => {
+  afterEach(cleanup);
+
+  it('lista as ações e voltar ou avançar até uma delas desfaz e refaz na ordem', () => {
+    useI18n.getState().setLocale('en');
+    const store = makeStore();
+    render(<DocumentBar store={store} />);
+    act(() => {
+      for (const [i, v] of ['B', 'C', 'D'].entries()) store.applyEdit([{ op: 'replace', path: '/project/title', value: v }], { autoTest: true, label: `Passo ${i + 1}` });
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Action history' }));
+    const panel = screen.getByRole('region', { name: 'Action history' });
+    const items = () => [...panel.querySelectorAll('li')].map((li) => `${li.getAttribute('data-state')}:${li.textContent}`);
+    expect(items()).toEqual(['current:Passo 3', 'done:Passo 2', 'done:Passo 1']);
+    fireEvent.click(within(panel).getByRole('button', { name: 'Passo 1' }));
+    expect(title(store)).toBe('B');
+    expect(items()).toEqual(['undone:Passo 3', 'undone:Passo 2', 'current:Passo 1']);
+    fireEvent.click(within(panel).getByRole('button', { name: 'Passo 3' }));
+    expect(title(store)).toBe('D');
+    expect(items()).toEqual(['current:Passo 3', 'done:Passo 2', 'done:Passo 1']);
+  });
+
+  it('sem ações, diz que está vazio', () => {
+    useI18n.getState().setLocale('en');
+    render(<DocumentBar store={makeStore()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Action history' }));
+    expect(screen.getByText('No actions yet.')).toBeVisible();
   });
 });
 

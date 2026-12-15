@@ -1426,6 +1426,8 @@
     "studio/history_buttons/redo_action": "重做：{action}",
     "studio/history_buttons/nothing_undo": "沒有可復原的操作",
     "studio/history_buttons/nothing_redo": "沒有可重做的操作",
+    "studio/history_list/button": "操作歷史",
+    "studio/history_list/empty": "還沒有操作。",
     "studio/document_bar/label": "專案",
     "studio/save/saved": "已全部儲存",
     "studio/save/saving": "正在儲存…",

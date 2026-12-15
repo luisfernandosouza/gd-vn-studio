@@ -1426,6 +1426,8 @@
     "studio/history_buttons/redo_action": "Ripeti: {action}",
     "studio/history_buttons/nothing_undo": "Niente da annullare",
     "studio/history_buttons/nothing_redo": "Niente da ripetere",
+    "studio/history_list/button": "Cronologia delle azioni",
+    "studio/history_list/empty": "Ancora nessuna azione.",
     "studio/document_bar/label": "Progetto",
     "studio/save/saved": "Tutto salvato",
     "studio/save/saving": "Salvataggio…",

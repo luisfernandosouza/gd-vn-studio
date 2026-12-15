@@ -1426,6 +1426,8 @@
     "studio/history_buttons/redo_action": "Wiederholen: {action}",
     "studio/history_buttons/nothing_undo": "Nichts rückgängig zu machen",
     "studio/history_buttons/nothing_redo": "Nichts zu wiederholen",
+    "studio/history_list/button": "Aktionsverlauf",
+    "studio/history_list/empty": "Noch keine Aktionen.",
     "studio/document_bar/label": "Projekt",
     "studio/save/saved": "Alles gespeichert",
     "studio/save/saving": "Wird gespeichert…",

@@ -1426,6 +1426,8 @@
     "studio/history_buttons/redo_action": "Rétablir : {action}",
     "studio/history_buttons/nothing_undo": "Rien à annuler",
     "studio/history_buttons/nothing_redo": "Rien à rétablir",
+    "studio/history_list/button": "Historique des actions",
+    "studio/history_list/empty": "Aucune action pour l’instant.",
     "studio/document_bar/label": "Projet",
     "studio/save/saved": "Tout est enregistré",
     "studio/save/saving": "Enregistrement…",

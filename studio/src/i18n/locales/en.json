@@ -1426,6 +1426,8 @@
     "studio/history_buttons/redo_action": "Redo: {action}",
     "studio/history_buttons/nothing_undo": "Nothing to undo",
     "studio/history_buttons/nothing_redo": "Nothing to redo",
+    "studio/history_list/button": "Action history",
+    "studio/history_list/empty": "No actions yet.",
     "studio/document_bar/label": "Project",
     "studio/save/saved": "All changes saved",
     "studio/save/saving": "Saving…",
