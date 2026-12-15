@@ -3,6 +3,7 @@ import { listen } from '@tauri-apps/api/event';
 import { open } from '@tauri-apps/plugin-dialog';
 import { checkSaveKey, importSaveKeyFile } from './savekey';
 import type { BuildResultJson, BuildResultPlatform } from '../../../cli/src/build/result';
+import { readNativeBytes } from '../native-bytes';
 
 export type Platform = 'windows' | 'linux' | 'macos' | 'web';
 export type EditionChoice = 'standard' | 'censored' | 'both';
@@ -100,7 +101,7 @@ const tauriExportIo: ExportIo = {
   outputExists: (dir) => invoke<boolean>('export_path_exists', { path: dir }),
   async iconSize(file) {
     try {
-      return pngSize(new Uint8Array(await invoke<number[]>('sheet_read_bytes', { path: file })));
+      return pngSize(await readNativeBytes(file));
     } catch {
       return null;
     }
@@ -119,8 +120,8 @@ const tauriExportIo: ExportIo = {
     const unlisten = await listen<string>('export-log', (e) => onLog(e.payload));
     try {
       const run = await invoke<CliRun>('export_run_build', { request });
-      const bytes = await invoke<number[]>('sheet_read_bytes', { path: run.result_path });
-      const json = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes))) as BuildResultJson;
+      const bytes = await readNativeBytes(run.result_path);
+      const json = JSON.parse(new TextDecoder().decode(bytes)) as BuildResultJson;
       return {
         exitCode: json.exit_code,
         ...(json.error ? { error: json.error } : {}),

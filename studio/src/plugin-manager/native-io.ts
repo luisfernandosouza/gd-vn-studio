@@ -1,6 +1,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { homeDir, join } from '@tauri-apps/api/path';
 import type { ProjectFs } from '../project-manager/fs';
+import { readNativeBytes, writeNativeBytes } from '../native-bytes';
 import { MemoryFs } from '../project-manager/memory-fs';
 import type { BinaryFs, PluginManagerIo } from './io';
 import { webHttpGet } from './io';
@@ -10,10 +11,10 @@ const parentOf = (path: string): string => path.replace(/\\/g, '/').replace(/\/[
 /** Bytes pelos comandos nativos de arquivos binários (`sheet_io.rs`); cria a pasta antes de gravar. */
 function tauriBytes(fs: ProjectFs): BinaryFs {
   return {
-    readBytes: async (path) => new Uint8Array(await invoke<number[]>('sheet_read_bytes', { path })),
+    readBytes: (path) => readNativeBytes(path),
     writeBytes: async (path, data) => {
       await fs.createDir(parentOf(path));
-      await invoke<void>('sheet_write_bytes', { path, contents: Array.from(data) });
+      await writeNativeBytes(path, data);
     },
   };
 }

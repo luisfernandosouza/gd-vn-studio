@@ -1,5 +1,6 @@
-import { invoke, isTauri } from '@tauri-apps/api/core';
+import { isTauri } from '@tauri-apps/api/core';
 import { open, save } from '@tauri-apps/plugin-dialog';
+import { readNativeBytes, writeNativeBytes } from '../native-bytes';
 
 /** Entrada e saída das planilhas: diálogos nativos no app, `download` e `<input type=file>` no navegador. */
 export interface SheetIo {
@@ -17,13 +18,13 @@ const tauriSheetIo: SheetIo = {
     const ext = extOf(fileName);
     const path = await save({ defaultPath: fileName, filters: [{ name: ext === 'csv' ? 'CSV' : 'Excel', extensions: [ext] }] });
     if (!path) return null;
-    await invoke<void>('sheet_write_bytes', { path, contents: Array.from(toBytes(data)) });
+    await writeNativeBytes(path, toBytes(data));
     return path;
   },
   async pickSheet() {
     const picked = await open({ multiple: false, directory: false, title: 'Importar planilha de tradução', filters: [{ name: 'Planilha', extensions: ['xlsx', 'csv'] }] });
     if (typeof picked !== 'string') return null;
-    const bytes = new Uint8Array(await invoke<number[]>('sheet_read_bytes', { path: picked }));
+    const bytes = await readNativeBytes(picked);
     return { name: picked.split(/[\\/]/).pop() ?? picked, bytes };
   },
 };

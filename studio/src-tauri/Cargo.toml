@@ -23,3 +23,8 @@ tauri-plugin-dialog = "2"
 percent-encoding = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
+
+[features]
+# Teste pelo IPC de verdade (`sheet_io::tests::ipc_*`). Fica fora do `cargo test` padrão porque, no Windows, o binário
+# de testes com `tauri/test` não carrega sem o manifesto Common Controls v6 (0xc0000139); a CI roda no Linux.
+ipc-test = ["tauri/test"]
