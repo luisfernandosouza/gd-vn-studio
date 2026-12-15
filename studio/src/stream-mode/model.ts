@@ -2,6 +2,7 @@ import type { LogicalDocument, Command } from '../document';
 import { VNError } from '../document';
 import { t } from '../i18n';
 import type { RevealTarget } from '../navigation/reveal';
+import { lab } from '../document/label';
 
 /**
  * Painel "Modo stream" (Req §11.2; Data Model §10.4): tudo o que o autor marcou como versão censurada,
@@ -111,7 +112,7 @@ export function collectMarks(doc: LogicalDocument): StreamMarks {
 /** Tira a marca `censor` de um passo (ex.: o tipo do passo mudou depois de marcado). */
 export const clearStepMark: Command<{ sceneId: string; nodeId: string }> = {
   id: 'stream.step.clear',
-  label: 'Tirar a marca de modo stream do passo',
+  label: lab('stream_clear_mark'),
   build(doc, { sceneId, nodeId }) {
     const nodes = list(doc.scenes[sceneId]?.nodes);
     const node = nodes.find((n) => n.id === nodeId);

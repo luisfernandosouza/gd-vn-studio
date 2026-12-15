@@ -1,9 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { createProject } from './create';
 import { MemoryFs } from './memory-fs';
 import { useProjectSession } from './session';
+import { useI18n } from '../i18n';
 
 describe('Project Manager na janela', () => {
   afterEach(cleanup);
@@ -31,6 +32,27 @@ describe('Project Manager na janela', () => {
     // fechar volta ao Project Manager, com o projeto nos recentes
     fireEvent.click(screen.getByRole('button', { name: 'Close project' }));
     expect(await screen.findByRole('button', { name: /Verão na Praia/ })).toBeInTheDocument();
+  });
+
+  it('o idioma do jogo novo vem da interface do Studio, não do idioma do sistema (#287)', () => {
+    const system = vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-US');
+    useI18n.getState().setLocale('pt-BR');
+    try {
+      render(<App io={{ fs: new MemoryFs(), pickFolder: async () => null }} />);
+      const select = () =>
+        screen.getByText(/^(Idioma em que você escreve|Sprache, in der du schreibst|Langue dans laquelle vous écrivez|執筆する言語)$/).closest('label')!.querySelector('select') as HTMLSelectElement;
+      expect(select().value).toBe('pt-BR');
+      // sem escolha do autor, acompanha a troca de idioma da interface
+      act(() => useI18n.getState().setLocale('de'));
+      expect(select().value).toBe('de');
+      // com escolha do autor, ela vale
+      fireEvent.change(select(), { target: { value: 'ja' } });
+      act(() => useI18n.getState().setLocale('fr'));
+      expect(select().value).toBe('ja');
+    } finally {
+      system.mockRestore();
+      useI18n.getState().setLocale('en');
+    }
   });
 
   it('abre um projeto existente pelo seletor de pasta', async () => {

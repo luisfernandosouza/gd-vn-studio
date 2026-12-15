@@ -3,6 +3,7 @@ import { formatPointer } from '../document';
 import { markupError } from './markup';
 import { sourceHash } from './sha256';
 import { collectSourceTexts, type SourceText } from './source-texts';
+import { lab } from '../document/label';
 
 /**
  * Planilha de tradução (Req §9). Uma planilha por idioma, com as colunas abaixo, nesta ordem. O texto
@@ -179,7 +180,7 @@ export function translationProgress(doc: LogicalDocument, lang: string, sources:
 /** Grava a tradução no documento lógico: um passo de undo. Idioma novo entra em `project.locales`. */
 export const importTranslation: Command<{ lang: string; entries: Record<string, LocaleEntry> }> = {
   id: 'translation.import',
-  label: ({ lang }) => `Importar tradução (${lang})`,
+  label: ({ lang }) => lab('import_translation', { lang }),
   build(doc: LogicalDocument, { lang, entries }): Operation[] {
     const ops: Operation[] = [];
     const declared = Array.isArray(doc.project.locales) ? (doc.project.locales as unknown[]) : null;

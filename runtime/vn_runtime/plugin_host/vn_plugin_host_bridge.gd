@@ -15,6 +15,9 @@ extends RefCounted
 ## Sem [code]class_name[/code]: carregado por [code]preload[/code] no Plugin Host.
 
 signal state_changed(changes: Array[Dictionary])
+## Um asset que [method load_asset] ainda não tinha devolvido chegou (painel do
+## Studio, assets em modo URL; issue #285). Vale também para um asset trocado.
+signal asset_ready(asset_id: String)
 
 var _host_ref: WeakRef
 var _ns: StringName
@@ -26,6 +29,9 @@ func _init(host: VNPluginHost, plugin_namespace: StringName) -> void:
 	var m := _modules()
 	if m != null and m.state != null:
 		m.state.state_changed.connect(_on_state_changed)
+	if m != null and m.assets != null:
+		m.assets.asset_ready.connect(_on_asset_ready)
+		m.assets.asset_changed.connect(_on_asset_ready)
 
 
 func _host() -> VNPluginHost:
@@ -43,6 +49,10 @@ func _caller() -> StringName:
 
 func _on_state_changed(changes: Array[Dictionary]) -> void:
 	state_changed.emit(changes)
+
+
+func _on_asset_ready(asset_id: String) -> void:
+	asset_ready.emit(asset_id)
 
 
 # --- Permissões --------------------------------------------------------------

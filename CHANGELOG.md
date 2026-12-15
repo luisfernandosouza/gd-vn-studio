@@ -4,6 +4,12 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Studio: defeitos da revisão de 15/12/2026 (#285–#288)
+- Preview no painel: música, efeitos e voz, fontes e imagens de tela, e assets pedidos por plugins também esperam o arquivo chegar (`asset_ready`) em vez de falhar no primeiro pedido; o Plugin SDK ganha o sinal `ctx.assets.asset_ready` (#285).
+- O inspetor só grava texto no formato que o schema aceita (valor da opção, expressão, final e `record`) e não cria efeito sem variável gravável (#286).
+- O idioma padrão do projeto novo vem do idioma da interface do Studio, não do sistema (#287).
+- Os nomes das ações do Desfazer e Refazer passam por `t()` nos 9 idiomas (#288).
+
 ### Studio 1.0.3: Preview do painel
 - Preview no painel: o fundo e os sprites pedidos pela primeira vez não ficam mais pretos; o palco redesenha quando o arquivo chega ou é trocado (#281, PR #283).
 

@@ -32,7 +32,7 @@ func _run_all() -> void:
 		"legendas_com_subtitles", "legenda_traduzida_e_troca_de_idioma",
 		"legenda_de_sfx_some_sozinha", "legenda_modo_stream", "modo_stream_troca_o_som",
 		"vetores_modo_stream", "snapshot_e_restore", "galeria_marca_musica",
-		"play_avulso_e_plugin", "edicao_censurada",
+		"play_avulso_e_plugin", "edicao_censurada", "asset_assincrono_toca",
 	]:
 		_run(t)
 	print("%d/%d testes do Audio Manager passaram." % [_passed, _passed + _failed])
@@ -491,3 +491,42 @@ func test_edicao_censurada() -> String:
 	au.load_bundle({"assets": {}, "project": {"default_locale": "en", "content_filter": {"edition": "censored"}}})
 	au.set_content_filter(false)
 	return "" if au.is_content_filter_enabled() else "na edição censurada o modo fica sempre ligado"
+
+
+## Painel (assets em modo URL): o som pedido antes de o arquivo chegar toca
+## quando o Assets emite asset_ready (issue #285).
+func test_asset_assincrono_toca() -> String:
+	var ctx := _setup()
+	var au: VNRuntimeAudioManager = ctx.au
+	var fa: FakeAssets = ctx.m.assets
+	var music: Resource = fa.resources["music/loop_a"]
+	var click: Resource = fa.resources["sfx/click"]
+	fa.resources.erase("music/loop_a")
+	fa.resources.erase("sfx/click")
+	# música rastreada, efeito de nó e efeito avulso (play_sfx)
+	au.run_audio_node({"id": "n1", "type": "audio", "action": "play", "channel": "music", "asset": "music/loop_a"})
+	au.run_audio_node({"id": "n2", "type": "audio", "action": "play", "channel": "sfx", "asset": "sfx/click"})
+	var early := au.play("sfx/click")
+	var sfx := au.channel_node(&"sfx")
+	var err := ""
+	var mp := au.channel_node(&"music").main_player()
+	if (mp != null and mp.playing) or early != null or not sfx.players().is_empty():
+		err = "nada devia tocar antes de o arquivo chegar"
+	fa.resources["music/loop_a"] = music
+	fa.resources["sfx/click"] = click
+	fa.asset_ready.emit("music/loop_a")
+	fa.asset_ready.emit("sfx/click")
+	if err.is_empty() and au.channel_node(&"music").main_player() == null or au.channel_node(&"music").main_player().stream != music:
+		err = "a música não tocou depois de asset_ready"
+	if err.is_empty() and sfx.players().size() != 2:
+		err = "os dois efeitos (nó e avulso) deviam tocar depois de asset_ready: %d" % sfx.players().size()
+	# parar o canal cancela o pedido que ainda espera
+	fa.resources.erase("music/loop_b")
+	au.run_audio_node({"id": "n3", "type": "audio", "action": "play", "channel": "ambient", "asset": "music/loop_b"})
+	au.stop_channel(&"ambient")
+	fa.resources["music/loop_b"] = music
+	fa.asset_ready.emit("music/loop_b")
+	if err.is_empty() and au.channel_node(&"ambient").main_player() != null and au.channel_node(&"ambient").main_player().stream != null:
+		err = "canal parado não devia tocar quando o arquivo chega"
+	_teardown(ctx)
+	return err

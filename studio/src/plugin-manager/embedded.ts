@@ -7,6 +7,7 @@ import type { PluginManagerIo } from './io';
 import { readLock, updateLock } from './lock';
 import { embeddedIdFor } from './manage';
 import { confirmTrust } from './trust';
+import { lab } from '../document/label';
 
 const NAME_RE = /^[a-z][a-z0-9_-]{1,63}$/;
 const PUBLISHER_RE = /^[a-z][a-z0-9_-]{1,38}$/;
@@ -122,7 +123,7 @@ func _vn_start_activity(activity_id: StringName, _params: Dictionary, handle: VN
 
   store.applyEdit(
     [{ op: 'add', path: `/plugins/${id}`, value: { version: '^0.1.0', source: `path:${folder}`, enabled: true, grants: { capabilities: [], variables: { read: [], write: [] }, scenes: [] }, config: {} } }],
-    { label: `Novo minijogo ${name}`, autoTest: true },
+    { label: lab('plugin_new_minigame', { name }), autoTest: true },
   );
   const entry = { version: '0.1.0', namespace, resolved: `path:${folder}`, enabled: true, trust: 'local' as const, requested_by: ['project'], dependencies: {}, embedded: true };
   await updateLock(io.fs, root, (plugins) => {

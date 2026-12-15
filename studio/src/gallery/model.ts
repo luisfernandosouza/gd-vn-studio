@@ -1,6 +1,7 @@
 import type { Command, LogicalDocument, Operation } from '../document';
 import { formatPointer } from '../document';
 import { assetsOf, gallerySectionOf, setGallery, type AssetRecord } from '../assets/model';
+import { lab } from '../document/label';
 
 /**
  * Configuração da galeria (M7-03, Req §11.1, Data Model §10.5). A galeria é opcional: ligar grava
@@ -32,7 +33,7 @@ function sectionsOp(doc: LogicalDocument, sections: GallerySection[]): Operation
 /** "Este jogo tem galeria": ligar começa com as três seções, desligar apaga o campo. */
 export const setGalleryEnabled: Command<{ on: boolean; sections?: GallerySection[] }> = {
   id: 'gallery.enabled.set',
-  label: (a) => (a.on ? 'Ligar a galeria' : 'Desligar a galeria'),
+  label: (a) => lab(a.on ? 'gallery_on' : 'gallery_off'),
   build(doc, a) {
     if (!a.on) return sectionsOp(doc, []);
     if (hasGallery(doc)) return [];
@@ -43,7 +44,7 @@ export const setGalleryEnabled: Command<{ on: boolean; sections?: GallerySection
 /** Liga ou desliga uma seção. Desligar a última desliga a galeria (o schema pede de 1 a 3 itens). */
 export const setGallerySection: Command<{ section: GallerySection; on: boolean }> = {
   id: 'gallery.section.set',
-  label: (a) => `${a.on ? 'Ligar' : 'Desligar'} a seção ${SECTION_LABEL[a.section]} da galeria`,
+  label: (a) => lab(a.on ? 'gallery_section_on' : 'gallery_section_off', { section: lab(`gallery_section_${a.section}`) }),
   build(doc, a) {
     const now = activeSections(doc);
     const next = GALLERY_SECTIONS.filter((s) => (s === a.section ? a.on : now.includes(s)));
@@ -54,7 +55,7 @@ export const setGallerySection: Command<{ section: GallerySection; on: boolean }
 /** Marca vários assets de uma vez (usa o mesmo patch do Asset Manager). */
 export const markAssets: Command<{ ids: string[]; on: boolean }> = {
   id: 'gallery.assets.mark',
-  label: (a) => (a.on ? `Pôr ${a.ids.length} asset(s) na galeria` : `Tirar ${a.ids.length} asset(s) da galeria`),
+  label: (a) => lab(a.on ? 'gallery_assets_on' : 'gallery_assets_off', { count: a.ids.length }),
   build: (doc, a) => a.ids.flatMap((id) => setGallery.build(doc, { id, on: a.on })),
 };
 

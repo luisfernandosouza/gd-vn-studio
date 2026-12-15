@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useStore } from 'zustand';
 import { useT } from '../i18n';
+import { resolveLabel } from './label';
 import type { DocumentStore } from './store';
 
 /**
@@ -36,14 +37,14 @@ export function HistoryList({ store }: { store: DocumentStore }) {
               {undone.map((entry, i) => (
                 <li key={`r${i}`} data-state="undone">
                   <button type="button" onClick={() => jump('redo', undone.length - i)}>
-                    <s>{entry.label}</s>
+                    <s>{resolveLabel(t, entry.label)}</s>
                   </button>
                 </li>
               ))}
               {done.map((entry, i) => (
                 <li key={`d${i}`} data-state={i === 0 ? 'current' : 'done'} aria-current={i === 0 ? 'true' : undefined}>
                   <button type="button" disabled={i === 0} onClick={() => jump('undo', i)}>
-                    {entry.label}
+                    {resolveLabel(t, entry.label)}
                   </button>
                 </li>
               ))}

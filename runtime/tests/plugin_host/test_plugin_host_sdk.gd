@@ -178,6 +178,12 @@ func test_contexto_e_ponte() -> String:
 		return "ponte não estende VNPluginBridge"
 	if not bridge.has_capability(&"events.emit") or bridge.has_capability(&"variables.read"):
 		return "capacidades da ponte"
+	# painel (issue #285): o asset que chega depois do primeiro pedido chega ao plugin pela ponte
+	var arrived := []
+	bridge.asset_ready.connect(func(id: String) -> void: arrived.append(id))
+	((h.get_meta("modules") as VNModules).assets as FakeAssets).asset_ready.emit("fish/sprite")
+	if arrived != ["fish/sprite"]:
+		return "asset_ready não chegou à ponte do SDK: %s" % [arrived]
 	h.shutdown()
 	return ""
 
