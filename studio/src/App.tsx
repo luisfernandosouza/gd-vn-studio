@@ -10,6 +10,10 @@ import { ProjectManager, type ProjectManagerProps } from './project-manager/Proj
 import { useProjectSession } from './project-manager/session';
 import { MediaProvider } from './media';
 import { Menu, type MenuItem } from './ui';
+import { CommandPalette } from './navigation/CommandPalette';
+import { allCommands } from './navigation/palette-registry';
+import { CommandSource } from './navigation/CommandSource';
+import type { PaletteCommand } from './navigation/palette-filter';
 import { useStudioStore } from './state/studio';
 import { PreferencesScreen } from './preferences/PreferencesScreen';
 import { PasswordDialog } from './export/PasswordDialog';
@@ -65,8 +69,14 @@ export function App({ io }: { io?: ProjectManagerProps } = {}) {
     ...(current ? [{ id: 'close', label: t('studio/project/close'), separatorBefore: true, onSelect: () => void closeDocumentSession().then(() => setCurrent(null)) }] : []),
   ];
 
+  // O que o menu do app oferece também está na paleta de comandos (F5.9, #323).
+  const group = t('studio/palette/group_app');
+  const appCommands = (): PaletteCommand[] => menuItems.map((it) => ({ id: `app:${it.id}`, label: it.label, group, run: it.onSelect }));
+
   return (
     <main className="app" data-ready={ready}>
+      <CommandSource name="app" getCommands={appCommands} />
+      <CommandPalette getCommands={allCommands} />
       <UpdateBanner />
       <PasswordDialog />
       <header className="app-bar">
