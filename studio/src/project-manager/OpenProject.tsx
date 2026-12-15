@@ -10,6 +10,7 @@ import { AssetManager } from '../assets/AssetManager';
 import { HistoryPanel } from '../history/HistoryPanel';
 import { CharacterManager } from '../characters/CharacterManager';
 import { ChapterManager } from '../chapter-manager/ChapterManager';
+import { usePluginManifests } from '../plugin-manager/use-manifests';
 import { SceneEditor } from '../scene-editor/SceneEditor';
 import { useT } from '../i18n';
 import { useReveal } from '../navigation/reveal';
@@ -106,6 +107,7 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
   const store = useDocumentSession((s) => s.store);
   const current = useProjectSession((s) => s.current);
   const revealSeq = useReveal((s) => s.seq);
+  const manifests = usePluginManifests(store, fs, current?.root);
   const [seenReveal, setSeenReveal] = useState(revealSeq);
   const [variableKey, setVariableKey] = useState<string | undefined>(undefined);
   const [dock, setDock] = useState<Dock>(null);
@@ -156,7 +158,7 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
       case 'characters':
         return store && <CharacterManager key={`${characterId}/${revealSeq}`} store={store} initialCharacterId={characterId} />;
       case 'scenes':
-        return store && <SceneEditor key={`${sceneTarget?.sceneId}/${sceneTarget?.nodeId}/${revealSeq}`} store={store} initialSceneId={sceneTarget?.sceneId} initialNodeId={sceneTarget?.nodeId} />;
+        return store && <SceneEditor key={`${sceneTarget?.sceneId}/${sceneTarget?.nodeId}/${revealSeq}`} store={store} initialSceneId={sceneTarget?.sceneId} initialNodeId={sceneTarget?.nodeId} manifests={manifests} />;
       case 'plugins':
         return fs && store && <PluginManagerScreen store={store} fs={fs} root={current.root} pickFiles={pickFiles} />;
       case 'history':

@@ -50,3 +50,6 @@
 
 /* F3.10: linhas do Roteiro focáveis */
 .se-row:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
+
+/* F3.4: seletores por nome */
+.se-picker-row { display: inline-flex; gap: .4rem; align-items: center; }

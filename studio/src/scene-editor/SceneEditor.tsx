@@ -1,3 +1,4 @@
+import type { PluginManifest } from '@vnstudio/plugin-schema';
 import { useMemo, useState } from 'react';
 import { ConnectedAvailabilityPanel } from '../availability/AvailabilityPanel';
 import { useStore } from 'zustand';
@@ -20,7 +21,7 @@ import './scene-editor.css';
 const entries = (o: Record<string, Json> | undefined): Json[] => Object.values(o ?? {});
 
 /** Editor de cenas (M6-05): roteiro e grafo sobre o mesmo documento, com undo/redo do M6-02. */
-export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: DocumentStore; initialSceneId?: string; initialNodeId?: string }) {
+export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }: { store: DocumentStore; initialSceneId?: string; initialNodeId?: string; manifests?: ReadonlyMap<string, PluginManifest> }) {
   const t = useT();
   const doc = useStore(store, (s) => s.doc);
   const scenes = useMemo(
@@ -57,8 +58,21 @@ export function SceneEditor({ store, initialSceneId, initialNodeId }: { store: D
         ending: (name) => t('studio/logic/sys/ending', { name }),
       }),
     ];
-    return { store, sceneId, nodeIds: nodes.map((n) => n.id), nodeLabels: labels, characters, assets: Object.keys(doc.assets), sets: Object.keys(doc.sets), scenes, chapters, variables };
-  }, [store, sceneId, nodes, characters, doc, scenes, t]);
+    const allNodes = entries(doc.scenes).flatMap((s) => ((s.nodes ?? []) as SceneNode[]));
+    const used = (type: string, key: string): string[] => [...new Set(allNodes.filter((n) => n.type === type && typeof n[key] === 'string' && n[key]).map((n) => String(n[key])))].sort();
+    const characterLooks = Object.fromEntries(
+      entries(doc.characters).map((c) => {
+        const sprites = (c.expressions ?? {}) as Record<string, string>;
+        return [String(c.id), { expressions: Object.keys(sprites), sprites, defaultExpression: typeof c.default_expression === 'string' ? c.default_expression : undefined }];
+      }),
+    );
+    const activities = [...(manifests ?? new Map<string, PluginManifest>()).values()].flatMap((m) => (m.activities ?? []).map((a) => ({ value: `${m.namespace}.${a.id}`, label: a.name || a.id, plugin: m.name || m.id })));
+    return {
+      store, sceneId, nodeIds: nodes.map((n) => n.id), nodeLabels: labels, characters, assets: Object.keys(doc.assets), sets: Object.keys(doc.sets), scenes, chapters, variables,
+      assetInfo: Object.entries(doc.assets).map(([id, a]) => ({ id, type: String((a as Json).type ?? ''), path: String((a as Json).path ?? '') })),
+      characterLooks, endings: used('end', 'ending'), events: used('emit', 'event'), activities,
+    };
+  }, [store, sceneId, nodes, characters, doc, scenes, t, manifests]);
 
   const fail = (e: unknown): void => setError(friendlyError(e));
   const safe = (fn: () => void): void => {
