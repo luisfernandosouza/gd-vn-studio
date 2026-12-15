@@ -1033,7 +1033,7 @@ describe('texto com {variável} (F5.8, #322)', () => {
     const store = setup('Tenho ');
     const area = screen.getAllByLabelText('Text')[0] as HTMLTextAreaElement;
     fireEvent.change(area, { target: { value: 'Tenho {', selectionStart: 7 } });
-    expect(area).toHaveAttribute('aria-expanded', 'true');
+    expect(area).toHaveAttribute('aria-controls');
     const first = area.getAttribute('aria-activedescendant');
     expect(first).toBeTruthy();
     fireEvent.keyDown(area, { key: 'ArrowDown' });
@@ -1052,6 +1052,8 @@ describe('texto com {variável} (F5.8, #322)', () => {
     fireEvent.change(area, { target: { value: 'Tenho {', selectionStart: 7 } });
     fireEvent.keyDown(area, { key: 'Escape' });
     expect(screen.queryByRole('listbox', { name: 'Variables' })).toBeNull();
+    expect(area).not.toHaveAttribute('aria-controls');
+    expect(area).not.toHaveAttribute('aria-activedescendant');
     expect(nodes(store)).toHaveLength(1);
     fireEvent.change(area, { target: { value: 'Tenho {d', selectionStart: 8 } });
     fireEvent.keyDown(area, { key: 'Tab' });

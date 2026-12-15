@@ -64,10 +64,6 @@ export function InterpolatedTextarea({ label, value, variables, onChange }: { la
       <textarea
         ref={ref}
         aria-label={label}
-        role="combobox"
-        aria-expanded={shown}
-        aria-autocomplete="list"
-        aria-haspopup="listbox"
         aria-controls={shown ? `${uid}-list` : undefined}
         aria-activedescendant={shown ? optionId(current) : undefined}
         onKeyDown={onKeyDown}
