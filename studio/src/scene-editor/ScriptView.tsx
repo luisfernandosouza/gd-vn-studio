@@ -9,6 +9,7 @@ import { canMoveInFlow, flowOrder } from './flow';
 import { sceneEdges } from './graph';
 import { planMoveNode } from './move';
 import { Field } from './fields';
+import { stepIcon, stepStyle } from './step-style';
 import { rowRenders } from './render-probe';
 import { summarizeNode, type SceneNode } from './nodes';
 import { StepPicker } from './StepPicker';
@@ -358,7 +359,9 @@ const ScriptRow = memo(function ScriptRow(p: ScriptRowProps) {
       {p.headingBefore && <p className="se-flow-heading">{t('studio/scene/flow/unreachable_heading')}</p>}
       {p.via !== undefined && <p className="se-via">↳ {p.via}</p>}
       <div className="se-row" tabIndex={p.tabStop ? 0 : -1} aria-selected={p.selected || undefined} aria-keyshortcuts="Enter Delete Control+C Control+V Control+D Alt+ArrowUp Alt+ArrowDown" onClick={(e) => handlers.onPick(node.id, e)} onKeyDown={(e) => handlers.onRowKey(e, r)}>
-        <span className="se-type">{t(`studio/scene/node/${node.type}`)}</span>
+        <span className="se-type" style={stepStyle(node.type)}>
+          <span aria-hidden="true" className="se-type-icon">{stepIcon(node.type)}</span> {t(`studio/scene/node/${node.type}`)}
+        </span>
         {p.isStart && <span className="se-start">{t('studio/scene/start_badge')}</span>}
         {p.unreachable && <span className="se-unreachable-badge">{t('studio/scene/flow/unreachable')}</span>}
         {p.cameFrom !== '' && <span className="se-came-from">{t('studio/scene/flow/came_from', { steps: p.cameFrom })}</span>}
