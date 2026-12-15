@@ -153,4 +153,18 @@ describe('efeitos em frases', () => {
     expect(effects[0]!.value.args[0]!.args[0]).toEqual({ result: 'points' });
     expect(open('n3')).toBeTruthy();
   });
+
+  it('condição "o evento aconteceu" escolhe entre os eventos declarados do projeto (F3.4)', () => {
+    const store = makeStore();
+    (store.getState().doc.project as Record<string, unknown>).events = [{ name: 'story.peixe' }, { name: 'story.sorvete' }];
+    render(<SceneEditor store={store} />);
+    select('n1');
+    const group = within(screen.getByRole('group', { name: 'Visible if' }));
+    fireEvent.change(group.getByLabelText('Shortcut…'), { target: { value: 'event' } });
+    const box = group.getByLabelText('Event name') as HTMLSelectElement;
+    expect(box.tagName).toBe('SELECT');
+    expect([...box.options].map((o) => o.value)).toEqual(['', 'story.peixe', 'story.sorvete']);
+    fireEvent.change(box, { target: { value: 'story.sorvete' } });
+    expect((node(store, 0).options[0]!.visible_if as unknown[]).at(-1)).toEqual({ event_since_last_selection: 'story.sorvete' });
+  });
 });

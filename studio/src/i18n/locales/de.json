@@ -1554,6 +1554,8 @@
     "studio/hist/m_hotspot_remove": "Hotspot {id} entfernen",
     "studio/scene/format_id": "Kleinbuchstaben, Ziffern und Unterstriche verwenden, mit einem Buchstaben beginnen (z. B. angebot_annehmen).",
     "studio/scene/format_varref": "Vollständigen Variablennamen verwenden, z. B. global.geld oder scene.auswahl.",
+    "studio/scene/picker/no_endings": "Keine Enden deklariert – in den Projekteinstellungen hinzufügen",
+    "studio/scene/picker/no_events": "Keine Ereignisse deklariert – in den Projekteinstellungen hinzufügen",
     "studio/scene/picker/missing": "{name} (im Projekt nicht gefunden)",
     "studio/scene/picker/default_expression": "Standard ({name})",
     "studio/scene/picker/cursor_ready": "Fertige Cursor",

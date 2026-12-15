@@ -7,7 +7,7 @@ import { useEditor } from './context';
 import { useJsonDrafts } from './json-drafts';
 import { ConditionsEditor, EffectsEditor } from './LogicEditor';
 import type { FieldSpec } from './inspector-spec';
-import { ActivityPicker, AssetPicker, CursorPicker, ExpressionPicker, SuggestInput, VariablePicker } from './pickers';
+import { ActivityPicker, AssetPicker, CursorPicker, EndingPicker, EventPicker, ExpressionPicker, VariablePicker } from './pickers';
 import type { Json, SceneNode } from './nodes';
 
 const FORMATS = {
@@ -195,10 +195,10 @@ export function Field({ node, spec, base = '' }: { node: SceneNode; spec: FieldS
       break;
     }
     case 'ending':
-      control = <SuggestInput key={`${node.id}${base}${spec.path}`} label={label} value={str} suggestions={ctx.endings ?? []} check={FORMATS.id} warning={t('studio/scene/format_id')} onWrite={(v) => write(v, true)} />;
+      control = <EndingPicker label={label} value={str} onChange={(v) => write(v)} />;
       break;
     case 'event':
-      control = <SuggestInput label={label} value={str} suggestions={ctx.events ?? []} onWrite={(v) => write(v, true)} />;
+      control = <EventPicker label={label} value={str} onChange={(v) => write(v)} />;
       break;
     case 'cursor':
       control = <CursorPicker label={label} value={str} onChange={(v) => write(v)} />;

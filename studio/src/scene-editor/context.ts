@@ -17,10 +17,10 @@ export interface EditorContext {
   assetInfo?: { id: string; type: string; path: string }[];
   /** Expressões de cada personagem e o asset de sprite de cada uma (F3.4). */
   characterLooks?: Record<string, { expressions: string[]; sprites: Record<string, string>; defaultExpression?: string }>;
-  /** Finais já usados no projeto, para reaproveitar o id em vez de digitar (F3.4). */
-  endings?: string[];
-  /** Eventos `story.*` já emitidos no projeto (F3.4). */
-  events?: string[];
+  /** Finais declarados em `project.json → endings` (R012): o autor escolhe, não digita o id (F3.4). */
+  endings?: { id: string; title: string }[];
+  /** Eventos `story.*` declarados em `project.json → events` (W015) (F3.4). */
+  events?: { name: string; description?: string }[];
   /** Atividades dos plugins instalados, `<namespace>.<atividade>` (F3.4). */
   activities?: { value: string; label: string; plugin: string }[];
   /** Variáveis que condições e efeitos desta cena podem citar (Condition Editor, M6-06). */

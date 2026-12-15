@@ -1,4 +1,3 @@
-import { useId, useState } from 'react';
 import { useT } from '../i18n';
 import { AssetThumb } from '../media';
 import { useEditor } from './context';
@@ -58,36 +57,38 @@ export function ExpressionPicker({ label, characterId, value, onChange }: { labe
   );
 }
 
-/** Texto livre com sugestões do projeto (`datalist`): reaproveita o que já existe, mas aceita um valor novo. */
-export function SuggestInput({ label, value, suggestions, check, warning, onWrite }: { label: string; value: string; suggestions: string[]; check?: RegExp; warning?: string; onWrite: (v: string) => void }) {
-  const list = useId();
-  const [draft, setDraft] = useState<string | null>(null);
-  const shown = draft ?? value;
-  const bad = draft !== null && draft !== '';
+/**
+ * Lista fechada do que o projeto declara (finais em `project.json → endings`, eventos em `events`): nenhum id é digitado.
+ * Valor que não está mais declarado continua visível e marcado; lista vazia diz onde declarar.
+ */
+export function DeclaredPicker({ label, value, options, emptyHint, onChange }: { label: string; value: string; options: { value: string; label: string }[]; emptyHint: string; onChange: (v: string) => void }) {
+  const t = useT();
+  const orphan = value !== '' && !options.some((o) => o.value === value);
   return (
-    <>
-      <input
-        aria-label={label}
-        aria-invalid={bad || undefined}
-        list={list}
-        value={shown}
-        onChange={(e) => {
-          const v = e.target.value;
-          if (v === '' || !check || check.test(v)) {
-            setDraft(null);
-            onWrite(v);
-          } else setDraft(v);
-        }}
-        onBlur={() => setDraft(null)}
-      />
-      <datalist id={list}>
-        {suggestions.map((s) => (
-          <option key={s} value={s} />
-        ))}
-      </datalist>
-      {bad && warning && <small role="alert">{warning}</small>}
-    </>
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{options.length === 0 && !orphan ? emptyHint : '—'}</option>
+      {orphan && <option value={value}>{t('studio/scene/picker/missing', { name: value })}</option>}
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </select>
   );
+}
+
+/** Finais declarados do projeto, pelo título. */
+export function EndingPicker({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const t = useT();
+  const ctx = useEditor();
+  return <DeclaredPicker label={label} value={value} options={(ctx.endings ?? []).map((e) => ({ value: e.id, label: e.title === e.id ? e.id : `${e.title} (${e.id})` }))} emptyHint={t('studio/scene/picker/no_endings')} onChange={onChange} />;
+}
+
+/** Eventos `story.*` declarados do projeto. */
+export function EventPicker({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const t = useT();
+  const ctx = useEditor();
+  return <DeclaredPicker label={label} value={value} options={(ctx.events ?? []).map((e) => ({ value: e.name, label: e.name }))} emptyHint={t('studio/scene/picker/no_events')} onChange={onChange} />;
 }
 
 const CURSORS = ['default', 'look', 'talk', 'use', 'walk'] as const;

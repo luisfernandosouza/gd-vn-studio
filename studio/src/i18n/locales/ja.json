@@ -1554,6 +1554,8 @@
     "studio/hist/m_hotspot_remove": "ホットスポット{id}を削除",
     "studio/scene/format_id": "小文字・数字・アンダースコアを使い、英字で始めてください（例: accept_offer）。",
     "studio/scene/format_varref": "global.player_money や scene.choice のように、変数の完全な名前を入力してください。",
+    "studio/scene/picker/no_endings": "エンディングが宣言されていません。プロジェクト設定で追加してください",
+    "studio/scene/picker/no_events": "イベントが宣言されていません。プロジェクト設定で追加してください",
     "studio/scene/picker/missing": "{name}（プロジェクトに見つかりません）",
     "studio/scene/picker/default_expression": "デフォルト（{name}）",
     "studio/scene/picker/cursor_ready": "用意されたカーソル",

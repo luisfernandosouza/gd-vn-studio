@@ -1554,6 +1554,8 @@
     "studio/hist/m_hotspot_remove": "刪除熱區 {id}",
     "studio/scene/format_id": "請使用小寫字母、數字和底線，並以字母開頭（例如 accept_offer）。",
     "studio/scene/format_varref": "請使用完整的變數名稱，例如 global.player_money 或 scene.choice。",
+    "studio/scene/picker/no_endings": "未宣告任何結局——請在專案設定中新增",
+    "studio/scene/picker/no_events": "未宣告任何事件——請在專案設定中新增",
     "studio/scene/picker/missing": "{name}（專案中不存在）",
     "studio/scene/picker/default_expression": "預設（{name}）",
     "studio/scene/picker/cursor_ready": "內建游標",

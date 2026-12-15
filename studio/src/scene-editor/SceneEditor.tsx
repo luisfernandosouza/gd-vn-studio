@@ -58,8 +58,6 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
         ending: (name) => t('studio/logic/sys/ending', { name }),
       }),
     ];
-    const allNodes = entries(doc.scenes).flatMap((s) => ((s.nodes ?? []) as SceneNode[]));
-    const used = (type: string, key: string): string[] => [...new Set(allNodes.filter((n) => n.type === type && typeof n[key] === 'string' && n[key]).map((n) => String(n[key])))].sort();
     const characterLooks = Object.fromEntries(
       entries(doc.characters).map((c) => {
         const sprites = (c.expressions ?? {}) as Record<string, string>;
@@ -70,7 +68,10 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
     return {
       store, sceneId, nodeIds: nodes.map((n) => n.id), nodeLabels: labels, characters, assets: Object.keys(doc.assets), sets: Object.keys(doc.sets), scenes, chapters, variables,
       assetInfo: Object.entries(doc.assets).map(([id, a]) => ({ id, type: String((a as Json).type ?? ''), path: String((a as Json).path ?? '') })),
-      characterLooks, endings: used('end', 'ending'), events: used('emit', 'event'), activities,
+      characterLooks,
+      endings: (((doc.project as Json).endings ?? []) as Json[]).map((e) => ({ id: String(e.id), title: String(e.title ?? e.id) })),
+      events: (((doc.project as Json).events ?? []) as Json[]).map((e) => ({ name: String(e.name), ...(typeof e.description === 'string' ? { description: e.description } : {}) })),
+      activities,
     };
   }, [store, sceneId, nodes, characters, doc, scenes, t, manifests]);
 

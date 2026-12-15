@@ -485,20 +485,33 @@ describe('seletores por nome (F3.4, #296)', () => {
     expect(options(screen.getByLabelText('Asset'))).toEqual(['—', 'bg/beach', 'sprites/alice_happy']);
   });
 
-  it('final e evento sugerem o que o projeto já usa, e o final só grava id válido', () => {
-    const store = setup([
-      { id: 'e1', type: 'end', ending: 'bom' },
-      { id: 'e2', type: 'emit', event: 'story.peixe' },
-      { id: 'e3', type: 'end' },
-    ]);
-    const ending = screen.getByLabelText('Ending');
-    expect([...(ending as HTMLInputElement).list!.options].map((o) => o.value)).toEqual(['bom']);
-    fireEvent.change(ending, { target: { value: 'Final Ruim' } });
+  it('final e evento são listas do que o projeto declara (R012, W015): nada se digita, o órfão fica marcado', () => {
+    const store = setup(
+      [
+        { id: 'e1', type: 'end', ending: 'antigo' },
+        { id: 'e2', type: 'emit', event: 'story.peixe' },
+        { id: 'e3', type: 'end' },
+      ],
+      (doc) => {
+        (doc.project as unknown as Record<string, unknown>).endings = [{ id: 'bom', title: 'Final bom' }, { id: 'ruim', title: 'ruim' }];
+        (doc.project as unknown as Record<string, unknown>).events = [{ name: 'story.peixe' }, { name: 'story.sorvete' }];
+      },
+    );
+    const ending = screen.getByLabelText('Ending') as HTMLSelectElement;
+    expect(ending.tagName).toBe('SELECT');
+    expect(options(ending)).toEqual(['—', 'antigo (not found in the project)', 'Final bom (bom)', 'ruim']);
+    fireEvent.change(ending, { target: { value: 'bom' } });
     expect((nodes(store)[0] as { ending?: string }).ending).toBe('bom');
-    fireEvent.change(ending, { target: { value: 'ruim' } });
-    expect((nodes(store)[0] as { ending?: string }).ending).toBe('ruim');
     fireEvent.click(document.querySelector('[data-node="e2"] .se-row') as HTMLElement);
-    expect([...(screen.getByLabelText('Event') as HTMLInputElement).list!.options].map((o) => o.value)).toEqual(['story.peixe']);
+    const event = screen.getByLabelText('Event') as HTMLSelectElement;
+    expect(options(event)).toEqual(['—', 'story.peixe', 'story.sorvete']);
+    fireEvent.change(event, { target: { value: 'story.sorvete' } });
+    expect((nodes(store)[1] as { event?: string }).event).toBe('story.sorvete');
+  });
+
+  it('sem finais ou eventos declarados a lista diz onde cadastrar', () => {
+    setup([{ id: 'e1', type: 'end' }]);
+    expect(options(screen.getByLabelText('Ending'))).toEqual(['No endings declared — add them in Project settings']);
   });
 
   it('cursor: os cinco nomes prontos e as imagens do projeto', () => {
