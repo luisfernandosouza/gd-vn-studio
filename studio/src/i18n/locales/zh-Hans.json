@@ -1579,6 +1579,9 @@
     "studio/scene/stream_skipped": "（流媒体模式下不运行）",
     "studio/media/missing": "找不到 {name} 的文件",
     "studio/media/play": "播放 {name}",
-    "studio/media/stop": "停止 {name}"
+    "studio/media/stop": "停止 {name}",
+    "studio/nav/home": "首页",
+    "studio/nav/tabs": "编辑器",
+    "studio/app/menu": "菜单"
   }
 }

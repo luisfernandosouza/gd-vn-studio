@@ -1579,6 +1579,9 @@
     "studio/scene/stream_skipped": "（串流模式下不執行）",
     "studio/media/missing": "找不到 {name} 的檔案",
     "studio/media/play": "播放 {name}",
-    "studio/media/stop": "停止 {name}"
+    "studio/media/stop": "停止 {name}",
+    "studio/nav/home": "首頁",
+    "studio/nav/tabs": "編輯器",
+    "studio/app/menu": "選單"
   }
 }

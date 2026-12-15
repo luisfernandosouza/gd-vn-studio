@@ -1579,6 +1579,9 @@
     "studio/scene/stream_skipped": "(ne s’exécute pas en mode stream)",
     "studio/media/missing": "Fichier de {name} introuvable",
     "studio/media/play": "Écouter {name}",
-    "studio/media/stop": "Arrêter {name}"
+    "studio/media/stop": "Arrêter {name}",
+    "studio/nav/home": "Accueil",
+    "studio/nav/tabs": "Éditeurs",
+    "studio/app/menu": "Menu"
   }
 }

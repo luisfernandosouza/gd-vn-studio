@@ -1579,6 +1579,9 @@
     "studio/scene/stream_skipped": "(does not run in stream mode)",
     "studio/media/missing": "File not found for {name}",
     "studio/media/play": "Play {name}",
-    "studio/media/stop": "Stop {name}"
+    "studio/media/stop": "Stop {name}",
+    "studio/nav/home": "Home",
+    "studio/nav/tabs": "Editors",
+    "studio/app/menu": "Menu"
   }
 }

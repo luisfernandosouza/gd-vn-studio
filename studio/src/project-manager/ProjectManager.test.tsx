@@ -30,7 +30,8 @@ describe('Project Manager na janela', () => {
     expect(await fs.exists('/jogos/verao_na_praia/project.json')).toBe(true);
 
     // fechar volta ao Project Manager, com o projeto nos recentes
-    fireEvent.click(screen.getByRole('button', { name: 'Close project' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Close project' }));
     expect(await screen.findByRole('button', { name: /Verão na Praia/ })).toBeInTheDocument();
   });
 
@@ -69,12 +70,33 @@ describe('Project Manager na janela', () => {
     render(<App io={{ fs, pickFolder: async () => '/jogos/nav' }} />);
     fireEvent.click(screen.getByRole('button', { name: 'Open project…' }));
     await screen.findByRole('heading', { name: 'Nav' });
-    for (const name of ['Menu Editor', 'Stream mode', 'Export the game']) {
-      fireEvent.click(await screen.findByRole('button', { name }));
-      expect(await screen.findByRole('button', { name: 'Back to summary' })).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Back to summary' }));
-      await screen.findByRole('button', { name });
+    // qualquer editor abre em um clique na aba, sem passar pelo resumo (F2.3, #290)
+    for (const name of ['Menu Editor', 'Stream mode', 'Export the game', 'Scene editor', 'Home']) {
+      fireEvent.click(await screen.findByRole('tab', { name }));
+      expect(await screen.findByRole('tab', { name, selected: true })).toBeInTheDocument();
+      expect(screen.getByRole('tabpanel')).toBeInTheDocument();
     }
+    // o idioma da interface não fica mais no topo de toda tela: só nas Preferências
+    expect(screen.queryByLabelText('Interface language')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Preferences' }));
+    expect(await screen.findByLabelText('Interface language')).toBeInTheDocument();
+  });
+
+  it('as abas dos editores se movem por teclado (setas, Home e End) (F2.3, #290)', async () => {
+    const fs = new MemoryFs();
+    await createProject(fs, { root: '/jogos/abas', title: 'Abas', defaultLocale: 'en' });
+    render(<App io={{ fs, pickFolder: async () => '/jogos/abas' }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open project…' }));
+    await screen.findByRole('tab', { name: 'Scene editor' });
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(tabs[0]!, { key: 'ArrowRight' });
+    expect(await screen.findByRole('tab', { name: 'Scene editor', selected: true })).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Scene editor' }), { key: 'End' });
+    expect(tabs.at(-1)).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(tabs.at(-1)!, { key: 'ArrowRight' });
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
   });
 
   it('mostra a mensagem quando a pasta não é um projeto', async () => {

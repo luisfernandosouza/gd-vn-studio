@@ -22,23 +22,18 @@ body,
 }
 
 .app {
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 16px;
+  display: flex;
+  flex-direction: column;
   min-height: 100%;
 }
 
-.app h1 {
-  font-size: 1rem;
-  font-weight: 500;
-  opacity: 0.5;
-}
-
-.app-language {
-  display: flex;
-  gap: 8px;
-  align-items: center;
+.app-content {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  align-content: start;
+  gap: 16px;
+  padding: 16px;
 }
 
 /* Erro isolado num editor ou na raiz (F1.2) */
