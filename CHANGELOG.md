@@ -8,6 +8,7 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 - Plugins: instalar do catálogo oficial e do GitHub funciona no app empacotado; o download sai pelo lado nativo (sem CORS), só por HTTPS nos servidores do GitHub, e o `integrity` segue conferido (#387).
 - Jogo exportado: botões com `appear` dentro de um container em coluna não ficam mais empilhados no menu do título (#392).
 - Linux: sem o `secret-tool`, o build para com a mensagem certa ("cofre do sistema indisponível", com o pacote `libsecret-tools` a instalar ou `VNSTUDIO_SAVE_KEY`) em vez de pedir para importar uma chave; `libsecret-tools` (deb) e `libsecret` (rpm) passam a ser dependências dos pacotes (#393).
+- Jogo e Preview: a música do título não toca mais junto com a da história; ela é a música do canal (um nó de música a substitui) e para ao iniciar ou carregar (#403).
 - Pendentes, fora desta versão: digitação em cenas longas (#327) e importação de planilhas grandes (#390); a validação no Windows segue manual (#334).
 
 ### Studio 1.1.0: editor reformulado (Fases 2 a 7 do `PROJECT_ROADMAP.md`)
