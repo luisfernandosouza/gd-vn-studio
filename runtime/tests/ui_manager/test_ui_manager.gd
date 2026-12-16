@@ -59,7 +59,7 @@ func _initialize() -> void:
 
 func _main() -> void:
 	for t in [
-		"contrato", "titulo_condicoes", "titulo_novo_jogo", "titulo_continuar", "titulo_foco_teclado",
+		"contrato", "titulo_condicoes", "titulo_novo_jogo", "titulo_musica_some_ao_iniciar", "titulo_continuar", "titulo_foco_teclado",
 		"titulo_on_open_set", "titulo_set_composto", "asset_assincrono_refaz_tela", "titulo_sair_confirma", "pilha_e_voltar", "settings_controles",
 		"settings_arquivo_invalido", "settings_sobrevivem_reinicio", "settings_legado_fullscreen",
 		"fps_novel_e_atividade", "settings_traducao", "credits_licencas", "extras_modo_livre",
@@ -229,6 +229,23 @@ func test_titulo_novo_jogo() -> String:
 	(m.engine as FakeNarrativeEngine).set_phase(VNPhase.SCENE_RUNNING)
 	if ui.run_actions([{"do": "new_game"}]).ok:
 		return "new_game durante o jogo deveria ser recusado"
+	return ""
+
+
+func test_titulo_musica_some_ao_iniciar() -> String:
+	# #403: a música do título tem de ser a música rastreada do canal (um novo
+	# nó de música a substitui) e não pode sobrar ao entrar no jogo.
+	var r := _setup()
+	var m: VNModules = r[0]
+	var a: FakeAudioManager = m.audio
+	_to_title(m)
+	if not a.playing.has(VNAudioManager.MUSIC):
+		return "o título deveria tocar a música no canal rastreado (run_audio_node), não como som avulso"
+	var e := _click(r[1], "btn_new_game")
+	if not e.is_empty():
+		return e
+	if a.playing.has(VNAudioManager.MUSIC):
+		return "a música do título deveria parar ao iniciar o jogo: %s" % a.playing
 	return ""
 
 

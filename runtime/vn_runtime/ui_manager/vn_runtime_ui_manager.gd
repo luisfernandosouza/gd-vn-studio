@@ -456,7 +456,18 @@ func _play_appear(screen: VNUIScreen) -> void:
 func _play_screen_music(data: Dictionary) -> void:
 	var m := modules()
 	if data.has("music") and m != null and m.audio != null:
-		m.audio.play(String(data.music), VNAudioManager.MUSIC)
+		# Música rastreada do canal (em loop): um nó de música da história a
+		# substitui, em vez de tocar junto com ela (#403).
+		m.audio.run_audio_node({"channel": "music", "action": "play", "asset": String(data.music), "loop": true})
+
+
+## A música do título não segue para o jogo (#403): ao sair dele, o canal de
+## música para. A da história começa pelo nó [code]audio[/code]; um save
+## restaura a dele depois.
+func _stop_title_music() -> void:
+	var m := modules()
+	if m != null and m.audio != null:
+		m.audio.stop_channel(VNAudioManager.MUSIC)
 
 
 # --- Fases do jogo ----------------------------------------------------------
@@ -474,6 +485,8 @@ func _on_phase_changed(phase: StringName, previous: StringName) -> void:
 	elif phase in [VNPhase.NEW_GAME, VNPhase.LOAD_GAME] or (VNPhase.is_in_game(phase) and not VNPhase.is_in_game(previous)):
 		if not _stack.is_empty() and _stack[0].screen_id == "title":
 			_clear_stack(false)
+		if previous == VNPhase.TITLE and _bundle.get("ui", {}).get("title", {}).has("music"):
+			_stop_title_music()
 		set_hud_visible(true)
 	refresh_sys_ui()
 	_apply_activity_capture()
