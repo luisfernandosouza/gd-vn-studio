@@ -64,7 +64,7 @@ func _main() -> void:
 		"settings_arquivo_invalido", "settings_sobrevivem_reinicio", "settings_legado_fullscreen",
 		"fps_novel_e_atividade", "settings_traducao", "credits_licencas", "extras_modo_livre",
 		"extras_recusado_no_jogo", "acoes_if_else", "acoes_confirm_then_else", "acoes_effects_titulo",
-		"acoes_effects_e_emit_no_jogo", "acoes_elementos", "pausa_pausa_o_engine", "hud_durante_atividade",
+		"acoes_effects_e_emit_no_jogo", "acoes_elementos", "appear_em_container", "pausa_pausa_o_engine", "hud_durante_atividade",
 		"textos_interpolacao", "reset_profile",
 		"acess_acoes_input", "acess_contraste", "acess_text_scale", "acess_foco_visivel",
 		"acess_alto_contraste_dialogo", "acess_vn_menu_cancel",
@@ -928,6 +928,42 @@ func test_acoes_elementos() -> String:
 	_press(ui, &"vn_down")
 	if _focused() != "a":
 		return "focus.down: %s" % _focused()
+	return ""
+
+
+## #392: `appear` nos filhos de um container não tira o filho do layout: a animação parte da posição que o
+## container calculou e termina nela, e os botões ficam em coluna, um abaixo do outro.
+func test_appear_em_container() -> String:
+	for kind in ["slide", "fade", "scale"]:
+		var children: Array = []
+		for n in ["a", "b", "c"]:
+			children.append({"id": n, "type": "button", "text": n.to_upper(), "appear": {"kind": kind, "from": "left", "duration": 0.2}})
+		var custom := {"id": "probe", "kind": "custom", "modal": false, "elements": [
+			{"id": "col", "type": "container", "layout": "column", "position": [0.2, 0.3], "children": children},
+		]}
+		var r := _setup({"probe": custom})
+		var m: VNModules = r[0]
+		var ui: VNRuntimeUIManager = r[1]
+		_to_title(m)
+		ui.open_screen("probe")
+		for i in 3:
+			await process_frame
+		await create_timer(0.5).timeout
+		var s := ui.top_screen()
+		var box: Control = s.elements["col"]
+		var last_y := -INF
+		for n in ["a", "b", "c"]:
+			var b: Control = s.elements[n]
+			if b.get_parent() != box:
+				return "[%s] %s saiu do container" % [kind, n]
+			if b.position.y <= last_y:
+				return "[%s] %s empilhado: y=%s depois de y=%s" % [kind, n, b.position.y, last_y]
+			if b.position.x != 0.0:
+				return "[%s] %s fora da coluna: x=%s" % [kind, n, b.position.x]
+			if absf(b.modulate.a - 1.0) > 0.001:
+				return "[%s] %s ficou transparente (alpha %s)" % [kind, n, b.modulate.a]
+			last_y = b.position.y
+		ui.close_screen()
 	return ""
 
 
