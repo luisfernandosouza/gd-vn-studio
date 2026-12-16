@@ -4,6 +4,12 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Studio 1.1.1: defeitos graves do teste da 1.1.0 no Linux (#387, #392, #393)
+- Plugins: instalar do catálogo oficial e do GitHub funciona no app empacotado; o download sai pelo lado nativo (sem CORS), só por HTTPS nos servidores do GitHub, e o `integrity` segue conferido (#387).
+- Jogo exportado: botões com `appear` dentro de um container em coluna não ficam mais empilhados no menu do título (#392).
+- Linux: sem o `secret-tool`, o build para com a mensagem certa ("cofre do sistema indisponível", com o pacote `libsecret-tools` a instalar ou `VNSTUDIO_SAVE_KEY`) em vez de pedir para importar uma chave; `libsecret-tools` (deb) e `libsecret` (rpm) passam a ser dependências dos pacotes (#393).
+- Pendentes, fora desta versão: digitação em cenas longas (#327) e importação de planilhas grandes (#390); a validação no Windows segue manual (#334).
+
 ### Studio 1.1.0: editor reformulado (Fases 2 a 7 do `PROJECT_ROADMAP.md`)
 - Interface: editor em 3 colunas com painel direito em abas, navegação por abas, doca Problemas/Preview/Extensões, rodapé de status, paleta de comandos (Ctrl+K) e erros do editor em linguagem simples (F2.3, F2.5, F3.1, F3.2, F3.7, F5.7, F5.9; #290, #292, #323).
 - Roteiro: guiado pelo fluxo, teclado, "+" entre linhas e menu de passos agrupado com busca, multi-seleção com copiar, colar, duplicar e apagar, cor e ícone por tipo, anotações e filtro, resumos de todos os tipos de passo e passo inicial editável (F3.5, F3.6, F3.8, F3.9, F3.10, F5.1, F5.4, F5.11, #317, #321).
