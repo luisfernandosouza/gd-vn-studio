@@ -1278,6 +1278,7 @@
     "studio/export/b013": "磁盘空间不足。",
     "studio/export/b014": "此项目需要不同版本的游戏引擎。请更新 Studio 或调整项目。",
     "studio/export/b017": "此项目的存档密钥不在这台电脑上。请导入它，以保证玩家存档继续有效。",
+    "studio/export/b017_vault": "此电脑上没有可用的系统密钥环，因此无法保存存档密钥。在 Linux 上请安装 libsecret-tools 软件包（例如 sudo apt install libsecret-tools），然后重新生成游戏。密钥并未丢失。",
     "studio/export/b018": "游戏包指向了包外的文件。请重新生成游戏；若仍出现，请联系 Studio 支持。",
     "studio/export/stop_errors": "项目存在错误，无法生成游戏。请修复后重试。",
     "studio/export/stop_internal": "生成游戏时 Studio 出现意外错误。请查看详情。",

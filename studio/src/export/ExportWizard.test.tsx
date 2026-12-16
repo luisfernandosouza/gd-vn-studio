@@ -252,6 +252,25 @@ describe('ExportWizard (M7-06)', () => {
     expect(screen.getAllByRole('button', { name: 'Importar chave de saves' }).length).toBeGreaterThan(0);
   });
 
+  it('B017 por falta do cofre do sistema (Linux sem secret-tool): explica o que instalar e não oferece importar chave (#393)', async () => {
+    const io = fakeIo({
+      saveKeyAvailable: async () => null,
+      runBuild: async () => ({
+        exitCode: 2,
+        error: 'B017: cofre do sistema indisponível: o programa secret-tool não está instalado, então não dá para guardar a chave de saves.',
+        platforms: [],
+        durationMs: 800,
+      }),
+    });
+    await setup(io);
+    await screen.findByText(/O projeto está pronto para exportar/);
+    await advanceTo(5);
+    fireEvent.click(screen.getByRole('button', { name: 'Gerar o jogo' }));
+    await screen.findByText(/O build parou/);
+    expect(screen.getByText(/libsecret-tools/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Importar chave de saves' })).toBeNull();
+  });
+
   it('falha de uma plataforma não esconde as outras e traduz o código', async () => {
     const io = fakeIo({
       runBuild: async () => ({

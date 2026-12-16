@@ -1278,6 +1278,7 @@
     "studio/export/b013": "Non c’è abbastanza spazio su disco.",
     "studio/export/b014": "Questo progetto richiede una versione diversa del motore di gioco. Aggiorna Studio o modifica il progetto.",
     "studio/export/b017": "La chiave dei salvataggi di questo progetto non è su questo computer. Importala perché i salvataggi dei giocatori restino validi.",
+    "studio/export/b017_vault": "Il portachiavi del sistema non è disponibile su questo computer, quindi non è stato possibile salvare la chiave dei salvataggi. In Linux installa il pacchetto libsecret-tools (ad esempio sudo apt install libsecret-tools) e genera di nuovo il gioco. Nessuna chiave è andata persa.",
     "studio/export/b018": "Il pacchetto del gioco punta a un file esterno. Genera di nuovo il gioco; se persiste, avvisa l’assistenza di Studio.",
     "studio/export/stop_errors": "Il progetto contiene errori che impediscono di generare il gioco. Correggili e riprova.",
     "studio/export/stop_internal": "Studio ha avuto un errore imprevisto durante la generazione del gioco. Vedi i dettagli.",

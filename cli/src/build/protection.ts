@@ -5,7 +5,7 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, statSync } from 'node:fs';
 import { hex, sha256 } from '../bundle/hash.js';
-import { vaultAccount, type SecretVault } from './vault.js';
+import { vaultAccount, VaultUnavailableError, type SecretVault } from './vault.js';
 
 /** Variável de ambiente com a chave de saves em base64, para a CI (BS §8.1, §11). */
 export const SAVE_KEY_ENV = 'VNSTUDIO_SAVE_KEY';
@@ -51,6 +51,14 @@ function decodeKey(b64: string): Uint8Array | undefined {
   return raw.length === SAVE_KEY_SIZE ? raw : undefined;
 }
 
+/** Texto do B017 quando o cofre não existe: o autor não perdeu chave nenhuma, falta o programa do cofre. */
+function vaultUnavailableMessage(e: VaultUnavailableError): string {
+  return (
+    `cofre do sistema indisponível: o programa ${e.tool} não está instalado, então não dá para guardar a chave de saves. ` +
+    `No Linux, instale o pacote libsecret-tools (por exemplo, sudo apt install libsecret-tools) e tente de novo, ou defina ${SAVE_KEY_ENV} (base64 de ${SAVE_KEY_SIZE} bytes).`
+  );
+}
+
 const IMPORT_HELP = 'Importe a chave (Preferências do projeto → Importar chave de saves) ou, na CI, defina ' + SAVE_KEY_ENV + '.';
 
 /**
@@ -69,6 +77,7 @@ export async function resolveSaveKey(o: ResolveSaveKeyOptions): Promise<Resolved
     try {
       await o.vault.set(account, Buffer.from(key).toString('base64'));
     } catch (e) {
+      if (e instanceof VaultUnavailableError) throw new ProtectionError('B017', vaultUnavailableMessage(e));
       throw new ProtectionError('B017', `não consegui guardar a chave nova no cofre do sistema (${(e as Error).message}).`);
     }
     return { key, keyId: saveKeyFingerprint(key), source: 'generated', updateProjectKeyId: true };
@@ -112,6 +121,7 @@ export async function resolveSaveKey(o: ResolveSaveKeyOptions): Promise<Resolved
   try {
     await o.vault.set(account, Buffer.from(fresh).toString('base64'));
   } catch (e) {
+    if (e instanceof VaultUnavailableError) throw new ProtectionError('B017', vaultUnavailableMessage(e));
     throw new ProtectionError(
       'B017',
       `não há chave de saves e não consegui guardar uma nova no cofre do sistema (${(e as Error).message}). Defina ${SAVE_KEY_ENV} (base64 de ${SAVE_KEY_SIZE} bytes).`,

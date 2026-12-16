@@ -1278,6 +1278,7 @@
     "studio/export/b013": "Não há espaço suficiente no disco.",
     "studio/export/b014": "Este projeto pede uma versão diferente do motor do jogo. Atualize o Studio ou ajuste o projeto.",
     "studio/export/b017": "A chave de saves deste projeto não está neste computador. Importe-a para que os saves dos jogadores continuem válidos.",
+    "studio/export/b017_vault": "O cofre do sistema não está disponível neste computador, então não deu para guardar a chave de saves. No Linux, instale o pacote libsecret-tools (por exemplo, sudo apt install libsecret-tools) e gere o jogo de novo. Nenhuma chave foi perdida.",
     "studio/export/b018": "O pacote do jogo aponta para um arquivo fora dele. Gere o jogo de novo; se continuar, avise o suporte do Studio.",
     "studio/export/stop_errors": "O projeto tem erros que impedem de gerar o jogo. Corrija-os e tente de novo.",
     "studio/export/stop_internal": "O Studio teve um erro inesperado ao gerar o jogo. Veja os detalhes.",

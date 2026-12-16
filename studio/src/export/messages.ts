@@ -47,6 +47,8 @@ function sentence(code: string, rest: string, platform?: string): { text: string
     case 'B014':
       return { text: x('b014'), action: 'none' };
     case 'B017':
+      // Sem o programa do cofre (Linux sem `secret-tool`) não há chave a importar: o aviso é outro (#393).
+      if (rest.includes('cofre do sistema indisponível')) return { text: x('b017_vault'), action: 'none' };
       return { text: x('b017'), action: 'import-key' };
     case 'B018':
       return { text: x('b018'), action: 'none' };
