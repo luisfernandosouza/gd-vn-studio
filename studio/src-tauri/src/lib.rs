@@ -6,6 +6,7 @@
 mod embedded;
 mod export_native;
 mod git;
+mod plugin_http;
 mod preview_window;
 mod project_fs;
 mod sheet_io;
@@ -160,6 +161,7 @@ pub fn run() {
             export_native::save_key_run,
             export_native::github_token_read,
             export_native::sign_profile_run,
+            plugin_http::plugin_http_get,
             project_fs::pm_read_text,
             project_fs::pm_write_text,
             project_fs::pm_exists,

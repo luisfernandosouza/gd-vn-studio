@@ -1278,6 +1278,7 @@
     "studio/export/b013": "No hay espacio suficiente en el disco.",
     "studio/export/b014": "Este proyecto pide una versión distinta del motor del juego. Actualiza Studio o ajusta el proyecto.",
     "studio/export/b017": "La clave de guardado de este proyecto no está en este equipo. Impórtala para que las partidas de los jugadores sigan siendo válidas.",
+    "studio/export/b017_vault": "El llavero del sistema no está disponible en este equipo, así que no se pudo guardar la clave de guardado. En Linux, instala el paquete libsecret-tools (por ejemplo, sudo apt install libsecret-tools) y genera el juego de nuevo. No se perdió ninguna clave.",
     "studio/export/b018": "El paquete del juego apunta a un archivo fuera de él. Genera el juego de nuevo; si continúa, avisa al soporte de Studio.",
     "studio/export/stop_errors": "El proyecto tiene errores que impiden generar el juego. Corrígelos e inténtalo de nuevo.",
     "studio/export/stop_internal": "Studio tuvo un error inesperado al generar el juego. Mira los detalles.",

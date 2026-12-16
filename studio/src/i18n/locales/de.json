@@ -1278,6 +1278,7 @@
     "studio/export/b013": "Es ist nicht genug Speicherplatz vorhanden.",
     "studio/export/b014": "Dieses Projekt benötigt eine andere Version der Spiel-Engine. Aktualisiere Studio oder passe das Projekt an.",
     "studio/export/b017": "Der Spielstand-Schlüssel dieses Projekts ist nicht auf diesem Computer. Importiere ihn, damit die Spielstände der Spieler gültig bleiben.",
+    "studio/export/b017_vault": "Der Schlüsselbund des Systems ist auf diesem Computer nicht verfügbar, daher konnte der Spielstand-Schlüssel nicht gespeichert werden. Installiere unter Linux das Paket libsecret-tools (zum Beispiel sudo apt install libsecret-tools) und erstelle das Spiel erneut. Es ist kein Schlüssel verloren gegangen.",
     "studio/export/b018": "Das Spielpaket verweist auf eine Datei außerhalb. Erstelle das Spiel erneut; falls es bleibt, wende dich an den Studio-Support.",
     "studio/export/stop_errors": "Das Projekt enthält Fehler, die das Erstellen des Spiels verhindern. Behebe sie und versuche es erneut.",
     "studio/export/stop_internal": "Studio hat beim Erstellen des Spiels einen unerwarteten Fehler gemeldet. Siehe die Details.",

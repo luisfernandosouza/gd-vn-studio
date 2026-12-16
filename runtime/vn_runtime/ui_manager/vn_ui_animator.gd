@@ -39,7 +39,13 @@ static func play(node: Control, anim: Dictionary, reduce_motion: bool = false, a
 			var dist := amount if amount > 0.0 else 120.0
 			var off := _from_offset(String(anim.get("from", "left")), dist)
 			var target := node.position
-			if appear:
+			if appear and node.get_parent() is Container:
+				# Filho de container: o container ainda não posicionou o nó e o reposiciona a cada novo cálculo
+				# (tamanho da tela, fonte). A posição final não é a de agora, então ela é lida a cada passo (#392).
+				node.modulate.a = 0.0
+				tw.tween_method(_slide_in_container.bind(node, off, [Vector2.INF, Vector2.ZERO]), 0.0, 1.0, duration)
+				tw.parallel().tween_property(node, "modulate:a", 1.0, duration)
+			elif appear:
 				node.position = target + off
 				node.modulate.a = 0.0
 				tw.tween_property(node, "position", target, duration)
@@ -53,6 +59,9 @@ static func play(node: Control, anim: Dictionary, reduce_motion: bool = false, a
 			if appear:
 				node.scale = Vector2.ONE * (1.0 - s)
 				tw.tween_property(node, "scale", Vector2.ONE, duration)
+				if node.get_parent() is Container:
+					# O tamanho do filho só existe depois do layout: o centro é refeito a cada passo.
+					tw.parallel().tween_callback(_center_pivot.bind(node)).set_delay(duration / 2.0)
 			else:
 				tw.tween_property(node, "scale", Vector2.ONE * (1.0 + s), duration / 2.0)
 				tw.tween_property(node, "scale", Vector2.ONE, duration / 2.0)
@@ -108,6 +117,19 @@ static func _from_offset(from: String, dist: float) -> Vector2:
 		"top": return Vector2(0, -dist)
 		"bottom": return Vector2(0, dist)
 	return Vector2(-dist, 0)
+
+
+## Um passo da entrada por [code]slide[/code] de um filho de container. [param state] guarda
+## [code][última posição escrita, base][/code]: se a posição do nó não é a que foi escrita, o container
+## reposicionou o filho e a base passa a ser a nova posição.
+static func _slide_in_container(t: float, node: Control, off: Vector2, state: Array) -> void:
+	if not is_instance_valid(node):
+		return
+	if node.position != state[0]:
+		state[1] = node.position
+	var pos: Vector2 = state[1] + off * (1.0 - t)
+	node.position = pos
+	state[0] = pos
 
 
 static func _center_pivot(node: Control) -> void:

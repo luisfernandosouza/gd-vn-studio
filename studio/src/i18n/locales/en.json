@@ -1278,6 +1278,7 @@
     "studio/export/b013": "There is not enough disk space.",
     "studio/export/b014": "This project requires a different version of the game engine. Update Studio or adjust the project.",
     "studio/export/b017": "This project’s save key is not on this computer. Import it so that players’ saves stay valid.",
+    "studio/export/b017_vault": "The system keychain is not available on this computer, so the save key could not be stored. On Linux, install the libsecret-tools package (for example, sudo apt install libsecret-tools) and build again. The save key was not lost.",
     "studio/export/b018": "The game package points to a file outside it. Build the game again; if it persists, contact Studio support.",
     "studio/export/stop_errors": "The project has errors that prevent building the game. Fix them and try again.",
     "studio/export/stop_internal": "Studio hit an unexpected error while building the game. See the details.",

@@ -1278,6 +1278,7 @@
     "studio/export/b013": "磁碟空間不足。",
     "studio/export/b014": "此專案需要不同版本的遊戲引擎。請更新 Studio 或調整專案。",
     "studio/export/b017": "此專案的存檔金鑰不在這台電腦上。請匯入它，以確保玩家存檔持續有效。",
+    "studio/export/b017_vault": "這台電腦上沒有可用的系統金鑰圈，因此無法儲存存檔金鑰。在 Linux 上請安裝 libsecret-tools 套件（例如 sudo apt install libsecret-tools），然後重新建置遊戲。金鑰並未遺失。",
     "studio/export/b018": "遊戲封裝指向了封裝外的檔案。請重新建置遊戲；若仍出現，請聯絡 Studio 支援。",
     "studio/export/stop_errors": "專案存在錯誤，無法建置遊戲。請修正後重試。",
     "studio/export/stop_internal": "建置遊戲時 Studio 發生非預期錯誤。請查看詳細資料。",

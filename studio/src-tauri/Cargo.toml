@@ -23,6 +23,9 @@ tauri-plugin-dialog = "2"
 percent-encoding = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
+# Download de plugins sem CORS (#387). Mesmo TLS (rustls com ring) que o atualizador já traz, sem aws-lc.
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "system-proxy"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 
 [features]
 # Teste pelo IPC de verdade (`sheet_io::tests::ipc_*`). Fica fora do `cargo test` padrão porque, no Windows, o binário

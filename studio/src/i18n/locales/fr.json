@@ -1278,6 +1278,7 @@
     "studio/export/b013": "Il n’y a pas assez d’espace disque.",
     "studio/export/b014": "Ce projet demande une version différente du moteur de jeu. Mettez Studio à jour ou ajustez le projet.",
     "studio/export/b017": "La clé de sauvegarde de ce projet n’est pas sur cet ordinateur. Importez-la pour que les sauvegardes des joueurs restent valides.",
+    "studio/export/b017_vault": "Le trousseau du système n’est pas disponible sur cet ordinateur, la clé de sauvegarde n’a donc pas pu être enregistrée. Sous Linux, installez le paquet libsecret-tools (par exemple sudo apt install libsecret-tools) et générez à nouveau le jeu. Aucune clé n’a été perdue.",
     "studio/export/b018": "Le paquet du jeu pointe vers un fichier extérieur. Générez à nouveau le jeu ; si cela continue, prévenez l’assistance de Studio.",
     "studio/export/stop_errors": "Le projet contient des erreurs qui empêchent de générer le jeu. Corrigez-les et réessayez.",
     "studio/export/stop_internal": "Studio a rencontré une erreur inattendue lors de la génération du jeu. Consultez les détails.",

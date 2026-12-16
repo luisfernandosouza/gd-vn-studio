@@ -9,6 +9,16 @@ import { KEYCHAIN_SERVICE, windowsCredRead } from '../plugins/credentials.js';
 
 const run = promisify(execFile);
 
+/** O cofre do sistema não existe nesta máquina (no Linux, falta o `secret-tool` do pacote `libsecret-tools`). */
+export class VaultUnavailableError extends Error {
+  constructor(readonly tool: string) {
+    super(`${tool} não está instalado`);
+    this.name = 'VaultUnavailableError';
+  }
+}
+
+const isMissingTool = (e: unknown): boolean => (e as NodeJS.ErrnoException | undefined)?.code === 'ENOENT';
+
 export interface SecretVault {
   /** `undefined` quando não há entrada ou o cofre não existe nesta máquina. */
   get(account: string): Promise<string | undefined>;
@@ -26,7 +36,7 @@ function feed(cmd: string, args: string[], input: string): Promise<void> {
     const child = spawn(cmd, args, { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true });
     let err = '';
     child.stderr.on('data', (d: Buffer) => (err += d.toString()));
-    child.on('error', reject);
+    child.on('error', (e) => reject(isMissingTool(e) ? new VaultUnavailableError(cmd) : e));
     child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(err.trim() || `${cmd} saiu com ${code}`))));
     child.stdin.end(input);
   });
