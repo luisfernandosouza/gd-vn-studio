@@ -4,7 +4,7 @@ import type { ProjectFs } from '../project-manager/fs';
 import { readNativeBytes, writeNativeBytes } from '../native-bytes';
 import { MemoryFs } from '../project-manager/memory-fs';
 import type { BinaryFs, PluginManagerIo } from './io';
-import { webHttpGet } from './io';
+import { nativeHttpGet, webHttpGet } from './io';
 
 const parentOf = (path: string): string => path.replace(/\\/g, '/').replace(/\/[^/]*$/, '');
 
@@ -38,7 +38,7 @@ export async function nativePluginIo(fs: ProjectFs): Promise<PluginManagerIo> {
     return {
       fs,
       bytes: tauriBytes(fs),
-      http: webHttpGet,
+      http: nativeHttpGet((url, headers) => invoke<ArrayBuffer>('plugin_http_get', { url, headers })),
       githubToken: () => githubTokenFromApp((cmd) => invoke<string | null>(cmd)),
       cacheRoot: await join(await homeDir(), '.vnstudio', 'cache', 'plugins'),
     };
