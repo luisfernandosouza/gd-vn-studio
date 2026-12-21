@@ -416,6 +416,16 @@ describe('undo/redo e autosave', () => {
     expect(store.canRedo()).toBe(false);
   });
 
+  it('gravar sem nada pendente não desliga o autosave (#412)', async () => {
+    const { fs, doc, disk } = await demo();
+    const store = createDocumentStore({ fs, root: '/demo', doc, disk, saveDelayMs: 1e9 });
+    await store.flush();
+    store.applyEdit([{ op: 'add', path: '/project/title', value: 'Depois do flush' }], { label: 'título' });
+    await store.flush();
+    expect(store.getState().saveStatus).toBe('saved');
+    expect(JSON.parse(fs.files.get('/demo/project.json')!).title).toBe('Depois do flush');
+  });
+
   it('grava em até 2 s depois da edição e nada se perde ao fechar logo em seguida', async () => {
     const { fs, doc, disk } = await demo();
     const store = createDocumentStore({ fs, root: '/demo', doc, disk });
