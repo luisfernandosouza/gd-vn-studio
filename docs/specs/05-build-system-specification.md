@@ -227,7 +227,8 @@ Entram no staging:
 
 1. Todo asset referenciado pelo bundle compilado (cenas, personagens, finais, tema e seus estilos, telas de `ui/`, cenários de `sets/`, fontes de reserva de `fonts.fallbacks` só para os idiomas de `build.locales`, `build.icon`, `build.splash`);
 2. Todo asset de `assets.json` marcado com `"always_include": true` (para assets usados só por plugins via `config`);
-3. Todos os arquivos de `runtime/` dos plugins (sem filtro: o Build System não analisa o código do plugin).
+3. Na edição `standard`, a substituta (`censored.replace_with`, Data Model §10.4) de todo asset que entra pelos itens 1 e 2: o jogador pode ligar o modo stream a qualquer momento;
+4. Todos os arquivos de `runtime/` dos plugins (sem filtro: o Build System não analisa o código do plugin).
 
 Asset registrado e não usado gera aviso B008 e não entra no jogo. Isso reduz o tamanho e evita vazar material descartado (por exemplo, um final cortado).
 

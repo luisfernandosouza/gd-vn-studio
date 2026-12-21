@@ -56,6 +56,18 @@ describe('seleção (BS §6.1)', () => {
     expect([...sel.keep].sort()).toEqual(['bg/plugin_only', 'bg/used', 'font/ja', 'font/main', 'mus/theme', 'preset/font_body', 'sfx/click']);
     expect(sel.unused).toEqual(['bg/unused', 'font/ko', 'voice/line']);
   });
+  it('a substituta do modo stream entra se o original entra (#394)', () => {
+    const b = fixture().bundle as unknown as JsonObject;
+    const assets = b.assets as Record<string, JsonObject>;
+    assets['bg/used']!.censored = { replace_with: 'bg/safe' };
+    assets['bg/plugin_only']!.censored = { replace_with: 'bg/plugin_safe' };
+    assets['bg/unused']!.censored = { replace_with: 'bg/unused_safe' };
+    for (const id of ['bg/safe', 'bg/plugin_safe', 'bg/unused_safe']) assets[id] = { type: 'background', path: `${R}${id}.png` };
+    const sel = selectAssets(b);
+    expect(sel.keep.has('bg/safe')).toBe(true);
+    expect(sel.keep.has('bg/plugin_safe')).toBe(true);
+    expect(sel.unused).toContain('bg/unused_safe');
+  });
   it('aliases e renamed_from não contam como uso; fallback só dos idiomas do build', () => {
     const b = fixture().bundle as unknown as JsonObject;
     const refs = referencedAssets(b, new Set(Object.keys(b.assets as JsonObject)));
