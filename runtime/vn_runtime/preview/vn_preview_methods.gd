@@ -43,6 +43,8 @@ static func install(p_session: VNPreviewSession, p_modules: VNModules) -> VNPrev
 	p_session.modules = p_modules
 	m.notifier = VNPreviewNotifier.new(p_session, p_modules)
 	m.notifier.attach()
+	if p_modules.ui != null:
+		p_modules.ui.setting_changed.connect(m._on_setting_changed)
 	for method in ["preview.load", "preview.start", "preview.stop", "preview.pause", "preview.resume",
 			"preview.step", "preview.input", "preview.set_variables", "preview.get_state",
 			"preview.explain_selection", "preview.reload", "preview.reload_plugins",
@@ -55,6 +57,15 @@ static func install(p_session: VNPreviewSession, p_modules: VNModules) -> VNPrev
 func release() -> void:
 	if notifier != null:
 		notifier.detach()
+	if modules != null and modules.ui != null and modules.ui.setting_changed.is_connected(_on_setting_changed):
+		modules.ui.setting_changed.disconnect(_on_setting_changed)
+
+
+## O que o [VNBoot] faz no jogo: o modo stream trocado na barra do Studio, em
+## [code]preview.start[/code] ou numa tela chega a todos os módulos (RT §5.5).
+func _on_setting_changed(setting: StringName, _value: Variant) -> void:
+	if setting == &"content_filter":
+		VNContentFilter.change(modules, VNContentFilter.is_enabled(modules, bundle.get("project", {})))
 
 
 # --- load -------------------------------------------------------------------
@@ -169,6 +180,8 @@ func _apply_loaded(loader: VNBundleLoader, p: Dictionary) -> Variant:
 		return err
 	if modules.plugins != null:
 		modules.plugins.load_plugins(plugins_doc)
+	# O Preview não passa pelo boot: o modo stream vale desde o carregamento (RT §5.5).
+	VNContentFilter.apply(modules, VNContentFilter.is_enabled(modules, proj))
 	return {
 		"content_hash": String(bundle.get("content_hash", "")),
 		"format_version": String(bundle.get("format_version", "")),
@@ -623,6 +636,7 @@ func _reload_full(p: Dictionary) -> Variant:
 	var err := _use_locale(locale if not locale.is_empty() else String(bundle.get("project", {}).get("default_locale", "en")), loader)
 	if err != null:
 		return err
+	VNContentFilter.apply(modules, VNContentFilter.is_enabled(modules, bundle.get("project", {})))   # o padrão pode ter mudado
 	var only_ui: bool = not changed.is_empty()
 	for c in changed:
 		if not (String(c).begins_with("ui/") or String(c).begins_with("sets/") or String(c) == "theme.json"):

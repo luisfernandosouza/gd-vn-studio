@@ -4157,6 +4157,7 @@ export interface Save {
        */
       entered_at?: number;
     };
+    stage?: Stage;
     /**
      * Cena em andamento, ou null se o save foi feito num ponto de seleção.
      */

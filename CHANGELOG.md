@@ -9,6 +9,12 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 - O catálogo oferece "Atualizar" quando tem versão mais nova; a configuração do plugin é mantida (#388).
 - Confirmar um plugin inicia a extensão na hora, e as extensões recebem o passo selecionado (`node.selected`, SDK §10.3) (#401, #309).
 
+### Runtime: defeitos do teste manual da 1.1.1 no Windows (#398, #399, #400)
+- Modo stream ligado antes de começar a jogar (na primeira abertura, no título ou já gravado) vale também para falas, opções e passos; no Preview, o botão da barra chega ao palco, ao som e aos textos. `sys.content_filter_changed` passa a ser emitido (#398).
+- A janela do jogo exportado abre centralizada e inteira na área útil da tela; trocar VSync ou FPS não mexe mais nela (#399).
+- O palco passa de uma cena para a outra (regra escrita no RT §5.4) e o save entre duas cenas o guarda em `state.stage` (#400). Começar uma partida (também no Preview) limpa o palco.
+- Carregar um save pelo título não cala mais a música da cena salva, defeito do ajuste do #403.
+
 ### Studio 1.1.1: defeitos graves do teste da 1.1.0 no Linux (#387, #392, #393)
 - Plugins: instalar do catálogo oficial e do GitHub funciona no app empacotado; o download sai pelo lado nativo (sem CORS), só por HTTPS nos servidores do GitHub, e o `integrity` segue conferido (#387).
 - Jogo exportado: botões com `appear` dentro de um container em coluna não ficam mais empilhados no menu do título (#392).
