@@ -7,11 +7,16 @@ import { sha256Hex } from '../translation/sha256';
 import { isBridgeMessage, type BridgeMessage, type BridgeTransport } from '../../../sdk/editor/src/bridge';
 
 /**
+ * Antes de tudo, o bootstrap tira do iframe a ponte nativa do WebView2 (`chrome.webview`, `ipc.postMessage`), que o
+ * Windows injeta em todo frame: o Tauri já recusa a origem opaca, e isto é uma defesa a mais (#402).
  * O bootstrap é ESTÁTICO: o mesmo texto para todo plugin, então o hash dele cabe na CSP do app (`tauri.conf.json`) sem
  * `'unsafe-inline'`. O código do cliente da bridge e o do plugin chegam depois, por `postMessage`, e são carregados como
  * módulos `blob:`; nada disso fica no `srcdoc`.
  */
 export const BOOT_SCRIPT = `
+for (const [o, k] of [[window, 'chrome'], [window.chrome, 'webview'], [window.ipc, 'postMessage']]) {
+  try { if (o && k in o && !delete o[k]) Object.defineProperty(o, k, { value: undefined }); } catch {}
+}
 const toUrl = (code) => URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
 const send = (method, params) => parent.postMessage({ vn: 1, t: 'evt', method, params }, '*');
 addEventListener('message', async function boot(e) {

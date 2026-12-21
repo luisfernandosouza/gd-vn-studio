@@ -11,6 +11,7 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 - Instalar ou atualizar um plugin cria antes um ponto no histórico; o quadro das permissões entra na tela e recebe o foco.
 - O menu mostra a versão do Studio, a tela Início conta as imagens e o `build-manifest.json` grava a versão do Studio em `tools.studio`.
 - Exportar funciona no Linux sem a pasta Documentos.
+- O iframe das extensões de editor perde a ponte nativa do WebView2 (`chrome.webview`) antes de carregar o plugin.
 - Acessibilidade: contraste dos botões no tema escuro, nome das linhas do Roteiro e dos botões de Plugins e Modo stream.
 
 ### Studio: doca e status sempre visíveis (#391)
