@@ -4,6 +4,9 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Studio: importar planilhas grandes de tradução (#390)
+- Importar 10 mil linhas não congela mais a janela por dezenas de segundos: o valor atual de cada texto é lido enquanto o patch se aplica, e não refazendo o patch a cada linha.
+
 ### Exportação: substitutas do modo stream (#394)
 - A imagem ou o som que substitui um asset no modo stream vai para o jogo junto com o original; antes era podado como "não usado" (B008) e a cena ficava sem fundo.
 
