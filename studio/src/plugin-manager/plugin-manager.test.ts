@@ -9,6 +9,8 @@ import { accessOperations, approveAll, buildPermissionRequest } from './permissi
 import { sriSha256 } from './package';
 import { CATALOG_URL, FISHING_URL, fishingManifest, makeIo, makePackage, makeStore, MemoryIo, netWithFishing, ROOT } from './test-support';
 import { isTrusted } from './trust';
+import { restoreMissing } from './restore';
+import { usePluginRevision } from './revision';
 import { useI18n } from '../i18n';
 
 // Esta tela é testada em português (o texto que o autor lê).
@@ -172,13 +174,87 @@ describe('aceite: instalar o fishing por Release e por pacote guardado', () => {
     expect(await loadInstalledManifest(offline, ROOT, 'vnstudio.fishing', (await lockOf(offline)).plugins['vnstudio.fishing']!)).toMatchObject({ name: 'Fishing Minigame' });
   });
 
-  it('sem o pacote no cache, guardar pede para instalar de novo', async () => {
+  it('sem o pacote no cache, guardar baixa o do lock; sem internet, explica', async () => {
     const { net } = await netWithFishing();
     const io = makeIo(net);
     const store = makeStore(io);
     await commitInstall(store, io, ROOT, await planInstall(io, store.getState().doc, await lockOf(io), { kind: 'catalog', id: 'vnstudio.fishing' }), {});
     await io.fs.removeFile('/cache/plugins/vnstudio.fishing/1.0.0/vnstudio.fishing-1.0.0.vnplugin');
-    expect((await failure(storeInProject(store, io, ROOT, 'vnstudio.fishing'))).kind).toBe('not-found');
+    net.online = false;
+    expect((await failure(storeInProject(store, io, ROOT, 'vnstudio.fishing'))).kind).toBe('network');
+    net.online = true;
+    expect((await storeInProject(store, io, ROOT, 'vnstudio.fishing')).path).toBe('vendor/plugins/vnstudio.fishing-1.0.0.vnplugin');
+  });
+});
+
+describe('máquina nova: baixar os pacotes do lock (#388)', () => {
+  const CACHED = '/cache/plugins/vnstudio.fishing/1.0.0/vnstudio.fishing-1.0.0.vnplugin';
+
+  /** Projeto com o fishing configurado, numa máquina sem o pacote no cache. */
+  async function cloned() {
+    const { net, fishing } = await netWithFishing();
+    const io = makeIo(net);
+    const store = makeStore(io);
+    await commitInstall(store, io, ROOT, await planInstall(io, store.getState().doc, await lockOf(io), { kind: 'catalog', id: 'vnstudio.fishing' }), {});
+    store.applyEdit([{ op: 'add', path: '/plugins/vnstudio.fishing/config', value: { show_tutorial: false } }], { label: 'x' });
+    await store.flush();
+    await io.fs.removeFile(CACHED);
+    const lockText = await io.fs.readText(`${ROOT}/plugin-lock.json`);
+    const pluginsText = await io.fs.readText(`${ROOT}/plugins.json`);
+    const untouched = async () => (await io.fs.readText(`${ROOT}/plugin-lock.json`)) === lockText && (await io.fs.readText(`${ROOT}/plugins.json`)) === pluginsText;
+    const setLock = async (change: Record<string, unknown>) => {
+      const l = JSON.parse(lockText);
+      Object.assign(l.plugins['vnstudio.fishing'], change);
+      await io.fs.writeText(`${ROOT}/plugin-lock.json`, JSON.stringify(l));
+    };
+    return { net, io, store, fishing, untouched, setLock };
+  }
+
+  it('baixa o pacote exato, sem mexer em plugins.json nem no lock, e avisa quem lê os manifestos', async () => {
+    const { io, store, untouched } = await cloned();
+    expect((await listInstalled(io, ROOT, store.getState().doc))[0]).toMatchObject({ missingPackage: true });
+    const before = usePluginRevision.getState().revision;
+    expect(await restoreMissing(io, ROOT, store.getState().doc)).toEqual({ restored: ['vnstudio.fishing'], failed: [] });
+    expect(usePluginRevision.getState().revision).toBe(before + 1);
+    expect((await listInstalled(io, ROOT, store.getState().doc))[0]).toMatchObject({ missingPackage: false, name: 'Fishing Minigame' });
+    expect(store.getState().doc.plugins['vnstudio.fishing']).toMatchObject({ config: { show_tutorial: false } });
+    expect(await untouched()).toBe(true);
+    // com tudo no cache, nada é pedido à rede
+    expect(await restoreMissing(io, ROOT, store.getState().doc)).toEqual({ restored: [], failed: [] });
+  });
+
+  it('arquivo diferente do lock é recusado, e sem internet nada muda', async () => {
+    const { net, io, store } = await cloned();
+    net.files.set(FISHING_URL, makePackage({ ...fishingManifest, name: 'Outro' }));
+    const bad = await restoreMissing(io, ROOT, store.getState().doc);
+    expect((bad.failed[0]!.error as PluginInstallError).kind).toBe('integrity');
+    expect(await io.fs.exists(CACHED)).toBe(false);
+    net.online = false;
+    const off = await restoreMissing(io, ROOT, store.getState().doc);
+    expect((off.failed[0]!.error as PluginInstallError).kind).toBe('network');
+  });
+
+  it('um lock que se diz oficial sem o catálogo confirmar não baixa nada', async () => {
+    const { net, io, store, setLock } = await cloned();
+    const evil = makePackage({ ...fishingManifest, name: 'Falso' });
+    const url = 'https://github.com/alguem/repo/releases/download/v1/x.vnplugin';
+    net.files.set(url, evil);
+    await setLock({ resolved: url, integrity: await sriSha256(evil) });
+    net.requests.length = 0;
+    const r = await restoreMissing(io, ROOT, store.getState().doc);
+    expect((r.failed[0]!.error as PluginInstallError).kind).toBe('integrity');
+    expect(net.requests).toEqual([CATALOG_URL]);
+    // o mesmo pacote como `local` baixa, mas só executa depois da confirmação
+    await setLock({ resolved: url, integrity: await sriSha256(evil), trust: 'local' });
+    expect((await restoreMissing(io, ROOT, store.getState().doc)).restored).toEqual(['vnstudio.fishing']);
+    expect((await listInstalled(io, ROOT, store.getState().doc))[0]).toMatchObject({ trusted: false });
+  });
+
+  it('versão do lock com caminho dentro não escreve fora do cache', async () => {
+    const { io, store, setLock } = await cloned();
+    await setLock({ version: '../../../x', trust: 'local' });
+    const r = await restoreMissing(io, ROOT, store.getState().doc);
+    expect((r.failed[0]!.error as PluginInstallError).kind).toBe('invalid');
   });
 });
 

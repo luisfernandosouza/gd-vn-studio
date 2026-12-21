@@ -101,11 +101,12 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
   const publishSelection = useSelectionInfo((x) => x.set);
   const selTitle = String(scene?.title ?? '');
   const selIndex = nodes.findIndex((n) => n.id === selected);
+  const selId = selIndex >= 0 ? nodes[selIndex]!.id : '';
   const selType = selIndex >= 0 ? nodes[selIndex]!.type : '';
   useEffect(() => {
     if (!sceneId) return publishSelection(null);
-    publishSelection({ scene: selTitle, step: selIndex >= 0 ? { n: selIndex + 1, total: nodes.length, type: selType } : null });
-  }, [sceneId, selTitle, selIndex, selType, nodes.length, publishSelection]);
+    publishSelection({ scene: selTitle, sceneId, step: selIndex >= 0 ? { id: selId, n: selIndex + 1, total: nodes.length, type: selType } : null });
+  }, [sceneId, selTitle, selIndex, selId, selType, nodes.length, publishSelection]);
   useEffect(() => () => publishSelection(null), [publishSelection]);
   const fail = (e: unknown): void => setError(friendlyError(e));
   const safe = (fn: () => void): void => {
