@@ -5,7 +5,7 @@
       "version": "1.0.1",
       "namespace": "fishing",
       "resolved": "https://github.com/luisfernandosouza/gd-vn-studio/releases/download/plugin-fishing-v1.0.1/vnstudio.fishing-1.0.1.vnplugin",
-      "integrity": "sha256-RlrMZiPrshSmWQGEXD+MJlbkPlln63rBptiIV42omBQ=",
+      "integrity": "sha256-cXP1MuEUZjVcShH7piSXpT5QRvDCUgtbt12tL2Ut3kY=",
       "enabled": true,
       "trust": "official",
       "requested_by": ["project"],
