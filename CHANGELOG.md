@@ -4,6 +4,11 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Studio: plugins numa máquina nova e extensões (#388, #401)
+- Abrir um projeto baixa os pacotes de plugin que o lock fixa e faltam na máquina, sem mudar `plugins.json` nem o lock; se não der, a aba Plugins mostra "Baixar plugins do projeto" (#388).
+- O catálogo oferece "Atualizar" quando tem versão mais nova; a configuração do plugin é mantida (#388).
+- Confirmar um plugin inicia a extensão na hora, e as extensões recebem o passo selecionado (`node.selected`, SDK §10.3) (#401, #309).
+
 ### Studio 1.1.1: defeitos graves do teste da 1.1.0 no Linux (#387, #392, #393)
 - Plugins: instalar do catálogo oficial e do GitHub funciona no app empacotado; o download sai pelo lado nativo (sem CORS), só por HTTPS nos servidores do GitHub, e o `integrity` segue conferido (#387).
 - Jogo exportado: botões com `appear` dentro de um container em coluna não ficam mais empilhados no menu do título (#392).

@@ -10,6 +10,9 @@ import { AssetManager } from '../assets/AssetManager';
 import { HistoryPanel } from '../history/HistoryPanel';
 import { CharacterManager } from '../characters/CharacterManager';
 import { ChapterManager } from '../chapter-manager/ChapterManager';
+import { isTauri } from '@tauri-apps/api/core';
+import { nativePluginIo } from '../plugin-manager/native-io';
+import { restoreMissing } from '../plugin-manager/restore';
 import { usePluginManifests } from '../plugin-manager/use-manifests';
 import { SceneEditor } from '../scene-editor/SceneEditor';
 import { useT } from '../i18n';
@@ -131,6 +134,14 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
   const current = useProjectSession((s) => s.current);
   const revealSeq = useReveal((s) => s.seq);
   const manifests = usePluginManifests(store, fs, current?.root);
+  // projeto clonado ou cache limpo: baixa os pacotes que o lock fixa (#388); sem internet, a aba Plugins oferece de novo
+  const pluginRoot = current?.root;
+  useEffect(() => {
+    if (!isTauri() || !store || !fs || !pluginRoot) return;
+    void nativePluginIo(fs)
+      .then((io) => restoreMissing(io, pluginRoot, store.getState().doc))
+      .catch(() => undefined);
+  }, [store, fs, pluginRoot]);
   // F6.6 (#332): os erros do projeto aberto vão para .vnstudio/logs/studio.log
   const logRoot = current?.root;
   useEffect(() => (fs && logRoot ? attachErrorLog(fs, logRoot) : undefined), [fs, logRoot]);

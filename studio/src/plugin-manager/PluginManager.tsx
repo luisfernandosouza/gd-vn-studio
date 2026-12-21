@@ -1,4 +1,5 @@
 import type { PluginManifest } from '@vnstudio/plugin-schema';
+import { lt } from 'semver';
 import { useCallback, useEffect, useState } from 'react';
 import type { CatalogIndex } from '../../../cli/src/plugins/catalog';
 import { installableVersions } from '../../../cli/src/plugins/catalog';
@@ -11,6 +12,8 @@ import { accessSentences, commitInstall, planInstall, type InstallPlan } from '.
 import type { PluginManagerIo } from './io';
 import { listInstalled, pluginUsages, removePlugin, storeInProject, trustPlugin, type InstalledPlugin, type PluginUsage } from './manage';
 import { variableKey, type PermissionDecision } from './permissions';
+import { restoreMissing } from './restore';
+import { usePluginRevision } from './revision';
 import { loadOfficialCatalog, type InstallSource } from './sources';
 import { LOCAL_WARNING } from './trust';
 import { hasConfigForm } from './locale';
@@ -45,12 +48,13 @@ export function PluginManager({ store, io, root, pickFiles, manifests }: PluginM
   const [minigame, setMinigame] = useState('');
   const [removing, setRemoving] = useState<{ plugin: InstalledPlugin; usages: PluginUsage[] } | null>(null);
 
+  const revision = usePluginRevision((s) => s.revision);
   const refresh = useCallback(async () => setInstalled(await listInstalled(io, root, store.getState().doc)), [io, root, store]);
 
   useEffect(() => {
     queueMicrotask(() => void refresh());
     return store.subscribe(() => void refresh());
-  }, [refresh, store]);
+  }, [refresh, store, revision]);
 
   const loadCatalog = useCallback(async () => {
     setCatalogError(null);
@@ -121,7 +125,15 @@ export function PluginManager({ store, io, root, pickFiles, manifests }: PluginM
   const askRemove = (plugin: InstalledPlugin): void =>
     setRemoving({ plugin, usages: plugin.namespace ? pluginUsages(store.getState().doc, plugin.namespace) : [] });
 
-  const installedIds = new Set(installed.map((p) => p.id));
+  const installedById = new Map(installed.map((p) => [p.id, p]));
+  const missing = installed.filter((p) => p.missingPackage);
+
+  const download = (): Promise<void> =>
+    run(async () => {
+      const r = await restoreMissing(io, root, store.getState().doc);
+      if (r.failed[0]) throw r.failed[0].error;
+      setNotice(t('studio/plugins/downloaded'));
+    });
 
   return (
     <section className="plugin-manager" aria-labelledby="plm-title">
@@ -130,6 +142,14 @@ export function PluginManager({ store, io, root, pickFiles, manifests }: PluginM
       {notice && <p role="status">{notice}</p>}
 
       <h3>{t('studio/plugins/in_project')}</h3>
+      {missing.length > 0 && (
+        <p role="status" className="plm-warn">
+          {t('studio/plugins/missing_package', { names: missing.map((p) => p.id).join(', ') })}{' '}
+          <button type="button" disabled={busy} onClick={() => void download()}>
+            {t('studio/plugins/download')}
+          </button>
+        </p>
+      )}
       {installed.length === 0 ? (
         <p>{t('studio/plugins/none')}</p>
       ) : (
@@ -220,13 +240,16 @@ export function PluginManager({ store, io, root, pickFiles, manifests }: PluginM
           {catalog.plugins.map((entry) => {
             const versions = installableVersions(entry);
             const latest = versions[versions.length - 1];
+            const have = installedById.get(entry.id);
+            // só o plugin que veio do catálogo troca de versão por aqui; a config e as concessões ficam (commitInstall)
+            const newer = !!have && !!latest && have.source.startsWith('catalog:') && !!have.version && lt(have.version, latest.version);
             return (
               <li key={entry.id} data-catalog={entry.id}>
                 <span>
                   <strong>{entry.id}</strong> {latest?.version}
                 </span>
-                <button type="button" disabled={busy || !latest || installedIds.has(entry.id)} onClick={() => void startInstall({ kind: 'catalog', id: entry.id })}>
-                  {installedIds.has(entry.id) ? t('studio/plugins/installed') : t('studio/plugins/install')}
+                <button type="button" disabled={busy || !latest || (!!have && !newer)} onClick={() => void startInstall({ kind: 'catalog', id: entry.id })}>
+                  {newer ? t('studio/plugins/update') : have ? t('studio/plugins/installed') : t('studio/plugins/install')}
                 </button>
               </li>
             );
