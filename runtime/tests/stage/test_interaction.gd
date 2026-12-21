@@ -227,6 +227,9 @@ func test_escolhas_botoes_e_selecao() -> String:
 	var prompt := st.get_layer(VNLayers.TEXTBOX).get_node("Choices/Box/Prompt") as Label
 	if prompt.text != "E agora?":
 		return "prompt '%s'" % prompt.text
+	var bg := prompt.get_theme_stylebox("normal") as StyleBoxFlat
+	if bg == null or bg.bg_color.a < 0.5:
+		return "a pergunta precisa de fundo próprio para ficar legível (#402)"
 	(it.item("b") as Button).pressed.emit()
 	(it.item("a") as Button).pressed.emit()   # a segunda escolha antes de limpar é ignorada
 	if got != ["b"]:
