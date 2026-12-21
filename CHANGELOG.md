@@ -4,6 +4,9 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Studio: importar planilhas grandes de tradução (#390)
+- Importar 10 mil linhas não congela mais a janela por dezenas de segundos: o valor atual de cada texto é lido enquanto o patch se aplica, e não refazendo o patch a cada linha.
+
 ### Runtime: defeitos do teste manual da 1.1.1 no Windows (#398, #399, #400)
 - Modo stream ligado antes de começar a jogar (na primeira abertura, no título ou já gravado) vale também para falas, opções e passos; no Preview, o botão da barra chega ao palco, ao som e aos textos. `sys.content_filter_changed` passa a ser emitido (#398).
 - A janela do jogo exportado abre centralizada e inteira na área útil da tela; trocar VSync ou FPS não mexe mais nela (#399).
