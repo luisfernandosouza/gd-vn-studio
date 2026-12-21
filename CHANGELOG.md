@@ -14,6 +14,11 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 - O iframe das extensões de editor perde a ponte nativa do WebView2 (`chrome.webview`) antes de carregar o plugin.
 - Acessibilidade: contraste dos botões no tema escuro, nome das linhas do Roteiro e dos botões de Plugins e Modo stream.
 
+### Runtime: pergunta da escolha legível e nome do idioma (#402)
+- A pergunta acima das opções de escolha (e o texto do Interact) tem fundo escuro próprio, legível sobre qualquer cenário.
+- O seletor de idioma mostra o nome na própria língua ("Português (Brasil)", "日本語"), não o nome em inglês do Godot.
+- O rótulo de slider e de select segue o `outline` do estilo `label` do tema, como o rótulo comum.
+
 ### Studio: autosave (#412)
 - Guardar uma versão, exportar, instalar ou remover um plugin sem edição pendente não desliga mais o autosave. Antes, as edições seguintes ficavam em "Salvando…" e não iam para o disco até reabrir o projeto.
 
