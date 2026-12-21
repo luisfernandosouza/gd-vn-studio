@@ -179,13 +179,29 @@ static func select_options(screen: VNUIScreen, def: Dictionary) -> Array[Diction
 				out.append({"value": f, "text": str(f) if f > 0 else screen.manager.text("runtime/settings/fps_unlimited", "∞")})
 		"locale":
 			for l in settings.locales():
-				var name := TranslationServer.get_locale_name(l.replace("-", "_"))
-				out.append({"value": l, "text": name if not name.is_empty() else l})
+				out.append({"value": l, "text": locale_autonym(l)})
 		_:
 			if VNUISettings.TYPES.get(String(def.bind)) == "boolean":
 				out.append({"value": false, "text": "Off"})
 				out.append({"value": true, "text": "On"})
 	return out
+
+
+## Nome do idioma na própria língua, como os jogos mostram ("Português (Brasil)", não "Portuguese, Brazil"); fora da
+## tabela, o nome em inglês do Godot (#402).
+const AUTONYMS := {
+	"en": "English", "pt-BR": "Português (Brasil)", "pt": "Português", "pt-PT": "Português (Portugal)", "es": "Español",
+	"fr": "Français", "it": "Italiano", "de": "Deutsch", "ja": "日本語", "zh-Hans": "简体中文", "zh-Hant": "繁體中文",
+	"ko": "한국어", "ru": "Русский", "pl": "Polski", "tr": "Türkçe", "uk": "Українська", "ar": "العربية", "id": "Bahasa Indonesia",
+	"vi": "Tiếng Việt", "th": "ไทย", "nl": "Nederlands", "sv": "Svenska",
+}
+
+
+static func locale_autonym(locale: String) -> String:
+	if AUTONYMS.has(locale):
+		return AUTONYMS[locale]
+	var name := TranslationServer.get_locale_name(locale.replace("-", "_"))
+	return name if not name.is_empty() else locale
 
 
 static func _option_key(v: Variant) -> String:

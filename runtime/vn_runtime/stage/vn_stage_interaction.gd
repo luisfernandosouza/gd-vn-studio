@@ -214,6 +214,12 @@ func _prompt_label(text: String, width: float, layout: String) -> Label:
 	l.add_theme_color_override("font_color", _color("text"))
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	l.add_theme_constant_override("outline_size", 6)
+	# fundo próprio: a pergunta fica legível sobre qualquer cenário ou personagem (#402)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0, 0, 0, 0.6)
+	bg.set_corner_radius_all(8)
+	bg.set_content_margin_all(10)
+	l.add_theme_stylebox_override("normal", bg)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 

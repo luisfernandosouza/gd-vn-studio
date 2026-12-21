@@ -4,6 +4,10 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Runtime: pergunta da escolha legível e nome do idioma (#402)
+- A pergunta acima das opções de escolha (e o texto do Interact) tem fundo escuro próprio, legível sobre qualquer cenário.
+- O seletor de idioma mostra o nome na própria língua ("Português (Brasil)", "日本語"), não o nome em inglês do Godot.
+
 ### Studio: doca e status sempre visíveis (#391)
 - A janela não rola mais: só os painéis rolam, e a doca (Problemas, Preview, Extensões) e o indicador de gravação ficam à vista em qualquer cena e tamanho de janela.
 - Em janelas estreitas, os botões de mover e remover ficam dentro da coluna do Roteiro.

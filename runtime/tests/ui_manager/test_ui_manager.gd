@@ -62,7 +62,7 @@ func _main() -> void:
 		"contrato", "titulo_condicoes", "titulo_novo_jogo", "titulo_musica_some_ao_iniciar", "titulo_carregar_mantem_musica_do_save", "titulo_continuar", "titulo_foco_teclado",
 		"titulo_on_open_set", "titulo_set_composto", "asset_assincrono_refaz_tela", "titulo_sair_confirma", "pilha_e_voltar", "settings_controles",
 		"settings_arquivo_invalido", "settings_sobrevivem_reinicio", "settings_legado_fullscreen",
-		"fps_novel_e_atividade", "settings_traducao", "credits_licencas", "extras_modo_livre",
+		"fps_novel_e_atividade", "settings_traducao", "nome_do_idioma", "credits_licencas", "extras_modo_livre",
 		"extras_recusado_no_jogo", "acoes_if_else", "acoes_confirm_then_else", "acoes_effects_titulo",
 		"acoes_effects_e_emit_no_jogo", "acoes_elementos", "appear_em_container", "pausa_pausa_o_engine", "hud_durante_atividade",
 		"textos_interpolacao", "reset_profile",
@@ -1435,6 +1435,15 @@ func test_tema_auto_shrink() -> String:
 		return "sem size: cabe em %s da largura base (%d)" % [VNUITheme.AUTO_SHRINK_WIDTH, fs]
 	b.free()
 	free.free()
+	return ""
+
+
+func test_nome_do_idioma() -> String:
+	# #402: o seletor mostra o idioma na própria língua, e um código fora da tabela cai no nome do Godot
+	if VNUIElements.locale_autonym("pt-BR") != "Português (Brasil)" or VNUIElements.locale_autonym("ja") != "日本語":
+		return "nome do idioma: %s, %s" % [VNUIElements.locale_autonym("pt-BR"), VNUIElements.locale_autonym("ja")]
+	if VNUIElements.locale_autonym("xx-YY").is_empty():
+		return "idioma desconhecido ficou sem nome"
 	return ""
 
 
