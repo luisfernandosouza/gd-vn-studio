@@ -14,6 +14,9 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 - O iframe das extensões de editor perde a ponte nativa do WebView2 (`chrome.webview`) antes de carregar o plugin.
 - Acessibilidade: contraste dos botões no tema escuro, nome das linhas do Roteiro e dos botões de Plugins e Modo stream.
 
+### Studio: autosave (#412)
+- Guardar uma versão, exportar, instalar ou remover um plugin sem edição pendente não desliga mais o autosave. Antes, as edições seguintes ficavam em "Salvando…" e não iam para o disco até reabrir o projeto.
+
 ### Studio: doca e status sempre visíveis (#391)
 - A janela não rola mais: só os painéis rolam, e a doca (Problemas, Preview, Extensões) e o indicador de gravação ficam à vista em qualquer cena e tamanho de janela.
 - Em janelas estreitas, os botões de mover e remover ficam dentro da coluna do Roteiro.
@@ -23,6 +26,7 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ### Studio: autosave (#412)
 - Guardar uma versão, exportar, instalar ou remover um plugin sem edição pendente não desliga mais o autosave. Antes, as edições seguintes ficavam em "Salvando…" e não iam para o disco até reabrir o projeto.
+
 
 ### Exportação: substitutas do modo stream (#394)
 - A imagem ou o som que substitui um asset no modo stream vai para o jogo junto com o original; antes era podado como "não usado" (B008) e a cena ficava sem fundo.
