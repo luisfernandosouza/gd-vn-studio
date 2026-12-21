@@ -4,6 +4,10 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Studio: doca e status sempre visíveis (#391)
+- A janela não rola mais: só os painéis rolam, e a doca (Problemas, Preview, Extensões) e o indicador de gravação ficam à vista em qualquer cena e tamanho de janela.
+- Em janelas estreitas, os botões de mover e remover ficam dentro da coluna do Roteiro.
+
 ### Studio: importar planilhas grandes de tradução (#390)
 - Importar 10 mil linhas não congela mais a janela por dezenas de segundos: o valor atual de cada texto é lido enquanto o patch se aplica, e não refazendo o patch a cada linha.
 

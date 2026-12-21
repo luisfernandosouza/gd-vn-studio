@@ -1,4 +1,4 @@
-.scene-editor { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: 1rem; text-align: left; min-height: calc(100vh - 12rem); }
+.scene-editor { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: 1rem; text-align: left; }
 .se-scenes ul { list-style: none; padding: 0; margin: 0 0 .5rem; }
 .se-scenes button[aria-current='true'] { font-weight: 700; }
 .se-toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .5rem; }
@@ -7,12 +7,14 @@
 .se-script li { border-bottom: 1px solid #8884; padding: .25rem 0; }
 .se-script li.selected { background: #4a90e222; }
 .se-multi { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; padding: .3rem; margin-bottom: .4rem; border: 1px solid #4a90e266; border-radius: .3rem; }
-.se-row { display: flex; gap: .5rem; align-items: flex-start; cursor: pointer; }
+.se-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: flex-start; cursor: pointer; }
 .se-type { min-width: 6rem; font-size: .8em; opacity: .75; }
-.se-summary, .se-inline { flex: 1; }
-.se-inline { display: flex; gap: .5rem; }
-.se-inline .se-field:last-child { flex: 1; }
-.se-actions { display: flex; gap: .25rem; }
+/* Em coluna estreita o texto desce de linha; os botões ↑ ↓ ✕ nunca saem da coluna do Roteiro (#391). */
+.se-summary, .se-inline { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.se-inline { display: flex; flex-wrap: wrap; gap: .5rem; }
+.se-inline .se-field { min-width: 0; max-width: 100%; }
+.se-inline .se-field:last-child { flex: 1 1 8rem; }
+.se-actions { display: flex; flex: none; gap: .25rem; margin-left: auto; }
 .se-field { display: flex; flex-direction: column; gap: .15rem; margin-bottom: .5rem; font-size: .9em; }
 .se-field textarea, .se-field input, .se-field select { font: inherit; }
 .se-json { font-family: monospace; }
