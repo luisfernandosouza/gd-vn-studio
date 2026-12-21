@@ -7,5 +7,7 @@ export * from './lock';
 export * from './manage';
 export * from './package';
 export * from './permissions';
+export * from './restore';
+export * from './revision';
 export * from './sources';
 export * from './trust';

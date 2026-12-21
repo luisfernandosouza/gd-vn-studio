@@ -176,7 +176,7 @@ Uma quinta forma, o **vínculo** de desenvolvimento (Plugin SDK §12.3), não va
 
 **Repositório privado.** `github:` aceita repositório privado, para um estúdio que reaproveita o mesmo minijogo em vários jogos sem publicá-lo: um repositório de plugin (§2), vários jogos apontando para ele. O token de leitura nunca fica no projeto: o Studio e a CLI o guardam no chaveiro do sistema (Keychain no macOS, Credential Manager no Windows, Secret Service no Linux), pedido na primeira instalação; na CI vem da variável de ambiente `VNSTUDIO_GITHUB_TOKEN`. O pacote baixado vai para o cache como qualquer outro, e a exportação não precisa do token se o cache já o tem. Sem token, a instalação para com uma mensagem que explica como criar um token só de leitura.
 
-Pacotes do catálogo e do GitHub nunca vão para o repositório do jogo. Ficam no cache `~/.vnstudio/cache/plugins/<id>/<versão>/` (Build System §10.2) e são baixados de novo numa máquina nova, conferidos pelo `integrity` do lock.
+Pacotes do catálogo e do GitHub nunca vão para o repositório do jogo. Ficam no cache `~/.vnstudio/cache/plugins/<id>/<versão>/` (Build System §10.2) e são baixados de novo numa máquina nova, conferidos pelo `integrity` do lock. O Studio faz isso ao abrir o projeto, sem mudar `plugins.json` nem o lock; se falhar (sem internet, por exemplo), a aba Plugins oferece "Baixar plugins do projeto". Uma entrada do lock com `trust: official` ou `reviewed` só é baixada pelo Studio se o catálogo confirmar o mesmo `integrity` e a mesma confiança, porque o lock vem com o projeto e esses plugins executam sem a confirmação do Plugin SDK §4.3.
 
 ### 3.2. Plugin embutido
 

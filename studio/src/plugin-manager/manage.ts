@@ -9,6 +9,8 @@ import type { PluginManagerIo } from './io';
 import { readLock, readLocalLock, updateLock, type LockEntry } from './lock';
 import { LFS_SUGGESTION_BYTES } from './package';
 import { confirmTrust, isTrusted, revokeTrust } from './trust';
+import { pluginsChanged } from './revision';
+import { restorePackage } from './restore';
 import { vendorPathFor } from './sources';
 import { lab } from '../document/label';
 
@@ -32,6 +34,8 @@ export interface InstalledPlugin {
   linkedPath?: string;
   /** Lock e `plugins.json` não batem. */
   missingFromLock: boolean;
+  /** O lock fixa um pacote de catálogo ou GitHub que não está no cache desta máquina (#388). */
+  missingPackage: boolean;
 }
 
 /** Lê o `plugin.json` de um plugin instalado, pelo lugar onde o pacote está (cache, `vendor/` ou pasta). */
@@ -64,7 +68,7 @@ export async function listInstalled(io: PluginManagerIo, root: string, doc: Logi
   for (const [id, cfg] of Object.entries(doc.plugins) as [string, { source: string; enabled?: boolean }][]) {
     const entry = local.plugins[id] ?? lock.plugins[id];
     if (!entry) {
-      out.push({ id, name: id, version: '', namespace: '', source: cfg.source, enabled: cfg.enabled ?? true, trust: 'local', trusted: false, embedded: false, vendored: false, missingFromLock: true });
+      out.push({ id, name: id, version: '', namespace: '', source: cfg.source, enabled: cfg.enabled ?? true, trust: 'local', trusted: false, embedded: false, vendored: false, missingFromLock: true, missingPackage: false });
       continue;
     }
     const manifest = await loadInstalledManifest(io, root, id, entry);
@@ -81,6 +85,7 @@ export async function listInstalled(io: PluginManagerIo, root: string, doc: Logi
       vendored: cfg.source.startsWith('path:') && !entry.embedded && !entry.link,
       ...(entry.link ? { linkedPath: entry.resolved.replace(/^path:/, '') } : {}),
       missingFromLock: false,
+      missingPackage: !manifest && entry.resolved.startsWith('https://'),
     });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
@@ -91,6 +96,7 @@ export async function trustPlugin(io: PluginManagerIo, root: string, id: string)
   const entry = (await readLock(io.fs, root)).plugins[id];
   if (!entry) throw new PluginInstallError('not-found', `O plugin ${id} não está no lock do projeto.`, id);
   await confirmTrust(io.fs, root, id, entry, (io.now ?? (() => new Date().toISOString()))());
+  pluginsChanged();
 }
 
 export interface VendorResult {
@@ -111,10 +117,7 @@ export async function storeInProject(store: DocumentStore, io: PluginManagerIo, 
   if (entry.embedded || entry.link || entry.resolved.startsWith('path:')) {
     throw new PluginInstallError('invalid', `O plugin ${id} já está dentro do projeto.`, id);
   }
-  const bytes = await cacheGet(io, id, entry.version, entry.integrity);
-  if (!bytes) {
-    throw new PluginInstallError('not-found', `O pacote de ${id} não está mais nesta máquina. Instale o plugin de novo e então guarde no projeto.`, id);
-  }
+  const bytes = (await cacheGet(io, id, entry.version, entry.integrity)) ?? (await restorePackage(io, id, entry));
   const path = vendorPathFor(id, entry.version);
   await io.bytes.writeBytes(joinPath(root, path), bytes);
   store.applyEdit([{ op: 'replace', path: `${ptr(id)}/source`, value: `path:${path}` }], { label: lab('plugin_store', { id }), autoTest: true });
@@ -122,6 +125,7 @@ export async function storeInProject(store: DocumentStore, io: PluginManagerIo, 
     plugins[id] = { ...entry, resolved: `path:${path}`, trust: 'local' };
   });
   await store.flush();
+  pluginsChanged();
   return { path, bytes: bytes.length, suggestLfs: bytes.length > LFS_SUGGESTION_BYTES };
 }
 
@@ -176,6 +180,7 @@ export async function removePlugin(store: DocumentStore, io: PluginManagerIo, ro
     await io.fs.removeFile(joinPath(root, entry.resolved.slice(5)));
   }
   await store.flush();
+  pluginsChanged();
 }
 
 /** `<id do jogo>.<nome>`, como recomenda a spec 09 §3.2. */

@@ -78,10 +78,18 @@ export function selectAssets(bundle: JsonObject, extra: Iterable<string> = []): 
   const registered = new Set(Object.keys(assets).filter((id) => String(obj(assets[id]).path ?? '').startsWith(ASSET_ROOT)));
   const used = referencedAssets(bundle, registered);
   for (const id of extra) if (registered.has(id)) used.add(id);
+  // `always_include` também entra antes das substitutas: o plugin que o usa pede o asset pelo mesmo caminho.
+  for (const id of registered) if (obj(assets[id]).always_include === true) used.add(id);
+  // Modo stream (Data Model §10.4): o jogador pode ligar o filtro, então a substituta de um asset usado é usada (#394).
+  // Na edição censurada o compilador já trocou o arquivo e tirou o `replace_with`. A substituta não tem outra (R024).
+  for (const id of [...used]) {
+    const safe = obj(obj(assets[id]).censored).replace_with;
+    if (typeof safe === 'string' && registered.has(safe)) used.add(safe);
+  }
   const keep = new Set<string>();
   const unused: string[] = [];
   for (const id of [...registered].sort()) {
-    if (used.has(id) || obj(assets[id]).always_include === true) keep.add(id);
+    if (used.has(id)) keep.add(id);
     else unused.push(id);
   }
   // O que não é arquivo do projeto (fontes do preset) segue como está.

@@ -15,6 +15,7 @@ import {
   type PermissionRequest,
 } from './permissions';
 import { loadOfficialCatalog, prepareFromCatalog, prepareSource, type InstallSource, type PreparedPlugin } from './sources';
+import { pluginsChanged } from './revision';
 import { lab } from '../document/label';
 
 const ptr = (id: string): string => `/plugins/${id.replace(/~/g, '~0').replace(/\//g, '~1')}`;
@@ -163,4 +164,5 @@ export async function commitInstall(store: DocumentStore, io: PluginManagerIo, r
     }
   });
   await store.flush();
+  pluginsChanged();
 }

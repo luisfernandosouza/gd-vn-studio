@@ -1,7 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PluginManager } from './PluginManager';
-import { makeIo, makeStore, netWithFishing, ROOT } from './test-support';
+import { commitInstall, planInstall } from './install';
+import { readLock } from './lock';
+import { sriSha256 } from './package';
+import { CATALOG_URL, FISHING_URL, fishingManifest, makeIo, makePackage, makeStore, netWithFishing, ROOT } from './test-support';
 import { useI18n } from '../i18n';
 
 // Esta tela é testada em português (o texto que o autor lê).
@@ -58,6 +61,33 @@ describe('PluginManager (tela)', () => {
     });
     expect(within(row).getByText('Deste projeto')).toBeInTheDocument();
     expect(within(row).queryByText(/Não executa/)).toBeNull();
+  });
+
+  it('oferece baixar o pacote que falta e atualizar para a versão nova do catálogo, mantendo a config (#388)', async () => {
+    const { net } = await netWithFishing();
+    const io = makeIo(net);
+    const store = makeStore(io);
+    await commitInstall(store, io, ROOT, await planInstall(io, store.getState().doc, await readLock(io.fs, ROOT), { kind: 'catalog', id: 'vnstudio.fishing' }), {});
+    store.applyEdit([{ op: 'add', path: '/plugins/vnstudio.fishing/config', value: { show_tutorial: false } }], { label: 'x' });
+    await io.fs.removeFile('/cache/plugins/vnstudio.fishing/1.0.0/vnstudio.fishing-1.0.0.vnplugin');
+    const next = makePackage({ ...fishingManifest, version: '1.0.1' });
+    const url = FISHING_URL.replaceAll('1.0.0', '1.0.1');
+    net.files.set(url, next);
+    const catalog = JSON.parse(new TextDecoder().decode(net.files.get(CATALOG_URL)));
+    catalog.plugins[0].versions.push({ version: '1.0.1', url, integrity: await sriSha256(next), state: 'published', trust: 'official' });
+    net.json(CATALOG_URL, catalog);
+    render(<PluginManager store={store} io={io} root={ROOT} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Baixar plugins do projeto' }));
+    expect(await screen.findByText('Plugins baixados.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Baixar plugins do projeto' })).toBeNull();
+    expect((await readLock(io.fs, ROOT)).plugins['vnstudio.fishing']!.version).toBe('1.0.0');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Atualizar' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Permissões do plugin' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Instalar' }));
+    await waitFor(async () => expect((await readLock(io.fs, ROOT)).plugins['vnstudio.fishing']!.version).toBe('1.0.1'));
+    expect(store.getState().doc.plugins['vnstudio.fishing']).toMatchObject({ version: '^1.0.1', config: { show_tutorial: false } });
   });
 
   it('sem internet o catálogo avisa e deixa tentar de novo', async () => {

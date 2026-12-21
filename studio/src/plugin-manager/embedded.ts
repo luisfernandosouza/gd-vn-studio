@@ -6,6 +6,7 @@ import { PluginInstallError } from './errors';
 import type { PluginManagerIo } from './io';
 import { readLock, updateLock } from './lock';
 import { embeddedIdFor } from './manage';
+import { pluginsChanged } from './revision';
 import { confirmTrust } from './trust';
 import { lab } from '../document/label';
 
@@ -131,5 +132,6 @@ func _vn_start_activity(activity_id: StringName, _params: Dictionary, handle: VN
   });
   await confirmTrust(io.fs, root, id, entry, (io.now ?? (() => new Date().toISOString()))());
   await store.flush();
+  pluginsChanged();
   return { id, namespace, folder, files: Object.keys(files).sort() };
 }
