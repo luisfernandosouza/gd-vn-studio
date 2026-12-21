@@ -98,6 +98,10 @@
             }
           ]
         },
+        "stage": {
+          "description": "Palco e áudio entre duas cenas (Runtime Spec §5.4). Só presente quando scene é null e há capítulo; com uma cena em andamento, o palco fica em scene.stage. Ausente (saves antigos) = palco vazio.",
+          "$ref": "#/$defs/Stage"
+        },
         "scene": {
           "description": "Cena em andamento, ou null se o save foi feito num ponto de seleção.",
           "oneOf": [

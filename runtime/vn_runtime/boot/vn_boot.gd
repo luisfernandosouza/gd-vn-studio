@@ -91,6 +91,7 @@ func run() -> bool:
 		modules.ui.setting_changed.connect(_on_setting_changed)
 	_apply_audio_settings()
 	_apply_display_settings()
+	_apply_window()
 	_done(STEP_BUNDLE)
 
 	# 3. Idioma.
@@ -109,7 +110,7 @@ func run() -> bool:
 
 	# 6. sys.ui.*, pergunta da primeira abertura e título.
 	_compute_sys_ui()
-	_apply_content_filter(content_filter_enabled())
+	VNContentFilter.apply(modules, content_filter_enabled())
 	if should_ask_content_filter():
 		asked_content_filter = true
 		modules.ui.confirm(ASK_TEXT, _on_content_filter_answer)
@@ -244,12 +245,7 @@ static func _has_censor_key(v: Variant) -> bool:
 ## Modo stream efetivo: sempre ligado na edição censurada (BS §5.4); senão a
 ## configuração do jogador, senão [code]project.content_filter.default[/code].
 func content_filter_enabled() -> bool:
-	if is_censored_edition():
-		return true
-	var v: Variant = modules.ui.get_setting(&"content_filter")
-	if v is bool:
-		return v
-	return bool(project().get("content_filter", {}).get("default", false))
+	return VNContentFilter.is_enabled(modules, project())
 
 
 ## A pergunta da primeira abertura vale: [code]ask_on_first_launch[/code], não
@@ -291,23 +287,15 @@ func _setting(name: String) -> Variant:
 func _on_setting_changed(setting: StringName, value: Variant) -> void:
 	var s := String(setting)
 	if s == "content_filter":
-		var enabled := content_filter_enabled()
-		modules.state.set_system_value("sys.ui.content_filter", enabled)
-		_apply_content_filter(enabled)
-		if VNPhase.is_in_game(modules.engine.phase()):
-			modules.engine.content_filter_changed(enabled)
+		VNContentFilter.change(modules, content_filter_enabled())
 	elif s.begins_with("volume"):
 		_apply_audio_settings()
-	elif s in ["display_mode", "resolution", "vsync", "fps_limit_vn"]:
+	elif s in ["vsync", "fps_limit_vn"]:
 		_apply_display_settings()
+	elif s in ["display_mode", "resolution"]:
+		_apply_window()
 	elif s == "locale" and value is String and value != locale:
 		_load_locale(value)
-
-
-func _apply_content_filter(enabled: bool) -> void:
-	modules.stage.set_content_filter(enabled)
-	modules.audio.set_content_filter(enabled)
-	modules.assets.set_content_filter(enabled)
 
 
 func _apply_audio_settings() -> void:
@@ -325,6 +313,13 @@ func _apply_display_settings() -> void:
 	if not apply_display:
 		return
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if bool(_setting("vsync")) else DisplayServer.VSYNC_DISABLED)
+
+
+## Modo de tela e, na janela, o tamanho e o lugar. Só quando um dos dois muda:
+## trocar o VSync ou o FPS não mexe na janela que o jogador moveu.
+func _apply_window() -> void:
+	if not apply_display:
+		return
 	match String(_setting("display_mode")):
 		"fullscreen":
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
@@ -334,7 +329,7 @@ func _apply_display_settings() -> void:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 			var res: Variant = _setting("resolution")
 			if res is Array and res.size() == 2:
-				DisplayServer.window_set_size(Vector2i(int(res[0]), int(res[1])))
+				VNWindowLayout.apply(Vector2i(int(res[0]), int(res[1])))
 
 
 # --- Auxiliares -------------------------------------------------------------------

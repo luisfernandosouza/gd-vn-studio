@@ -335,9 +335,11 @@ Durante uma atividade a cena está suspensa: nenhum nó avança e o Scheduler n�
 3. Descarta as variáveis `scene.*`.
 4. Conforme `then`: `schedule` → ponto de seleção; `{scene}` → ponto de seleção com pedido; `end_chapter` → saída de capítulo; `end_game` → fim de jogo.
 
+**O palco passa de uma cena para a outra** (decisão de 2026-12-21). O fim da cena tira só a caixa de texto, as opções e os hotspots; o cenário, as personagens, a música e o ambiente continuam, inclusive na troca de capítulo, até que um passo (`background`, `show`, `hide`, `audio`) os mude. Quem quer a cena seguinte sem uma personagem usa `hide` no fim desta ou no começo da outra (`character: "*"` tira todas). O palco só é limpo no fim de jogo, na volta ao título e ao começar um jogo novo. Um save feito entre duas cenas guarda o palco em `state.stage` (§8.2), então carregar e jogar sem parar mostram a mesma tela.
+
 ### 5.5. Modo stream
 
-O modo stream (Data Model §10.4) é a configuração do jogador `content_filter` (UI Spec §8). O runtime a lê no boot e sempre que ela muda; na edição censurada (Build System §5.4) ela vale sempre `true` e não aparece nas telas.
+O modo stream (Data Model §10.4) é a configuração do jogador `content_filter` (UI Spec §8). O runtime a lê no boot (no Preview, em `preview.load`) e sempre que ela muda, em qualquer fase, e a repassa a todos os módulos: um jogo começado ou carregado depois usa o valor atual; na edição censurada (Build System §5.4) ela vale sempre `true` e não aparece nas telas.
 
 - **Passos.** Ao chegar num nó, antes de qualquer outra coisa: se `censor` é `skip` e o modo está ligado, ou `only` e o modo está desligado, o Engine segue `next` (ou o nó seguinte) **sem executar o nó**: nada vai para o palco, o backlog ou `seen_text`, e nenhum evento sai (nem a notificação `node.entered` do Preview, Preview Protocol §4). Como só passos de apresentação aceitam `censor` (R023), as variáveis, o Scheduler e os eventos narrativos são os mesmos nos dois modos.
 - **Textos.** `line`, `choice` e `interact` usam `censored_text`/`censored_prompt`, e hotspots e `exit` usam `censored_label`, quando existem e o modo está ligado. A legenda de um nó `audio` (`caption`, com `subtitles`) segue o asset: com `hide`, não aparece; com `replace_with`, mostra `censored_caption` se houver, senão nada. A tradução vem do caminho `…/censored`; sem ela, o texto censurado do idioma-fonte (nunca o original traduzido).
@@ -455,7 +457,7 @@ Após cada operação ou transação aplicada, o State Manager emite **um** sina
 
 ### 8.2. O que é salvo
 
-Ver [`save.schema.json`](schemas/save.schema.json): **todas** as variáveis `persistence: save` (inclusive as que estão no padrão e as `chapter.*`/`scene.*` ativas), capítulo e cena atuais (com o nó e o estado do Stage), histórico do Scheduler (inclusive `pending_request` e `fallback_streak`), estado do RNG (só com `settings.reproducible_rng`, §12.2, inclusive os fluxos dos plugins), dados opacos de cada plugin (`SaveAPI`) com `data_version`, e o backlog. Derivadas e `session` nunca vão para o save.
+Ver [`save.schema.json`](schemas/save.schema.json): **todas** as variáveis `persistence: save` (inclusive as que estão no padrão e as `chapter.*`/`scene.*` ativas), capítulo e cena atuais (com o nó e o estado do Stage; entre duas cenas, o Stage vai em `state.stage`, §5.4), histórico do Scheduler (inclusive `pending_request` e `fallback_streak`), estado do RNG (só com `settings.reproducible_rng`, §12.2, inclusive os fluxos dos plugins), dados opacos de cada plugin (`SaveAPI`) com `data_version`, e o backlog. Derivadas e `session` nunca vão para o save.
 
 O modo stream não entra no save (é uma configuração do jogador, §5.5), e o palco é salvo com os ids originais e com a marca `censor` e a base de cada item: um save feito num modo carrega no outro com o mesmo progresso e só a apresentação muda.
 
@@ -469,7 +471,7 @@ Gravar também os valores iguais ao padrão é o que permite mudar um `default` 
 4. Restaura histórico, RNG (se houver), capítulo.
 5. Para cada plugin, nesta ordem: `_vn_game_started(false)`; se `data_version` < atual, `_vn_migrate_save_data(data, from_version)`; depois `_vn_load(data)`. Se o save não tem dados do plugin, chama `_vn_load(null)`, e o plugin volta ao estado inicial. Dados de plugin ausente do jogo são **preservados** opacos e regravados no próximo save, com aviso.
 6. Emite `sys.game_started { new_game: false }` e depois `sys.game_loaded { slot }`, e drena a fila de eventos.
-7. Restaura o Stage, mostrando na base (ou tirando, sem base) os itens cuja marca `censor` não vale no modo atual (§5.5), e retoma: se havia cena, reexecuta o nó salvo (a fala aparece de novo, sem duplicar o backlog; a escolha e o `interact` reavaliam opções e hotspots; o nó `plugin` recomeça a atividade); senão, vai ao ponto de seleção.
+7. Restaura o Stage (de `scene.stage` ou, sem cena, de `state.stage`; sem nenhum dos dois, o palco fica vazio), mostrando na base (ou tirando, sem base) os itens cuja marca `censor` não vale no modo atual (§5.5), e retoma: se havia cena, reexecuta o nó salvo (a fala aparece de novo, sem duplicar o backlog; a escolha e o `interact` reavaliam opções e hotspots; o nó `plugin` recomeça a atividade); senão, vai ao ponto de seleção.
 
 Os aliases de `renamed_from` valem também ao ler `profile.json`, com as mesmas regras do §8.4: renomear uma variável `profile` depois do lançamento não perde galeria nem NG+.
 
@@ -485,9 +487,9 @@ Quando `content_hash` difere (o jogo foi atualizado) ou falta no save (tratado c
 | Default mudou | O valor do save vale, porque todas as variáveis são gravadas (§8.2) |
 | Tipo mudou | Tenta converter (int↔number, bool↔int); senão default e aviso |
 | Valor fora das restrições novas | Ajustado (`clamp`) |
-| Cena atual não existe | Volta ao ponto de seleção |
+| Cena atual não existe | Volta ao ponto de seleção, com o palco vazio |
 | Nó atual não existe | Reinicia a cena do início, com `scene.*` zeradas |
-| Capítulo atual não existe | Entra no `start_chapter`; histórico é mantido |
+| Capítulo atual não existe | Entra no `start_chapter`, com o palco vazio; histórico é mantido |
 
 O autor PODE fornecer migradores de save por versão do jogo (`migrations/save/<from>-<to>.json`, lista de efeitos) no futuro; fora do v1.
 

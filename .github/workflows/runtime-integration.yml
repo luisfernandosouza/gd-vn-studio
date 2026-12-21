@@ -74,7 +74,14 @@ jobs:
           python docs/specs/tools/sync_generated_copies.py runtime
       - if: steps.access.outputs.ok == 'true'
         name: Compila a demo para dentro do runtime (RT §2.1)
-        run: python docs/specs/tools/compile_bundle.py "$GITHUB_WORKSPACE/demo" --godot runtime docs/specs/examples/fishing-plugin
+        run: |
+          set -euo pipefail
+          # O pull request pode trazer um fishing mais novo que o do lock da demo; aqui o plugin vem da pasta, não da
+          # Release, então a cópia do lock acompanha a versão e o integrity é o provisório (só o Build System o confere).
+          version=$(python -c "import json;print(json.load(open('docs/specs/examples/fishing-plugin/plugin.json'))['version'])")
+          python .github/release/release_tools.py lock --file demo/plugin-lock.json --id vnstudio.fishing \
+            --integrity "$(python .github/release/release_tools.py integrity /dev/null)" --version "$version" --replace
+          python docs/specs/tools/compile_bundle.py "$GITHUB_WORKSPACE/demo" --godot runtime docs/specs/examples/fishing-plugin
       - if: steps.access.outputs.ok == 'true'
         name: Importa o projeto
         run: |

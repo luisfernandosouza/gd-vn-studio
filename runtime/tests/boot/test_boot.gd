@@ -39,7 +39,7 @@ func _init() -> void:
 		"fixtures_carregam_e_conferem", "boot_chega_ao_titulo", "ordem_dos_passos",
 		"idioma_escolhido", "idioma_do_jogador_e_sem_arquivo", "sys_ui",
 		"pergunta_da_primeira_abertura", "edicao_censurada_nao_pergunta",
-		"modo_stream_repassado", "perfil_recusado_mostra_g006", "vn_bundle_assets_base",
+		"modo_stream_repassado", "modo_stream_chega_ao_motor_antes_do_jogo", "janela_cabe_na_tela", "perfil_recusado_mostra_g006", "vn_bundle_assets_base",
 		"bundle_ausente_g001", "json_invalido_g001", "conteudo_alterado_g002",
 		"format_version_nao_suportado_g001", "asset_fora_de_res_g001",
 		"plugins_ausente_g001", "boot_fatal_nao_abre_titulo",
@@ -379,6 +379,59 @@ func test_modo_stream_repassado() -> String:
 	if not is_equal_approx(m.audio.get_channel_volume(VNAudioManager.MUSIC), 0.25):
 		return "volume não repassado"
 	return ""
+
+
+## Último valor que o Engine recebeu (null = nenhum).
+func _engine_filter(m: VNModules) -> Variant:
+	var last: Variant = null
+	for c in m.engine.calls:
+		if c.method == &"content_filter_changed":
+			last = c.args[0]
+	return last
+
+
+## #398: o Engine começa cada jogo com o valor atual, venha ele de onde vier.
+func test_modo_stream_chega_ao_motor_antes_do_jogo() -> String:
+	# Já ligado no settings.json.
+	var m := _modules({"content_filter": true})
+	_boot("stream", m)
+	if _engine_filter(m) != true:
+		return "ligado no settings.json: %s" % _engine_filter(m)
+	if "sys.content_filter_changed" in m.events.delivered_names():
+		return "o boot não é uma mudança: não emite o evento"
+	# Sim na pergunta da primeira abertura.
+	m = _modules()
+	m.ui.confirm_answer = true
+	_boot("stream", m)
+	if _engine_filter(m) != true:
+		return "Sim na primeira abertura: %s" % _engine_filter(m)
+	# Trocado no título, antes de começar.
+	m = _modules({"content_filter": false})
+	var _b := _boot("stream", m)   # segurado: é ele quem ouve setting_changed
+	m.ui.set_setting(&"content_filter", true)
+	if _engine_filter(m) != true:
+		return "ligado no título: %s" % _engine_filter(m)
+	if not "sys.content_filter_changed" in m.events.delivered_names():
+		return "sem sys.content_filter_changed (RT §7.1)"
+	return ""
+
+
+## #399: a janela, com a moldura, fica dentro da área útil e no centro.
+func test_janela_cabe_na_tela() -> String:
+	var usable := Rect2i(0, 0, 1920, 1032)   # 1080p com a barra de tarefas
+	var offset := Vector2i(8, 31)
+	var extra := Vector2i(16, 39)
+	var r := VNWindowLayout.fit(Vector2i(1280, 720), usable, offset, extra)
+	if r != Rect2i(320, 167, 1280, 720):
+		return "1280x720: %s" % r
+	r = VNWindowLayout.fit(Vector2i(1920, 1080), usable, offset, extra)
+	if not usable.encloses(Rect2i(r.position - offset, r.size + extra)):
+		return "1920x1080 não coube: %s" % r
+	if absf(float(r.size.x) / r.size.y - 16.0 / 9.0) > 0.01:
+		return "perdeu a proporção: %s" % r
+	# Segundo monitor, à esquerda e sem moldura.
+	r = VNWindowLayout.fit(Vector2i(800, 600), Rect2i(-1280, 0, 1280, 1000))
+	return "" if r == Rect2i(-1040, 200, 800, 600) else "segundo monitor: %s" % r
 
 
 func test_perfil_recusado_mostra_g006() -> String:

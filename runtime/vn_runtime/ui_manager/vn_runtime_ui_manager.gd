@@ -462,8 +462,7 @@ func _play_screen_music(data: Dictionary) -> void:
 
 
 ## A música do título não segue para o jogo (#403): ao sair dele, o canal de
-## música para. A da história começa pelo nó [code]audio[/code]; um save
-## restaura a dele depois.
+## música para. A da história começa pelo nó [code]audio[/code].
 func _stop_title_music() -> void:
 	var m := modules()
 	if m != null and m.audio != null:
@@ -485,7 +484,8 @@ func _on_phase_changed(phase: StringName, previous: StringName) -> void:
 	elif phase in [VNPhase.NEW_GAME, VNPhase.LOAD_GAME] or (VNPhase.is_in_game(phase) and not VNPhase.is_in_game(previous)):
 		if not _stack.is_empty() and _stack[0].screen_id == "title":
 			_clear_stack(false)
-		if previous == VNPhase.TITLE and _bundle.get("ui", {}).get("title", {}).has("music"):
+		# Ao carregar, o save já pôs o áudio dele (e tirou o do título) antes desta fase: não mexe.
+		if previous == VNPhase.TITLE and phase != VNPhase.LOAD_GAME and _bundle.get("ui", {}).get("title", {}).has("music"):
 			_stop_title_music()
 		set_hud_visible(true)
 	refresh_sys_ui()
@@ -1297,7 +1297,7 @@ func _apply_setting(key: String, value: Variant) -> void:
 					_: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 		"resolution":
 			if windowed and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED:
-				DisplayServer.window_set_size(Vector2i(int(value[0]), int(value[1])))
+				VNWindowLayout.apply(Vector2i(int(value[0]), int(value[1])))
 
 
 ## Limite de FPS em vigor (UI Spec §8): o da novel, ou o das atividades enquanto
