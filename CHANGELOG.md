@@ -7,6 +7,11 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 ### Exportação: substitutas do modo stream (#394)
 - A imagem ou o som que substitui um asset no modo stream vai para o jogo junto com o original; antes era podado como "não usado" (B008) e a cena ficava sem fundo.
 
+### Studio: plugins numa máquina nova e extensões (#388, #401)
+- Abrir um projeto baixa os pacotes de plugin que o lock fixa e faltam na máquina, sem mudar `plugins.json` nem o lock; se não der, a aba Plugins mostra "Baixar plugins do projeto" (#388).
+- O catálogo oferece "Atualizar" quando tem versão mais nova; a configuração do plugin é mantida (#388).
+- Confirmar um plugin inicia a extensão na hora, e as extensões recebem o passo selecionado (`node.selected`, SDK §10.3) (#401, #309).
+
 ### Runtime: defeitos do teste manual da 1.1.1 no Windows (#398, #399, #400)
 - Modo stream ligado antes de começar a jogar (na primeira abertura, no título ou já gravado) vale também para falas, opções e passos; no Preview, o botão da barra chega ao palco, ao som e aos textos. `sys.content_filter_changed` passa a ser emitido (#398).
 - A janela do jogo exportado abre centralizada e inteira na área útil da tela; trocar VSync ou FPS não mexe mais nela (#399).

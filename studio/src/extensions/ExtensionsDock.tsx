@@ -8,6 +8,8 @@ import type { BridgeTransport } from '../../../sdk/editor/src/bridge';
 import { readEditorSource } from '../plugin-manager/editor-source';
 import type { PluginManagerIo } from '../plugin-manager/io';
 import { listInstalled } from '../plugin-manager/manage';
+import { usePluginRevision } from '../plugin-manager/revision';
+import { useSelectionInfo } from '../navigation/selection-info';
 import { nativePluginIo } from '../plugin-manager/native-io';
 import type { ProjectFs } from '../project-manager/fs';
 import { Notice } from '../ui';
@@ -64,6 +66,9 @@ export function ExtensionsDock({ store, fs, root, manifests, onReveal, io: ioPro
     () => JSON.stringify([...manifests.keys()].sort().map((id) => [id, doc.plugins[id], declaredOf(manifests.get(id))])),
     [manifests, doc.plugins],
   );
+
+  // A confiança desta máquina e o pacote no cache não estão no documento: confirmar o plugin tem de iniciar a extensão (#401).
+  const revision = usePluginRevision((s) => s.revision);
 
   useEffect(() => {
     const container = frames.current;
@@ -138,7 +143,16 @@ export function ExtensionsDock({ store, fs, root, manifests, onReveal, io: ioPro
       setHost(null);
       setItems([]);
     };
-  }, [signature, store, fs, root, manifests, ioProp, mount, t]);
+  }, [signature, revision, store, fs, root, manifests, ioProp, mount, t]);
+
+  // `node.selected` (SDK §10.3): o passo aberto no editor de cenas; quem acabou de iniciar recebe o que já estava selecionado
+  const selection = useSelectionInfo((s) => s.info);
+  const scene = selection?.sceneId;
+  const node = selection?.step?.id;
+  const type = selection?.step?.type;
+  useEffect(() => {
+    if (host && scene && node) host.emit('node.selected', { scene, node, type });
+  }, [host, version, scene, node, type]);
 
   // painéis e comandos que os plugins registraram (a lista muda quando um plugin termina de ativar)
   const commands = host && version >= 0 ? host.commands() : [];
