@@ -4,7 +4,7 @@
   "id": "vnstudio.fishing",
   "namespace": "fishing",
   "name": "Fishing Minigame",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Reference fishing minigame for the ecosystem.",
   "default_locale": "en",
   "author": {

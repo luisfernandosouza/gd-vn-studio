@@ -4,6 +4,10 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Plugin `vnstudio.fishing` 1.0.1 e empacotamento (#389)
+- O pacote sai com a extensão do editor compilada; na 1.0.0 faltava `editor/dist/index.js` e ela nunca rodava. A CI compila `editor/src/` antes de empacotar.
+- `vnplugin package` e `vnplugin publish` recusam o plugin quando falta um arquivo declarado em `entrypoints`.
+
 ### Studio 1.1.1: defeitos graves do teste da 1.1.0 no Linux (#387, #392, #393)
 - Plugins: instalar do catálogo oficial e do GitHub funciona no app empacotado; o download sai pelo lado nativo (sem CORS), só por HTTPS nos servidores do GitHub, e o `integrity` segue conferido (#387).
 - Jogo exportado: botões com `appear` dentro de um container em coluna não ficam mais empilhados no menu do título (#392).

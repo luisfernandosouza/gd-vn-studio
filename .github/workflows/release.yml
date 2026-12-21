@@ -194,6 +194,9 @@ jobs:
           python -m pip install -q fonttools==4.60.1 'jsonschema>=4.18'
           python docs/specs/tools/sync_generated_copies.py cli
           npm run build -w @vnstudio/cli
+          # editor/dist/ não fica no Git: sem este passo o `package` recusa um plugin com parte de editor (#389).
+          npm run build -w @vnstudio/editor-sdk
+          node .github/release/build_plugin_editor.mjs "plugins/$PLUGIN/vn_plugins/$PLUGIN"
           (cd "plugins/$PLUGIN/vn_plugins/$PLUGIN" && node "$GITHUB_WORKSPACE/cli/dist/bin/vnplugin.js" package --out "$GITHUB_WORKSPACE/dist")
           # O mesmo pacote duas vezes tem o mesmo hash (Plugin SDK §2.2).
           first=$(python .github/release/release_tools.py integrity dist/*.vnplugin)

@@ -63,7 +63,7 @@ describe('aceite M7-04: comando de editor do fishing', () => {
     const { host, startPreview } = await setup(fishing);
     await tick();
     expect(host.commands()).toEqual(['vnstudio.fishing:play_fishing_here']);
-    host.emit('node.selected', { scene: SCENE, node: 'n1', type: 'activity' });
+    host.emit('node.selected', { scene: SCENE, node: 'n1', type: 'plugin' });
     await tick();
     await host.executeCommand('play_fishing_here');
     expect(startPreview).toHaveBeenCalledWith({ scene: SCENE, node: 'n1', variables: undefined });
@@ -198,7 +198,7 @@ describe('sandbox do iframe e testing', () => {
 
   it('createTestHost roda a extensão do fishing pela mesma bridge', async () => {
     const t = await createTestHost(fishing as EditorExtensionModule);
-    await t.emit('node.selected', { scene: 's', node: 'n', type: 'activity' });
+    await t.emit('node.selected', { scene: 's', node: 'n', type: 'plugin' });
     await t.runCommand('play_fishing_here');
     expect(t.calls.find((c) => c.method === 'preview.start')?.params).toEqual([{ scene: 's', node: 'n' }]);
     t.close();

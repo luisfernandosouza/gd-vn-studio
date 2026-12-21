@@ -55,9 +55,10 @@ export function validatePluginFolder(pluginDir: string, specsDir?: string): Plug
     const eps = (m.entrypoints ?? {}) as Record<string, string>;
     for (const [target, rel] of Object.entries(eps)) {
       if (typeof rel !== 'string' || nodeBackend.stat(join(pluginDir, ...rel.split('/'))) !== 'file') {
-        // editor/dist/ vai compilado no pacote (SDK §2.1), mas só o CI o gera: sem ele, aviso se há editor/src/
+        // editor/dist/ vai compilado no pacote (SDK §2.1), mas pode não estar no Git: sem ele, `validate` só avisa
+        // se há editor/src/, e `package` recusa (assertPackageable)
         if (target === 'editor' && nodeBackend.stat(join(pluginDir, 'editor', 'src')) === 'dir') {
-          warn('W027', `plugin.json/entrypoints/editor`, `${String(rel)} ainda não foi compilado a partir de editor/src/; o pacote sai sem ele`);
+          warn('W027', `plugin.json/entrypoints/editor`, `${String(rel)} ainda não foi compilado a partir de editor/src/; compile antes de empacotar`);
         } else err('S000', `plugin.json/entrypoints/${target}`, `${String(rel)} não existe no plugin`);
       }
     }
@@ -113,8 +114,18 @@ export interface Packaged {
   manifest: PluginManifest;
 }
 
+/** O pacote sai com tudo o que o manifesto declara: sem o `editor/dist/` compilado, a extensão nunca rodaria (#389). */
+async function assertPackageable(p: PluginProject): Promise<void> {
+  for (const [target, rel] of Object.entries((p.manifest.entrypoints ?? {}) as Record<string, string>)) {
+    if (await pathExists(join(p.pluginDir, ...rel.split('/')))) continue;
+    const hint = target === 'editor' ? '; compile editor/src/ antes de empacotar' : '';
+    throw new Error(`o plugin.json declara ${rel} (${target}), mas o arquivo não existe${hint}`);
+  }
+}
+
 /** `vnplugin package`: valida e grava `<id>-<versão>.vnplugin` reprodutível, com o `integrity` (SDK §2.2–§2.3). */
 export async function packagePlugin(p: PluginProject, outDir: string): Promise<Packaged> {
+  await assertPackageable(p);
   const zip = await packPluginFolder(p.pluginDir);
   const file = join(outDir, `${p.manifest.id}-${p.manifest.version}.vnplugin`);
   await mkdir(outDir, { recursive: true });

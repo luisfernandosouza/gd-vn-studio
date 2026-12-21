@@ -6,7 +6,8 @@ das specs é uma cópia dessa pasta só com código e JSON, sem arte, para as sp
 CIs que o usam continuarem sem depender do projeto Godot de desenvolvimento. O que fica de fora:
 
 - arquivos de mídia (imagens, áudio, vídeo, fontes): as specs não distribuem arte (spec 09 §1.1);
-- os caches do Godot (.import, .godot/) e do editor (node_modules/).
+- os caches do Godot (.import, .godot/) e do editor (node_modules/), e o editor/dist/ compilado, que só
+  existe no pacote.
 
 Só o conteúdo de vn_plugins/fishing/ entra: project.godot, sandbox/ e .vnplugin/ são do ambiente
 de desenvolvimento e ficam fora do pacote (Plugin SDK §2.1). A comparação é byte a byte.
@@ -24,7 +25,7 @@ EXAMPLE = HERE.parent / "examples" / "fishing-plugin"
 MEDIA = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tga", ".svg", ".psd", ".kra", ".xcf", ".exr", ".hdr",
          ".ogg", ".oga", ".mp3", ".wav", ".flac", ".opus", ".m4a", ".aac", ".mp4", ".webm", ".ogv", ".mov", ".avi",
          ".mkv", ".ttf", ".otf", ".woff", ".woff2"}
-SKIP_DIRS = {".godot", "node_modules"}
+SKIP_DIRS = {".godot", "node_modules", "dist"}
 
 
 def source_files():

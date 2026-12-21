@@ -158,6 +158,12 @@ class Lock(unittest.TestCase):
             rt.lock_set_integrity(d, plugin_id="vnstudio.fishing", integrity=INTEG2)
         self.assertTrue(rt.lock_set_integrity(d, plugin_id="vnstudio.fishing", integrity=INTEG2, replace=True))
 
+    def test_replace_can_move_the_version(self):
+        d = self.lock(INTEG)
+        self.assertTrue(rt.lock_set_integrity(d, plugin_id="vnstudio.fishing", integrity=INTEG2, replace=True, version="1.0.1"))
+        e = d["plugins"]["vnstudio.fishing"]
+        self.assertEqual((e["version"], e["resolved"], e["integrity"]), ("1.0.1", "https://x/vnstudio.fishing-1.0.1.vnplugin", INTEG2))
+
     def test_lock_rejects_bad_input(self):
         with self.assertRaises(rt.Fail):
             rt.lock_set_integrity(self.lock(), plugin_id="vnstudio.fishing", integrity="sha256-curto")

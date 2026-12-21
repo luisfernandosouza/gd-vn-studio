@@ -146,12 +146,14 @@ jobs:
           set -euo pipefail
           version=$(python -c "import json;print(json.load(open('plugins/$PLUGIN_NS/vn_plugins/$PLUGIN_NS/plugin.json'))['version'])")
           mkdir -p "$RUNNER_TEMP/pkg"
+          npm run build -w @vnstudio/editor-sdk
+          node .github/release/build_plugin_editor.mjs "plugins/$PLUGIN_NS/vn_plugins/$PLUGIN_NS"
           (cd "plugins/$PLUGIN_NS/vn_plugins/$PLUGIN_NS" && node "$GITHUB_WORKSPACE/cli/dist/bin/vnplugin.js" package --out "$RUNNER_TEMP/pkg")
           pkg=$(ls "$RUNNER_TEMP"/pkg/*.vnplugin)
           integrity=$(python .github/release/release_tools.py integrity "$pkg")
           echo "integrity do pacote: $integrity"
           # O lock da demo guarda o integrity do pacote publicado (ou o provisório, spec 09 §3.1); a CI põe o do pacote do PR (--replace) e o cache o serve.
-          python .github/release/release_tools.py lock --file demo/plugin-lock.json --id "$PLUGIN_ID" --integrity "$integrity" --replace
+          python .github/release/release_tools.py lock --file demo/plugin-lock.json --id "$PLUGIN_ID" --integrity "$integrity" --version "$version" --replace
           mkdir -p ~/.vnstudio/cache/plugins/"$PLUGIN_ID"/"$version"
           cp "$pkg" ~/.vnstudio/cache/plugins/"$PLUGIN_ID"/"$version"/"$PLUGIN_ID-$version.vnplugin"
           echo "OFFLINE=--offline" >> "$GITHUB_ENV"

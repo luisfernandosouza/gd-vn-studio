@@ -28,7 +28,7 @@ Uma Runtime Extension sem parte de editor ainda ganha suporte no Studio: o formu
 ZIP com a estrutura do ADD §5.3. Regras:
 
 - `plugin.json` DEVE estar na raiz do ZIP (não dentro de uma pasta).
-- `editor/dist/` vai no pacote **já compilado**; `editor/src/` vai junto para revisão (distribuição baseada em código-fonte, ADD §5.1). `node_modules/` nunca vai.
+- `editor/dist/` vai no pacote **já compilado**; `editor/src/` vai junto para revisão (distribuição baseada em código-fonte, ADD §5.1). `node_modules/` nunca vai. Todo arquivo declarado em `entrypoints` DEVE existir no pacote: `vnplugin package` e `vnplugin publish` recusam o plugin quando falta um deles (`validate` só avisa, W027, se `editor/src/` existe e `editor/dist/` ainda não foi compilado).
 - `runtime/` contém GDScript, cenas `.tscn` e assets; nada de binários nativos (GDExtension) no v1, porque eles não podem ser revisados como código-fonte.
 - `tests/` e `docs/` são incluídos; o Build System não os copia para o jogo.
 - Arquivos do ambiente de desenvolvimento nunca vão no pacote: `project.godot`, `override.cfg`, `.godot/`, `*.import`, `addons/`, `sandbox/`, `.vnplugin/`. O Build System reimporta os assets do plugin no Build Staging.
