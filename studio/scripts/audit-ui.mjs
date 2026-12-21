@@ -1,6 +1,6 @@
 /* global document, getComputedStyle, HTMLElement */
 // Auditoria de interface no Chromium (F6.4 #330 e F6.5 #331). Sobe o harness do Vite (porta 1420), abre cada aba do
-// Studio nas cinco resoluções de referência e confere: sem rolagem horizontal da página, sem conteúdo cortado fora
+// Studio nas cinco resoluções de referência e confere: sem rolagem da página, doca sempre visível, sem conteúdo cortado fora
 // da janela, contraste e atributos aria (axe-core), foco visível e ordem de tabulação.
 //   npm run dev &   # em outro terminal
 //   node scripts/audit-ui.mjs [--url http://localhost:1420] [--shots pasta]
@@ -62,6 +62,13 @@ async function overflow(page) {
         if (!scrolls) out.push(`${el.tagName.toLowerCase()}${el.className ? '.' + String(el.className).split(' ')[0] : ''} passa da janela (${Math.round(r.right)} > ${vw})`);
       }
     }
+    // A doca e o status ficam sempre à vista, e as ações de cada passo dentro da coluna do Roteiro (#391).
+    const vh = document.documentElement.clientHeight;
+    if (document.documentElement.scrollHeight > vh) out.push(`página rola na vertical (${document.documentElement.scrollHeight} > ${vh})`);
+    const dock = document.querySelector('.dock-bar')?.getBoundingClientRect();
+    if (dock && dock.bottom > vh + 1) out.push(`doca abaixo da janela (${Math.round(dock.bottom)} > ${vh})`);
+    const view = document.querySelector('.se-view')?.getBoundingClientRect();
+    if (view && [...document.querySelectorAll('.se-actions')].some((el) => el.getBoundingClientRect().right > view.right + 1)) out.push('botões do passo fora da coluna do Roteiro');
     return out.slice(0, 5);
   });
 }

@@ -4,6 +4,10 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Studio: doca e status sempre visíveis (#391)
+- A janela não rola mais: só os painéis rolam, e a doca (Problemas, Preview, Extensões) e o indicador de gravação ficam à vista em qualquer cena e tamanho de janela.
+- Em janelas estreitas, os botões de mover e remover ficam dentro da coluna do Roteiro.
+
 ### Runtime: defeitos do teste manual da 1.1.1 no Windows (#398, #399, #400)
 - Modo stream ligado antes de começar a jogar (na primeira abertura, no título ou já gravado) vale também para falas, opções e passos; no Preview, o botão da barra chega ao palco, ao som e aos textos. `sys.content_filter_changed` passa a ser emitido (#398).
 - A janela do jogo exportado abre centralizada e inteira na área útil da tela; trocar VSync ou FPS não mexe mais nela (#399).
