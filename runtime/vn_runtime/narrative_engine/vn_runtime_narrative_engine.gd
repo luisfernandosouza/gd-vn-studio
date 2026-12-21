@@ -148,6 +148,7 @@ func new_game() -> void:
 	var m := modules()
 	_reset_run()
 	_set_phase(VNPhase.NEW_GAME)
+	m.stage.clear()    # o palco passa entre cenas, nunca entre partidas (RT §5.4)
 	m.variables.reset_game()                                   # 1
 	m.variables.apply_profile(m.saves.profile().get("variables", {}))   # 2
 	m.scheduler.reset_history()                                # 3 (o RNG reproduzível é do M1-08)
@@ -163,6 +164,7 @@ func preview_start_at(chapter: String, scene: String, node: String = "") -> void
 	var m := modules()
 	_reset_run()
 	_set_phase(VNPhase.NEW_GAME)
+	m.stage.clear()    # o palco passa entre cenas, nunca entre partidas (RT §5.4)
 	m.variables.reset_game()
 	m.variables.apply_profile(m.saves.profile().get("variables", {}))
 	m.scheduler.reset_history()

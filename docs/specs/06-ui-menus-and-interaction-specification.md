@@ -301,7 +301,7 @@ A tela `settings` liga controles (`slider`, `toggle`, `select`) a configuraçõe
 |---|---|---|
 | `volume.master`, `volume.music`, `volume.ambient`, `volume.sfx`, `volume.voice` | slider | 0 a 1 |
 | `display_mode` | select | `windowed`, `fullscreen`, `borderless` (escondido no Web) |
-| `resolution` | select | Lista de `project.json → settings.display.resolutions`, filtrada pelo tamanho do monitor (escondido no Web e em tela cheia exclusiva) |
+| `resolution` | select | Lista de `project.json → settings.display.resolutions`, filtrada pelo tamanho do monitor (escondido no Web e em tela cheia exclusiva). No modo janela, a janela com a moldura fica inteira na área útil da tela (sem a barra de tarefas), centralizada; um tamanho que não cabe diminui na mesma proporção |
 | `vsync` | toggle | — |
 | `fps_limit_vn` | select | `30`, `60`, `120`, `144`, `0` (sem limite); padrão `60` |
 | `fps_limit_activity` | select | Mesmas opções; padrão `0` (sem limite) |
