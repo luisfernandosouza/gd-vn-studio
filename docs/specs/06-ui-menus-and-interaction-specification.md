@@ -278,7 +278,7 @@ Para cliques que **mudam a história**, a cena usa o nó `interact`, uma escolha
 | `extends` | Herda de outro estilo |
 | `image` | Imagem por estado (`normal`, `hover`, `pressed`, `disabled`, `focus`, `selected`), com `nine_slice` do asset |
 | `shape` | Sem imagem: `rect`, `rounded` (com `radius`), `pill`, `circle`, com `fill`, `border`, `border_width` por estado |
-| `font`, `font_size`, `text_color`, `outline`, `shadow` | Texto |
+| `font`, `font_size`, `text_color`, `outline`, `shadow` | Texto. O rótulo de `slider` e de `select` usa `font`, `font_size`, `text_color` e `outline` do estilo `label` |
 | `icon_position` | `left`, `right`, `top`, `only` |
 | `hover`, `press`, `focus` | Efeitos: `scale`, `offset`, `rotation`, `tint`, `glow`, `duration`, `easing` |
 | `idle` | Animação contínua (§7.3) |

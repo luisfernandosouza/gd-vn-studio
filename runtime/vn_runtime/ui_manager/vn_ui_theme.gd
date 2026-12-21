@@ -515,7 +515,18 @@ func apply_plain_label(l: Label, st: Dictionary) -> void:
 	l.add_theme_font_size_override(&"font_size", font_size_of(st))
 	VNUIAccessibility.forget_base(l)
 	var table: Variant = st.get("text_color")
-	l.add_theme_color_override(&"font_color", color_of(table.get("normal") if table is Dictionary else null, colors().text))
+	var color := color_of(table.get("normal") if table is Dictionary else null, colors().text)
+	l.add_theme_color_override(&"font_color", color)
+	# o mesmo contorno do rótulo comum: o texto do slider e do select fica legível sobre o cenário da tela (#402)
+	var outline: Variant = st.get("outline")
+	if outline is Dictionary:
+		l.add_theme_color_override(&"font_outline_color", color_of(outline.get("color"), Color.BLACK))
+		l.add_theme_constant_override(&"outline_size", int(outline.get("size", 0)))
+	elif high_contrast:
+		l.add_theme_color_override(&"font_outline_color", Color.BLACK if luminance(color) > 0.4 else Color.WHITE)
+		l.add_theme_constant_override(&"outline_size", 4)
+	else:
+		l.remove_theme_constant_override(&"outline_size")
 
 
 func apply_slider(s: HSlider, st: Dictionary) -> void:
