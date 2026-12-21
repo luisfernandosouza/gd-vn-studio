@@ -4,6 +4,9 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Exportação: substitutas do modo stream (#394)
+- A imagem ou o som que substitui um asset no modo stream vai para o jogo junto com o original; antes era podado como "não usado" (B008) e a cena ficava sem fundo.
+
 ### Studio: plugins numa máquina nova e extensões (#388, #401)
 - Abrir um projeto baixa os pacotes de plugin que o lock fixa e faltam na máquina, sem mudar `plugins.json` nem o lock; se não der, a aba Plugins mostra "Baixar plugins do projeto" (#388).
 - O catálogo oferece "Atualizar" quando tem versão mais nova; a configuração do plugin é mantida (#388).

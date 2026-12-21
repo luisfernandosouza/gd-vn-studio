@@ -159,9 +159,9 @@ describe('stageBuild com o exemplo das specs e o plugin fishing', () => {
     // O bundle do jogo é o podado (BS §6.1): o hash é refeito e o asset sem uso fica de fora.
     expect(bundle.content_hash).toBe(r.contentHash);
     expect(bundle.content_hash).not.toBe(compiled.bundle.content_hash);
-    expect(bundle.assets['bg/train_evening_safe']).toBeUndefined();
-    expect(r.unusedAssets).toContain('bg/train_evening_safe');
-    expect(r.warnings.some((w) => w.startsWith('B008 asset bg/train_evening_safe'))).toBe(true);
+    // A substituta do modo stream vai junto com o original (Data Model §10.4, #394).
+    expect(bundle.assets['bg/train_evening_safe']).toBeDefined();
+    expect(r.unusedAssets).not.toContain('bg/train_evening_safe');
     expect(JSON.parse(readFileSync(join(dir, 'vn_content', 'build.json'), 'utf8')).build_id).toBe(r.buildId);
     expect(readFileSync(join(dir, 'vn_runtime', 'build_config.gd'), 'utf8')).toContain(`CONTENT_HASH = "${r.contentHash}"`);
   });
@@ -171,7 +171,7 @@ describe('stageBuild com o exemplo das specs e o plugin fishing', () => {
     const bundle = JSON.parse(readFileSync(join(dir, 'vn_content', 'bundle.json'), 'utf8'));
     for (const a of Object.values(bundle.assets) as { path: string }[])
       if (a.path.startsWith('res://vn_content/assets/')) expect(existsSync(join(dir, 'vn_content', 'assets', a.path.slice(24))), a.path).toBe(true);
-    expect(existsSync(join(dir, 'vn_content', 'assets', 'backgrounds', 'noraneko', 'train_evening_safe.png'))).toBe(false);
+    expect(existsSync(join(dir, 'vn_content', 'assets', 'backgrounds', 'noraneko', 'train_evening_safe.png'))).toBe(true);
   });
 
   it('é determinístico e refaz a pasta do zero', async () => {
