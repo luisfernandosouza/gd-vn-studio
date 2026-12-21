@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
+import { listPoints } from '../history/points';
 import { commitInstall, planInstall } from './install';
 import { createEmbeddedMinigame } from './embedded';
 import { PluginInstallError } from './errors';
@@ -45,6 +46,8 @@ describe('instalar do catálogo (Release)', () => {
     expect(lock.plugins['vnstudio.fishing']).toMatchObject({ version: '1.0.0', namespace: 'fishing', resolved: FISHING_URL, trust: 'official', integrity: await sriSha256(fishing), requested_by: ['project'] });
     // plugins.json foi gravado no disco pelo próprio store
     expect(JSON.parse(await io.fs.readText(`${ROOT}/plugins.json`)).plugins['vnstudio.fishing'].source).toBe('catalog:official');
+    // antes de instalar, um ponto no histórico (#395)
+    expect((await listPoints(io.fs, ROOT)).map((p) => p.reason)).toContain('plugin-install');
     expect(store.getState().undoStack).toHaveLength(1);
     store.undo();
     expect(store.getState().doc.plugins['vnstudio.fishing']).toBeUndefined();

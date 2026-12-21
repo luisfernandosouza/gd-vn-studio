@@ -3,7 +3,7 @@ import { VNError } from '../document';
 import { followingNode, handlePath, type Handle } from './graph';
 import { planMoveNode } from './move';
 import { createNode, TERMINAL_TYPES, type Json, type NodeType, type SceneNode } from './nodes';
-import { lab } from '../document/label';
+import { fieldLab, lab } from '../document/label';
 
 /**
  * Comandos do editor de cenas (M6-05). Cada um devolve operações JSON Patch sobre o documento lógico
@@ -195,10 +195,7 @@ function missingParents(root: unknown, path: string, base: string): Operation[] 
 
 export const setField: Command<SetFieldArgs> = {
   id: 'scene.node.set',
-  label: ({ path }) => {
-    const field = path.split('/').filter((s) => s && !s.startsWith('@')).pop();
-    return field ? lab('edit_node_field', { field }) : lab('edit_node');
-  },
+  label: ({ path }) => fieldLab(path, 'edit_node'),
   build(doc, { sceneId, nodeId, path, value }) {
     const { node } = findNode(doc, sceneId, nodeId);
     const full = `${nodeBase(sceneId, nodeId)}${path}`;
@@ -218,10 +215,7 @@ export interface SetSceneFieldArgs {
 /** Edita um campo da própria cena (título, agendamento, nó inicial…); `undefined` apaga. */
 export const setSceneField: Command<SetSceneFieldArgs> = {
   id: 'scene.set',
-  label: ({ path }) => {
-    const field = path.split('/').filter(Boolean).pop();
-    return field ? lab('edit_node_field', { field }) : lab('edit_scene');
-  },
+  label: ({ path }) => fieldLab(path, 'edit_scene'),
   build(doc, { sceneId, path, value }) {
     const scene = doc.scenes[sceneId];
     if (!scene) throw new VNError('NOT_FOUND', `/scenes/${sceneId}: cena não existe.`);

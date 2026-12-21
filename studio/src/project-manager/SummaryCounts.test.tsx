@@ -40,5 +40,9 @@ describe('contadores do resumo (F1.3, #263)', () => {
     });
     expect(screen.getByText('Capítulos: 2')).toBeInTheDocument();
     expect(screen.getByText('Cenas: 1')).toBeInTheDocument();
+    act(() => {
+      store.applyEdit([{ op: 'add', path: '/assets/bg~1a', value: { type: 'background', path: 'assets/a.png' } }, { op: 'add', path: '/assets/m', value: { type: 'audio_music', path: 'assets/m.ogg' } }], { label: 'assets' });
+    });
+    expect(screen.getByText('Imagens: 1')).toBeInTheDocument();
   });
 });

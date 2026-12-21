@@ -37,12 +37,13 @@ describe('PluginManager (tela)', () => {
       if (!el) throw new Error('plugin ainda não aparece');
       return el;
     });
-    expect(within(row).getByText('Oficial')).toBeInTheDocument();
+    // o documento muda antes do lock: a origem aparece na leitura seguinte
+    expect(await within(row).findByText('Oficial')).toBeInTheDocument();
     const grants = (store.getState().doc.plugins['vnstudio.fishing'] as { grants: { capabilities: string[] } }).grants.capabilities;
     expect(grants).not.toContain('runtime:audio.play');
     expect(grants).toContain('runtime:ui.overlay');
 
-    fireEvent.click(within(row).getByRole('button', { name: 'Guardar Fishing Minigame no projeto' }));
+    fireEvent.click(within(row).getByRole('button', { name: 'Guardar no projeto: Fishing Minigame' }));
     await screen.findByText(/Pacote guardado em vendor\/plugins\/vnstudio.fishing-1.0.0.vnplugin/);
     expect(within(row).getByText('Guardado no projeto')).toBeInTheDocument();
   });

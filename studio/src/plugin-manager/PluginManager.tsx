@@ -33,6 +33,12 @@ export interface PluginManagerProps {
 const TRUST_LABEL: Record<InstalledPlugin['trust'], string> = { official: 'studio/plugins/trust_official', reviewed: 'studio/plugins/trust_reviewed', local: 'studio/plugins/trust_local' };
 const GITHUB_RE = /^(?:github:|https:\/\/github\.com\/)?([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?\/?$/;
 
+/** O quadro abre no fim da tela, longe do botão: rola até ele e leva o foco, para o clique não parecer sem efeito (#395). */
+const showDialog = (el: HTMLElement | null): void => {
+  el?.focus({ preventScroll: true });
+  el?.scrollIntoView?.({ block: 'nearest' });
+};
+
 /** Plugin Manager (Req §5; Plugin SDK §4.1, §4.3; spec 09 §3): instala, concede, confirma e guarda plugins. */
 export function PluginManager({ store, io, root, pickFiles, manifests }: PluginManagerProps) {
   const t = useT();
@@ -166,7 +172,7 @@ export function PluginManager({ store, io, root, pickFiles, manifests }: PluginM
               </div>
               <div className="plm-actions">
                 {!p.trusted && (
-                  <button type="button" disabled={busy} onClick={() => void run(async () => trustPlugin(io, root, p.id))} aria-label={t('studio/plugins/confirm_label', { name: p.name })}>
+                  <button type="button" disabled={busy} onClick={() => void run(async () => trustPlugin(io, root, p.id))} aria-label={`${t('studio/plugins/confirm')}: ${p.name}`}>
                     {t('studio/plugins/confirm')}
                   </button>
                 )}
@@ -174,12 +180,12 @@ export function PluginManager({ store, io, root, pickFiles, manifests }: PluginM
                   <button type="button" disabled={busy} onClick={() => void run(async () => {
                     const r = await storeInProject(store, io, root, p.id);
                     setNotice(t(r.suggestLfs ? 'studio/plugins/stored_lfs' : 'studio/plugins/stored', { path: r.path }));
-                  })} aria-label={t('studio/plugins/store_label', { name: p.name })}>
+                  })} aria-label={`${t('studio/plugins/store')}: ${p.name}`}>
                     {t('studio/plugins/store')}
                   </button>
                 ) : null}
                 {!p.linkedPath && (
-                  <button type="button" disabled={busy} onClick={() => askRemove(p)} aria-label={t('studio/plugins/remove_label', { name: p.name })}>
+                  <button type="button" disabled={busy} onClick={() => askRemove(p)} aria-label={`${t('studio/plugins/remove')}: ${p.name}`}>
                     {t('studio/plugins/remove')}
                   </button>
                 )}
@@ -197,7 +203,7 @@ export function PluginManager({ store, io, root, pickFiles, manifests }: PluginM
       )}
 
       {removing && (
-        <div role="dialog" aria-label={t('studio/plugins/remove_label', { name: removing.plugin.name })} className="plm-dialog">
+        <div ref={showDialog} tabIndex={-1} role="dialog" aria-label={t('studio/plugins/remove_label', { name: removing.plugin.name })} className="plm-dialog">
           <h3>{t('studio/plugins/remove_title', { name: removing.plugin.name })}</h3>
           {removing.usages.length > 0 ? (
             <>
@@ -288,7 +294,7 @@ export function PluginManager({ store, io, root, pickFiles, manifests }: PluginM
       </div>
 
       {plan && (
-        <div role="dialog" aria-label={t('studio/plugins/perm_dialog')} className="plm-dialog">
+        <div ref={showDialog} tabIndex={-1} role="dialog" aria-label={t('studio/plugins/perm_dialog')} className="plm-dialog">
           {plan.items.map((item) => {
             const id = item.prepared.id;
             const decision = decisions[id] ?? item.initial;

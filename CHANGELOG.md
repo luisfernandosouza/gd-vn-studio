@@ -4,6 +4,15 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Studio: achados menores do teste manual (#395, #402)
+- Roteiro: uma escolha em que toda opção tem destino e alguma está sempre visível não "segue" mais para o passo de baixo; mover uma fala para lá avisa e mostra o selo "Inalcançável".
+- Trocar de aba e voltar mantém a cena e o passo abertos; o passo de plugin mostra o nome da atividade; o Roteiro diz como sair do texto pelo teclado.
+- Desfazer mostra o nome do campo ("Editar Texto"), e "Onde é usado" do asset mostra o título da cena ou do personagem.
+- Instalar ou atualizar um plugin cria antes um ponto no histórico; o quadro das permissões entra na tela e recebe o foco.
+- O menu mostra a versão do Studio, a tela Início conta as imagens e o `build-manifest.json` grava a versão do Studio em `tools.studio`.
+- Exportar funciona no Linux sem a pasta Documentos.
+- Acessibilidade: contraste dos botões no tema escuro, nome das linhas do Roteiro e dos botões de Plugins e Modo stream.
+
 ### Studio: doca e status sempre visíveis (#391)
 - A janela não rola mais: só os painéis rolam, e a doca (Problemas, Preview, Extensões) e o indicador de gravação ficam à vista em qualquer cena e tamanho de janela.
 - Em janelas estreitas, os botões de mover e remover ficam dentro da coluna do Roteiro.

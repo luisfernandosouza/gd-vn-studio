@@ -83,7 +83,8 @@
 .se-scene-none { opacity: .7; font-size: .9em; }
 
 .se-schema-form { display: grid; gap: .4rem; }
-.se-hint { opacity: .7; }
+.se-hint { opacity: .75; }
+.se-keys { margin: 0 0 .4rem; font-size: .85em; }
 .se-outcomes { border: 1px solid #8884; margin: 0 0 .5rem; }
 
 .se-search { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-bottom: .5rem; }

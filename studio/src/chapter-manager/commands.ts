@@ -2,7 +2,7 @@ import type { Command, LogicalDocument, Operation } from '../document';
 import { VNError } from '../document';
 import type { Json } from '../scene-editor/nodes';
 import { PRESETS, type PresetId, type Scheduling } from './model';
-import { lab } from '../document/label';
+import { fieldLab, lab } from '../document/label';
 
 /**
  * Comandos do gerenciador de capítulos e cenas (M6-04). Como os do editor de cenas, devolvem JSON Patch
@@ -54,10 +54,7 @@ export interface SetChapterFieldArgs {
 /** Edita um campo do capítulo; `undefined` apaga. Cria `completion` quando falta. */
 export const setChapterField: Command<SetChapterFieldArgs> = {
   id: 'chapter.set',
-  label: ({ path }) => {
-    const field = path.split('/').filter(Boolean).pop();
-    return field ? lab('edit_chapter_field', { field }) : lab('edit_chapter');
-  },
+  label: ({ path }) => fieldLab(path, 'edit_chapter', { title: 'studio/chapters/f_title', priority: 'studio/chapters/priority', fallback_scene: 'studio/chapters/fallback' }),
   build(doc, { chapterId, path, value }) {
     const chapter = chapterOf(doc, chapterId);
     const segs = path.split('/').slice(1);

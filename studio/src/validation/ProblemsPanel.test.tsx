@@ -38,7 +38,7 @@ describe('ProblemsPanel', () => {
     const warning = problem({ key: 'w', severity: 'warning', code: 'W001', message: 'Este passo nunca é alcançado.', target: { kind: 'scene', sceneId: 's1', nodeId: 'c' } });
     act(() => useValidationSession.setState({ controller: fakeController([warning, problem({})]) }));
     render(<ProblemsPanel />);
-    expect(screen.getByText(/1 error\(s\), 1 warning\(s\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Errors: 1\. Warnings: 1\./)).toBeInTheDocument();
     const items = screen.getAllByRole('listitem');
     expect(items[0]).toHaveAttribute('data-code', 'R006');
     expect(items[1]).toHaveAttribute('data-code', 'W001');

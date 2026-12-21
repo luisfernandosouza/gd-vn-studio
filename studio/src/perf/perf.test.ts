@@ -25,8 +25,8 @@ import { bigSceneOf, DEFAULT_SIZE, makeSyntheticDocument } from './synthetic';
  * que uma máquina mais lenta não reprova por ser lenta. `VN_PERF_REPORT=<arquivo>` grava os números em JSON.
  */
 const BUDGET = { keystrokeP95Ms: 16, validateMs: 500, openMs: 3000, importMs: 2000 };
-// Estimativa provisória, a medir no PC de referência (D7); até lá, a escala é só uma folga para máquinas lentas.
-const REFERENCE_CALIBRATION_MS = 40;
+// Medido no PC de referência (D7) em 16/12 e 21/12/2026: Windows 11, Node 24.
+const REFERENCE_CALIBRATION_MS = 1.5;
 
 function calibrate(): number {
   const sample = JSON.stringify(makeSyntheticDocument({ project: {}, variables: {}, assets: {}, theme: {}, plugins: {}, ui: {}, sets: {}, characters: {}, chapters: {}, scenes: {}, locales: {} } as never, { chapters: 2, scenes: 20, lines: 400, assets: 20, bigScene: 20 }));

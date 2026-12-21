@@ -25,6 +25,13 @@ export function followingNode(nodes: readonly SceneNode[], index: number): { id:
   return following ? { id: following.id, implicit: true } : null;
 }
 
+/** Toda opção tem destino e alguma está sempre visível: o jogo nunca cai no passo de baixo (Data Model §8.2). */
+const alwaysLeaves = (node: SceneNode): boolean => {
+  if (node.type !== 'choice') return false;
+  const options = list(node.options);
+  return options.length > 0 && options.every((o) => !!str(o.goto)) && options.some((o) => o.visible_if === undefined);
+};
+
 /** Todas as arestas da cena (Data Model §8.2): sequência, `next`, `goto`, `else`, opções, hotspots, plugin. */
 export function sceneEdges(nodes: readonly SceneNode[]): SceneEdge[] {
   const ids = new Set(nodes.map((n) => n.id));
@@ -35,7 +42,7 @@ export function sceneEdges(nodes: readonly SceneNode[]): SceneEdge[] {
   nodes.forEach((node, i) => {
     if (!TERMINAL_TYPES.has(node.type)) {
       const f = followingNode(nodes, i);
-      if (f) add(node.id, f.id, 'next', f.implicit);
+      if (f && !(f.implicit && alwaysLeaves(node))) add(node.id, f.id, 'next', f.implicit);
     }
     switch (node.type) {
       case 'jump':

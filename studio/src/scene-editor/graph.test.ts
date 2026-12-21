@@ -16,6 +16,16 @@ describe('arestas da cena', () => {
     expect(edges).toEqual(['a:next>b*', 'b:next>c*', 'b:option:o1>d', 'c:next>d*', 'c:case:k1>a', 'c:else>d', 'd:goto>a']);
   });
 
+  it('escolha com destino em toda opção e uma sempre visível não segue para o passo de baixo (#402)', () => {
+    const next = (options: object[], extra: object = {}) =>
+      sceneEdges([{ id: 'a', type: 'choice', options, ...extra } as SceneNode, { id: 'b', type: 'line' }, { id: 'c', type: 'end' }]).filter((e) => e.source === 'a' && e.handle === 'next');
+    const cond = [{ var: 'global.x' }];
+    expect(next([{ id: 'o1', goto: 'c' }, { id: 'o2', goto: 'c', visible_if: cond }])).toEqual([]);
+    expect(next([{ id: 'o1', goto: 'c' }, { id: 'o2' }])).toHaveLength(1);
+    expect(next([{ id: 'o1', goto: 'c', visible_if: cond }])).toHaveLength(1);
+    expect(next([{ id: 'o1', goto: 'c' }], { next: 'b' })).toHaveLength(1);
+  });
+
   it('usa o next explícito no lugar do nó seguinte do array e não liga jump/end ao seguinte', () => {
     const edges = sceneEdges([{ id: 'a', type: 'line', next: 'c' }, { id: 'b', type: 'jump', goto: 'a' }, { id: 'c', type: 'end' }]);
     expect(edges.find((e) => e.source === 'a')).toMatchObject({ target: 'c', implicit: false });
