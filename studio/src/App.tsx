@@ -84,7 +84,7 @@ export function App({ io }: { io?: ProjectManagerProps } = {}) {
         {current && documentStore && <DocumentBar store={documentStore} />}
         <Menu label={t('studio/app/menu')} items={menuItems} className="app-bar-menu" align="end" />
       </header>
-      <div className="app-content">{screen}</div>
+      <div className={current && !prefsOpen ? 'app-content app-content-project' : 'app-content'}>{screen}</div>
     </main>
   );
 }

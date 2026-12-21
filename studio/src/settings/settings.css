@@ -1,5 +1,5 @@
 .project-settings {
-  width: min(760px, calc(100vw - 32px));
+  width: min(760px, 100%);
   display: grid;
   gap: 16px;
 }

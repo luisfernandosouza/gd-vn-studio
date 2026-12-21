@@ -45,13 +45,19 @@ async function network<T>(what: string, repo: string | undefined, fn: () => Prom
   }
 }
 
-function read(bytes: Uint8Array, what: string): PluginManifest {
+export function readManifest(bytes: Uint8Array, what: string): PluginManifest {
   try {
     return readPackageManifest(bytes);
   } catch (err) {
     if (err instanceof PackageError) throw new PluginInstallError('bad-package', `${what}: ${err.message}`);
     throw err;
   }
+}
+
+/** Baixa o arquivo de um pacote, com o token do GitHub se houver. Quem chama confere o hash. */
+export async function downloadPackage(io: PluginManagerIo, id: string, url: string): Promise<Uint8Array> {
+  const token = await io.githubToken();
+  return network(`o plugin ${id}`, undefined, () => downloadReleaseAsset(io.http, url, token));
 }
 
 /** Índice oficial (a lista do catálogo no Plugin Manager). Sem internet, `PluginInstallError('network')`. */
@@ -77,14 +83,13 @@ export async function prepareFromCatalog(io: PluginManagerIo, id: string, range 
   }
   let bytes = await cacheGet(io, id, chosen.version, chosen.integrity);
   if (!bytes) {
-    const token = await io.githubToken();
-    bytes = await network(`o plugin ${id}`, undefined, () => downloadReleaseAsset(io.http, chosen.url, token));
+    bytes = await downloadPackage(io, id, chosen.url);
     if ((await sriSha256(bytes)) !== chosen.integrity) {
       throw new PluginInstallError('integrity', `O arquivo baixado do plugin ${id} não é o que o catálogo publicou. Nada foi instalado.`, id);
     }
     await cachePut(io, id, chosen.version, bytes);
   }
-  const manifest = read(bytes, `Plugin ${id}`);
+  const manifest = readManifest(bytes, `Plugin ${id}`);
   checkIdentity(manifest, id, chosen.version);
   return { id, version: chosen.version, manifest, bytes, integrity: chosen.integrity, source: 'catalog:official', resolved: chosen.url, trust: chosen.trust };
 }
@@ -98,7 +103,7 @@ export async function prepareFromGithub(io: PluginManagerIo, owner: string, repo
   const rel = wanted.find((r) => r.version === best);
   if (!rel) throw new PluginInstallError('not-found', `${full} não tem nenhuma Release com um arquivo .vnplugin${version ? ` na versão ${version}` : ''}.`);
   const bytes = await network('o plugin', full, () => downloadReleaseAsset(io.http, rel.asset.downloadUrl, token));
-  const manifest = read(bytes, full);
+  const manifest = readManifest(bytes, full);
   checkIdentity(manifest, manifest.id, rel.version);
   const integrity = await sriSha256(bytes);
   await cachePut(io, manifest.id, rel.version, bytes);
@@ -112,7 +117,7 @@ export async function prepareFromFile(io: PluginManagerIo, path: string): Promis
   } catch {
     throw new PluginInstallError('not-found', `Não consegui abrir o arquivo ${path}.`);
   }
-  const manifest = read(bytes, path);
+  const manifest = readManifest(bytes, path);
   if (!valid(manifest.version)) throw new PluginInstallError('bad-package', `O plugin ${manifest.id} tem a versão "${manifest.version}", que não é válida.`, manifest.id);
   const vendorPath = vendorPathFor(manifest.id, manifest.version);
   return {
@@ -128,7 +133,7 @@ export async function prepareFromFile(io: PluginManagerIo, path: string): Promis
   };
 }
 
-function checkIdentity(manifest: PluginManifest, id: string, version: string): void {
+export function checkIdentity(manifest: PluginManifest, id: string, version: string): void {
   if (manifest.id !== id || manifest.version !== version) {
     throw new PluginInstallError('bad-package', `O pacote do plugin ${id} ${version} traz outro plugin (${manifest.id} ${manifest.version}).`, id);
   }

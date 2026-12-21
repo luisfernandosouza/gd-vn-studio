@@ -125,6 +125,14 @@ function undoAdd(path: string, value: unknown, replaced?: { value: unknown }): O
  * - O resultado traz o patch inverso, que é o que o undo aplica.
  */
 export function applyPatch<D>(doc: D, ops: readonly Operation[], options: ApplyOptions = {}): PatchResult<D> {
+  return runPatch(doc, ops, options);
+}
+
+/**
+ * O motor de `applyPatch`. `before` recebe o rascunho no estado de cada operação e devolve operações a aplicar antes
+ * dela: é como `withTests` lê o valor atual sem refazer o patch a cada passo (#390).
+ */
+function runPatch<D>(doc: D, ops: readonly Operation[], options: ApplyOptions, before?: (draft: unknown, op: Operation) => Operation[]): PatchResult<D> {
   const forward: Operation[] = [];
   const inverseSteps: Operation[][] = [];
   const tested = new Set<string>();
@@ -141,7 +149,7 @@ export function applyPatch<D>(doc: D, ops: readonly Operation[], options: ApplyO
   };
 
   const next = produce(doc, (draft) => {
-    for (const operation of ops) {
+    for (const operation of expand(draft, ops, before)) {
       switch (operation.op) {
         case 'test': {
           forbid(draft, operation.path);
@@ -234,6 +242,14 @@ export function applyPatch<D>(doc: D, ops: readonly Operation[], options: ApplyO
   return { doc: next, forward, inverse: inverseSteps.reverse().flat() };
 }
 
+/** As operações na ordem em que se aplicam; `before` só é chamado quando as anteriores já estão no rascunho. */
+function* expand(draft: unknown, ops: readonly Operation[], before?: (draft: unknown, op: Operation) => Operation[]): Generator<Operation> {
+  for (const op of ops) {
+    if (before) yield* before(draft, op);
+    yield op;
+  }
+}
+
 /** Cada entidade nas coleções do §10.4.1 carrega o próprio id como chave (`/scenes/<uuid>` → `id: <uuid>`). */
 function checkEntityIds(doc: unknown, applied: readonly Operation[]): void {
   if (!isObject(doc)) return;
@@ -258,21 +274,21 @@ function checkEntityIds(doc: unknown, applied: readonly Operation[]): void {
  * patch). É assim que os comandos do próprio Studio cumprem a regra do §10.4.1 sem repetir o valor.
  */
 export function withTests(doc: unknown, ops: readonly Operation[]): Operation[] {
+  // `add` e `copy` não pedem `test`: sem as outras operações não há valor a ler
+  if (!ops.some((op) => op.op === 'replace' || op.op === 'remove' || op.op === 'move')) return [...ops];
   const out: Operation[] = [];
   const tested = new Set<string>();
-  let state = doc;
-  for (const op of ops) {
+  runPatch(doc, ops, {}, (draft, op) => {
     const step: Operation[] = [];
     if (op.op === 'test') tested.add(op.path);
     const target = op.op === 'move' ? op.from : op.op === 'replace' || op.op === 'remove' ? op.path : null;
     if (target !== null && !tested.has(target)) {
-      const value = getValue(state, target);
-      if (value !== undefined) step.push({ op: 'test', path: target, value: structuredClone(value) });
+      const value = getValue(draft, target);
+      if (value !== undefined) step.push({ op: 'test', path: target, value: clone(value) });
       tested.add(target);
     }
-    step.push(op);
-    state = applyPatch(state, step).doc;
-    out.push(...step);
-  }
+    out.push(...step, op);
+    return step;
+  });
   return out;
 }

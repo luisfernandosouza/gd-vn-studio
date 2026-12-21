@@ -1,5 +1,5 @@
 .export-wizard {
-  width: min(860px, calc(100vw - 32px));
+  width: min(860px, 100%);
   display: grid;
   gap: 16px;
 }

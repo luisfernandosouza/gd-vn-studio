@@ -1,5 +1,5 @@
 .menu-editor {
-  width: min(1280px, calc(100vw - 32px));
+  width: min(1280px, 100%);
   display: grid;
   gap: 12px;
 }

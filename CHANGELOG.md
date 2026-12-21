@@ -8,6 +8,24 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 - O pacote sai com a extensão do editor compilada; na 1.0.0 faltava `editor/dist/index.js` e ela nunca rodava. A CI compila `editor/src/` antes de empacotar.
 - `vnplugin package` e `vnplugin publish` recusam o plugin quando falta um arquivo declarado em `entrypoints`.
 
+### Studio: autosave (#412)
+- Guardar uma versão, exportar, instalar ou remover um plugin sem edição pendente não desliga mais o autosave. Antes, as edições seguintes ficavam em "Salvando…" e não iam para o disco até reabrir o projeto.
+
+### Studio: doca e status sempre visíveis (#391)
+- A janela não rola mais: só os painéis rolam, e a doca (Problemas, Preview, Extensões) e o indicador de gravação ficam à vista em qualquer cena e tamanho de janela.
+- Em janelas estreitas, os botões de mover e remover ficam dentro da coluna do Roteiro.
+
+### Studio: importar planilhas grandes de tradução (#390)
+- Importar 10 mil linhas não congela mais a janela por dezenas de segundos: o valor atual de cada texto é lido enquanto o patch se aplica, e não refazendo o patch a cada linha.
+
+### Exportação: substitutas do modo stream (#394)
+- A imagem ou o som que substitui um asset no modo stream vai para o jogo junto com o original; antes era podado como "não usado" (B008) e a cena ficava sem fundo.
+
+### Studio: plugins numa máquina nova e extensões (#388, #401)
+- Abrir um projeto baixa os pacotes de plugin que o lock fixa e faltam na máquina, sem mudar `plugins.json` nem o lock; se não der, a aba Plugins mostra "Baixar plugins do projeto" (#388).
+- O catálogo oferece "Atualizar" quando tem versão mais nova; a configuração do plugin é mantida (#388).
+- Confirmar um plugin inicia a extensão na hora, e as extensões recebem o passo selecionado (`node.selected`, SDK §10.3) (#401, #309).
+
 ### Runtime: defeitos do teste manual da 1.1.1 no Windows (#398, #399, #400)
 - Modo stream ligado antes de começar a jogar (na primeira abertura, no título ou já gravado) vale também para falas, opções e passos; no Preview, o botão da barra chega ao palco, ao som e aos textos. `sys.content_filter_changed` passa a ser emitido (#398).
 - A janela do jogo exportado abre centralizada e inteira na área útil da tela; trocar VSync ou FPS não mexe mais nela (#399).

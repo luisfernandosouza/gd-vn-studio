@@ -1,5 +1,5 @@
 .character-manager {
-  width: min(960px, calc(100vw - 32px));
+  width: min(960px, 100%);
   display: grid;
   gap: 16px;
 }

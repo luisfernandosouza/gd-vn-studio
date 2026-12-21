@@ -68,6 +68,24 @@ describe('applyPatch', () => {
     expect(applyPatch(doc, ops).doc.variables.global[1]?.type).toBe('float');
   });
 
+  it('withTests lê cada valor no estado deixado pelas operações anteriores e não altera o documento', () => {
+    const doc = sample();
+    const before = structuredClone(doc);
+    const ops = withTests(doc, [
+      { op: 'add', path: '/scenes/s1/nodes/@n1', value: { id: 'n0', text: 'z' } },
+      { op: 'replace', path: '/scenes/s1/nodes/0/text', value: 'zz' },
+      { op: 'replace', path: '/scenes/s1/nodes/0/text', value: 'zzz' },
+      { op: 'move', from: '/scenes/s1/nodes/@n2', path: '/scenes/s1/nodes/0' },
+      { op: 'remove', path: '/scenes/s1/nodes/@n2' },
+    ]);
+    expect(ops.filter((o) => o.op === 'test')).toEqual([
+      { op: 'test', path: '/scenes/s1/nodes/0/text', value: 'z' },
+      { op: 'test', path: '/scenes/s1/nodes/@n2', value: { id: 'n2', text: 'b' } },
+    ]);
+    expect(doc).toEqual(before);
+    expect(applyPatch(doc, ops).doc.scenes.s1.nodes).toEqual([{ id: 'n0', text: 'zzz' }, { id: 'n1', text: 'a' }]);
+  });
+
   it('exige test antes de replace, remove e move', () => {
     for (const op of [
       { op: 'replace', path: '/scenes/s1/nodes/@n1/text', value: 'x' },
@@ -414,6 +432,16 @@ describe('undo/redo e autosave', () => {
     expect((store.getState().doc.scenes[sceneId] as { title?: string }).title).toBe((doc.scenes[sceneId] as { title?: string }).title);
     store.applyEdit([{ op: 'add', path: '/project/title', value: 'x' }]);
     expect(store.canRedo()).toBe(false);
+  });
+
+  it('gravar sem nada pendente não desliga o autosave (#412)', async () => {
+    const { fs, doc, disk } = await demo();
+    const store = createDocumentStore({ fs, root: '/demo', doc, disk, saveDelayMs: 1e9 });
+    await store.flush();
+    store.applyEdit([{ op: 'add', path: '/project/title', value: 'Depois do flush' }], { label: 'título' });
+    await store.flush();
+    expect(store.getState().saveStatus).toBe('saved');
+    expect(JSON.parse(fs.files.get('/demo/project.json')!).title).toBe('Depois do flush');
   });
 
   it('grava em até 2 s depois da edição e nada se perde ao fechar logo em seguida', async () => {

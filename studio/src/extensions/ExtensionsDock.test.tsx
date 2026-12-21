@@ -1,11 +1,13 @@
 import type { PluginManifest } from '@vnstudio/plugin-schema';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createLoopback } from '../../../sdk/editor/src/bridge';
 import { connectExtension } from '../../../sdk/editor/src/client';
 import { useI18n } from '../i18n';
 import { commitInstall, planInstall } from '../plugin-manager/install';
-import { readLock } from '../plugin-manager/lock';
+import { readLock, updateLock } from '../plugin-manager/lock';
+import { trustPlugin } from '../plugin-manager/manage';
+import { useSelectionInfo } from '../navigation/selection-info';
 import { readPluginManifests } from '../plugin-manager/manifests';
 import { fishingManifest, makeIo, makeStore, netWithFishing, ROOT } from '../plugin-manager/test-support';
 import { ExtensionsDock, type MountFrame } from './ExtensionsDock';
@@ -35,7 +37,7 @@ async function setup() {
 }
 
 /** Um iframe falso: a extensão roda no mesmo processo, ligada ao host por um transporte em memória. */
-function fakeMount() {
+function fakeMount(seen: unknown[] = []) {
   const mounted: { pluginId: string; clientSource: string; pluginSource: string }[] = [];
   const mount: MountFrame = (_container, boot, onStatus) => {
     mounted.push(boot);
@@ -46,6 +48,7 @@ function fakeMount() {
         pluginSide,
         {
           activate: async (ctx) => {
+            ctx.events.on('node.selected', (p) => void seen.push(p));
             ctx.commands.register('hello', () => ctx.notifications.show('oi do plugin', 'info'));
           },
         },
@@ -68,6 +71,31 @@ describe('doca de extensões (F4.3, #309)', () => {
     expect(mounted[0]?.clientSource).toContain('connectExtension');
     fireEvent.click(await screen.findByRole('button', { name: 'Executar hello' }));
     expect(await screen.findByText('Loja: oi do plugin')).toBeInTheDocument();
+  });
+
+  it('confirmar o plugin local inicia a extensão na hora, sem reabrir a doca (#401)', async () => {
+    const { io, store, manifests } = await setup();
+    await updateLock(io.fs, ROOT, (p) => {
+      p['acme.shop']!.trust = 'local';
+    });
+    const { mount, mounted } = fakeMount();
+    render(<ExtensionsDock store={store} fs={io.fs} root={ROOT} manifests={manifests} io={io} mount={mount} />);
+    expect(await screen.findByText(/não está rodando/)).toBeInTheDocument();
+    expect(mounted).toHaveLength(0);
+    await act(() => trustPlugin(io, ROOT, 'acme.shop'));
+    expect(await screen.findByText('em execução')).toBeInTheDocument();
+    expect(mounted).toHaveLength(1);
+  });
+
+  it('a extensão recebe node.selected, também do passo que já estava aberto (SDK §10.3)', async () => {
+    const { io, store, manifests } = await setup();
+    const seen: unknown[] = [];
+    useSelectionInfo.getState().set({ scene: 'Cais', sceneId: 's1', step: { id: 'n1', n: 1, total: 2, type: 'plugin' } });
+    render(<ExtensionsDock store={store} fs={io.fs} root={ROOT} manifests={manifests} io={io} mount={fakeMount(seen).mount} />);
+    await waitFor(() => expect(seen).toContainEqual({ scene: 's1', node: 'n1', type: 'plugin' }));
+    act(() => useSelectionInfo.getState().set({ scene: 'Cais', sceneId: 's1', step: { id: 'n2', n: 2, total: 2, type: 'line' } }));
+    await waitFor(() => expect(seen.at(-1)).toEqual({ scene: 's1', node: 'n2', type: 'line' }));
+    act(() => useSelectionInfo.getState().set(null));
   });
 
   it('plugin sem a capacidade de editor concedida não executa', async () => {
