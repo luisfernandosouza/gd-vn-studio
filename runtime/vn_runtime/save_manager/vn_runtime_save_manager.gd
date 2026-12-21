@@ -278,11 +278,11 @@ func build_save(label: String = "") -> Dictionary:
 	var m := modules()
 	var engine_part: Dictionary = m.engine.snapshot() if m.engine != null else {}
 	var scene: Variant = engine_part.get("scene")
+	var stage_part: Dictionary = m.stage.snapshot().duplicate(true) if m.stage != null else {}
+	if m.audio != null:
+		stage_part["audio"] = m.audio.snapshot()
 	if scene is Dictionary:
 		scene = scene.duplicate(true)
-		var stage_part: Dictionary = m.stage.snapshot().duplicate(true) if m.stage != null else {}
-		if m.audio != null:
-			stage_part["audio"] = m.audio.snapshot()
 		scene["stage"] = stage_part
 	var state := {
 		"variables": m.variables.save_values() if m.variables != null else {},
@@ -292,6 +292,9 @@ func build_save(label: String = "") -> Dictionary:
 		"plugins": m.plugins.save_data() if m.plugins != null else {},
 		"backlog": engine_part.get("backlog", []),
 	}
+	# Entre duas cenas o palco continua (RT §5.4): vai no state, porque não há cena onde guardá-lo.
+	if scene == null and state.chapter != null:
+		state["stage"] = stage_part
 	# O RNG reproduzível (RT §12.2) não tem módulo próprio no contrato: vem do Engine, se houver.
 	if engine_part.get("rng") is Dictionary:
 		state["rng"] = engine_part.rng
@@ -380,8 +383,9 @@ func load_save_data(data: Variant, slot: StringName = &"") -> VNResult:
 
 	# 7. Palco e retomada.
 	var scene_state: Variant = state.get("scene")
-	if scene_state is Dictionary:
-		var stage_state: Dictionary = scene_state.get("stage", {})
+	var saved_stage: Variant = scene_state.get("stage", {}) if scene_state is Dictionary else state.get("stage")
+	if saved_stage is Dictionary:
+		var stage_state: Dictionary = saved_stage
 		if m.stage != null:
 			m.stage.restore(stage_state)
 		if m.audio != null:
@@ -428,6 +432,7 @@ func migrate_state(state: Dictionary) -> PackedStringArray:
 			var count := int(history.get("selection_count", 0)) if history is Dictionary else 0
 			state["chapter"] = {"id": _start_chapter, "entered_at": count}
 			state["scene"] = null
+			state.erase("stage")
 			_drop_scoped(variables, "chapter.")
 			_drop_scoped(variables, "scene.")
 	var scene: Variant = state.get("scene")
@@ -543,6 +548,8 @@ func validate_save(data: Variant) -> String:
 		return "state.scene inválido"
 	if scene is Dictionary and scene.has("stage") and not scene.stage is Dictionary:
 		return "state.scene.stage inválido"
+	if state.has("stage") and not state.stage is Dictionary:
+		return "state.stage inválido"
 	var history: Variant = state.history
 	if not history is Dictionary or not _is_number(history.get("selection_count")) or not history.get("scenes") is Dictionary:
 		return "state.history inválido"

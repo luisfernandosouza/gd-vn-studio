@@ -23,7 +23,7 @@ func _init() -> void:
 		"storage_memoria", "storage_user", "storage_pasta_janela", "storage_pasta_painel",
 		"demo_save_carrega_e_retoma", "save_adulterado_liga_save_modified",
 		"save_adulterado_reject", "save_adulterado_ignore", "release_recusa_chave_de_debug",
-		"save_de_outro_projeto_ou_formato", "save_e_load_no_no_certo", "save_fora_de_ponto_de_save",
+		"save_de_outro_projeto_ou_formato", "save_e_load_no_no_certo", "save_entre_cenas_guarda_o_palco", "save_fora_de_ponto_de_save",
 		"autosave_rodizio_e_configuracao", "continuar_e_lista", "apagar_slot",
 		"perfil_assinado_e_debounce", "perfil_adulterado", "reset_perfil", "recordes",
 		"migracao_variaveis_versao_antiga", "migracao_capitulo_cena_no", "migracao_aliases_estrutura",
@@ -648,6 +648,35 @@ func test_migracao_variaveis_versao_antiga() -> String:
 	# O capítulo existe, a cena do save é um ponto de seleção: retoma sem mexer.
 	var e: FakeNarrativeEngine = m.engine
 	return "" if e.current_chapter() == CHAPTER and e.phase() == VNPhase.SELECTION_POINT else "retomada %s/%s" % [e.current_chapter(), e.phase()]
+
+
+## #400: entre duas cenas o palco continua, e o save desse ponto o traz de volta (RT §5.4).
+func test_save_entre_cenas_guarda_o_palco() -> String:
+	var m := _setup()
+	_in_scene(m)
+	var e: FakeNarrativeEngine = m.engine
+	e.scene = ""
+	e.node = ""
+	e.set_phase(VNPhase.SELECTION_POINT)
+	var stage: FakeStage = m.stage
+	var audio: FakeAudioManager = m.audio
+	stage.restore({"background": "bg_beach", "characters": [{"id": "alice", "expression": "smile", "position": "left"}]})
+	audio.restore({"music": {"asset": "bgm_sea", "loop": true}})
+	var doc: Dictionary = m.saves.build_save()
+	if doc.state.scene != null or doc.state.get("stage", {}).get("background") != "bg_beach" or doc.state.stage.audio.music.asset != "bgm_sea":
+		return "state.stage: %s" % [doc.state.get("stage")]
+	stage.clear()
+	audio.stop_all()
+	var r: VNResult = m.saves.load_save_data(doc)
+	if not r.ok or not stage.characters.has("alice") or not audio.playing.has(&"music"):
+		return "palco não voltou: %s %s" % [stage.characters, audio.playing]
+	# Save antigo, sem state.stage: palco limpo, como antes.
+	doc.state.erase("stage")
+	m.saves.load_save_data(doc)
+	if not stage.characters.is_empty():
+		return "save antigo deveria limpar o palco"
+	doc.state.stage = []
+	return "" if not m.saves.load_save_data(doc).ok else "state.stage inválido aceito"
 
 
 func test_migracao_capitulo_cena_no() -> String:

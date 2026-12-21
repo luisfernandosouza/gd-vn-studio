@@ -59,7 +59,7 @@ func _initialize() -> void:
 
 func _main() -> void:
 	for t in [
-		"contrato", "titulo_condicoes", "titulo_novo_jogo", "titulo_musica_some_ao_iniciar", "titulo_continuar", "titulo_foco_teclado",
+		"contrato", "titulo_condicoes", "titulo_novo_jogo", "titulo_musica_some_ao_iniciar", "titulo_carregar_mantem_musica_do_save", "titulo_continuar", "titulo_foco_teclado",
 		"titulo_on_open_set", "titulo_set_composto", "asset_assincrono_refaz_tela", "titulo_sair_confirma", "pilha_e_voltar", "settings_controles",
 		"settings_arquivo_invalido", "settings_sobrevivem_reinicio", "settings_legado_fullscreen",
 		"fps_novel_e_atividade", "settings_traducao", "credits_licencas", "extras_modo_livre",
@@ -247,6 +247,17 @@ func test_titulo_musica_some_ao_iniciar() -> String:
 	if a.playing.has(VNAudioManager.MUSIC):
 		return "a música do título deveria parar ao iniciar o jogo: %s" % a.playing
 	return ""
+
+
+func test_titulo_carregar_mantem_musica_do_save() -> String:
+	# O Save Manager restaura o áudio e só depois o Engine entra em LOAD_GAME: a música da cena fica.
+	var r := _setup()
+	var m: VNModules = r[0]
+	var a: FakeAudioManager = m.audio
+	_to_title(m)
+	a.restore({"music": {"asset": "bgm/historia", "loop": true}})
+	(m.engine as FakeNarrativeEngine).set_phase(VNPhase.LOAD_GAME)
+	return "" if a.playing.has(VNAudioManager.MUSIC) else "carregar do título calou a música do save"
 
 
 func test_titulo_continuar() -> String:

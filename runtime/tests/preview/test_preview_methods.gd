@@ -90,7 +90,7 @@ func _initialize() -> void:
 func _run_all() -> void:
 	for t in ["load", "load_erros", "start_e_estados", "start_erros", "pause_step_stop", "get_state",
 			"set_variables", "input_basico", "input_atividades", "reload_incremental", "reload_erros",
-			"reload_completo", "reload_plugins", "set_setting_locale_screen", "explain_selection", "notificacoes_dos_metodos", "game_state_rng"]:
+			"reload_completo", "reload_plugins", "set_setting_locale_screen", "modo_stream_chega_aos_modulos", "explain_selection", "notificacoes_dos_metodos", "game_state_rng"]:
 		var err: String = await call("test_" + t)
 		if err.is_empty():
 			_passed += 1
@@ -460,6 +460,27 @@ func test_set_setting_locale_screen() -> String:
 	r = await rig.call_method("preview.show_screen", {"screen": "nao_existe"})
 	if _err(r) != "NOT_FOUND":
 		return "tela inexistente: %s" % r
+	return ""
+
+
+## #398: a troca pela barra do Preview chega a todos os módulos, sem passar pelo boot.
+func test_modo_stream_chega_aos_modulos() -> String:
+	var rig := await _ready_rig()
+	await rig.load_bundle()
+	var m := rig.modules
+	await rig.call_method("preview.set_setting", {"setting": "content_filter", "value": true})
+	if not (m.stage.content_filter and m.audio.content_filter and m.assets.content_filter):
+		return "palco, áudio ou assets não receberam"
+	var calls: Array = m.engine.calls.filter(func(c): return c.method == &"content_filter_changed")
+	if calls.is_empty() or calls[-1].args[0] != true:
+		return "o Engine não recebeu: %s" % [calls]
+	if not "sys.content_filter_changed" in m.events.delivered_names():
+		return "sem sys.content_filter_changed (PP §3)"
+	# preview.start com content_filter usa o mesmo caminho.
+	await rig.call_method("preview.start", {"scene": _first_scene(rig), "content_filter": false})
+	calls = m.engine.calls.filter(func(c): return c.method == &"content_filter_changed")
+	if calls[-1].args[0] != false or m.stage.content_filter:
+		return "preview.start não repassou"
 	return ""
 
 

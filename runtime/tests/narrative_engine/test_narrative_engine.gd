@@ -444,6 +444,8 @@ func test_modo_stream() -> String:
 		{"id": "c", "type": "line", "text": "only on", "censor": "only"}, _end()]})
 	m.engine.content_filter_changed(true)
 	_start(m)
+	if _stage(m).count_calls(&"clear") == 0:
+		return "jogo novo começa com o palco vazio (RT §5.4)"
 	if _stage(m).line.text != "soft":
 		return "texto censurado: %s" % _stage(m).line.text
 	_stage(m).press_advance()
