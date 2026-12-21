@@ -3,12 +3,13 @@
 .app-bar h1 { flex: none; margin: 0; font-size: 1rem; font-weight: 600; opacity: 1; }
 .app-bar .history-buttons, .app-bar .save-indicator { flex: none; }
 .app-bar-menu { margin-left: auto; }
-.project-shell { display: flex; flex-direction: column; width: 100%; min-height: 0; }
+.project-shell { display: flex; flex-direction: column; flex: 1; width: 100%; min-height: 0; }
+.project-shell > * { flex: none; }
 .editor-tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px 12px 0; border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
 .editor-tabs [role='tab'] { padding: 6px 12px; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; background: transparent; color: inherit; cursor: pointer; }
 .editor-tabs [role='tab'][aria-selected='true'] { border-color: color-mix(in srgb, currentColor 25%, transparent); background: color-mix(in srgb, currentColor 10%, transparent); font-weight: 600; }
 .editor-panel { padding: 12px; min-height: 0; }
-.project-split { flex: 1; min-height: 60vh; }
+.project-shell > .project-split { flex: 1; min-height: 0; height: auto; }
 .dock-bar { display: flex; gap: 8px; padding: 6px 12px; border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
 .dock-bar button[aria-pressed='true'] { background: color-mix(in srgb, currentColor 15%, transparent); }
 .dock-count { margin-left: 8px; opacity: 0.8; font-size: 0.85em; }

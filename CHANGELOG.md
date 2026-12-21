@@ -7,6 +7,13 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 ### Studio: autosave (#412)
 - Guardar uma versão, exportar, instalar ou remover um plugin sem edição pendente não desliga mais o autosave. Antes, as edições seguintes ficavam em "Salvando…" e não iam para o disco até reabrir o projeto.
 
+### Studio: doca e status sempre visíveis (#391)
+- A janela não rola mais: só os painéis rolam, e a doca (Problemas, Preview, Extensões) e o indicador de gravação ficam à vista em qualquer cena e tamanho de janela.
+- Em janelas estreitas, os botões de mover e remover ficam dentro da coluna do Roteiro.
+
+### Studio: importar planilhas grandes de tradução (#390)
+- Importar 10 mil linhas não congela mais a janela por dezenas de segundos: o valor atual de cada texto é lido enquanto o patch se aplica, e não refazendo o patch a cada linha.
+
 ### Exportação: substitutas do modo stream (#394)
 - A imagem ou o som que substitui um asset no modo stream vai para o jogo junto com o original; antes era podado como "não usado" (B008) e a cena ficava sem fundo.
 
