@@ -181,6 +181,9 @@ export function createDocumentStore(options: DocumentStoreOptions): DocumentStor
   /** Grava em laço até alcançar a revisão atual; uma gravação por vez. */
   const save = (): Promise<void> => {
     if (inFlight) return inFlight;
+    // Sem nada pendente o laço abaixo não espera por nada: o `finally` rodaria antes da atribuição, e `inFlight`
+    // guardaria para sempre uma gravação já terminada, desligando o autosave até reabrir o projeto.
+    if (savedRevision === store.getState().revision) return Promise.resolve();
     inFlight = (async () => {
       try {
         while (savedRevision !== store.getState().revision) {
