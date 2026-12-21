@@ -373,6 +373,8 @@ Schema: [`build-manifest.schema.json`](schemas/build-manifest.schema.json). Grav
 }
 ```
 
+`tools.studio` é a versão do Studio que fez o build; num build pela linha de comando, a da CLI.
+
 Um schema `build-manifest.schema.json` acompanha a próxima revisão; este exemplo é a referência até lá. O `integrity` do exemplo (e o de `examples/demo-project/plugin-lock.json`) é ilustrativo: é o SHA-256 de um arquivo vazio, porque o pacote do plugin de referência ainda não é gerado. O Build Reporter (Req §7.2) lê este arquivo.
 
 ### 9.3. Histórico

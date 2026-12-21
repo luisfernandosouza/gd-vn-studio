@@ -20,7 +20,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self' 'unsafe-eval' blob: 'sha256-JfFw2e7shsWEklPfZfX0LqemPTmB4t6Oy+IJDlyYWEE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: asset: http://asset.localhost vnpreview: http://vnpreview.localhost; media-src 'self' vnpreview: http://vnpreview.localhost; frame-src vnpreview: http://vnpreview.localhost; connect-src ipc: http://ipc.localhost ws://127.0.0.1:* https://raw.githubusercontent.com https://api.github.com https://github.com https://objects.githubusercontent.com https://release-assets.githubusercontent.com"
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-eval' blob: 'sha256-IV+SM5ZRlXmrk/Xaue3f0AdKMlhyaRI9cLh/FMFobKQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: asset: http://asset.localhost vnpreview: http://vnpreview.localhost; media-src 'self' vnpreview: http://vnpreview.localhost; frame-src vnpreview: http://vnpreview.localhost; connect-src ipc: http://ipc.localhost ws://127.0.0.1:* https://raw.githubusercontent.com https://api.github.com https://github.com https://objects.githubusercontent.com https://release-assets.githubusercontent.com"
     }
   },
   "bundle": {

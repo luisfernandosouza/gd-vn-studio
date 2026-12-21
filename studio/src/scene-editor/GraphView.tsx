@@ -62,7 +62,7 @@ export function GraphView({ nodes, start, selected, onSelect, onError }: { nodes
       data: {
         node,
         note: typeof node.note === 'string' && node.note.trim() ? node.note : undefined,
-        summary: summarizeNode(node, name, { t, sceneTitle, stepName: (id) => ctx.nodeLabels[id] ?? id }),
+        summary: summarizeNode(node, name, { t, sceneTitle, activityName: (id) => ctx.activityDefs?.[id]?.name ?? id, stepName: (id) => ctx.nodeLabels[id] ?? id }),
         typeLabel: t(`studio/scene/node/${node.type}`),
         handles: nodeHandles(node, t, (n) => {
           const d = ctx.activityDefs?.[String(n.activity ?? '')];

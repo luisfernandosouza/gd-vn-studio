@@ -5,7 +5,7 @@ import { AssetThumb } from '../media';
 import type { ProjectFs } from '../project-manager/fs';
 import { SelectField, TextField } from '../settings/fields';
 import { Notice } from '../ui';
-import { assetUsages, groupUsages, idForType, removeAsset, renameAssetId, replaceAssetFile, retypeAsset, retypeOptions, validateNewId } from './manage';
+import { assetUsages, groupUsages, usageOwner, idForType, removeAsset, renameAssetId, replaceAssetFile, retypeAsset, retypeOptions, validateNewId } from './manage';
 import { assetTypeLabel, type AssetRecord, type AssetType } from './model';
 
 /** Gestão do asset aberto (F4.1, #307): miniatura/ouvir, onde é usado, renomear o ID, trocar tipo e arquivo, apagar. */
@@ -59,7 +59,7 @@ export function AssetManage({ id, asset, doc, store, fs, root, pickFiles, run, o
           <ul>
             {groups.map((g) => (
               <li key={g.owner}>
-                <code>{g.owner}</code> · {t('studio/assets/uses', { count: g.count })}
+                {usageOwner(doc, g.owner)} · {t('studio/assets/uses', { count: g.count })}
               </li>
             ))}
           </ul>

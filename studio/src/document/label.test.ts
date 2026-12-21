@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CATALOGS, UI_LOCALES, translate } from '../i18n/translate';
-import { lab, resolveLabel } from './label';
+import { fieldLab, lab, resolveLabel } from './label';
 
 const SRC = join(__dirname, '..');
 const walk = (dir: string): string[] =>
@@ -18,6 +18,15 @@ describe('rótulos de desfazer/refazer (#288)', () => {
   it('todo rótulo de Command usado no código existe nos 9 idiomas', () => {
     expect(used.size).toBeGreaterThan(40);
     for (const { code } of UI_LOCALES) for (const name of used) expect(CATALOGS[code].strings[`studio/hist/${name}`], `${code} ${name}`).toBeDefined();
+  });
+
+  it('Editar {campo} usa o nome do formulário, nunca o do arquivo (#402)', () => {
+    const pt = (path: string) => resolveLabel((key, params) => translate('pt-BR', key, params), fieldLab(path, 'edit_node'));
+    expect(pt('/text')).toBe('Editar Texto');
+    expect(pt('/start')).toBe('Editar Passo inicial');
+    expect(pt('/options/@o1/censored_label')).toBe('Editar Rótulo censurado');
+    expect(pt('/transition/duration')).toBe('Editar Duração da transição (s)');
+    expect(pt('/algo_interno')).toBe('Editar nó');
   });
 
   it('traduz com parâmetros e parâmetros aninhados, no idioma pedido', () => {

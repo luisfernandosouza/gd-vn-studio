@@ -77,11 +77,11 @@ export function StreamModePanel({ store: given }: StreamModePanelProps) {
                     <span className="sm-where">{m.where}</span>
                     <span className="sm-what">{m.what}</span>
                     <span className={`sm-effect${m.ignored ? ' sm-warn' : ''}`}>{m.effect}</span>
-                    <button type="button" aria-label={t('studio/stream/go_label', { where: m.where, what: m.what })} onClick={() => reveal(m.target)}>
+                    <button type="button" aria-label={`${t('studio/stream/go')}: ${m.where}, ${m.what}`} onClick={() => reveal(m.target)}>
                       {t('studio/stream/go')}
                     </button>
                     {m.ignored && (
-                      <button type="button" aria-label={t('studio/stream/clear_label', { what: m.what })} onClick={() => clear(m)}>
+                      <button type="button" aria-label={`${t('studio/stream/clear')}: ${m.what}`} onClick={() => clear(m)}>
                         {t('studio/stream/clear')}
                       </button>
                     )}

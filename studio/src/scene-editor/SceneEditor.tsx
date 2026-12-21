@@ -23,6 +23,9 @@ import { AddNodeMenu, ScriptView } from './ScriptView';
 import { summarizeNode, type Json, type SceneNode } from './nodes';
 import './scene-editor.css';
 
+/** Cena e passo abertos em cada projeto: trocar de aba e voltar continua de onde o autor estava (#402). */
+const lastOpen = new WeakMap<DocumentStore, { sceneId: string | undefined; nodeId: string | null }>();
+
 const entries = (o: Record<string, Json> | undefined): Json[] => Object.values(o ?? {});
 
 /** Editor de cenas (M6-05): roteiro e grafo sobre o mesmo documento, com undo/redo do M6-02. */
@@ -34,14 +37,15 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
     () => entries(doc.scenes).map((s) => ({ id: String(s.id), title: String(s.title ?? s.id), chapter: (s.chapter as string | null) ?? null })),
     [doc.scenes],
   );
-  const [chosen, setChosen] = useState<string | undefined>(initialSceneId);
+  const [chosen, setChosen] = useState<string | undefined>(() => initialSceneId ?? lastOpen.get(store)?.sceneId);
   const [view, setView] = useState<'script' | 'graph'>('script');
-  const [selected, setSelected] = useState<string | null>(initialNodeId ?? null);
+  const [selected, setSelected] = useState<string | null>(() => initialNodeId ?? (initialSceneId ? null : (lastOpen.get(store)?.nodeId ?? null)));
   const [error, setError] = useState<FriendlyError | null>(null);
   const [showImport, setShowImport] = useState(false);
   const jsonDrafts = useJsonDrafts((s) => s.drafts);
   const sceneId = chosen && doc.scenes[chosen] ? chosen : scenes[0]?.id;
   const scene = sceneId ? doc.scenes[sceneId] : undefined;
+  useEffect(() => void lastOpen.set(store, { sceneId, nodeId: selected }), [store, sceneId, selected]);
   const nodes = useMemo(() => (scene?.nodes ?? []) as SceneNode[], [scene]);
   // Passo em que a cena começa: `start` quando existe e aponta para um passo real; senão o primeiro (Data Model §8.1).
   const startId = nodes.find((n) => n.id === scene?.start)?.id ?? nodes[0]?.id;
@@ -49,9 +53,10 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
   const ctx = useMemo<EditorContext | null>(() => {
     if (!sceneId) return null;
     const name = (id: string): string => characters.find((c) => c.id === id)?.name ?? id;
+    const activities = [...(manifests ?? new Map<string, PluginManifest>()).values()].flatMap((m) => (m.activities ?? []).map((a) => ({ value: `${m.namespace}.${a.id}`, label: pluginText(m, locale, `activity/${a.id}/name`, a.name || a.id), plugin: m.name || m.id })));
     const labels: Record<string, string> = {};
     nodes.forEach((n, i) => {
-      const s = summarizeNode(n, name, { t, sceneTitle: (id) => scenes.find((x) => x.id === id)?.title ?? id, stepName: (id) => `${nodes.findIndex((x) => x.id === id) + 1}. ${t(`studio/scene/node/${nodes.find((x) => x.id === id)?.type ?? 'line'}`)}` });
+      const s = summarizeNode(n, name, { t, sceneTitle: (id) => scenes.find((x) => x.id === id)?.title ?? id, activityName: (id) => activities.find((a) => a.value === id)?.label ?? id, stepName: (id) => `${nodes.findIndex((x) => x.id === id) + 1}. ${t(`studio/scene/node/${nodes.find((x) => x.id === id)?.type ?? 'line'}`)}` });
       labels[n.id] = `${i + 1}. ${t(`studio/scene/node/${n.type}`)}${s ? ` — ${s.slice(0, 40)}` : ''}`;
     });
     const chapters = entries(doc.chapters).map((c) => ({ id: String(c.id), title: String(c.title ?? c.id) }));
@@ -69,7 +74,6 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
         return [String(c.id), { expressions: Object.keys(sprites), sprites, defaultExpression: typeof c.default_expression === 'string' ? c.default_expression : undefined }];
       }),
     );
-    const activities = [...(manifests ?? new Map<string, PluginManifest>()).values()].flatMap((m) => (m.activities ?? []).map((a) => ({ value: `${m.namespace}.${a.id}`, label: pluginText(m, locale, `activity/${a.id}/name`, a.name || a.id), plugin: m.name || m.id })));
     return {
       store, sceneId, nodeIds: nodes.map((n) => n.id), nodeLabels: labels, characters, assets: Object.keys(doc.assets), sets: Object.keys(doc.sets), scenes, chapters, variables,
       assetInfo: Object.entries(doc.assets).map(([id, a]) => ({ id, type: String((a as Json).type ?? ''), path: String((a as Json).path ?? '') })),

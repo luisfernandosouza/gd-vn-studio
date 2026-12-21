@@ -105,7 +105,7 @@ describe('StreamModePanel (M7-02)', () => {
     expect(screen.getByText('8 itens marcados.')).toBeInTheDocument();
     const assets = screen.getByRole('region', { name: 'Assets' });
     expect(within(assets).getByText('Trocado por cg/noite_safe')).toBeInTheDocument();
-    fireEvent.click(within(assets).getByRole('button', { name: /Ir até cg\/noite:/ }));
+    fireEvent.click(within(assets).getByRole('button', { name: /Ir até lá: cg\/noite/ }));
     expect(useReveal.getState().target).toEqual({ kind: 'asset', assetId: 'cg/noite' });
     const texts = screen.getByRole('region', { name: 'Falas, perguntas e opções' });
     fireEvent.click(within(texts).getAllByRole('button', { name: /Ir até/ })[0]!);
@@ -135,7 +135,7 @@ describe('StreamModePanel (M7-02)', () => {
     const store = makeStore();
     render(<StreamModePanel store={store} />);
     expect(document.body.textContent).not.toMatch(/R023/);
-    fireEvent.click(screen.getByRole('button', { name: /Tirar a marca de Esconder personagem/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Tirar a marca: Esconder personagem/ }));
     const n5 = (store.getState().doc.scenes.s1!.nodes as { id: string; censor?: string }[]).find((n) => n.id === 'n5')!;
     expect(n5.censor).toBeUndefined();
     expect(screen.getByText('7 itens marcados.')).toBeInTheDocument();
