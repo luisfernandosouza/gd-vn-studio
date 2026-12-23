@@ -56,7 +56,7 @@
     "validator/P020": "{onde} 打开了一个不存在或无法在剧情之外游玩的小游戏。",
     "validator/P021": "找不到 {onde} 中指定的插件文件夹或文件。",
     "validator/P022": "{onde} 中的插件无法在当前版本的程序中运行。",
-    "validator/P023": "{onde} 中的插件需要项目中另一个插件的其他版本。",
+    "validator/P023": "{onde} 中的插件需要项目中没有的插件或版本。",
     "validator/P024": "{onde} 使用了已停用的插件。",
     "validator/P025": "{onde} 中的插件需要另一个已停用的插件。",
     "validator/W001": "这个步骤永远不会被执行到。",

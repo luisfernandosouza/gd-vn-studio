@@ -9,7 +9,7 @@ import { listInstalled, loadInstalledManifest, pluginUsages, removePlugin, store
 import { accessOperations, approveAll, buildPermissionRequest } from './permissions';
 import { sriSha256 } from './package';
 import { CATALOG_URL, FISHING_URL, fishingManifest, makeIo, makePackage, makeStore, MemoryIo, netWithFishing, ROOT } from './test-support';
-import { isTrusted } from './trust';
+import { isTrusted, machineIdFile } from './trust';
 import { restoreMissing } from './restore';
 import { usePluginRevision } from './revision';
 import { useI18n } from '../i18n';
@@ -32,7 +32,7 @@ describe('instalar do catálogo (Release)', () => {
     const { net, fishing } = await netWithFishing();
     const io = makeIo(net);
     const store = makeStore(io);
-    const plan = await planInstall(io, store.getState().doc, await lockOf(io), { kind: 'catalog', id: 'vnstudio.fishing' });
+    const plan = await planInstall(io, store.getState().doc, await lockOf(io), { kind: 'catalog', id: 'vnstudio.fishing' }, ROOT);
     expect(plan.items).toHaveLength(1);
     expect(plan.warnings).toEqual([]);
     expect(plan.items[0]!.request.capabilities.map((c) => c.phrase)).toContain('Tocar efeitos sonoros e sons de ambiente');
@@ -57,10 +57,10 @@ describe('instalar do catálogo (Release)', () => {
     const { net } = await netWithFishing();
     const io = makeIo(net);
     const store = makeStore(io);
-    const plan1 = await planInstall(io, store.getState().doc, await lockOf(io), { kind: 'catalog', id: 'vnstudio.fishing' });
+    const plan1 = await planInstall(io, store.getState().doc, await lockOf(io), { kind: 'catalog', id: 'vnstudio.fishing' }, ROOT);
     await commitInstall(store, io, ROOT, plan1, {});
     net.requests.length = 0;
-    await planInstall(io, makeStore(io).getState().doc, await lockOf(io), { kind: 'catalog', id: 'vnstudio.fishing' });
+    await planInstall(io, makeStore(io).getState().doc, await lockOf(io), { kind: 'catalog', id: 'vnstudio.fishing' }, ROOT);
     expect(net.requests).toEqual([CATALOG_URL]);
   });
 
@@ -69,7 +69,7 @@ describe('instalar do catálogo (Release)', () => {
     net.files.set(FISHING_URL, makePackage({ ...fishingManifest, description: 'adulterado' }));
     const io = makeIo(net);
     const store = makeStore(io);
-    const err = await failure(planInstall(io, store.getState().doc, await lockOf(io), { kind: 'catalog', id: 'vnstudio.fishing' }));
+    const err = await failure(planInstall(io, store.getState().doc, await lockOf(io), { kind: 'catalog', id: 'vnstudio.fishing' }, ROOT));
     expect(err.kind).toBe('integrity');
     expect(await io.fs.exists('/cache/plugins/vnstudio.fishing/1.0.0/vnstudio.fishing-1.0.0.vnplugin')).toBe(false);
     expect(store.getState().doc.plugins).toEqual({});
@@ -79,9 +79,9 @@ describe('instalar do catálogo (Release)', () => {
     const { net } = await netWithFishing();
     const io = makeIo(net);
     const store = makeStore(io);
-    expect((await failure(planInstall(io, store.getState().doc, await lockOf(io), { kind: 'catalog', id: 'acme.nada' }))).kind).toBe('not-found');
+    expect((await failure(planInstall(io, store.getState().doc, await lockOf(io), { kind: 'catalog', id: 'acme.nada' }, ROOT))).kind).toBe('not-found');
     net.online = false;
-    expect((await failure(planInstall(io, store.getState().doc, await lockOf(io), { kind: 'catalog', id: 'vnstudio.fishing' }))).kind).toBe('network');
+    expect((await failure(planInstall(io, store.getState().doc, await lockOf(io), { kind: 'catalog', id: 'vnstudio.fishing' }, ROOT))).kind).toBe('network');
   });
 
   it('versão revogada não é instalada e o motivo aparece', async () => {
@@ -90,7 +90,7 @@ describe('instalar do catálogo (Release)', () => {
     idx.plugins[0].versions[0].revoked = { reason: 'falha de segurança' };
     net.json(CATALOG_URL, idx);
     const io = makeIo(net);
-    const err = await failure(planInstall(io, makeStore(io).getState().doc, await lockOf(io), { kind: 'catalog', id: 'vnstudio.fishing' }));
+    const err = await failure(planInstall(io, makeStore(io).getState().doc, await lockOf(io), { kind: 'catalog', id: 'vnstudio.fishing' }, ROOT));
     expect(err.message).toContain('falha de segurança');
   });
 });
@@ -108,7 +108,7 @@ describe('GitHub e arquivo (trust: local)', () => {
     ]);
     const io = makeIo(net);
     const store = makeStore(io);
-    const plan = await planInstall(io, store.getState().doc, await lockOf(io), { kind: 'github', owner: 'acme', repo: 'cards' });
+    const plan = await planInstall(io, store.getState().doc, await lockOf(io), { kind: 'github', owner: 'acme', repo: 'cards' }, ROOT);
     expect(plan.warnings).toEqual(['Este plugin não foi revisado pela equipe. Ele pode fazer qualquer coisa no jogo.']);
     await commitInstall(store, io, ROOT, plan, {});
     const entry = (await lockOf(io)).plugins['acme.cards']!;
@@ -117,17 +117,22 @@ describe('GitHub e arquivo (trust: local)', () => {
 
     expect((await listInstalled(io, ROOT, store.getState().doc))[0]).toMatchObject({ id: 'acme.cards', trust: 'local', trusted: false });
     await trustPlugin(io, ROOT, 'acme.cards');
-    expect(await isTrusted(io.fs, ROOT, 'acme.cards', entry)).toBe(true);
+    expect(await isTrusted(io, ROOT, 'acme.cards', entry)).toBe(true);
     // outra versão do pacote (outro hash) precisa de nova confirmação
-    expect(await isTrusted(io.fs, ROOT, 'acme.cards', { ...entry, integrity: 'sha256-outro' })).toBe(false);
+    expect(await isTrusted(io, ROOT, 'acme.cards', { ...entry, integrity: 'sha256-outro' })).toBe(false);
     // a confirmação fica em .vnstudio/, fora do Git
     expect(await io.fs.exists(`${ROOT}/.vnstudio/plugin-trust.json`)).toBe(true);
+    // o mesmo arquivo noutra máquina (projeto copiado) não vale
+    await io.fs.writeText(machineIdFile(io), 'outra-maquina');
+    expect(await isTrusted(io, ROOT, 'acme.cards', entry)).toBe(false);
+    // nem um lock que se diz oficial e o catálogo não confirma
+    expect(await isTrusted(io, ROOT, 'acme.cards', { ...entry, trust: 'official' })).toBe(false);
   });
 
   it('repositório privado sem token explica como criar o token', async () => {
     const { net } = await netWithFishing();
     const io = makeIo(net);
-    const err = await failure(planInstall(io, makeStore(io).getState().doc, await lockOf(io), { kind: 'github', owner: 'estudio', repo: 'privado' }));
+    const err = await failure(planInstall(io, makeStore(io).getState().doc, await lockOf(io), { kind: 'github', owner: 'estudio', repo: 'privado' }, ROOT));
     expect(err.kind).toBe('token-required');
     expect(err.message).toContain('token');
   });
@@ -138,15 +143,15 @@ describe('GitHub e arquivo (trust: local)', () => {
     const bytes = makePackage(acme);
     await io.bytes.writeBytes('/downloads/cards.vnplugin', bytes);
     const store = makeStore(io);
-    const plan = await planInstall(io, store.getState().doc, await lockOf(io), { kind: 'file', path: '/downloads/cards.vnplugin' });
+    const plan = await planInstall(io, store.getState().doc, await lockOf(io), { kind: 'file', path: '/downloads/cards.vnplugin' }, ROOT);
     await commitInstall(store, io, ROOT, plan, {});
     expect((io.fs as MemoryIo).blobs.get(`${ROOT}/vendor/plugins/acme.cards-1.2.0.vnplugin`)).toEqual(bytes);
     expect(store.getState().doc.plugins['acme.cards']).toMatchObject({ source: 'path:vendor/plugins/acme.cards-1.2.0.vnplugin' });
     expect((await lockOf(io)).plugins['acme.cards']).toMatchObject({ resolved: 'path:vendor/plugins/acme.cards-1.2.0.vnplugin', trust: 'local', integrity: await sriSha256(bytes) });
     const row = (await listInstalled(io, ROOT, store.getState().doc))[0]!;
     expect(row).toMatchObject({ name: 'Cards', vendored: true });
-    expect((await failure(planInstall(io, store.getState().doc, await lockOf(io), { kind: 'file', path: '/nao/existe.vnplugin' }))).kind).toBe('not-found');
-    expect((await failure(planInstall(io, store.getState().doc, await lockOf(io), { kind: 'file', path: ROOT + '/plugins.json' }))).kind).toBe('not-found');
+    expect((await failure(planInstall(io, store.getState().doc, await lockOf(io), { kind: 'file', path: '/nao/existe.vnplugin' }, ROOT))).kind).toBe('not-found');
+    expect((await failure(planInstall(io, store.getState().doc, await lockOf(io), { kind: 'file', path: ROOT + '/plugins.json' }, ROOT))).kind).toBe('not-found');
   });
 });
 
@@ -155,7 +160,7 @@ describe('aceite: instalar o fishing por Release e por pacote guardado', () => {
     const { net, fishing } = await netWithFishing();
     const io = makeIo(net);
     const store = makeStore(io);
-    const plan = await planInstall(io, store.getState().doc, await lockOf(io), { kind: 'catalog', id: 'vnstudio.fishing' });
+    const plan = await planInstall(io, store.getState().doc, await lockOf(io), { kind: 'catalog', id: 'vnstudio.fishing' }, ROOT);
     await commitInstall(store, io, ROOT, plan, {});
 
     const r = await storeInProject(store, io, ROOT, 'vnstudio.fishing');
@@ -171,7 +176,7 @@ describe('aceite: instalar o fishing por Release e por pacote guardado', () => {
     const bytes = fresh.blobs.get(`${ROOT}/vendor/plugins/vnstudio.fishing-1.0.0.vnplugin`)!;
     await offline.bytes.writeBytes('/p.vnplugin', bytes);
     const store2 = makeStore(offline);
-    const plan2 = await planInstall(offline, store2.getState().doc, await lockOf(offline), { kind: 'file', path: '/p.vnplugin' });
+    const plan2 = await planInstall(offline, store2.getState().doc, await lockOf(offline), { kind: 'file', path: '/p.vnplugin' }, ROOT);
     await commitInstall(store2, offline, ROOT, plan2, {});
     expect(store2.getState().doc.plugins['vnstudio.fishing']).toMatchObject({ source: 'path:vendor/plugins/vnstudio.fishing-1.0.0.vnplugin' });
     expect(await loadInstalledManifest(offline, ROOT, 'vnstudio.fishing', (await lockOf(offline)).plugins['vnstudio.fishing']!)).toMatchObject({ name: 'Fishing Minigame' });
@@ -181,7 +186,7 @@ describe('aceite: instalar o fishing por Release e por pacote guardado', () => {
     const { net } = await netWithFishing();
     const io = makeIo(net);
     const store = makeStore(io);
-    await commitInstall(store, io, ROOT, await planInstall(io, store.getState().doc, await lockOf(io), { kind: 'catalog', id: 'vnstudio.fishing' }), {});
+    await commitInstall(store, io, ROOT, await planInstall(io, store.getState().doc, await lockOf(io), { kind: 'catalog', id: 'vnstudio.fishing' }, ROOT), {});
     await io.fs.removeFile('/cache/plugins/vnstudio.fishing/1.0.0/vnstudio.fishing-1.0.0.vnplugin');
     net.online = false;
     expect((await failure(storeInProject(store, io, ROOT, 'vnstudio.fishing'))).kind).toBe('network');
@@ -198,7 +203,7 @@ describe('máquina nova: baixar os pacotes do lock (#388)', () => {
     const { net, fishing } = await netWithFishing();
     const io = makeIo(net);
     const store = makeStore(io);
-    await commitInstall(store, io, ROOT, await planInstall(io, store.getState().doc, await lockOf(io), { kind: 'catalog', id: 'vnstudio.fishing' }), {});
+    await commitInstall(store, io, ROOT, await planInstall(io, store.getState().doc, await lockOf(io), { kind: 'catalog', id: 'vnstudio.fishing' }, ROOT), {});
     store.applyEdit([{ op: 'add', path: '/plugins/vnstudio.fishing/config', value: { show_tutorial: false } }], { label: 'x' });
     await store.flush();
     await io.fs.removeFile(CACHED);
@@ -276,7 +281,7 @@ describe('diálogo único de permissões', () => {
     const { net } = await netWithFishing([shop]);
     const io = makeIo(net);
     const store = makeStore(io);
-    const plan = await planInstall(io, store.getState().doc, await lockOf(io), { kind: 'catalog', id: 'vnstudio.shop' });
+    const plan = await planInstall(io, store.getState().doc, await lockOf(io), { kind: 'catalog', id: 'vnstudio.shop' }, ROOT);
     const req = plan.items[0]!.request;
     expect(req.variables.map((v) => [v.variable, v.mode, v.found, v.accessChange])).toEqual([
       ['global.mood', 'read', true, 'mood passará a ser legível por plugins'],
@@ -309,7 +314,7 @@ describe('diálogo único de permissões', () => {
     const { net } = await netWithFishing();
     const io = makeIo(net);
     const store = makeStore(io);
-    await commitInstall(store, io, ROOT, await planInstall(io, store.getState().doc, await lockOf(io), { kind: 'catalog', id: 'vnstudio.fishing' }), {});
+    await commitInstall(store, io, ROOT, await planInstall(io, store.getState().doc, await lockOf(io), { kind: 'catalog', id: 'vnstudio.fishing' }, ROOT), {});
     const v2 = { ...fishingManifest, version: '1.1.0', capabilities: { runtime: [...fishingManifest.capabilities.runtime, 'input.capture'], editor: ['preview'] } };
     const { net: net2 } = await netWithFishing();
     const bytes = makePackage(v2);
@@ -317,7 +322,7 @@ describe('diálogo único de permissões', () => {
     net2.files.set(url, bytes);
     net2.json(CATALOG_URL, { catalog_version: 1, plugins: [{ id: 'vnstudio.fishing', namespace: 'fishing', versions: [{ version: '1.1.0', url, integrity: await sriSha256(bytes), state: 'published', trust: 'official' }] }] });
     const io2 = makeIo(net2, io.fs as MemoryIo);
-    const plan = await planInstall(io2, store.getState().doc, await lockOf(io2), { kind: 'catalog', id: 'vnstudio.fishing' });
+    const plan = await planInstall(io2, store.getState().doc, await lockOf(io2), { kind: 'catalog', id: 'vnstudio.fishing' }, ROOT);
     const item = plan.items[0]!;
     expect(item.update).toBe(true);
     expect(item.newlyAsked).toEqual(['runtime:input.capture']);
@@ -334,7 +339,7 @@ describe('dependências', () => {
     const { net } = await netWithFishing([cards]);
     const io = makeIo(net);
     const store = makeStore(io);
-    const plan = await planInstall(io, store.getState().doc, await lockOf(io), { kind: 'catalog', id: 'vnstudio.cards' });
+    const plan = await planInstall(io, store.getState().doc, await lockOf(io), { kind: 'catalog', id: 'vnstudio.cards' }, ROOT);
     expect(plan.items.map((i) => [i.prepared.id, i.requiredBy])).toEqual([['vnstudio.cards', undefined], ['vnstudio.fishing', 'vnstudio.cards']]);
     await commitInstall(store, io, ROOT, plan, {});
     const lock = await lockOf(io);
@@ -349,7 +354,7 @@ describe('dependências', () => {
     const bad = { ...cards, id: 'vnstudio.bad', namespace: 'bad', dependencies: { 'vnstudio.fishing': '^9.0.0' } };
     const { net: net2 } = await netWithFishing([bad]);
     const io2 = makeIo(net2);
-    expect((await failure(planInstall(io2, makeStore(io2).getState().doc, await lockOf(io2), { kind: 'catalog', id: 'vnstudio.bad' }))).kind).toBe('conflict');
+    expect((await failure(planInstall(io2, makeStore(io2).getState().doc, await lockOf(io2), { kind: 'catalog', id: 'vnstudio.bad' }, ROOT))).kind).toBe('conflict');
   });
 });
 

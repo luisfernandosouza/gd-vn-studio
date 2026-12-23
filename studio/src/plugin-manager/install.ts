@@ -20,6 +20,7 @@ import {
   type PermissionRequest,
 } from './permissions';
 import { loadOfficialCatalog, prepareFromCatalog, prepareSource, type InstallSource, type PreparedPlugin } from './sources';
+import { confirmTrust } from './trust';
 import { pluginsChanged } from './revision';
 import { lab } from '../document/label';
 
@@ -79,7 +80,7 @@ function toItem(prepared: PreparedPlugin, doc: LogicalDocument, requiredBy?: str
  * Prepara a instalação (baixa, confere o hash, lê o manifesto) e monta o diálogo único: o pedido do
  * plugin e dos que ele exige, em frases. Nada é gravado no projeto até `commitInstall`.
  */
-export async function planInstall(io: PluginManagerIo, doc: LogicalDocument, lock: PluginLock, src: InstallSource, root = ''): Promise<InstallPlan> {
+export async function planInstall(io: PluginManagerIo, doc: LogicalDocument, lock: PluginLock, src: InstallSource, root: string): Promise<InstallPlan> {
   const main = await prepareSource(io, src);
   const items: PlanItem[] = [toItem(main, doc)];
   const seen = new Set([main.id]);
@@ -211,6 +212,11 @@ export async function commitInstall(store: DocumentStore, io: PluginManagerIo, r
       plugins[prepared.id] = entry;
     }
   });
+  // o pacote do catálogo acabou de ser conferido: registra, para o build valer mesmo sem internet
+  for (const { prepared } of plan.items) {
+    if (prepared.trust === 'local') continue;
+    await confirmTrust(io, root, prepared.id, { version: prepared.version, resolved: prepared.resolved, integrity: prepared.integrity, trust: prepared.trust } as LockEntry);
+  }
   await store.flush();
   pluginsChanged();
 }

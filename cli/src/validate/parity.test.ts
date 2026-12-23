@@ -69,8 +69,8 @@ if (skip && process.env.VN_PARITY_REQUIRED === '1') throw new Error(cases);
 
 describe.skipIf(skip)('paridade com validate.py (test_validate.py)', () => {
   const list = skip ? [] : cases;
-  it('tem os 150 casos do critério de aceite', () => {
-    expect(list.length).toBe(150);
+  it('tem os 151 casos do critério de aceite', () => {
+    expect(list.length).toBe(151);
   });
   for (const c of list) {
     const name = `${c.code ?? 'limpo'} ${c.desc}${c.export ? ' (--export)' : ''}`;

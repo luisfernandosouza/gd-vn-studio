@@ -2,7 +2,7 @@
  * Compatibilidade e conflitos de plugins (Plugin SDK §11.1 e §3), com a mesma regra no Plugin Manager, no
  * Dependency Resolver e no validador. Sem dependências do Node, para o Studio poder importar.
  */
-import { parseVer, satisfies } from '../validate/semver.js';
+import { isValidRange, satisfies } from '../validate/semver.js';
 
 /** Versões deste produto contra as quais as faixas do manifesto são conferidas. */
 export const PLATFORM = {
@@ -23,11 +23,6 @@ export interface CompatManifest {
   sdk?: { runtime?: unknown; editor?: unknown };
   compatibility?: { runtime?: unknown; godot?: unknown; studio?: unknown };
 }
-
-const readable = (range: string): boolean =>
-  range
-    .split('||')
-    .every((alt) => alt.split(/\s+/).filter(Boolean).every((c) => parseVer(c.replace(/^(\^|~|>=|<=|>|<|=)/, '')) !== null));
 
 /**
  * Problemas do plugin com esta versão do produto, em frases. `studio` é a versão do Studio; sem ela
@@ -52,7 +47,7 @@ export function compatibilityProblems(m: CompatManifest, studio?: string): strin
   for (const [field, range, version, required] of checks) {
     if (range === undefined || range === '') {
       if (required) out.push(`não declara ${field}`);
-    } else if (typeof range !== 'string' || !readable(range)) out.push(`tem ${field} ilegível: "${String(range)}"`);
+    } else if (typeof range !== 'string' || !isValidRange(range)) out.push(`tem ${field} ilegível: "${String(range)}"`);
     else if (!satisfies(version, range)) out.push(`pede ${field} "${range}", e a versão daqui é ${version}`);
   }
   return out;

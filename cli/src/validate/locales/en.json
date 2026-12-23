@@ -56,7 +56,7 @@
     "validator/P020": "{onde} opens a minigame that does not exist or cannot be played outside the story.",
     "validator/P021": "The plugin folder or file given in {onde} was not found.",
     "validator/P022": "The plugin at {onde} does not work with this version of the program.",
-    "validator/P023": "The plugin at {onde} needs a different version of another plugin in the project.",
+    "validator/P023": "The plugin at {onde} needs a plugin or a version that the project does not have.",
     "validator/P024": "{onde} uses a plugin that is turned off.",
     "validator/P025": "The plugin at {onde} needs another plugin that is turned off.",
     "validator/W001": "This step is never reached.",

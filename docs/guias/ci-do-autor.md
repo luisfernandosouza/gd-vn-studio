@@ -41,6 +41,10 @@ Se o segredo faltar ou for de outra chave (a impressão digital em `save_key_id`
 
 Sem certificado, o Windows e o macOS saem sem assinatura, com o aviso `B010`. Para assinar na CI use as variáveis `VNSTUDIO_SIGN_<PLATAFORMA>_*` (Build System §3.3), também como segredos, por exemplo `VNSTUDIO_SIGN_WINDOWS_CERT` e `VNSTUDIO_SIGN_WINDOWS_PASSWORD`. Assinar para macOS exige um runner macOS; este exemplo roda só em Linux e por isso não inclui `macos` em `PLATFORMS`.
 
+## Plugins que não vêm do índice oficial
+
+O `vnstudio build` para com `B019` num plugin local (embutido no jogo, pacote em `vendor/` ou do GitHub) que ninguém confirmou na máquina que roda o build (Plugin SDK §4.3). Na CI não há confirmação: se você confia no código desses plugins, acrescente `--trust-plugins` ao comando em `build-jogo.sh`. Não use a opção para exportar um projeto de outra pessoa sem ler o código.
+
 ## Códigos de saída
 
 | Código | Significado |

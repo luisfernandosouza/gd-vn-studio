@@ -188,6 +188,7 @@ CASES = [
     ("P022", "Runtime SDK fora da faixa", lambda w: w.edit("plugin.json", lambda d: d["sdk"].update(runtime="^9.0.0"), plugin=True), False),
     ("P022", "Godot fora da faixa", lambda w: w.edit("plugin.json", lambda d: d["compatibility"].update(godot="^3.0.0"), plugin=True), False),
     ("P023", "dependência fora da faixa", lambda w: w.edit("plugin.json", lambda d: d.update(dependencies={"vnstudio.fishing": "^9.0.0"}), plugin=True), False),
+    ("P023", "dependência ausente", lambda w: w.edit("plugin.json", lambda d: d.update(dependencies={"xx.falta": "^1.0.0"}), plugin=True), False),
     ("P024", "cena usa plugin desativado", lambda w: w.edit("plugins.json", lambda d: d["plugins"]["vnstudio.fishing"].update(enabled=False)), False),
     ("P025", "plugin ativo depende de desativado", lambda w: (w.edit("plugins.json", lambda d: d["plugins"].update({"xx.outro": {"version": "^1.0.0", "source": "catalog:official", "enabled": False}})), w.edit("plugin.json", lambda d: d.update(dependencies={"xx.outro": "^1.0.0"}), plugin=True)), False),
     ("P021", "plugin embutido sem pasta", lambda w: w.edit("plugins.json", lambda d: d["plugins"].update({"seaside_story.quiz": {"version": "^0.1.0", "source": "path:plugins/quiz"}})), False),

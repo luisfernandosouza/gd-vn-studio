@@ -36,6 +36,8 @@ export interface BuildOptions {
   debug?: boolean;
   keepStaging?: boolean;
   offline?: boolean;
+  /** `--trust-plugins`: roda plugins não revisados sem a confirmação desta máquina (SDK §4.3). */
+  trustPlugins?: boolean;
   newSaveKey?: boolean;
   edition?: Edition;
   /** Executável do Godot (padrão: `godot` no PATH). */
@@ -133,7 +135,7 @@ export async function runBuildPipeline(o: BuildOptions): Promise<BuildResult> {
     // 3. Dependências (BS §3.2) vêm antes da validação: o validador precisa do `plugin.json` de cada plugin do lock
     // para saber que minijogos e telas eles oferecem (P002, P020, U001).
     log('conferindo os plugins do lock');
-    const deps = await resolvePlugins(projectDir, o.pluginDirs ?? [], o.offline ?? false);
+    const deps = await resolvePlugins(projectDir, o.pluginDirs ?? [], o.offline ?? false, o.trustPlugins ?? false);
     let folders: string[];
     try {
       folders = await pluginFolders(deps.plugins, pluginTmp);
@@ -147,7 +149,7 @@ export async function runBuildPipeline(o: BuildOptions): Promise<BuildResult> {
     // 1. Preparação (BS §3.1)
     log('validando o projeto');
     const { errors } = validateProject(projectDir, [...(o.pluginDirs ?? []), ...folders], { export: true });
-    if (errors.length) return stop(EXIT.validation, errors.map((d) => `${d.code} ${d.where}: ${d.message}`).join('\n'));
+    if (errors.length) return stop(EXIT.validation, errors.map((d) => `${d.code} ${d.where}: ${d.message}${d.code === 'P022' || d.code === 'P023' ? ` (${d.detail})` : ''}`).join('\n'));
     const projectJson = JSON.parse(await readFile(join(projectDir, 'project.json'), 'utf8')) as Record<string, unknown>;
     const build = (projectJson.build ?? {}) as Record<string, unknown>;
     let platforms: Platform[];

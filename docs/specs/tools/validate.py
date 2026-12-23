@@ -83,9 +83,6 @@ def check_schema(path, schema):
 PLATFORM = {"runtime": "1.0.0", "sdkRuntime": "1.0.0", "godot": "4.7.2"}
 RESERVED_NAMESPACES = ["sys", "story", "vn", "global", "character", "chapter", "scene", "plugin"]
 
-def readable_range(rng):
-    return all(parse_ver(re.sub(r"^(\^|~|>=|<=|>|<|=)", "", c)) is not None for alt in rng.split("||") for c in alt.split())
-
 def compatibility_problems(m):
     """Mesma regra de cli/src/plugins/compat.ts (sem as faixas do editor, que só o Studio confere)."""
     out = []
@@ -106,27 +103,93 @@ def compatibility_problems(m):
     return out
 
 def parse_ver(v):
-    m = re.match(r"^(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?", v.strip().lstrip("v="))
-    if not m: return None
-    return (int(m.group(1)), int(m.group(2) or 0), int(m.group(3) or 0), m.group(4))
-def ver_key(v): return (v[0], v[1], v[2], 0 if v[3] else 1, v[3] or "")
+    v = v.strip()
+    if v[:1] in ("v", "="): v = v[1:]
+    core, _, pre = v.split("+")[0].partition("-")
+    parts = core.split(".")
+    if len(parts) != 3 or not all(re.fullmatch(r"[0-9]+", p) for p in parts): return None
+    return (int(parts[0]), int(parts[1]), int(parts[2]), pre)
+
+def compare_pre(a, b):
+    if a == b: return 0
+    if not a: return 1
+    if not b: return -1
+    x, y = a.split("."), b.split(".")
+    for p, q in zip(x, y):
+        if p == q: continue
+        np, nq = bool(re.fullmatch(r"[0-9]+", p)), bool(re.fullmatch(r"[0-9]+", q))
+        if np and nq: return -1 if int(p) < int(q) else 1
+        if np != nq: return -1 if np else 1
+        return -1 if p < q else 1
+    return (len(x) > len(y)) - (len(x) < len(y))
+
+def compare_ver(a, b):
+    if a[:3] != b[:3]: return -1 if a[:3] < b[:3] else 1
+    return compare_pre(a[3], b[3])
+
+def partial_ver(token):
+    if not token: return None
+    core, _, pre = token.split("+")[0].partition("-")
+    if core.startswith("v"): core = core[1:]
+    parts = core.split(".")
+    if len(parts) > 3: return None
+    out = [None, None, None, pre]
+    for i, s in enumerate(parts):
+        if s in ("x", "X", "*"): break
+        if not re.fullmatch(r"[0-9]+", s): return None
+        out[i] = int(s)
+    return out
+
+def fill_ver(p): return (p[0] or 0, p[1] or 0, p[2] or 0, p[3])
+def bump_ver(p): return (p[0] + 1, 0, 0, "") if p[1] is None else (p[0], p[1] + 1, 0, "")
+
+def comparators(expr):
+    """Lista de (op, versão); None se a faixa não é legível. Mesma regra de cli/src/validate/semver.ts."""
+    out = []
+    if expr in ("", "*", "x", "X"): return out
+    if " - " in expr:
+        lo, hi = (partial_ver(t.strip()) for t in expr.split(" - ", 1))
+        if lo is None or hi is None: return None
+        out.append((">=", fill_ver(lo)))
+        if hi[0] is not None: out.append(("<=", fill_ver(hi)) if hi[2] is not None else ("<", bump_ver(hi)))
+        return out
+    for raw in re.sub(r"(>=|<=|>|<|=|\^|~) +", r"\1", expr).split(" "):
+        if not raw: continue
+        op = re.match(r"(>=|<=|>|<|=|\^|~)?", raw).group(0)
+        p = partial_ver(raw[len(op):])
+        if p is None: return None
+        major, minor, patch = p[:3]
+        if op == "^":
+            out.append((">=", fill_ver(p)))
+            if major is None: continue
+            if major > 0 or minor is None: out.append(("<", (major + 1, 0, 0, "")))
+            elif minor > 0 or patch is None: out.append(("<", (0, minor + 1, 0, "")))
+            else: out.append(("<", (0, 0, patch + 1, "")))
+        elif op == "~":
+            out.append((">=", fill_ver(p)))
+            if major is None: continue
+            out.append(("<", (major + 1, 0, 0, "") if minor is None else (major, minor + 1, 0, "")))
+        elif op in (">", "<=", ">=", "<"):
+            if op == ">" and patch is None and major is not None: out.append((">=", bump_ver(p)))
+            elif op == "<=" and patch is None and major is not None: out.append(("<", bump_ver(p)))
+            else: out.append((op, fill_ver(p)))
+        else:
+            if major is None: continue
+            if patch is not None: out.append(("=", fill_ver(p)))
+            else: out += [(">=", fill_ver(p)), ("<", bump_ver(p))]
+    return out
+
+def readable_range(rng): return all(comparators(a.strip()) is not None for a in rng.split("||"))
+
 def satisfies(version, rng):
     v = parse_ver(version)
     if v is None: return False
     for alt in rng.split("||"):
-        ok = True
-        for comp in alt.split():
-            m = re.match(r"^(\^|~|>=|<=|>|<|=)?(.+)$", comp)
-            op, b = m.group(1) or "=", parse_ver(m.group(2))
-            if b is None: ok = False; break
-            kv, kb = ver_key(v), ver_key(b)
-            if op == "^":
-                hi = (b[0] + 1, 0, 0, 0, "") if b[0] else ((0, b[1] + 1, 0, 0, "") if b[1] else (0, 0, b[2] + 1, 0, ""))
-                ok = kb <= kv < hi
-            elif op == "~": ok = kb <= kv < (b[0], b[1] + 1, 0, 0, "")
-            else: ok = {"=": kv == kb, ">=": kv >= kb, "<=": kv <= kb, ">": kv > kb, "<": kv < kb}[op]
-            if not ok: break
-        if ok: return True
+        comps = comparators(alt.strip())
+        if comps is None: continue
+        ok = lambda op, c: {">=": c >= 0, ">": c > 0, "<=": c <= 0, "<": c < 0, "=": c == 0}[op]
+        if not all(ok(op, compare_ver(v, b)) for op, b in comps): continue
+        if not v[3] or any(b[3] and b[:3] == v[:3] for _, b in comps): return True
     return False
 
 # ---------- código dos plugins (P011, P012, W009, W016) ----------
@@ -546,7 +609,8 @@ def main(root, plugin_dirs):
         for p in compatibility_problems(m): err("P022", pid, f"o plugin {p}")
         for dep, rng in (m.get("dependencies") or {}).items():
             found = manifests[dep].get("version") if dep in manifests else (lock.get("plugins", {}).get(dep) or {}).get("version")
-            if found and not satisfies(found, rng): err("P023", pid, f"precisa de {dep} {rng}, e o projeto tem {found}")
+            if not found: err("P023", pid, f"precisa de {dep} {rng}, que não está no projeto")
+            elif not satisfies(found, rng): err("P023", pid, f"precisa de {dep} {rng}, e o projeto tem {found}")
 
     # P024/P025: plugin desativado (o dono do `enabled` é plugins.json) usado pelo conteúdo ou exigido por outro
     def is_off(pid): return plugins_cfg["plugins"].get(pid, {}).get("enabled") is False

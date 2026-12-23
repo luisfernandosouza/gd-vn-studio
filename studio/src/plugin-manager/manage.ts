@@ -8,6 +8,7 @@ import { PluginInstallError } from './errors';
 import type { PluginManagerIo } from './io';
 import { readLock, readLocalLock, updateLock, type LockEntry } from './lock';
 import { LFS_SUGGESTION_BYTES, readPackageFile } from './package';
+import { effectiveEntry } from '../../../cli/src/plugins/trust';
 import { confirmTrust, isTrusted, revokeTrust } from './trust';
 import { pluginsChanged } from './revision';
 import { restorePackage } from './restore';
@@ -66,7 +67,7 @@ export async function listInstalled(io: PluginManagerIo, root: string, doc: Logi
   const local = await readLocalLock(io.fs, root);
   const out: InstalledPlugin[] = [];
   for (const [id, cfg] of Object.entries(doc.plugins) as [string, { source: string; enabled?: boolean }][]) {
-    const entry = local.plugins[id] ?? lock.plugins[id];
+    const entry = effectiveEntry(lock.plugins[id], local.plugins[id]);
     if (!entry) {
       out.push({ id, name: id, version: '', namespace: '', source: cfg.source, enabled: cfg.enabled ?? true, trust: 'local', trusted: false, embedded: false, vendored: false, missingFromLock: true, missingPackage: false });
       continue;
@@ -79,8 +80,9 @@ export async function listInstalled(io: PluginManagerIo, root: string, doc: Logi
       namespace: entry.namespace,
       source: cfg.source,
       enabled: cfg.enabled ?? true,
-      trust: entry.trust ?? 'local',
-      trusted: entry.link ? true : await isTrusted(io.fs, root, id, entry),
+      // pasta ou pacote do projeto nunca é oficial nem revisado (SDK §4.3)
+      trust: entry.resolved.startsWith('path:') ? 'local' : (entry.trust ?? 'local'),
+      trusted: await isTrusted(io, root, id, entry),
       embedded: !!entry.embedded,
       vendored: cfg.source.startsWith('path:') && !entry.embedded && !entry.link,
       ...(entry.link ? { linkedPath: entry.resolved.replace(/^path:/, '') } : {}),
@@ -93,9 +95,9 @@ export async function listInstalled(io: PluginManagerIo, root: string, doc: Logi
 
 /** "Confirmo que este plugin pode rodar nesta máquina" (SDK §4.3). */
 export async function trustPlugin(io: PluginManagerIo, root: string, id: string): Promise<void> {
-  const entry = (await readLock(io.fs, root)).plugins[id];
+  const entry = effectiveEntry((await readLock(io.fs, root)).plugins[id], (await readLocalLock(io.fs, root)).plugins[id]);
   if (!entry) throw new PluginInstallError('not-found', `O plugin ${id} não está no lock do projeto.`, id);
-  await confirmTrust(io.fs, root, id, entry, (io.now ?? (() => new Date().toISOString()))());
+  await confirmTrust(io, root, id, entry);
   pluginsChanged();
 }
 
@@ -198,7 +200,7 @@ export async function removePlugin(store: DocumentStore, io: PluginManagerIo, ro
   await updateLock(io.fs, root, (plugins) => {
     delete plugins[id];
   });
-  await revokeTrust(io.fs, root, id);
+  await revokeTrust(io, root, id);
   if (entry && !entry.embedded && !entry.link && entry.resolved.startsWith('path:')) {
     await io.fs.removeFile(joinPath(root, entry.resolved.slice(5)));
   }

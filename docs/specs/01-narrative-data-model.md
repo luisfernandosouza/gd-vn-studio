@@ -612,7 +612,7 @@ O JSON Schema garante a forma. O Content Validator (implementação de referênc
 | P020 | erro | `play_activity` cita atividade inexistente ou sem `free_play` |
 | P021 | erro | Fonte `path:` de `plugins.json` não existe, ou a pasta de um plugin embutido não tem exatamente um `vn_plugins/<namespace>/plugin.json` (spec 09 §3.2) |
 | P022 | erro | Plugin fora das faixas de `compatibility.runtime`, `sdk.runtime` ou `compatibility.godot`, faixa ilegível ou namespace reservado ou inválido (Plugin SDK §11.1) |
-| P023 | erro | Plugin depende de uma versão que o projeto não tem (`dependencies`) |
+| P023 | erro | Plugin depende (`dependencies`) de um plugin que não está no projeto, ou de uma versão que o projeto não tem |
 | P024 | erro | O conteúdo usa atividade ou variável de um plugin com `enabled: false` |
 | P025 | erro | Plugin ativo depende de um plugin com `enabled: false` |
 | W001 | aviso | Nó inalcançável |

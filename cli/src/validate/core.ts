@@ -412,8 +412,8 @@ function run(env: ValidatorEnv, root: string, pluginDirsIn: string[], opts: Pick
     for (const p of compatibilityProblems(m as CompatManifest)) err('P022', pid, `o plugin ${p}`);
     for (const [dep, range] of items(get(m, 'dependencies', {}))) {
       const found = has(manifests, dep) ? get(manifests[dep], 'version') : get(get(get(lock, 'plugins', {}), dep, {}), 'version');
-      if (found && !satisfies(pyStr(found), pyStr(range)))
-        err('P023', pid, `precisa de ${dep} ${pyStr(range)}, e o projeto tem ${pyStr(found)}`);
+      if (!found) err('P023', pid, `precisa de ${dep} ${pyStr(range)}, que não está no projeto`);
+      else if (!satisfies(pyStr(found), pyStr(range))) err('P023', pid, `precisa de ${dep} ${pyStr(range)}, e o projeto tem ${pyStr(found)}`);
     }
   }
 

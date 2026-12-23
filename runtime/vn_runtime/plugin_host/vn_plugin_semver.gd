@@ -73,7 +73,20 @@ static func _cmp(a: Array, b: Array) -> int:
 		return 1
 	if pb.is_empty():
 		return -1
-	return -1 if pa < pb else 1
+	# SemVer 11: identificador a identificador; número compara como número e vem antes de texto.
+	var x := pa.split(".")
+	var y := pb.split(".")
+	for i in mini(x.size(), y.size()):
+		if x[i] == y[i]:
+			continue
+		var nx := x[i].is_valid_int()
+		var ny := y[i].is_valid_int()
+		if nx and ny:
+			return -1 if int(x[i]) < int(y[i]) else 1
+		if nx != ny:
+			return -1 if nx else 1
+		return -1 if x[i] < y[i] else 1
+	return signi(x.size() - y.size())
 
 
 static func _satisfies_set(v: Array, expr: String) -> bool:
@@ -114,7 +127,12 @@ static func _comparators(expr: String):
 		out.append([">=", _fill(lo)])
 		_upper(out, hi, "<=")
 		return out
-	for raw in expr.split(" ", false):
+	# `>= 1.0.0` é o mesmo que `>=1.0.0`
+	var joined := expr
+	for operator in [">=", "<=", ">", "<", "=", "^", "~"]:
+		while joined.contains(operator + " "):
+			joined = joined.replace(operator + " ", operator)
+	for raw in joined.split(" ", false):
 		var op := ""
 		var tok: String = raw
 		for candidate in [">=", "<=", ">", "<", "=", "^", "~"]:

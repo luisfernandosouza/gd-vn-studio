@@ -86,6 +86,7 @@ As variáveis `VNSTUDIO_SIGN_<WINDOWS|MACOS>_<CAMPO>` (`CERT`, `PASSWORD`, `TIME
 3. Calcula o SHA-256 do arquivo e compara com `integrity`. Diferente: B002.
 4. Plugin embutido (`embedded: true`, spec 09 §3.2): empacota a pasta `vn_plugins/<namespace>/` com as regras do pacote reprodutível (Plugin SDK §2.1–§2.2), calcula o `integrity` e o registra no manifesto do build (§9.2). Não há o que conferir, porque o código é do próprio projeto; o histórico do Git é a referência.
 5. Consulta o catálogo (quando houver rede) e falha com B003 se a versão estiver `revoked` e o autor não tiver confirmado explicitamente (SDK §13.3). Sem rede, segue com aviso B015.
+6. Confere a confiança de cada plugin (Plugin SDK §4.3): sem o índice oficial confirmar o pacote, sem confirmação desta máquina e sem `--trust-plugins`, falha com B019.
 
 ## 4. Build Staging
 
@@ -470,6 +471,7 @@ Mesmo padrão de mensagens simples de Req §6; o texto técnico fica em "Detalhe
 | B016 | aviso | O jogo para Web ficou com *{tamanho}*. Acima de 100 MB o carregamento pode ser lento. |
 | B017 | erro | A chave de saves deste projeto não está neste computador. Importe-a (Preferências do projeto → Importar chave de saves) para que os saves dos jogadores continuem válidos. |
 | B018 | erro | O pacote do jogo aponta para um arquivo fora dele (*{asset}*). Gere o jogo de novo; se continuar, avise o suporte do Studio. |
+| B019 | erro | O plugin *{plugin}* não foi revisado e ainda não foi confirmado neste computador. Confirme no Gerenciador de plugins. |
 
 ### 13.1. Mensagens do runtime para o jogador
 

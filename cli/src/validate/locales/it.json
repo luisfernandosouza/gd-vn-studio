@@ -56,7 +56,7 @@
     "validator/P020": "{onde} apre un minigioco che non esiste o che non può essere giocato fuori dalla storia.",
     "validator/P021": "La cartella o il file del plugin indicato in {onde} non è stato trovato.",
     "validator/P022": "Il plugin in {onde} non funziona con questa versione del programma.",
-    "validator/P023": "Il plugin in {onde} richiede un’altra versione di un plugin del progetto.",
+    "validator/P023": "Il plugin in {onde} richiede un plugin o una versione che il progetto non ha.",
     "validator/P024": "{onde} usa un plugin disattivato.",
     "validator/P025": "Il plugin in {onde} richiede un altro plugin disattivato.",
     "validator/W001": "Questo passo non viene mai raggiunto.",
