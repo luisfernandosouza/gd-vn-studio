@@ -104,7 +104,8 @@ describe('permissões da bridge', () => {
 });
 
 describe('leitura e edição do documento (§10.4)', () => {
-  const full: PluginIdentity = { id: 'x.editor', namespace: 'x', declared: ['project.read', 'project.write', 'node_inspector', 'assets.read'], granted: ['project.read', 'project.write', 'node_inspector', 'assets.read'] };
+  const full: PluginIdentity = {
+    activities: ['fishing_game'], id: 'x.editor', namespace: 'x', declared: ['project.read', 'project.write', 'node_inspector', 'assets.read'], granted: ['project.read', 'project.write', 'node_inspector', 'assets.read'] };
   const noop: EditorExtensionModule = { activate() {} };
 
   it('lê cenas, variáveis e assets', async () => {

@@ -3,6 +3,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, describe, expect, it } from 'vitest';
 import { createLoopback } from '../../../sdk/editor/src/bridge';
 import { connectExtension } from '../../../sdk/editor/src/client';
+import type { EditorExtensionModule, PluginContext } from '../../../sdk/editor/src/types';
+import { usePreviewStore } from '../../preview/store';
+import type { PreviewSession } from '../../preview/session';
+import { usePendingMigrations } from '../plugin-manager/pending-migrations';
 import { useI18n } from '../i18n';
 import { commitInstall, planInstall } from '../plugin-manager/install';
 import { readLock, updateLock } from '../plugin-manager/lock';
@@ -21,8 +25,9 @@ const shop = {
   id: 'acme.shop',
   namespace: 'shop',
   name: 'Loja',
+  activities: [{ id: 'fishing_game', name: 'Pescaria', params_schema: { type: 'object' }, outcomes: ['won'], default_outcome: 'won' }],
   version: '1.0.0',
-  capabilities: { editor: ['commands', 'notifications', 'panels'] },
+  capabilities: { editor: ['commands', 'notifications', 'panels', 'preview', 'node_inspector'] },
 } as unknown as Record<string, unknown>;
 const EDITOR_JS = 'export async function activate() {}';
 
@@ -37,7 +42,7 @@ async function setup() {
 }
 
 /** Um iframe falso: a extensão roda no mesmo processo, ligada ao host por um transporte em memória. */
-function fakeMount(seen: unknown[] = []) {
+function fakeMount(seen: unknown[] = [], extra: (ctx: PluginContext) => void = () => {}, module: Partial<EditorExtensionModule> = {}) {
   const mounted: { pluginId: string; clientSource: string; pluginSource: string }[] = [];
   const mount: MountFrame = (_container, boot, onStatus) => {
     mounted.push(boot);
@@ -50,7 +55,9 @@ function fakeMount(seen: unknown[] = []) {
           activate: async (ctx) => {
             ctx.events.on('node.selected', (p) => void seen.push(p));
             ctx.commands.register('hello', () => ctx.notifications.show('oi do plugin', 'info'));
+            extra(ctx);
           },
+          ...module,
         },
         { pluginId: boot.pluginId, namespace: boot.namespace, createElement: () => document.createElement('div') },
       ).then(() => onStatus('ready'));
@@ -98,6 +105,58 @@ describe('doca de extensões (F4.3, #309)', () => {
     act(() => useSelectionInfo.getState().set({ scene: 'Cais', sceneId: 's1', step: { id: 'n2', n: 2, total: 2, type: 'line' } }));
     await waitFor(() => expect(seen.at(-1)).toEqual({ scene: 's1', node: 'n2', type: 'line' }));
     act(() => useSelectionInfo.getState().set(null));
+  });
+
+  it('a extensão recebe os eventos do Studio (§10.4)', async () => {
+    const { io, store, manifests } = await setup();
+    const got: string[] = [];
+    const listen = (ctx: PluginContext) => {
+      for (const e of ['project.opened', 'project.saved', 'scene.selected', 'selection.changed', 'preview.started', 'preview.stopped'] as const) ctx.events.on(e, () => void got.push(e));
+    };
+    let runState = 'IDLE';
+    const listeners = new Set<() => void>();
+    usePreviewStore.getState().setSession({ getSnapshot: () => ({ runState }), subscribe: (l: () => void) => (listeners.add(l), () => listeners.delete(l)) } as unknown as PreviewSession);
+    render(<ExtensionsDock store={store} fs={io.fs} root={ROOT} manifests={manifests} io={io} mount={fakeMount([], listen).mount} />);
+    await waitFor(() => expect(got).toContain('project.opened'));
+    act(() => useSelectionInfo.getState().set({ scene: 'Cais', sceneId: 's1', step: null }));
+    await waitFor(() => expect(got).toEqual(expect.arrayContaining(['scene.selected', 'selection.changed'])));
+    act(() => store.setState({ saveStatus: 'saving' }));
+    act(() => store.setState({ saveStatus: 'saved' }));
+    for (const state of ['RUNNING', 'IDLE']) {
+      runState = state;
+      act(() => listeners.forEach((l) => l()));
+    }
+    await waitFor(() => expect(got).toEqual(expect.arrayContaining(['project.saved', 'preview.started', 'preview.stopped'])));
+    act(() => useSelectionInfo.getState().set(null));
+    usePreviewStore.getState().setSession(null);
+  });
+
+  it('atualização de MAJOR: migrateConfig roda quando a extensão sobe e a config é gravada', async () => {
+    const { io, store, manifests } = await setup();
+    store.applyEdit([{ op: 'add', path: '/plugins/acme.shop/config', value: { velho: 1 } }], { label: 'x' });
+    usePendingMigrations.getState().add('acme.shop', '0.9.0');
+    const seen: unknown[] = [];
+    const module = { migrateConfig: (old: unknown, from: string) => (seen.push(from), { novo: (old as { velho: number }).velho }) };
+    render(<ExtensionsDock store={store} fs={io.fs} root={ROOT} manifests={manifests} io={io} mount={fakeMount([], undefined, module).mount} />);
+    await waitFor(() => expect((store.getState().doc.plugins['acme.shop'] as { config?: unknown }).config).toEqual({ novo: 1 }));
+    expect(seen).toEqual(['0.9.0']);
+    expect(usePendingMigrations.getState().from).toEqual({});
+  });
+
+  it('o passo de atividade selecionado abre o inspetor do plugin e o descarta ao sair (§10.3)', async () => {
+    const { io, store, manifests } = await setup();
+    const [scene, data] = Object.entries(store.getState().doc.scenes)[0]!;
+    const count = (data as { nodes: unknown[] }).nodes.length;
+    store.applyEdit([{ op: 'add', path: `/scenes/${scene}/nodes/${count}`, value: { id: 'n_insp', type: 'plugin', activity: 'shop.fishing_game' } }], { label: 'x' });
+    const calls: string[] = [];
+    const register = (ctx: PluginContext) =>
+      void ctx.narrative.registerNodeInspector('fishing_game', { render: (_el, input) => (calls.push(`render ${input.node}`), () => void calls.push('dispose')) });
+    render(<ExtensionsDock store={store} fs={io.fs} root={ROOT} manifests={manifests} io={io} mount={fakeMount([], register).mount} />);
+    await screen.findByText('em execução');
+    act(() => useSelectionInfo.getState().set({ scene: 'Cais', sceneId: scene, step: { id: 'n_insp', n: 1, total: 2, type: 'plugin' } }));
+    await waitFor(() => expect(calls).toContain('render n_insp'));
+    act(() => useSelectionInfo.getState().set(null));
+    await waitFor(() => expect(calls).toContain('dispose'));
   });
 
   it('plugin sem a capacidade de editor concedida não executa', async () => {

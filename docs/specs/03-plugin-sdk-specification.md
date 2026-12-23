@@ -549,6 +549,8 @@ interface PluginContext {
 }
 ```
 
+Todo método devolve o resultado ou rejeita com `VNError`; o que este Studio não oferece é erro, nunca um resultado vazio. `config.set` só aceita um objeto que siga o `config_schema`. `schemas.validate` aceita um schema das specs (`scene.schema.json`, com `#/$defs/…` opcional) ou um do próprio plugin (`config_schema`, `activities/<id>/params_schema`, `activities/<id>/result_schema`). `assets.getUrl` devolve uma URL `data:`. `registerNodeInspector` só aceita atividades do próprio manifesto. O Studio espera 10 s por uma resposta da extensão (120 s num comando) e rejeita com `TIMEOUT`.
+
 `StudioEventName` inclui `project.opened`, `project.saved`, `scene.selected`, `node.selected`, `selection.changed`, `preview.started`, `preview.stopped`. `node.selected` traz `{ scene, node, type }`, com o `type` do nó (Data Model §4).
 
 ### 10.4. Edições e undo/redo

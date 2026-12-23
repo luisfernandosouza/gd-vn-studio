@@ -112,7 +112,7 @@ const ID_PREFIX: Record<AssetType, string> = {
   font: 'font',
   other: 'other',
 };
-const TYPE_DIR: Record<AssetType, string> = {
+export const TYPE_DIR: Record<AssetType, string> = {
   background: 'backgrounds',
   sprite: 'sprites',
   image: 'images',
