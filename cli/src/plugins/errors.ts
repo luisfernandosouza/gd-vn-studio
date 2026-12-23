@@ -3,7 +3,7 @@
  * (Build System §3.2). Os códigos B0xx e P0xx são os das specs (BS §13, Data Model §11). As falhas do
  * resolvedor que as specs não numeram (conflito, ciclo, dependência desabilitada…) usam um `kind` sem código.
  */
-export type IssueCode = 'B002' | 'B003' | 'B015' | 'P001' | 'P013' | 'P021';
+export type IssueCode = 'B002' | 'B003' | 'B015' | 'P001' | 'P013' | 'P021' | 'P022';
 
 export type IssueKind =
   | 'integrity' // B002

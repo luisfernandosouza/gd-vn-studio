@@ -54,7 +54,7 @@ describe('validação com o manifesto de plugin de catálogo', () => {
   });
 
   it('com o manifesto, a atividade do plugin deixa de ser "não declarada" (P002)', async () => {
-    const manifest = { ...fishingManifest, id: 'acme.extra', namespace: 'extra', activities: [{ id: 'play', title: 'Jogar', outcomes: ['win'], outcome_labels: { win: 'Ganhou' } }] };
+    const manifest = { ...fishingManifest, id: 'acme.extra', namespace: 'extra', activities: [{ id: 'play', name: 'Jogar', outcomes: ['win'], outcome_labels: { win: 'Ganhou' } }] };
     const { net } = await netWithFishing([manifest]);
     const io = makeIo(net);
     const store = makeStore(io);
