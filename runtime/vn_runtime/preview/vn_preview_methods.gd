@@ -722,6 +722,8 @@ func _reload_plugins(p: Dictionary) -> Variant:
 
 ## Caminho do primeiro [code].gd[/code] que não compila; "" se todos compilam.
 func _broken_script(dir: String) -> String:
+	if not DirAccess.dir_exists_absolute(dir):
+		return ""
 	for file in DirAccess.get_files_at(dir):
 		var name := file.trim_suffix(".remap")
 		if name.get_extension() != "gd":
@@ -796,6 +798,8 @@ func _keep_classes(before: Array, plugin_dir: String) -> bool:
 ## Relê o que já está em cache: um [code]load()[/code] comum devolveria o script antigo (PP §3). Com
 ## [constant ResourceLoader.CACHE_MODE_IGNORE] o mesmo objeto Script é recompilado.
 func _refresh_scripts(dir: String) -> void:
+	if not DirAccess.dir_exists_absolute(dir):
+		return
 	for file in DirAccess.get_files_at(dir):
 		var name := file.trim_suffix(".remap")
 		var path := dir + name
