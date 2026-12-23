@@ -318,10 +318,17 @@ export class PreviewSession {
     if (!packs) return;
     const changed = Object.keys(packs).filter((ns) => packs[ns] !== this.packs[ns]);
     if (changed.length === 0) return;
-    await this.client.request('preview.reload_plugins', {
-      ids: changed as [string, ...string[]],
-      plugin_packs: Object.fromEntries(changed.map((ns) => [ns, packs[ns]!])),
-    });
+    try {
+      await this.client.request('preview.reload_plugins', {
+        ids: changed as [string, ...string[]],
+        plugin_packs: Object.fromEntries(changed.map((ns) => [ns, packs[ns]!])),
+      });
+    } catch (err) {
+      // o que o runtime tem agora não se sabe: a próxima recarga manda de novo, mesmo voltando ao conteúdo de antes
+      for (const ns of changed) delete this.packs[ns];
+      this.log('error', 'studio', `os plugins não recarregaram: ${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
     this.packs = { ...this.packs, ...packs };
     this.log('info', 'studio', `plugins recarregados: ${changed.join(', ')}`);
   }

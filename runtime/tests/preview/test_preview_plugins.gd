@@ -48,7 +48,7 @@ func _write(path: String, text: String) -> void:
 
 
 ## Como o Studio: copia o plugin para uma pasta própria e o empacota no Godot em modo headless.
-func _pack(tag: String) -> String:
+func _pack(tag: String, main: String = MAIN_SRC) -> String:
 	var copy := ProjectSettings.globalize_path(WORK + tag + "/")
 	var plugin := copy + "vn_plugins/probe/"
 	var manifest := {
@@ -58,7 +58,7 @@ func _pack(tag: String) -> String:
 		"entrypoints": {"runtime": "runtime/main.gd"},
 	}
 	_write(plugin + "plugin.json", JSON.stringify(manifest))
-	_write(plugin + "runtime/main.gd", MAIN_SRC)
+	_write(plugin + "runtime/main.gd", main)
 	_write(plugin + "runtime/helper.gd", HELPER_SRC % tag)
 	_write(copy + "project.godot", "config_version=5\n")
 	var out := ProjectSettings.globalize_path(WORK + "probe-%s.pck" % tag)
@@ -99,6 +99,13 @@ func _test() -> String:
 	var tag: String = host.plugin_instance(&"probe").call("tag")
 	if tag != "v1":
 		return "esperava v1, veio %s" % tag
+	var names := ProjectSettings.get_global_class_list().map(func(c): return String(c["class"]))
+	if not (names.has("VNActivityHandle") and names.has("VNPluginContext") and names.has("ProbeHelper")):
+		return "montar o pacote perdeu classes globais: %s" % str(names.size())
+	var broken := _pack("quebrado", "extends Node\nfunc (((\n")
+	var failed: Dictionary = await call_method.call("preview.reload_plugins", {"ids": ["probe"], "plugin_packs": {"probe": broken}})
+	if not failed.has("error"):
+		return "script quebrado contou como sucesso: %s" % failed
 	var reloaded: Dictionary = await call_method.call("preview.reload_plugins", {"ids": ["probe"], "plugin_packs": {"probe": second}})
 	if not reloaded.has("result"):
 		return "preview.reload_plugins: %s" % reloaded

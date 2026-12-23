@@ -63,8 +63,7 @@ jobs:
       - name: Plugins no Preview, do pacote à recarga (PP §1.3)
         run: |
           set -euo pipefail
-          mkdir -p runtime/addons && cp -r sdk/runtime/addons/vn_runtime_sdk runtime/addons/
-          rm -f runtime/addons/vn_runtime_sdk/vn_result.gd*
+          python3 runtime/tools/stage_sdk.py
           godot --headless --path runtime --import 2>&1 | tee -a "$RUNNER_TEMP/import.log"
           godot --headless --path runtime --script res://tests/preview/test_preview_plugins.gd 2>&1 | tee "$RUNNER_TEMP/plugins.log"
           rm -rf runtime/addons

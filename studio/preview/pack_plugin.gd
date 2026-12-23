@@ -3,12 +3,11 @@
 #
 #   godot --headless --path <cópia> --script <este arquivo> -- --ns fishing --out <x.pck>
 #
-# O pacote leva os scripts, cenas e recursos em texto como estão, os assets já importados (o `.import` e o que
+# O pacote leva todos os arquivos como estão, menos a origem dos assets importados (vão o `.import` e o que
 # ele aponta em `.godot/imported/`) e um `global_script_class_cache.cfg` só com as classes do plugin: o do
 # export do editor traria também as do SDK, com os caminhos da cópia de trabalho.
 extends SceneTree
 
-const TEXT_EXT := ["gd", "tscn", "tres", "json", "gdshader", "txt", "csv", "cfg"]
 const CLASS_CACHE := "res://.godot/global_script_class_cache.cfg"
 
 
@@ -54,7 +53,7 @@ func _walk(dir: String, files: Dictionary, classes: Array) -> void:
 				var dest = imp.get_value("remap", key, "")
 				if dest != "" and FileAccess.file_exists(dest):
 					files[dest] = dest
-		elif ext in TEXT_EXT:
+		elif not FileAccess.file_exists(path + ".import"):    # a origem importada não vai, como no export
 			files[path] = path
 			if ext == "gd":
 				var c := _class_entry(path)

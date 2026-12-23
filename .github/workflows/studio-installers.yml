@@ -97,6 +97,7 @@ jobs:
           install -m 755 ~/.cache/godot-bin/"Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
           python -m pip install -q "fonttools==$(python -c 'import json;print(json.load(open("docs/specs/tools/generated_sources.json"))["fonttools"])')"
           python docs/specs/tools/sync_generated_copies.py runtime
+          python3 runtime/tools/stage_sdk.py
           godot --headless --path runtime --import
           mkdir -p build/runtime-web build/runtime-preview
           godot --headless --path runtime --export-release "Web" ../build/runtime-web/index.html
