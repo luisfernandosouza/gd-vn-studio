@@ -14,6 +14,10 @@ import { nativePluginIo } from '../plugin-manager/native-io';
 import type { ProjectFs } from '../project-manager/fs';
 import { Notice } from '../ui';
 import { testFrom } from '../../preview/test-from';
+import { usePreviewStore } from '../../preview/store';
+import { lab } from '../document/label';
+import { readPendingMigrations, removePendingMigration } from '../plugin-manager/pending-migrations';
+import { projectDeps } from './deps';
 import { createExtensionHost, type ExtensionHost, type PluginIdentity } from './host';
 import { mountExtensionFrame, type ExtensionStatus } from './iframe';
 import './extensions.css';
@@ -81,12 +85,36 @@ export function ExtensionsDock({ store, fs, root, manifests, onReveal, io: ioPro
     const say = (pluginId: string, text: string, tone: 'info' | 'warning' | 'error'): void =>
       setMessages((m) => [...m.slice(-4), { id: ++seq, text: t('studio/ext/message', { name: names.get(pluginId) ?? pluginId, message: text }), tone }]);
     const mountFrame: MountFrame = mount ?? ((c, boot, onStatus) => mountExtensionFrame(c, boot, onStatus));
+    /** `migrateConfig` (§10.5): depois das migrações declarativas, quando a versão nova está rodando. */
+    const migrate = async (pluginId: string): Promise<void> => {
+      const conn = created?.connections().find((c) => c.plugin.id === pluginId);
+      if (!conn) return;
+      try {
+        const from = (await readPendingMigrations(fs, root))[pluginId];
+        if (!from) return;
+        const old = (store.getState().doc.plugins[pluginId] as { config?: unknown } | undefined)?.config ?? {};
+        const next = await conn.migrateConfig(old, from);
+        if (JSON.stringify(next) === JSON.stringify(old)) return await removePendingMigration(fs, root, pluginId);
+        const io = ioProp ?? (await nativePluginIo(fs));
+        const issues = await projectDeps({ store, io, root, manifests }).validateConfig(pluginId, next);
+        if (issues.length || typeof next !== 'object' || next === null || Array.isArray(next)) {
+          throw new Error(issues.map((i) => `${i.path || '/'} ${i.message}`).join('; ') || 'migrateConfig não devolveu um objeto');
+        }
+        const has = Object.hasOwn(store.getState().doc.plugins[pluginId] as object, 'config');
+        store.applyEdit([{ op: has ? 'replace' : 'add', path: `/plugins/${pluginId}/config`, value: next }], { label: lab('plugin_config', { id: pluginId }), autoTest: true });
+        await store.flush();
+        await removePendingMigration(fs, root, pluginId);
+      } catch (e) {
+        say(pluginId, e instanceof Error ? e.message : String(e), 'error');
+      }
+    };
     void (async () => {
       const io = ioProp ?? (await nativePluginIo(fs));
       const installed = await listInstalled(io, root, store.getState().doc);
       if (!alive) return;
       const next: ExtensionItem[] = [];
       const h = createExtensionHost({
+        ...projectDeps({ store, io, root, manifests }),
         store,
         notify: say,
         startPreview: async (params) => {
@@ -121,14 +149,20 @@ export function ExtensionsDock({ store, fs, root, manifests, onReveal, io: ioPro
         wrapper.className = 'ext-frame';
         wrapper.dataset.plugin = p.id;
         container.appendChild(wrapper);
-        const identity: PluginIdentity = { id: p.id, namespace: p.namespace || String(manifest.namespace), declared, granted };
+        const activities = ((manifest.activities ?? []) as { id?: unknown }[]).map((a) => String(a.id));
+        const identity: PluginIdentity = { id: p.id, namespace: p.namespace || String(manifest.namespace), declared, granted, activities };
+        const link: { conn?: ReturnType<ExtensionHost['connect']> } = {};
         const mounted = mountFrame(wrapper, { pluginId: p.id, namespace: identity.namespace, clientSource, pluginSource: source }, (status, detail) => {
           setItems((cur) => cur.map((x) => (x.pluginId === p.id ? { ...x, status, ...(detail ? { detail } : {}) } : x)));
-          if (status === 'ready') setVersion((v) => v + 1);
+          if (status !== 'ready') return;
+          setVersion((v) => v + 1);
+          link.conn?.emit('project.opened', {});
+          void migrate(p.id);
         });
-        const conn = h.connect(identity, mounted.transport);
+        const connected = h.connect(identity, mounted.transport);
+        link.conn = connected;
         disposers.push(() => {
-          void conn.close();
+          void connected.close();
           mounted.dispose();
           wrapper.remove();
         });
@@ -153,6 +187,64 @@ export function ExtensionsDock({ store, fs, root, manifests, onReveal, io: ioPro
   useEffect(() => {
     if (host && scene && node) host.emit('node.selected', { scene, node, type });
   }, [host, version, scene, node, type]);
+
+  useEffect(() => {
+    if (host && scene) host.emit('scene.selected', { scene });
+  }, [host, version, scene]);
+  useEffect(() => {
+    if (host) host.emit('selection.changed', scene ? { scene, ...(node ? { node } : {}) } : {});
+  }, [host, version, scene, node]);
+
+  // `project.saved`: cada vez que o documento termina de ir para o disco
+  useEffect(() => {
+    if (!host) return;
+    return store.subscribe((s, prev) => {
+      if (s.saveStatus === 'saved' && prev.saveStatus !== 'saved') host.emit('project.saved', {});
+    });
+  }, [host, store]);
+
+  // `preview.started` e `preview.stopped`: pelo estado da sessão aberta no Preview
+  const session = usePreviewStore((s) => s.session);
+  useEffect(() => {
+    if (!host || !session) return;
+    let was = false;
+    const check = (): void => {
+      const run = session.getSnapshot().runState;
+      const running = run === 'RUNNING' || run === 'PAUSED';
+      if (running !== was) host.emit(running ? 'preview.started' : 'preview.stopped', {});
+      was = running;
+    };
+    check();
+    const stop = session.subscribe(check);
+    return () => {
+      stop();
+      if (was) host.emit('preview.stopped', {});
+    };
+  }, [host, session]);
+
+  // `preview.onStateChanged` (§10.3): as mudanças que o runtime do Preview notifica
+  useEffect(() => {
+    if (!host || !session) return;
+    return session.onStateChanged((changes) => host.notifyStateChanged(changes));
+  }, [host, session]);
+
+  // Inspetor próprio (§10.3): no passo de atividade selecionado, o plugin desenha o dele na doca.
+  const activity = useStore(store, (s) => {
+    if (!scene || !node) return undefined;
+    const found = (s.doc.scenes[scene] as { nodes?: { id?: string; activity?: string }[] } | undefined)?.nodes?.find((n) => n.id === node);
+    return found?.activity;
+  });
+  useEffect(() => {
+    if (!host || !scene || !node || !activity) return;
+    const hit = host.inspectorFor(activity);
+    if (!hit) return;
+    const value = (store.getState().doc.scenes[scene] as { nodes?: { id?: string }[] }).nodes?.find((n) => n.id === node);
+    hit.connection
+      .renderInspector({ activityId: hit.activityId, scene, node, value })
+      .then(() => setShown(hit.connection.plugin.id))
+      .catch((e: unknown) => setMessages((m) => [...m.slice(-4), { id: Date.now(), text: e instanceof Error ? e.message : String(e), tone: 'error' }]));
+    return () => void hit.connection.disposeInspector(hit.activityId).catch(() => undefined);
+  }, [host, version, scene, node, activity, store]);
 
   // painéis e comandos que os plugins registraram (a lista muda quando um plugin termina de ativar)
   const commands = host && version >= 0 ? host.commands() : [];

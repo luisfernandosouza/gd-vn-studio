@@ -363,11 +363,26 @@ export class PreviewSession {
     this.set({ phase: state.phase, scene: state.scene ?? null, node: state.node ?? null });
   }
 
+  private readonly stateListeners = new Set<(changes: { key: string; old: unknown; new: unknown }[]) => void>();
+
+  /** Mudanças de variáveis que o runtime notificou (`state.changed`, PP §4). */
+  onStateChanged(cb: (changes: { key: string; old: unknown; new: unknown }[]) => void): () => void {
+    this.stateListeners.add(cb);
+    return () => void this.stateListeners.delete(cb);
+  }
+
   private onNotification(n: PreviewNotification): void {
     const p = n.params;
     const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
     if (typeof p.phase === 'string' && p.phase !== this.snap.phase) this.set({ phase: p.phase });
     switch (n.method) {
+      case 'state.changed': {
+        // em `skip` o runtime agrupa as notificações em `batch` (PP §4)
+        const list = (Array.isArray(p.batch) ? p.batch : [p]) as { changes?: { variable: string; old: unknown; new: unknown }[] }[];
+        const changes = list.flatMap((b) => b.changes ?? []).map((c) => ({ key: c.variable, old: c.old, new: c.new }));
+        if (changes.length) for (const cb of this.stateListeners) cb(changes);
+        break;
+      }
       case 'node.entered':
         this.set({ scene: str(p.scene), node: str(p.node) });
         break;

@@ -51,6 +51,21 @@ export async function connectExtension(transport: BridgeTransport, module: Edito
   const cleanups = new Map<string, () => void>();
   let nextSub = 1;
   const mount = init.createElement ?? (() => document.body.appendChild(document.createElement('div')));
+  const mounted = new Map<string, HTMLElement>();
+  /** Desfaz o que o painel ou inspetor desenhou e tira o elemento dele da página. */
+  const unmount = (key: string): void => {
+    cleanups.get(key)?.();
+    cleanups.delete(key);
+    mounted.get(key)?.remove?.();
+    mounted.delete(key);
+  };
+  const draw = (key: string, render: (el: HTMLElement) => void | (() => void)): void => {
+    unmount(key);
+    const el = mount();
+    mounted.set(key, el);
+    const out = render(el);
+    if (typeof out === 'function') cleanups.set(key, out);
+  };
 
   const peer: BridgePeer = new BridgePeer(
     transport,
@@ -66,27 +81,20 @@ export async function connectExtension(transport: BridgeTransport, module: Edito
           const [id] = params as [string];
           const view = panels.get(id);
           if (!view) throw { code: 'NOT_FOUND', message: `Painel "${id}" não registrado.` };
-          cleanups.get(`panel:${id}`)?.();
-          cleanups.delete(`panel:${id}`);
-          const out = view.render(mount());
-          if (typeof out === 'function') cleanups.set(`panel:${id}`, out);
+          draw(`panel:${id}`, (el) => view.render(el));
           return null;
         }
         case 'panel.dispose':
         case 'inspector.dispose': {
           const key = `${method === 'panel.dispose' ? 'panel' : 'inspector'}:${(params as [string])[0]}`;
-          cleanups.get(key)?.();
-          cleanups.delete(key);
+          unmount(key);
           return null;
         }
         case 'inspector.render': {
           const [activityId, input] = params as [string, Parameters<NodeInspector['render']>[1]];
           const inspector = inspectors.get(activityId);
           if (!inspector) throw { code: 'NOT_FOUND', message: `Inspetor de "${activityId}" não registrado.` };
-          cleanups.get(`inspector:${activityId}`)?.();
-          cleanups.delete(`inspector:${activityId}`);
-          const out = inspector.render(mount(), input);
-          if (typeof out === 'function') cleanups.set(`inspector:${activityId}`, out);
+          draw(`inspector:${activityId}`, (el) => inspector.render(el, input));
           return null;
         }
         case 'lifecycle.migrateConfig': {
@@ -176,7 +184,8 @@ export async function connectExtension(transport: BridgeTransport, module: Edito
       listVariables: () => peer.call('narrative.listVariables'),
       getDocument: (pointer) => peer.call('narrative.getDocument', pointer ?? ''),
       applyEdit: async (edit) => void (await peer.call('narrative.applyEdit', edit)),
-      registerNodeInspector(activityId, inspector) {
+      registerNodeInspector(id, inspector) {
+        const activityId = id.startsWith(`${init.namespace}.`) ? id.slice(init.namespace.length + 1) : id;
         inspectors.set(activityId, inspector);
         quiet(peer.call('narrative.registerNodeInspector', activityId));
         return disposable(() => {

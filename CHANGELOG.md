@@ -4,6 +4,10 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Plugins: Editor SDK completo e protegido (#427)
+- Assets (`getUrl`, `import`), `schemas.validate`, os eventos do Studio, os inspetores próprios e o `migrateConfig` passam a funcionar.
+- `config.set` segue o `config_schema`; inspetor só para atividade do próprio plugin; extensão que não responde não prende o Studio.
+
 ### Plugins: atualizar não perde cenas nem configuração (#425)
 - A atualização mantém `grants.scenes` e as variáveis concedidas pela configuração.
 - O Studio aplica as `config_migrations`; uma migração destrutiva pede confirmação.

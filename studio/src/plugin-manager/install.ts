@@ -25,6 +25,7 @@ import {
 import { loadOfficialCatalog, prepareFromCatalog, prepareSource, type InstallSource, type PreparedPlugin } from './sources';
 import { confirmTrust } from './trust';
 import { pluginsChanged } from './revision';
+import { addPendingMigration } from './pending-migrations';
 import { lab } from '../document/label';
 
 const ptr = (id: string): string => `/plugins/${id.replace(/~/g, '~0').replace(/\//g, '~1')}`;
@@ -44,6 +45,8 @@ export interface PlanItem {
   migrations: ConfigMigration[];
   /** A migração apaga dados da config: `commitInstall` só segue com a confirmação do autor. */
   destructive: boolean;
+  /** Versão que gravou a config, quando a atualização muda de MAJOR (§10.5). */
+  migratedFrom?: string;
 }
 
 /** O diálogo único da instalação (Plugin SDK §4.1): o plugin pedido e as dependências que ele traz. */
@@ -90,7 +93,8 @@ function toItem(prepared: PreparedPlugin, doc: LogicalDocument, lock: PluginLock
     throw new PluginInstallError('conflict', `O plugin ${prepared.id} ${prepared.version} não consegue converter a configuração salva: ${(err as Error).message}`, prepared.id);
   }
   const destructive = Object.keys(config).length > 0 && migrations.some((m) => m.destructive);
-  return { prepared, request, update: !!existing, migrations, destructive, ...initialDecision(request, existing), ...(requiredBy ? { requiredBy } : {}) };
+  const newMajor = !!existing && !!from && Number(prepared.version.split('.')[0]) > Number(from.replace(/^[^\d]*/, '').split('.')[0]);
+  return { prepared, request, update: !!existing, migrations, destructive, ...(newMajor ? { migratedFrom: from!.replace(/^[^\d]*/, '') } : {}), ...initialDecision(request, existing), ...(requiredBy ? { requiredBy } : {}) };
 }
 
 /** O que a atualização não pode perder: as cenas concedidas e as variáveis concedidas pela configuração (§4.4). */
@@ -260,5 +264,6 @@ export async function commitInstall(
     await confirmTrust(io, root, prepared.id, { version: prepared.version, resolved: prepared.resolved, integrity: prepared.integrity, trust: prepared.trust } as LockEntry);
   }
   await store.flush();
+  for (const i of plan.items) if (i.migratedFrom) await addPendingMigration(io.fs, root, i.prepared.id, i.migratedFrom);
   pluginsChanged();
 }

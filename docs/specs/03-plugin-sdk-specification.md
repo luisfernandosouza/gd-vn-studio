@@ -484,7 +484,7 @@ Pacotes: `@vnstudio/editor-sdk` (API), `@vnstudio/plugin-schema` (tipos e schema
 
 ### 10.1. Isolamento
 
-Cada Editor Extension roda num **iframe com `sandbox="allow-scripts"`** (sem `allow-same-origin`), com CSP própria e sem acesso ao IPC do Tauri. No Windows, o WebView2 injeta a ponte nativa (`chrome.webview`) em todo frame; o Studio a remove do iframe antes de carregar o plugin. Toda comunicação passa por uma **API Bridge** via `postMessage`, que verifica a permissão efetiva em cada mensagem e só expõe os métodos abaixo. O plugin nunca vê caminhos absolutos do disco. Isso cumpre o ADD §8.1 desde o v1, mesmo que no início só existam plugins oficiais, para não mudar o contrato quando vierem os externos.
+Cada Editor Extension roda num **iframe com `sandbox="allow-scripts"`** (sem `allow-same-origin`), com CSP própria (sem rede; imagens, sons e fontes só em `data:` e `blob:`) e sem acesso ao IPC do Tauri. No Windows, o WebView2 injeta a ponte nativa (`chrome.webview`) em todo frame; o Studio a remove do iframe antes de carregar o plugin. Toda comunicação passa por uma **API Bridge** via `postMessage`, que verifica a permissão efetiva em cada mensagem e só expõe os métodos abaixo. O plugin nunca vê caminhos absolutos do disco. Isso cumpre o ADD §8.1 desde o v1, mesmo que no início só existam plugins oficiais, para não mudar o contrato quando vierem os externos.
 
 ### 10.2. Ativação
 
@@ -548,6 +548,8 @@ interface PluginContext {
   };
 }
 ```
+
+Todo método devolve o resultado ou rejeita com `VNError`; o que este Studio não oferece é erro, nunca um resultado vazio. `config.set` só aceita um objeto que siga o `config_schema`. `schemas.validate` aceita um schema das specs (`scene.schema.json`, com `#/$defs/…` opcional) ou um do próprio plugin (`config_schema`, `activities/<id>/params_schema`, `activities/<id>/result_schema`). `assets.getUrl` devolve uma URL `data:` e só lê dentro de `assets/`. `assets.import` recusa um tipo que não combina com a extensão do arquivo. Um registro recusado aparece como aviso de erro. `registerNodeInspector` só aceita atividades do próprio manifesto, pelo id local ou por `<namespace>.<atividade>`. O Studio espera 10 s por uma resposta da extensão (120 s num comando) e rejeita com `TIMEOUT`.
 
 `StudioEventName` inclui `project.opened`, `project.saved`, `scene.selected`, `node.selected`, `selection.changed`, `preview.started`, `preview.stopped`. `node.selected` traz `{ scene, node, type }`, com o `type` do nó (Data Model §4).
 
