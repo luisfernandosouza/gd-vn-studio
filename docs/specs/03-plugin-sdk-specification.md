@@ -447,7 +447,7 @@ Uma atividade com `free_play` no manifesto pode ser jogada **fora da história**
 - O plugin declara `config_schema`; o projeto guarda a configuração em `plugins.json → config`.
 - O Studio gera o formulário a partir do schema (ou usa um painel do próprio plugin).
 - O runtime entrega `ctx.config` já validada e com `default`s aplicados.
-- Mudança incompatível no schema exige MAJOR do plugin e uma migração. A forma padrão é declarativa, em `config_migrations` (`from_major`, `ops` em JSON Patch, `destructive`), e funciona também para plugins sem parte de editor. Plugins com editor PODEM ainda exportar `migrateConfig` (§10.5), que roda depois das migrações declarativas.
+- Mudança incompatível no schema exige MAJOR do plugin e uma migração. A forma padrão é declarativa, em `config_migrations` (`from_major`, `ops` em JSON Patch, `destructive`), e funciona também para plugins sem parte de editor. O Studio aplica, em ordem de MAJOR, as entradas com `from_major` a partir da MAJOR instalada e abaixo da versão nova; os ponteiros são relativos à `config`, e `replace`, `remove`, `move` e `copy` de um campo que o autor não preencheu não fazem nada. Uma entrada `destructive` só se aplica com a confirmação do autor. Na atualização, as cenas em `grants.scenes` e as concessões ligadas à configuração (§4.4) são mantidas. Plugins com editor PODEM ainda exportar `migrateConfig` (§10.5), que roda depois das migrações declarativas.
 
 ## 9. Integração com saves
 

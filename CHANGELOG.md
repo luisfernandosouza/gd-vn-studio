@@ -4,6 +4,10 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Plugins: atualizar não perde cenas nem configuração (#425)
+- A atualização mantém `grants.scenes` e as variáveis concedidas pela configuração.
+- O Studio aplica as `config_migrations`; uma migração destrutiva pede confirmação.
+
 ### Plugins: compatibilidade e conflitos conferidos antes do jogo (#422)
 - A instalação recusa plugin fora das faixas (runtime, SDKs, Godot, Studio), com manifesto inválido, namespace repetido ou que um dependente não aceite.
 - O validador e o build acusam P022 e P023. Problemas de dependência aparecem antes dos de validação.

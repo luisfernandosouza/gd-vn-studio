@@ -766,6 +766,7 @@
     "studio/plugins/wants_read": "Ce plugin veut lire {name}",
     "studio/plugins/wants_write": "Ce plugin veut modifier {name}",
     "studio/plugins/var_missing": "(la variable n'existe pas dans ce projet)",
+    "studio/plugins/migration_destructive": "La nouvelle version de {name} supprime une partie de la configuration enregistrée. Je confirme.",
     "studio/plugins/deferred": "Les variables choisies dans les réglages du plugin demandent l'autorisation plus tard, au moment du choix.",
     "studio/plugins/err_repo": "Écrivez le dépôt sous la forme propriétaire/nom, par exemple acme/cartes.",
     "studio/plugins/installed_notice": "{name} installé.",

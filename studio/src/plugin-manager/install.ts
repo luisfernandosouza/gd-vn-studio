@@ -9,13 +9,16 @@ import { joinPath } from '../project-manager/fs';
 import { PluginInstallError } from './errors';
 import type { PluginManagerIo } from './io';
 import { updateLock, type LockEntry } from './lock';
+import { migrateConfig, pendingMigrations, type ConfigMigration } from './migrate';
 import { loadInstalledManifest } from './manage';
 import {
   accessChangesFor,
   accessOperations,
   approveAll,
   buildPermissionRequest,
+  configAsks,
   grantsFor,
+  type Grants,
   type PermissionDecision,
   type PermissionRequest,
 } from './permissions';
@@ -37,6 +40,10 @@ export interface PlanItem {
   newlyAsked: string[];
   /** Quem exigiu este plugin como dependência. */
   requiredBy?: string;
+  /** `config_migrations` que a atualização aplica à config salva (SDK §8). */
+  migrations: ConfigMigration[];
+  /** A migração apaga dados da config: `commitInstall` só segue com a confirmação do autor. */
+  destructive: boolean;
 }
 
 /** O diálogo único da instalação (Plugin SDK §4.1): o plugin pedido e as dependências que ele traz. */
@@ -50,7 +57,8 @@ type Decisions = Record<string, PermissionDecision>;
 
 interface ExistingEntry {
   version?: string;
-  grants?: { capabilities?: string[]; variables?: { read?: string[]; write?: string[] } };
+  grants?: { capabilities?: string[]; variables?: { read?: string[]; write?: string[] }; scenes?: string[] };
+  config?: Record<string, unknown>;
 }
 
 const existingOf = (doc: LogicalDocument, id: string): ExistingEntry | undefined => doc.plugins[id] as ExistingEntry | undefined;
@@ -70,10 +78,29 @@ function initialDecision(req: PermissionRequest, existing: ExistingEntry | undef
   return { initial, newlyAsked };
 }
 
-function toItem(prepared: PreparedPlugin, doc: LogicalDocument, requiredBy?: string): PlanItem {
+function toItem(prepared: PreparedPlugin, doc: LogicalDocument, lock: PluginLock, requiredBy?: string): PlanItem {
   const request = buildPermissionRequest(prepared.manifest, doc);
   const existing = existingOf(doc, prepared.id);
-  return { prepared, request, update: !!existing, ...initialDecision(request, existing), ...(requiredBy ? { requiredBy } : {}) };
+  const from = lock.plugins[prepared.id]?.version ?? existing?.version;
+  const config = existing?.config ?? {};
+  const migrations = existing && from ? pendingMigrations(prepared.manifest, from) : [];
+  try {
+    migrateConfig(config, migrations); // ensaio: recusa antes do diálogo a migração que não se aplica
+  } catch (err) {
+    throw new PluginInstallError('conflict', `O plugin ${prepared.id} ${prepared.version} não consegue converter a configuração salva: ${(err as Error).message}`, prepared.id);
+  }
+  const destructive = Object.keys(config).length > 0 && migrations.some((m) => m.destructive);
+  return { prepared, request, update: !!existing, migrations, destructive, ...initialDecision(request, existing), ...(requiredBy ? { requiredBy } : {}) };
+}
+
+/** O que a atualização não pode perder: as cenas concedidas e as variáveis concedidas pela configuração (§4.4). */
+function keepGrants(grants: Grants, old: ExistingEntry, item: PlanItem, config: Record<string, unknown>, doc: LogicalDocument): Grants {
+  const asked = new Set(item.request.variables.map((v) => `${v.mode}:${v.variable}`));
+  for (const ask of configAsks(item.prepared.manifest, config, doc)) {
+    const had = old.grants?.variables?.[ask.mode]?.includes(ask.variable);
+    if (had && !asked.has(`${ask.mode}:${ask.variable}`)) grants.variables[ask.mode] = [...new Set([...grants.variables[ask.mode], ask.variable])].sort();
+  }
+  return { ...grants, scenes: [...(old.grants?.scenes ?? [])] };
 }
 
 /**
@@ -82,7 +109,7 @@ function toItem(prepared: PreparedPlugin, doc: LogicalDocument, requiredBy?: str
  */
 export async function planInstall(io: PluginManagerIo, doc: LogicalDocument, lock: PluginLock, src: InstallSource, root: string): Promise<InstallPlan> {
   const main = await prepareSource(io, src);
-  const items: PlanItem[] = [toItem(main, doc)];
+  const items: PlanItem[] = [toItem(main, doc, lock)];
   const seen = new Set([main.id]);
   const queue: PreparedPlugin[] = [main];
   let catalog: Awaited<ReturnType<typeof loadOfficialCatalog>> | undefined;
@@ -101,7 +128,7 @@ export async function planInstall(io: PluginManagerIo, doc: LogicalDocument, loc
       }
       const prepared = await prepareFromCatalog(io, dep, range, catalog);
       seen.add(dep);
-      items.push(toItem(prepared, doc, cur.id));
+      items.push(toItem(prepared, doc, lock, cur.id));
       queue.push(prepared);
     }
   }
@@ -161,7 +188,20 @@ export const accessSentences = (plan: InstallPlan, decisions: Decisions): string
  * as concessões aprovadas, e o `access` das variáveis liberadas. O lock e o pacote guardado vão para o
  * disco ao lado. Depois, plugin `local` só executa quando a máquina confirma (`trust.ts`).
  */
-export async function commitInstall(store: DocumentStore, io: PluginManagerIo, root: string, plan: InstallPlan, decisions: Decisions): Promise<void> {
+export async function commitInstall(
+  store: DocumentStore,
+  io: PluginManagerIo,
+  root: string,
+  plan: InstallPlan,
+  decisions: Decisions,
+  /** Plugins cuja migração destrutiva o autor confirmou. */
+  confirmed: ReadonlySet<string> = new Set(),
+): Promise<void> {
+  const unconfirmed = plan.items.find((i) => i.destructive && !confirmed.has(i.prepared.id));
+  if (unconfirmed) {
+    const id = unconfirmed.prepared.id;
+    throw new PluginInstallError('conflict', `A atualização de ${id} apaga parte da configuração e precisa de confirmação.`, id);
+  }
   for (const { prepared } of plan.items) {
     if (prepared.vendorPath) await io.bytes.writeBytes(joinPath(root, prepared.vendorPath), prepared.bytes);
   }
@@ -178,13 +218,15 @@ export async function commitInstall(store: DocumentStore, io: PluginManagerIo, r
   for (const item of plan.items) {
     const { prepared, request } = item;
     const decision = decisions[prepared.id] ?? item.initial;
-    const old = existingOf(doc, prepared.id) as Record<string, unknown> | undefined;
+    const old = existingOf(doc, prepared.id) as (ExistingEntry & { enabled?: boolean }) | undefined;
+    const config = migrateConfig(old?.config ?? {}, item.migrations);
+    const granted = grantsFor(request, decision);
     const entry = {
       version: `^${prepared.version}`,
       source: prepared.source,
-      enabled: (old?.enabled as boolean | undefined) ?? true,
-      grants: grantsFor(request, decision),
-      config: (old?.config as Record<string, unknown> | undefined) ?? {},
+      enabled: old?.enabled ?? true,
+      grants: old ? keepGrants(granted, old, item, config, doc) : granted,
+      config,
     };
     push([{ op: old ? 'replace' : 'add', path: ptr(prepared.id), value: entry }]);
     push(accessOperations(doc, request, decision));

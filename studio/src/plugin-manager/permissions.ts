@@ -131,8 +131,14 @@ export function accessChangesFor(req: PermissionRequest, decision: PermissionDec
   return [...new Set(req.variables.filter((v) => v.accessChange && approved.has(variableKey(v))).map((v) => v.accessChange!))];
 }
 
+export interface Grants {
+  capabilities: string[];
+  variables: { read: string[]; write: string[] };
+  scenes: string[];
+}
+
 /** O `grants` de `plugins.json` para a decisão (SDK §4.1). Nada além do que foi pedido. */
-export function grantsFor(req: PermissionRequest, decision: PermissionDecision): Record<string, unknown> {
+export function grantsFor(req: PermissionRequest, decision: PermissionDecision): Grants {
   const asked = new Set(req.capabilities.map((c) => c.capability));
   const approved = new Set(decision.variables);
   const pick = (mode: AccessMode): string[] =>

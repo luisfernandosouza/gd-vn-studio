@@ -766,6 +766,7 @@
     "studio/plugins/wants_read": "此外掛想讀取 {name}",
     "studio/plugins/wants_write": "此外掛想修改 {name}",
     "studio/plugins/var_missing": "（該變數在此專案中不存在）",
+    "studio/plugins/migration_destructive": "{name} 的新版本會刪除部分已儲存的設定。我確認。",
     "studio/plugins/deferred": "在外掛設定中選擇的變數，會在你選擇時再請求權限。",
     "studio/plugins/err_repo": "請按「擁有者/名稱」的格式填寫儲存庫，例如 acme/cards。",
     "studio/plugins/installed_notice": "已安裝 {name}。",
