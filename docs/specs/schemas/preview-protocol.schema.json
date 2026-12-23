@@ -1296,6 +1296,12 @@
           ],
           "description": "Onde ficam saves, perfil e configurações do Preview: memory (padrão) ou a pasta .vnstudio/preview/user/ do projeto (spec 07 §1.4)."
         },
+        "plugin_packs": {
+          "type": "object",
+          "description": "Pacote (.pck) de cada plugin, por namespace: caminho absoluto na janela, URL /project/preview/plugins/ no painel. O runtime monta cada um em res://vn_plugins/<namespace>/ (spec 07 §1.3).",
+          "propertyNames": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$" },
+          "additionalProperties": { "type": "string" }
+        },
         "user_files": {
           "type": "object",
           "description": "Só no painel com user_data 'project' (spec 07 §1.4): o conteúdo atual de .vnstudio/preview/user/, caminho relativo → bytes em base64. O VNStorage do runtime começa com esses arquivos na memória.",
@@ -1801,6 +1807,12 @@
     "Preview_reload_plugins_params": {
       "type": "object",
       "properties": {
+        "plugin_packs": {
+          "type": "object",
+          "description": "Pacote (.pck) de cada plugin, por namespace: caminho absoluto na janela, URL /project/preview/plugins/ no painel. O runtime monta cada um em res://vn_plugins/<namespace>/ (spec 07 §1.3).",
+          "propertyNames": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$" },
+          "additionalProperties": { "type": "string" }
+        },
         "ids": {
           "type": "array",
           "items": {

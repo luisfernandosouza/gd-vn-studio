@@ -81,6 +81,8 @@ export interface PreviewSessionOptions {
   /** "Manter saves do Preview" (PP §1.4). */
   keepSaves?: boolean;
   locale?: string;
+  /** Pacote (`.pck`) de cada plugin ativo, por namespace, no lugar que o runtime lê (PP §1.3). Gera o que mudou. */
+  pluginPacks?: (warn: (message: string) => void) => Promise<Record<string, string>>;
   compile?: CompileOptions;
   /** Relógio dos tempos de recarga (testes). */
   now?: () => number;
@@ -127,6 +129,8 @@ export class PreviewSession {
   private readonly listeners = new Set<() => void>();
   private compiled: CompiledBundle | null = null;
   private queue: Promise<unknown> = Promise.resolve();
+  /** Os pacotes que o runtime montou. */
+  private packs: Record<string, string> = {};
   private latest: ProjectInput | null = null;
   private disposed = false;
   private readonly now: () => number;
@@ -208,7 +212,9 @@ export class PreviewSession {
     const keep = this.o.keepSaves === true;
     // Na janela o runtime grava os saves direto em `--vn-user-dir` e lê o bundle por caminho (PP §1.2, §1.4).
     const inWindow = this.o.urls.bundlePath !== undefined;
+    this.packs = (await this.buildPacks()) ?? {};
     const result = await this.client.request('preview.load', {
+      ...(Object.keys(this.packs).length ? { plugin_packs: this.packs } : {}),
       ...(inWindow ? { bundle_path: this.o.urls.bundlePath } : { bundle_url: this.o.urls.bundleUrl }),
       assets_base: this.o.urls.assetsBase,
       ...(this.o.locale ? { locale: this.o.locale } : {}),
@@ -278,6 +284,7 @@ export class PreviewSession {
     await writeBundleFiles(this.o.fs, this.o.root, compiled);
     this.compiled = compiled;
     const result = await this.client.request('preview.reload', { ...(this.o.urls.bundlePath !== undefined ? { bundle_path: this.o.urls.bundlePath } : { bundle_url: this.o.urls.bundleUrl }), changed: changedFiles(changed) });
+    await this.sendChangedPacks();
     const ms = this.now() - t0;
     const r = this.snap.reloads;
     this.set({
@@ -285,6 +292,38 @@ export class PreviewSession {
       reloads: { ...r, full: r.full + 1, sinceFull: 0, lastMs: ms, lastResumed: result.resumed, lastKind: 'full', lastFullReason: reason },
     });
     return { kind: 'full', reason, ms, resumed: result.resumed };
+  }
+
+  // ------------------------------------------------------------------------------------------ plugins
+
+  /** "Recarregar do disco": o código de plugin que mudou vai num pacote novo (PP §1.3). */
+  refreshPlugins(): Promise<void> {
+    const run = this.queue.then(() => this.sendChangedPacks());
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  /** Falha ao empacotar não derruba o Preview: o log diz, e o resto do jogo segue. */
+  private async buildPacks(): Promise<Record<string, string> | undefined> {
+    try {
+      return await this.o.pluginPacks?.((message) => this.log('warning', 'studio', message));
+    } catch (err) {
+      this.log('error', 'studio', `os plugins não entraram no Preview: ${err instanceof Error ? err.message : String(err)}`);
+      return undefined;
+    }
+  }
+
+  private async sendChangedPacks(): Promise<void> {
+    const packs = await this.buildPacks();
+    if (!packs) return;
+    const changed = Object.keys(packs).filter((ns) => packs[ns] !== this.packs[ns]);
+    if (changed.length === 0) return;
+    await this.client.request('preview.reload_plugins', {
+      ids: changed as [string, ...string[]],
+      plugin_packs: Object.fromEntries(changed.map((ns) => [ns, packs[ns]!])),
+    });
+    this.packs = { ...this.packs, ...packs };
+    this.log('info', 'studio', `plugins recarregados: ${changed.join(', ')}`);
   }
 
   // ------------------------------------------------------------------------------------------ métodos do §3

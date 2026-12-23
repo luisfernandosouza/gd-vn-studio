@@ -56,3 +56,9 @@ export async function previewWindowRunning(): Promise<boolean> {
 export async function closePreviewWindow(): Promise<void> {
   if (isTauri()) await invoke('preview_window_close');
 }
+
+/** O Godot embutido empacota a cópia do plugin em `.vnstudio/preview/plugins/<name>.pck` (PP §1.3). */
+export async function packPreviewPlugin(root: string, name: string, namespace: string): Promise<void> {
+  if (!isTauri()) throw new Error('empacotar plugins só existe no app do Studio');
+  await invoke('preview_pack_plugin', { root, name, namespace });
+}

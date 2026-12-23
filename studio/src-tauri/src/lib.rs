@@ -76,6 +76,22 @@ fn resource_dir(app: &tauri::AppHandle) -> PathBuf {
         .unwrap_or_else(|_| PathBuf::from("."))
 }
 
+/// Empacota um plugin para o Preview, fora da thread da interface (PP §1.3).
+#[tauri::command]
+async fn preview_pack_plugin(
+    app: tauri::AppHandle,
+    root: String,
+    name: String,
+    namespace: String,
+) -> Result<(), String> {
+    let (godot, _) = preview_window::locate(&resource_dir(&app));
+    tauri::async_runtime::spawn_blocking(move || {
+        preview_window::pack_plugin(&godot, Path::new(&root), &name, &namespace)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// O Godot embutido e o `runtime-preview.pck` existem? Sem eles o botão "Abrir em janela" fica desligado.
 #[tauri::command]
 fn preview_window_available(app: tauri::AppHandle) -> bool {
@@ -154,6 +170,7 @@ pub fn run() {
             preview_window_open,
             preview_window_running,
             preview_window_close,
+            preview_pack_plugin,
             export_native::export_run_build,
             export_native::export_default_out_dir,
             export_native::export_path_exists,

@@ -35,6 +35,8 @@ export interface PreviewUrls {
   bundleUrl: string;
   /** Só na janela (PP §1.2, §1.3): `bundle_path`, pasta absoluta do bundle. Com ele, o `load` usa `bundle_path` no lugar de `bundle_url`. */
   bundlePath?: string;
+  /** Onde o runtime lê os `.pck` dos plugins (`plugin_packs`): URL no painel, pasta na janela. Termina no separador. */
+  pluginsBase?: string;
 }
 
 export function previewUrls(platform: PreviewPlatform): PreviewUrls {
@@ -44,6 +46,7 @@ export function previewUrls(platform: PreviewPlatform): PreviewUrls {
     runtimePage: `${origin}${PREVIEW_PREFIXES.runtime}index.html`,
     assetsBase: `${origin}${PREVIEW_PREFIXES.assets}`,
     bundleUrl: `${origin}${PREVIEW_PREFIXES.bundle}`,
+    pluginsBase: `${origin}/project/preview/plugins/`,
   };
 }
 
@@ -65,5 +68,6 @@ export function windowUrls(root: string): PreviewUrls {
     assetsBase: join('assets'),
     bundleUrl: '',
     bundlePath: join('.vnstudio', 'preview', 'narrative'),
+    pluginsBase: `${join('.vnstudio', 'preview', 'plugins')}${sep}`,
   };
 }
