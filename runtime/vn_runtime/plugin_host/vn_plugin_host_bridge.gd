@@ -168,7 +168,9 @@ func subscribe(pattern: String, callback: Callable) -> int:
 	var h := _host()
 	if m == null or m.events == null or h == null or h.is_faulted(_ns):
 		return 0
-	return m.events.on(pattern, callback, _ns)
+	var id := m.events.on(pattern, callback, _ns)
+	_subs.append({"id": id, "token": _activity_token()})
+	return id
 
 
 func unsubscribe(subscription_id: int) -> void:
@@ -241,7 +243,70 @@ func profile_get_records(board: StringName) -> Array[Dictionary]:
 # O adaptador do Plugin Host (VNPluginBridge) monta VNSound e VNRandom; aqui só entram
 # dados e nós do runtime, para este arquivo não depender do addon.
 
-var _sounds: Array[AudioStreamPlayer] = []
+# Posse do que o plugin cria (PLG-09, PLG-12). Cada item leva o token da atividade em que nasceu, ou -1 se
+# nasceu fora de atividade: o da atividade sai quando ela termina, o resto quando o plugin sai.
+var _overlays: Array[Dictionary] = []  # [{ node, token }]
+var _sounds: Array[Dictionary] = []    # [{ player, token }]
+var _subs: Array[Dictionary] = []      # [{ id, token }]
+
+
+func _activity_token() -> int:
+	var h := _host()
+	return -1 if h == null or not h.has_method(&"activity_token_of") else int(h.call(&"activity_token_of", _ns))
+
+
+## Libera o que a atividade [param token] criou. Numa atividade concluída os sons terminam de tocar
+## ([param keep_sounds]): os do plugin são todos avulsos, sem laço.
+func release_activity(token: int, keep_sounds: bool) -> void:
+	_release(func(item: Dictionary) -> bool: return item.token == token, keep_sounds)
+
+
+## Libera tudo o que o plugin criou (faulted, falha de carga, shutdown).
+func release_all() -> void:
+	_release(func(_item: Dictionary) -> bool: return true, false)
+
+
+func _release(mine: Callable, keep_sounds: bool) -> void:
+	for item in _overlays.filter(mine):
+		var node: Variant = item.node
+		if is_instance_valid(node):
+			remove_overlay(node)
+			node.queue_free()
+	_overlays = _overlays.filter(func(i): return not mine.call(i) and is_instance_valid(i.node))
+	var kept: Array[Dictionary] = []
+	for item in _sounds:
+		var p: Variant = item.player
+		if not is_instance_valid(p):
+			continue
+		if mine.call(item) and not keep_sounds:
+			_stop(p)
+		else:
+			kept.append(item)
+	_sounds = kept
+	var m := _modules()
+	for item in _subs.filter(mine):
+		if m != null and m.events != null:
+			m.events.off(item.id)
+	_subs = _subs.filter(func(i): return not mine.call(i))
+
+
+func stop_sound(p: AudioStreamPlayer, fade: float) -> void:
+	_stop(p, fade)
+
+
+static func _stop(p: AudioStreamPlayer, fade: float = 0.0) -> void:
+	var channel := p.get_parent()
+	if channel is VNAudioChannel:
+		(channel as VNAudioChannel).stop_sound(p, fade)
+	else:
+		p.stop()
+
+
+## Pausa os sons do plugin junto com o minijogo.
+func set_sounds_paused(paused: bool) -> void:
+	for item in _sounds:
+		if is_instance_valid(item.player):
+			item.player.stream_paused = paused
 
 
 func get_locale() -> String:
@@ -386,14 +451,15 @@ func play_sound_player(asset: String, channel: StringName, volume: float) -> Aud
 		return null
 	var p := m.audio.play(asset, channel, volume)
 	if p != null:
-		_sounds.append(p)
+		_sounds = _sounds.filter(func(i): return is_instance_valid(i.player) and (i.player.playing or i.player.stream_paused))
+		_sounds.append({"player": p, "token": _activity_token()})
 	return p
 
 
 func stop_sounds(fade: float) -> void:
-	for p in _sounds:
-		if is_instance_valid(p) and p.playing:
-			p.stop()
+	for item in _sounds:
+		if is_instance_valid(item.player):
+			_stop(item.player, fade)
 	_sounds.clear()
 
 
@@ -405,6 +471,7 @@ func add_overlay(node: Node) -> bool:
 	if layer == null:
 		return false
 	layer.add_child(node)
+	_overlays.append({"node": node, "token": _activity_token()})
 	return true
 
 

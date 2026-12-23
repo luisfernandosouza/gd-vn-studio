@@ -23,7 +23,24 @@ const FISHING_SRC := """extends VNRuntimePlugin
 var handle: VNActivityHandle
 var starts := []
 var cancels := []
+var ctx: VNPluginContext
+var heard := []
+var overlays := []
+func _vn_init(c: VNPluginContext) -> void:
+	ctx = c
+func keep_hud() -> void:
+	overlays.append(ctx.ui.push_overlay(_scene()))
+	ctx.narrative.events.on("test.*", func(n, _p, _s): heard.append("fora:" + n))
+func _scene() -> PackedScene:
+	var s := PackedScene.new()
+	var node := Control.new()
+	s.pack(node)
+	node.free()
+	return s
 func _vn_start_activity(activity_id: StringName, params: Dictionary, h: VNActivityHandle) -> void:
+	if ctx.ui.has_method("push_overlay") and overlays.size() > 0:
+		overlays.append(ctx.ui.push_overlay(_scene()))
+		ctx.narrative.events.on("test.*", func(n, _p, _s): heard.append("atividade:" + n))
 	handle = h
 	starts.append([activity_id, params.duplicate(), h.mode])
 func _vn_cancel_activity(h: VNActivityHandle) -> void:
@@ -46,6 +63,7 @@ func _init() -> void:
 		"min_fps_e_input_capture", "sem_input_capture", "pausa_congela_plugin_e_timeout",
 		"timeout_falha_para_on_error", "pular_pela_pausa_chama_cancel_depois_do_handle",
 		"voltar_ao_titulo_cancela", "modo_livre_sem_timeout",
+		"sessao_libera_o_que_a_atividade_criou", "sessao_libera_tudo_ao_sair", "sessao_para_os_sons_ao_pular",
 	]:
 		_run(t)
 	print("%d/%d testes de atividades passaram." % [_passed, _passed + _failed])
@@ -266,6 +284,85 @@ func test_pausa_congela_plugin_e_timeout() -> String:
 	var done := m.plugins.current_activity().is_empty()
 	host.detach()
 	return "" if done else "no limite a atividade deveria terminar"
+
+
+## Telas e assinaturas criadas durante a atividade saem com ela; o que o plugin criou antes fica.
+func test_sessao_libera_o_que_a_atividade_criou() -> String:
+	var c := _case("plugin_resultado_e_outcome")
+	var m := _game([{"id": "l", "type": "line", "text": "a"}] + c.scene.nodes, c.variables, {},
+		["runtime:input.capture", "runtime:ui.overlay", "runtime:events.subscribe"])
+	var host := m.plugins as VNPluginHostImpl
+	var p := _plugin(m)
+	m.stage.attach(root)
+	p.keep_hud()
+	var layer := m.stage.get_layer(VNLayers.PLUGIN_OVERLAYS)
+	if layer == null:
+		return "stage sem a camada de plugins"
+	(m.stage as FakeStage).press_advance()
+	if layer.get_child_count() != 2:
+		return "esperava HUD e tela da atividade, há %d" % layer.get_child_count()
+	m.engine.set_paused(true)
+	if layer.process_mode != Node.PROCESS_MODE_DISABLED:
+		return "a pausa deveria parar as telas do plugin"
+	m.engine.set_paused(false)
+	if layer.process_mode != Node.PROCESS_MODE_INHERIT:
+		return "despausar devolve o processamento das telas"
+	host.cancel_activity(VNPluginHost.STATUS_SKIPPED)
+	if layer.get_child_count() != 1 or layer.get_child(0) != p.overlays[0]:
+		return "só a tela criada fora da atividade deveria ficar"
+	m.events.drain()
+	p.heard.clear()
+	m.events.emit("test.ping", {}, "test")
+	m.events.drain()
+	var err := "" if p.heard == ["fora:test.ping"] else "assinaturas depois do pulo: %s" % [p.heard]
+	m.stage.detach()
+	return err
+
+
+## Pulo, falha e shutdown calam os sons da atividade; numa atividade concluída eles terminam de tocar.
+func test_sessao_para_os_sons_ao_pular() -> String:
+	var channel := VNAudioChannel.new(&"sfx")
+	root.add_child(channel)
+	var bridge := preload("res://vn_runtime/plugin_host/vn_plugin_host_bridge.gd").new(VNPluginHostImpl.new(), &"fishing")
+	var p := channel.play_one_shot(AudioStreamGenerator.new())
+	bridge._sounds.append({"player": p, "token": 7})
+	bridge.release_activity(7, true)
+	if channel.players().size() != 1:
+		return "atividade concluída não corta o som"
+	bridge.release_activity(7, false)
+	var left := channel.players().size()
+	channel.free()
+	return "" if left == 0 else "o som continuou depois do pulo"
+
+
+func test_sessao_libera_tudo_ao_sair() -> String:
+	var c := _case("plugin_resultado_e_outcome")
+	var caps := ["runtime:ui.overlay", "runtime:events.subscribe"]
+	for end in ["shutdown", "faulted"]:
+		var m := _game(c.scene.nodes, c.variables, {}, caps)
+		var host := m.plugins as VNPluginHostImpl
+		var p := _plugin(m)
+		m.stage.attach(root)
+		p.keep_hud()
+		var layer := m.stage.get_layer(VNLayers.PLUGIN_OVERLAYS)
+		if layer == null:
+			return "stage sem a camada de plugins"
+		var heard: Array = p.heard
+		if end == "shutdown":
+			host.shutdown()
+		else:
+			for i in VNPluginHost.FAULT_THRESHOLD:
+				host.report_error(&"fishing", "x")
+		if layer.get_child_count() != 0:
+			return "%s: ficaram %d telas" % [end, layer.get_child_count()]
+		m.events.drain()
+		heard.clear()
+		m.events.emit("test.ping", {}, "test")
+		m.events.drain()
+		if not heard.is_empty():
+			return "%s: ficaram assinaturas %s" % [end, heard]
+		m.stage.detach()
+	return ""
 
 
 func test_timeout_falha_para_on_error() -> String:

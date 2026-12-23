@@ -108,6 +108,7 @@ var _init_ns: StringName = &""         # plugin em _vn_init (erro de script = fa
 var _init_failed := false
 var _sdk_scripts: Dictionary = {}       # class_name → Script ou null
 var _adapter_script: GDScript = null
+var _bridge_cores: Dictionary = {}       # ns → [ponte de vn_plugin_host_bridge.gd], dona do que o plugin cria
 
 ## Subclasse de VNPluginBridge que repassa tudo para vn_plugin_host_bridge.gd.
 const _ADAPTER_SOURCE := """extends VNPluginBridge
@@ -155,8 +156,8 @@ func play_sound(asset: String, channel: StringName, volume: float) -> VNSound:
 	var p: AudioStreamPlayer = _core.play_sound_player(asset, channel, volume)
 	if p == null:
 		return null
-	return VNSound.create(func(_fade: float) -> void:
-		if is_instance_valid(p): p.stop(),
+	return VNSound.create(func(fade: float) -> void:
+		if is_instance_valid(p): _core.stop_sound(p, fade),
 		func() -> bool: return is_instance_valid(p) and p.playing)
 func stop_sounds(fade: float) -> void: _core.stop_sounds(fade)
 func add_overlay(node: Node) -> bool: return _core.add_overlay(node)
@@ -323,8 +324,11 @@ func shutdown() -> void:
 		cancel_activity(STATUS_CANCELLED)
 	for ns in _order:
 		_invoke(StringName(ns), &"_vn_shutdown", [], true)
+	for ns in _plugins:
+		_release_plugin(StringName(ns))
 	for ns in _order:
 		_free_instance(_plugins[ns])
+	_bridge_cores.clear()
 	_drain_script_errors()
 	_remove_logger()
 	_plugins.clear()
@@ -591,6 +595,7 @@ func cancel_activity(status: StringName) -> void:
 		report_error(act.plugin, "timeout da atividade %s" % act.activity)
 	_close_handle(act.get("handle"))
 	_invoke(act.plugin, &"_vn_cancel_activity", [act.get("handle")])
+	_release_activity(act, false)
 	var outcome := StringName(act.default_outcome) if status == STATUS_SKIPPED else &""
 	activity_ended.emit(status, outcome, {})
 
@@ -606,8 +611,18 @@ func set_activity_paused(paused: bool) -> void:
 ## o minijogo para junto com a pausa do jogo, e o tempo do timeout também
 ## (RT §5.3 passo 7). A UI do runtime continua rodando.
 func _apply_pause() -> void:
+	var paused: bool = _activity.get("paused", false)
+	var mode := Node.PROCESS_MODE_DISABLED if paused else Node.PROCESS_MODE_INHERIT
 	if _container != null and is_instance_valid(_container):
-		_container.process_mode = Node.PROCESS_MODE_DISABLED if _activity.get("paused", false) else Node.PROCESS_MODE_INHERIT
+		_container.process_mode = mode
+	var m := modules()
+	if m != null and m.stage != null:
+		var layer := m.stage.get_layer(VNLayers.PLUGIN_OVERLAYS)
+		if layer != null:
+			layer.process_mode = mode
+	for cores in _bridge_cores.values():
+		for core in cores:
+			core.set_sounds_paused(paused)
 
 
 func _activity_timeout() -> float:
@@ -1050,6 +1065,9 @@ func make_sdk_bridge(plugin: StringName) -> Object:
 			return null
 		_adapter_script = s
 	var core := HostBridge.new(self, plugin)
+	if not _bridge_cores.has(plugin):
+		_bridge_cores[plugin] = []
+	_bridge_cores[plugin].append(core)
 	var bridge: Object = _adapter_script.new()
 	bridge.call(&"_bind", core)
 	return bridge
@@ -1098,6 +1116,7 @@ func _fail(ns: String, error: String) -> void:
 		id = rec.id
 		rec.status = &"failed"
 		rec.last_error = error
+		_release_plugin(StringName(ns))
 		_free_instance(rec)
 	if _order.has(ns):
 		_order.remove_at(_order.find(ns))
@@ -1216,15 +1235,16 @@ func _set_faulted(plugin: StringName, error: String) -> void:
 	var rec: Dictionary = _plugins[String(plugin)]
 	rec.faulted = true
 	push_warning("[vn_plugin %s] faulted: %s" % [rec.id, error])
-	var m := modules()
-	if m != null and m.events != null:
-		m.events.off_owner(plugin)
 	if not _activity.is_empty() and _activity.plugin == plugin:
 		var act := _activity
 		_activity = {}
+		_apply_pause()
 		_close_handle(act.get("handle"))
 		_invoke(plugin, &"_vn_cancel_activity", [act.get("handle")], true)
+		_release_plugin(plugin)
 		activity_ended.emit(STATUS_FAILED, &"", {})
+	else:
+		_release_plugin(plugin)
 	plugin_faulted.emit(plugin, error)
 
 
@@ -1242,9 +1262,33 @@ func _report_wrong_thread(plugin: StringName, call: String) -> void:
 
 
 func _end_activity(status: StringName, outcome: StringName, payload: Dictionary) -> void:
+	var act := _activity
 	_activity = {}
 	_apply_pause()
+	_release_activity(act, status == STATUS_COMPLETED)
 	activity_ended.emit(status, outcome, payload)
+
+
+## Todo fim de atividade passa por aqui: telas, sons e assinaturas criados durante ela saem com ela.
+func _release_activity(act: Dictionary, completed: bool) -> void:
+	if act.is_empty():
+		return
+	for core in _bridge_cores.get(act.plugin, []):
+		core.release_activity(act.token, completed)
+
+
+## Tudo o que o plugin criou, mais os ouvintes dele no Event Bus.
+func _release_plugin(ns: StringName) -> void:
+	for core in _bridge_cores.get(ns, []):
+		core.release_all()
+	var m := modules()
+	if m != null and m.events != null:
+		m.events.off_owner(ns)
+
+
+## Token da atividade em curso, se é do plugin [param ns]; -1 caso contrário.
+func activity_token_of(ns: StringName) -> int:
+	return _activity.token if not _activity.is_empty() and _activity.plugin == ns else -1
 
 
 func _activity_decl(ns: StringName, act: String) -> Dictionary:
