@@ -70,7 +70,7 @@ func _initialize() -> void:
 		"voltar_ao_titulo_cancela", "modo_livre_sem_timeout", "params_recebem_os_defaults",
 		"sessao_libera_o_que_a_atividade_criou", "sessao_libera_tudo_ao_sair", "sessao_para_os_sons_ao_pular",
 		"sessao_recargas_nao_acumulam", "sessao_recusa_depois_de_faulted",
-		"sem_capture_o_overlay_nao_recebe_entrada", "rng_da_atividade_segue_a_semente", "subscribes_limita",
+		"sem_capture_o_overlay_nao_recebe_entrada", "rng_da_atividade_segue_a_semente", "rng_do_jogo_novo_e_do_save", "subscribes_limita",
 	]:
 		await _run(t)
 	print("%d/%d testes de atividades passaram." % [_passed, _passed + _failed])
@@ -123,8 +123,30 @@ func _write_plugin(capabilities: Array, min_fps := 30, with_schema := false) -> 
 	f.close()
 
 
+## Partida pela via real: [code]new_game()[/code] semeia, [code]ctx.rng[/code] e [code]handle.rng[/code] seguem a
+## semente, e salvar e carregar no meio não muda os sorteios seguintes.
+func test_rng_do_jogo_novo_e_do_save() -> String:
+	var c := _case("plugin_resultado_e_outcome")
+	var games := []
+	for reload in [false, true]:
+		var m := _game(c.scene.nodes, c.variables, {"reproducible_rng": true}, ["runtime:input.capture"], "00000000000000aa")
+		var p := _plugin(m)
+		if not m.rng.is_seeded():
+			return "o jogo novo não semeou"
+		var draws := [p.ctx.rng.randi_range(0, 1000000), p.handle.rng.randi_range(0, 1000000)]
+		if reload:
+			var state := {"rng": m.engine.snapshot().get("rng")}
+			m.rng.new_game("00000000000000cc")    # outro jogo no meio
+			var problem := m.rng.restore(state.rng)
+			if not problem.is_empty():
+				return problem
+		draws.append(p.ctx.rng.randi_range(0, 1000000))
+		games.append(draws)
+	return "" if games[0] == games[1] else "sorteios: %s" % [games]
+
+
 ## Cena com o nó plugin, capítulo ch1, variáveis do caso e o plugin carregado; começa o jogo.
-func _game(nodes: Array, variables: Dictionary, settings := {}, capabilities := ["runtime:input.capture"]) -> VNModules:
+func _game(nodes: Array, variables: Dictionary, settings := {}, capabilities := ["runtime:input.capture"], seed_hex := "") -> VNModules:
 	_write_plugin(capabilities)
 	var m := VNFakeModules.create()
 	for id in [&"engine", &"conditions", &"state", &"variables", &"events"]:
@@ -153,6 +175,9 @@ func _game(nodes: Array, variables: Dictionary, settings := {}, capabilities := 
 	var seen := []
 	m.events.on("sys.*", func(name: String, _payload, _source): seen.append(name), &"test")
 	m.set_meta("seen", seen)
+	if settings.get("reproducible_rng", false):
+		m.rng.configure(true)
+		m.rng.next_seed = seed_hex
 	m.engine.new_game()
 	return m
 

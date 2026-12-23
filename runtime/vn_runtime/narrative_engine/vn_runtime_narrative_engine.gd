@@ -129,11 +129,15 @@ func snapshot() -> Dictionary:
 		scene = {"id": _scene, "node": _node, "used_hotspots": _used_hotspots.duplicate()}
 		if _activity_index > 0:
 			scene["activity_index"] = _activity_index
-	return {
+	var out := {
 		"chapter": null if _chapter.is_empty() else {"id": _chapter, "entered_at": _chapter_entered_at},
 		"scene": scene,
 		"backlog": _backlog.duplicate(true),
 	}
+	var rng: Variant = modules().rng.to_save() if modules() != null else null
+	if rng != null:
+		out["rng"] = rng    # RT §8.1: só com settings.reproducible_rng
+	return out
 
 
 func _set_phase(p: StringName) -> void:
@@ -158,7 +162,8 @@ func new_game() -> void:
 	m.stage.clear()    # o palco passa entre cenas, nunca entre partidas (RT §5.4)
 	m.variables.reset_game()                                   # 1
 	m.variables.apply_profile(m.saves.profile().get("variables", {}))   # 2
-	m.scheduler.reset_history()                                # 3 (o RNG reproduzível é do M1-08)
+	m.scheduler.reset_history()                                # 3
+	m.rng.new_game()
 	m.plugins.notify_game_started(true)                        # 4
 	_emit_sys("sys.game_started", {"new_game": true})          # 5
 	_enter_chapter(String(_project.get("start_chapter", "")))  # 6
@@ -175,6 +180,7 @@ func preview_start_at(chapter: String, scene: String, node: String = "") -> void
 	m.variables.reset_game()
 	m.variables.apply_profile(m.saves.profile().get("variables", {}))
 	m.scheduler.reset_history()
+	m.rng.new_game()
 	m.plugins.notify_game_started(true)
 	_emit_sys("sys.game_started", {"new_game": true})
 	var chapter_id := chapter if not chapter.is_empty() else String(_project.get("start_chapter", ""))

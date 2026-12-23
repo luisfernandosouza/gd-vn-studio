@@ -11,9 +11,24 @@ export const ROOT = '/jogo';
 export const CATALOG_URL = 'https://catalog.test/official.json';
 export const FISHING_URL = 'https://github.com/luisfernandosouza/gd-vn-studio/releases/download/plugin-fishing-v1.0.0/vnstudio.fishing-1.0.0.vnplugin';
 
+/** Completa o que o schema do manifesto exige e o teste não precisa escrever. */
+function completeManifest(manifest: Record<string, unknown>): Record<string, unknown> {
+  return {
+    manifest_version: 1,
+    name: manifest.id,
+    license: 'MIT',
+    default_locale: 'en',
+    sdk: { runtime: '^1.0.0', editor: '^1.0.0' },
+    compatibility: { runtime: '^1.0.0' },
+    targets: ['runtime'],
+    entrypoints: { runtime: 'runtime/main.gd' },
+    ...manifest,
+  };
+}
+
 /** Um `.vnplugin` mínimo (ZIP com `plugin.json` na raiz). */
 export function makePackage(manifest: Record<string, unknown>, files: Record<string, string> = {}): Uint8Array {
-  return zipSync({ 'plugin.json': strToU8(JSON.stringify(manifest)), 'README.md': strToU8('# plugin\n'), ...Object.fromEntries(Object.entries(files).map(([name, text]) => [name, strToU8(text)])) });
+  return zipSync({ 'plugin.json': strToU8(JSON.stringify(completeManifest(manifest))), 'README.md': strToU8('# plugin\n'), ...Object.fromEntries(Object.entries(files).map(([name, text]) => [name, strToU8(text)])) });
 }
 
 export const fishingManifest = {
@@ -101,7 +116,10 @@ export async function netWithFishing(extraManifests: Record<string, unknown>[] =
     const bytes = makePackage(m, extraFiles[String(m.id)]);
     const url = `https://example.test/${String(m.id)}-${String(m.version)}.vnplugin`;
     net.files.set(url, bytes);
-    plugins.push({ id: String(m.id), namespace: String(m.namespace), versions: [{ version: String(m.version), url, integrity: await sriSha256(bytes), state: 'published', trust: 'official' }] });
+    const version = { version: String(m.version), url, integrity: await sriSha256(bytes), state: 'published', trust: 'official' };
+    const known = plugins.find((p) => p.id === m.id);
+    if (known) known.versions.push(version);
+    else plugins.push({ id: String(m.id), namespace: String(m.namespace), versions: [version] });
   }
   net.json(CATALOG_URL, { catalog_version: 1, plugins });
   return { net, fishing };

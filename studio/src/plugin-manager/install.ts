@@ -2,10 +2,14 @@ import type { PluginLock } from '@vnstudio/plugin-schema';
 import { maxSatisfying, satisfies } from 'semver';
 import { applyPatch, withTests, type DocumentStore, type LogicalDocument, type Operation } from '../document';
 import { tryCreateAutoPoint } from '../history/points';
+import { compatibilityProblems } from '../../../cli/src/plugins/compat';
+import { version as STUDIO_VERSION } from '../../package.json';
+import { loadValidatorSpecs } from '../validation/specs';
 import { joinPath } from '../project-manager/fs';
 import { PluginInstallError } from './errors';
 import type { PluginManagerIo } from './io';
 import { updateLock, type LockEntry } from './lock';
+import { loadInstalledManifest } from './manage';
 import {
   accessChangesFor,
   accessOperations,
@@ -16,6 +20,7 @@ import {
   type PermissionRequest,
 } from './permissions';
 import { loadOfficialCatalog, prepareFromCatalog, prepareSource, type InstallSource, type PreparedPlugin } from './sources';
+import { confirmTrust } from './trust';
 import { pluginsChanged } from './revision';
 import { lab } from '../document/label';
 
@@ -75,7 +80,7 @@ function toItem(prepared: PreparedPlugin, doc: LogicalDocument, requiredBy?: str
  * Prepara a instalação (baixa, confere o hash, lê o manifesto) e monta o diálogo único: o pedido do
  * plugin e dos que ele exige, em frases. Nada é gravado no projeto até `commitInstall`.
  */
-export async function planInstall(io: PluginManagerIo, doc: LogicalDocument, lock: PluginLock, src: InstallSource): Promise<InstallPlan> {
+export async function planInstall(io: PluginManagerIo, doc: LogicalDocument, lock: PluginLock, src: InstallSource, root: string): Promise<InstallPlan> {
   const main = await prepareSource(io, src);
   const items: PlanItem[] = [toItem(main, doc)];
   const seen = new Set([main.id]);
@@ -100,10 +105,50 @@ export async function planInstall(io: PluginManagerIo, doc: LogicalDocument, loc
       queue.push(prepared);
     }
   }
+  await checkPlan(io, root, lock, items.map((i) => i.prepared));
   const warnings = items.some((i) => i.prepared.trust === 'local')
     ? ['Este plugin não foi revisado pela equipe. Ele pode fazer qualquer coisa no jogo.']
     : [];
   return { items, warnings };
+}
+
+/**
+ * Recusa a instalação que deixaria o projeto quebrado (Plugin SDK §11.1): manifesto fora do schema, faixa de
+ * versão que não serve, namespace repetido ou plugin que depende de outro numa versão que ele não aceita.
+ */
+async function checkPlan(io: PluginManagerIo, root: string, lock: PluginLock, incoming: PreparedPlugin[]): Promise<void> {
+  const refuse = (id: string, message: string): never => {
+    throw new PluginInstallError('conflict', message, id);
+  };
+  const { schemas } = await loadValidatorSpecs();
+  const updated = new Map(incoming.map((p) => [p.id, p]));
+  const versionOf = (id: string): string | undefined => updated.get(id)?.version ?? lock.plugins[id]?.version;
+  for (const p of incoming) {
+    const invalid = schemas.check('plugin.schema.json', p.manifest as never)[0];
+    if (invalid) refuse(p.id, `O plugin ${p.id} tem um plugin.json inválido: ${invalid.path ? `${invalid.path}: ` : ''}${invalid.message}.`);
+    const problem = compatibilityProblems(p.manifest, STUDIO_VERSION)[0];
+    if (problem) refuse(p.id, `O plugin ${p.id} ${p.version} ${problem}.`);
+    const ns = p.manifest.namespace;
+    const taken =
+      Object.entries(lock.plugins).find(([id, e]) => id !== p.id && !updated.has(id) && e.namespace === ns)?.[0] ??
+      incoming.find((o) => o.id !== p.id && o.manifest.namespace === ns)?.id;
+    if (taken) refuse(p.id, `O plugin ${p.id} usa o namespace "${ns}", que já é do plugin ${taken}.`);
+    for (const [dep, range] of Object.entries((p.manifest.dependencies ?? {}) as Record<string, string>)) {
+      const have = versionOf(dep);
+      if (have && !satisfies(have, range)) refuse(p.id, `O plugin ${p.id} precisa de ${dep} ${range}, e o projeto ficaria com a ${have}.`);
+    }
+  }
+  // quem já está no projeto e depende do que vai mudar
+  for (const [id, entry] of Object.entries(lock.plugins)) {
+    const changed = Object.keys(entry.dependencies ?? {}).filter((dep) => updated.has(dep));
+    if (updated.has(id) || !changed.length) continue;
+    const manifest = await loadInstalledManifest(io, root, id, entry);
+    for (const dep of changed) {
+      const range = (manifest?.dependencies as Record<string, string> | undefined)?.[dep];
+      const next = updated.get(dep)!.version;
+      if (range && !satisfies(next, range)) refuse(dep, `O plugin ${id} precisa de ${dep} ${range} e não funcionaria com a ${next}. Atualize ou remova ${id} primeiro.`);
+    }
+  }
 }
 
 /** Frases do que o diálogo vai mudar em `variables.json`, para a decisão dada. */
@@ -167,6 +212,11 @@ export async function commitInstall(store: DocumentStore, io: PluginManagerIo, r
       plugins[prepared.id] = entry;
     }
   });
+  // o pacote do catálogo acabou de ser conferido: registra, para o build valer mesmo sem internet
+  for (const { prepared } of plan.items) {
+    if (prepared.trust === 'local') continue;
+    await confirmTrust(io, root, prepared.id, { version: prepared.version, resolved: prepared.resolved, integrity: prepared.integrity, trust: prepared.trust } as LockEntry);
+  }
   await store.flush();
   pluginsChanged();
 }

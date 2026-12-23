@@ -68,7 +68,7 @@ describe('PluginManager (tela)', () => {
     const { net } = await netWithFishing();
     const io = makeIo(net);
     const store = makeStore(io);
-    await commitInstall(store, io, ROOT, await planInstall(io, store.getState().doc, await readLock(io.fs, ROOT), { kind: 'catalog', id: 'vnstudio.fishing' }), {});
+    await commitInstall(store, io, ROOT, await planInstall(io, store.getState().doc, await readLock(io.fs, ROOT), { kind: 'catalog', id: 'vnstudio.fishing' }, ROOT), {});
     store.applyEdit([{ op: 'add', path: '/plugins/vnstudio.fishing/config', value: { show_tutorial: false } }], { label: 'x' });
     await io.fs.removeFile('/cache/plugins/vnstudio.fishing/1.0.0/vnstudio.fishing-1.0.0.vnplugin');
     const next = makePackage({ ...fishingManifest, version: '1.0.1' });

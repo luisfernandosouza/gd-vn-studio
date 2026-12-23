@@ -55,6 +55,8 @@
     "validator/P019": "O plugin guarda recordes ou dados de perfil sem pedir a permissão para isso ({onde}).",
     "validator/P020": "{onde} abre um minijogo que não existe ou que não pode ser jogado fora da história.",
     "validator/P021": "A pasta ou o arquivo do plugin indicado em {onde} não foi encontrado.",
+    "validator/P022": "O plugin em {onde} não funciona com esta versão do programa.",
+    "validator/P023": "O plugin em {onde} precisa de um plugin ou de uma versão que o projeto não tem.",
     "validator/W001": "Este passo nunca é alcançado.",
     "validator/W002": "Um resultado do minijogo em {onde} não tem destino; a cena segue para o próximo passo.",
     "validator/W003": "Há uma tradução para um texto que não existe mais ({onde}).",

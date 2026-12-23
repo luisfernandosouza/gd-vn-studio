@@ -410,10 +410,26 @@ func theme_color(role: StringName) -> Color:
 	return VNUITheme.color_of(t.data.get("colors", {}).get(String(role)), Color.WHITE)
 
 
-## A fonte do [code]ctx.rng[/code] do plugin (VNGameRng.plugin_stream).
+## A fonte do [code]ctx.rng[/code] do plugin. Busca o fluxo atual a cada sorteio: o contexto é criado na carga do
+## plugin, e um jogo novo ou um save carregado trocam os fluxos do VNGameRng.
 func rng_source(plugin_namespace: StringName) -> Object:
 	var m := _modules()
-	return null if m == null else m.rng.plugin_stream(String(plugin_namespace))
+	return null if m == null else _PluginRng.new(m.rng, String(plugin_namespace))
+
+
+class _PluginRng extends RefCounted:
+	var _rng: VNGameRng
+	var _ns: String
+
+	func _init(rng: VNGameRng, ns: String) -> void:
+		_rng = rng
+		_ns = ns
+
+	func random_int(from: int, to: int) -> int:
+		return _rng.plugin_stream(_ns).random_int(from, to)
+
+	func unit() -> float:
+		return _rng.plugin_stream(_ns).unit()
 
 
 func character_data(character_id: String) -> Dictionary:
@@ -505,6 +521,10 @@ func _ignore_input(node: Node) -> void:
 		(node as Control).focus_mode = Control.FOCUS_NONE
 	if node is BaseButton:
 		(node as BaseButton).shortcut = null
+	if node is CollisionObject2D:
+		(node as CollisionObject2D).input_pickable = false
+	if node is CollisionObject3D:
+		(node as CollisionObject3D).input_ray_pickable = false
 	if not node.is_node_ready():
 		node.ready.connect(_ignore_input.bind(node), CONNECT_ONE_SHOT)
 	node.set_process_input(false)

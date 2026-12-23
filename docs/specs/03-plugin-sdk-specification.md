@@ -155,6 +155,14 @@ Variáveis do próprio namespace não precisam de capacidade.
 | `reviewed` | Catálogo oficial, plugin externo aprovado na revisão. **Reservado para o v2:** no v1 nenhum plugin recebe este nível (§13.2) | Instala e executa |
 | `local` | `path:` (pacote guardado ou plugin embutido) ou GitHub fora do catálogo (no v1, todo plugin de terceiros) | Instala, mas **não executa** até o usuário confirmar explicitamente por projeto (ADD §8.2). A confirmação fica em `.vnstudio/`, por máquina (spec 09 §3.2) |
 
+Como se decide o nível, no Studio e no Build System (o campo `trust` do lock vem com o projeto e não prova nada):
+
+- `official` e `reviewed` só valem quando o índice oficial tem aquele `id`, versão, `integrity` e nível, e a origem é `https://`. `path:` é sempre `local`.
+- A confirmação (`.vnstudio/plugin-trust.json`) leva o `id`, o `integrity` (no embutido, só o `id`) e o identificador desta máquina (`~/.vnstudio/machine-id`), então um arquivo enviado junto com o projeto não vale.
+- O vínculo de desenvolvimento (§12.3) também precisa de confirmação, presa ao caminho da pasta. `vnplugin link` e o botão de confirmação do Plugin Manager a gravam. `link` só vale no lock local; no `plugin-lock.json` é ignorado.
+- O Studio registra a mesma confirmação quando instala um pacote que o catálogo confirmou, para o build funcionar sem internet.
+- O `vnstudio build` e o `vnstudio stage` param (B019) num plugin sem uma coisa nem outra, antes de rodar qualquer código. Na CI, `--trust-plugins` dá a confirmação.
+
 Runtime plugins rodam no processo do Godot e **não são isolados** (ADD §8.2). A verificação de permissões do SDK protege contra erro, não contra código malicioso; contra isso valem revisão, hash e revogação (§13).
 
 ### 4.4. Permissão ligada à configuração
@@ -374,7 +382,7 @@ Contrato entre o nó `plugin` da cena e o código do plugin.
 
 **Declaração** (manifesto): `id`, `name`, `params_schema`, `outcomes` (os nomes `cancelled` e `failed` são reservados, §6.1), `outcome_labels`, `result_schema`, `suggested_effects`, `skippable`, `default_outcome` (obrigatório com `skippable: true`, e deve estar em `outcomes`). Opcional: `min_fps`, a menor taxa de quadros em que a atividade é jogável; o runtime a respeita quando o limite de FPS vem do padrão do projeto, e a escolha explícita do jogador vence (Runtime Spec §5.3, UI Spec §8).
 
-**Textos para o autor.** O Studio gera o formulário da atividade a partir do `params_schema`, então cada propriedade DEVERIA ter `title` e `description`, e cada outcome um rótulo em `outcome_labels` (sem isso, aviso W007 e o Studio mostra o nome técnico). Os textos são escritos no idioma do autor do plugin e traduzidos em `plugin_locales` (`activity/<id>/param/<prop>/title`, `activity/<id>/outcome/<outcome>` etc.). O mesmo vale para `config_schema`.
+**Textos para o autor.** O Studio gera o formulário da atividade a partir do `params_schema`, então cada propriedade DEVERIA ter `title` e `description`, e cada outcome um rótulo em `outcome_labels` (sem isso, aviso W007 e o Studio mostra o nome técnico). Os textos são escritos no idioma do autor do plugin e traduzidos em `plugin_locales` (`activity/<id>/param/<prop>/title`, `activity/<id>/outcome/<outcome>` etc.). O mesmo vale para `config_schema`. Os `params` são conferidos contra o schema antes de os `default` serem preenchidos: um campo em `required` precisa estar escrito, mesmo com `default`.
 
 **Mapeamentos sugeridos.** `suggested_effects` lista efeitos prontos (`label`, `op`, `value` com `{"result": …}`, `variable_type`). O Studio os oferece no inspetor do nó como frases ("Somar a pontuação ÷ 100 em…") e o autor só escolhe a variável do tipo indicado. O resultado é gravado como `on_result.effects` comum, então nada muda no runtime.
 
@@ -593,7 +601,7 @@ Chamado pelo Studio ao atualizar o plugin quando a `config` salva foi criada com
 
 ### 11.1. Versões controladas
 
-Studio, Editor SDK, Runtime SDK, Runtime, Godot, Data Model (`format_version`) e cada plugin — todos em SemVer (ADD §10). O plugin declara faixas em `sdk` e `compatibility`; o Plugin Manager recusa instalar fora das faixas.
+Studio, Editor SDK, Runtime SDK, Runtime, Godot, Data Model (`format_version`) e cada plugin — todos em SemVer (ADD §10). O plugin declara faixas em `sdk` e `compatibility`; o Plugin Manager recusa instalar fora das faixas. A instalação confere também o schema do manifesto, o namespace e se os plugins que dependem dele aceitam a versão nova; o validador e o build repetem a conferência (P022, P023).
 
 ### 11.2. Política de mudanças do SDK
 

@@ -29,6 +29,8 @@ jobs:
         run: python tools/validate.py examples/demo-project examples/fishing-plugin
       - name: Casos do validador
         run: python tools/test_validate.py
+      - name: Faixas SemVer
+        run: python tools/test_semver.py
       - name: Padrões dos schemas
         run: python tools/test_schemas.py
       - name: Vetores de conformidade

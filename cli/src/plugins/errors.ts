@@ -3,13 +3,14 @@
  * (Build System §3.2). Os códigos B0xx e P0xx são os das specs (BS §13, Data Model §11). As falhas do
  * resolvedor que as specs não numeram (conflito, ciclo, dependência desabilitada…) usam um `kind` sem código.
  */
-export type IssueCode = 'B002' | 'B003' | 'B015' | 'P001' | 'P013' | 'P021';
+export type IssueCode = 'B002' | 'B003' | 'B015' | 'B019' | 'P001' | 'P013' | 'P021' | 'P022';
 
 export type IssueKind =
   | 'integrity' // B002
   | 'revoked' // B003
   | 'catalog-offline' // B015 (aviso)
   | 'duplicate-namespace' // P001
+  | 'incompatible' // P022
   | 'link-on-export' // P013
   | 'bad-path' // P021
   | 'conflict'
@@ -22,6 +23,7 @@ export type IssueKind =
   | 'network'
   | 'bad-package'
   | 'bad-lock'
+  | 'untrusted' // B019
   | 'bad-catalog';
 
 export interface DependencyIssue {
@@ -55,7 +57,9 @@ export function issue(
     integrity: 'B002',
     revoked: 'B003',
     'catalog-offline': 'B015',
+    untrusted: 'B019',
     'duplicate-namespace': 'P001',
+    incompatible: 'P022',
     'link-on-export': 'P013',
     'bad-path': 'P021',
   };

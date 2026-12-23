@@ -267,6 +267,7 @@ func _start(p: Dictionary) -> Variant:
 	if p.has("profile") and modules.saves != null and modules.saves.has_method("set_session_profile"):
 		modules.saves.call("set_session_profile", p["profile"])
 	var engine := modules.engine
+	modules.rng.next_seed = String(p.get("seed", ""))
 	if not scene.is_empty():
 		notifier.force_scene(scene)
 	if scene.is_empty():

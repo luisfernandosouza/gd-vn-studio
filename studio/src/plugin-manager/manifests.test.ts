@@ -15,7 +15,7 @@ async function installFishing() {
   const { net } = await netWithFishing();
   const io = makeIo(net);
   const store = makeStore(io);
-  const plan = await planInstall(io, store.getState().doc, await readLock(io.fs, ROOT), { kind: 'catalog', id: 'vnstudio.fishing' });
+  const plan = await planInstall(io, store.getState().doc, await readLock(io.fs, ROOT), { kind: 'catalog', id: 'vnstudio.fishing' }, ROOT);
   await commitInstall(store, io, ROOT, plan, {});
   return { io, store };
 }
@@ -54,11 +54,11 @@ describe('validação com o manifesto de plugin de catálogo', () => {
   });
 
   it('com o manifesto, a atividade do plugin deixa de ser "não declarada" (P002)', async () => {
-    const manifest = { ...fishingManifest, id: 'acme.extra', namespace: 'extra', activities: [{ id: 'play', title: 'Jogar', outcomes: ['win'], outcome_labels: { win: 'Ganhou' } }] };
+    const manifest = { ...fishingManifest, id: 'acme.extra', namespace: 'extra', activities: [{ id: 'play', name: 'Jogar', outcomes: ['win'], outcome_labels: { win: 'Ganhou' } }] };
     const { net } = await netWithFishing([manifest]);
     const io = makeIo(net);
     const store = makeStore(io);
-    const plan = await planInstall(io, store.getState().doc, await readLock(io.fs, ROOT), { kind: 'catalog', id: 'acme.extra' });
+    const plan = await planInstall(io, store.getState().doc, await readLock(io.fs, ROOT), { kind: 'catalog', id: 'acme.extra' }, ROOT);
     await commitInstall(store, io, ROOT, plan, {});
     store.applyEdit([{ op: 'add', path: '/scenes/s1/nodes/0', value: { id: 'a1', type: 'plugin', activity: 'extra.play', outcomes: { win: 'n' } } }], { label: 'x' });
     const doc = store.getState().doc;
@@ -76,7 +76,7 @@ describe('variáveis de plugin de pacote e de catálogo', () => {
     const { net } = await netWithFishing([{ ...manifest, id: 'acme.extra', namespace: 'extra', version: '1.0.0' }]);
     const io = makeIo(net);
     const store = makeStore(io);
-    const plan = await planInstall(io, store.getState().doc, await readLock(io.fs, ROOT), { kind: 'catalog', id: 'acme.extra' });
+    const plan = await planInstall(io, store.getState().doc, await readLock(io.fs, ROOT), { kind: 'catalog', id: 'acme.extra' }, ROOT);
     await commitInstall(store, io, ROOT, plan, {});
     const list = await loadPluginVariables(io.fs, ROOT, store.getState().doc.plugins, 'pt-BR', io);
     expect(list).toHaveLength(1);
