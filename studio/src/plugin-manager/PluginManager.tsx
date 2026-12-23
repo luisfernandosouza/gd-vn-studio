@@ -47,6 +47,7 @@ export function PluginManager({ store, io, root, pickFiles, manifests }: PluginM
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [plan, setPlan] = useState<InstallPlan | null>(null);
   const [decisions, setDecisions] = useState<Record<string, PermissionDecision>>({});
+  const [confirmed, setConfirmed] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -94,6 +95,7 @@ export function PluginManager({ store, io, root, pickFiles, manifests }: PluginM
       const lock = await readLock(io.fs, root);
       const next = await planInstall(io, store.getState().doc, lock, src, root);
       setDecisions(Object.fromEntries(next.items.map((i) => [i.prepared.id, i.initial])));
+      setConfirmed(new Set());
       setPlan(next);
     });
 
@@ -101,7 +103,7 @@ export function PluginManager({ store, io, root, pickFiles, manifests }: PluginM
     run(async () => {
       if (!plan) return;
       const first = plan.items[0]!;
-      await commitInstall(store, io, root, plan, decisions);
+      await commitInstall(store, io, root, plan, decisions, confirmed);
       setPlan(null);
       const localNote = first.prepared.trust === 'local' ? ` ${t('studio/plugins/local_note')}` : '';
       setNotice(`${t('studio/plugins/installed_notice', { name: String(first.prepared.manifest.name ?? first.prepared.id) })}${localNote}`);
@@ -331,6 +333,16 @@ export function PluginManager({ store, io, root, pickFiles, manifests }: PluginM
                   );
                 })}
                 {item.request.deferred.length > 0 && <p>{t('studio/plugins/deferred')}</p>}
+                {item.destructive && (
+                  <label className="plm-check plm-warn">
+                    <input
+                      type="checkbox"
+                      checked={confirmed.has(id)}
+                      onChange={() => setConfirmed(new Set(confirmed.has(id) ? [...confirmed].filter((c) => c !== id) : [...confirmed, id]))}
+                    />
+                    {t('studio/plugins/migration_destructive', { name })}
+                  </label>
+                )}
               </fieldset>
             );
           })}
@@ -340,7 +352,7 @@ export function PluginManager({ store, io, root, pickFiles, manifests }: PluginM
           {plan.warnings.map((w) => (
             <p key={w} role="note" className="plm-warn">{w === LOCAL_WARNING ? t('studio/plugins/local_warning') : w}</p>
           ))}
-          <button type="button" disabled={busy} onClick={() => void confirmInstall()}>
+          <button type="button" disabled={busy || plan.items.some((i) => i.destructive && !confirmed.has(i.prepared.id))} onClick={() => void confirmInstall()}>
             {t('studio/plugins/install')}
           </button>{' '}
           <button type="button" onClick={() => setPlan(null)}>

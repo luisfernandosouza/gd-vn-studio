@@ -7,6 +7,9 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 ### Plugins no Preview (#426)
 - O Studio empacota cada plugin ativo e confirmado num `.pck` e o Preview (painel e janela) o monta em `res://vn_plugins/`. "Recarregar do disco" troca o código alterado.
 - `preview.load` e `preview.reload_plugins` ganham `plugin_packs`.
+### Plugins: atualizar não perde cenas nem configuração (#425)
+- A atualização mantém `grants.scenes` e as variáveis concedidas pela configuração.
+- O Studio aplica as `config_migrations`; uma migração destrutiva pede confirmação.
 ### Plugins: entrada, sorteio e assinaturas como na spec (#424)
 - Sem `input.capture`, o overlay não recebe mouse, teclado nem foco.
 - `handle.rng` sai da semente do jogo: mesma semente, mesmo minijogo. O save ganha `scene.activity_index`.

@@ -769,6 +769,7 @@
     "studio/plugins/wants_read": "このプラグインは {name} を読み取りたい",
     "studio/plugins/wants_write": "このプラグインは {name} を変更したい",
     "studio/plugins/var_missing": "（この変数はプロジェクトに存在しません）",
+    "studio/plugins/migration_destructive": "{name} の新しいバージョンは、保存した設定の一部を削除します。了承します。",
     "studio/plugins/deferred": "プラグインの設定で選ぶ変数は、選んだときにあらためて権限を求めます。",
     "studio/plugins/err_repo": "リポジトリは「所有者/名前」の形式（例: acme/cards）で入力してください。",
     "studio/plugins/installed_notice": "{name} をインストールしました。",
