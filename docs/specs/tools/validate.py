@@ -80,6 +80,31 @@ def check_schema(path, schema):
     return data
 
 # ---------- SemVer mínimo (faixas no estilo node-semver) ----------
+PLATFORM = {"runtime": "1.0.0", "sdkRuntime": "1.0.0", "godot": "4.7.2"}
+RESERVED_NAMESPACES = ["sys", "story", "vn", "global", "character", "chapter", "scene", "plugin"]
+
+def readable_range(rng):
+    return all(parse_ver(re.sub(r"^(\^|~|>=|<=|>|<|=)", "", c)) is not None for alt in rng.split("||") for c in alt.split())
+
+def compatibility_problems(m):
+    """Mesma regra de cli/src/plugins/compat.ts (sem as faixas do editor, que só o Studio confere)."""
+    out = []
+    ns = m.get("namespace") or ""
+    if ns in RESERVED_NAMESPACES: out.append(f'usa o namespace reservado "{ns}"')
+    elif not re.fullmatch(r"[a-z_][a-z0-9_]*", ns): out.append(f'tem um namespace inválido: "{ns}"')
+    if "runtime" in (m.get("targets") or []):
+        compat, sdk = m.get("compatibility") or {}, m.get("sdk") or {}
+        for field, rng, version, required in [
+            ("compatibility.runtime", compat.get("runtime"), PLATFORM["runtime"], True),
+            ("sdk.runtime", sdk.get("runtime"), PLATFORM["sdkRuntime"], True),
+            ("compatibility.godot", compat.get("godot"), PLATFORM["godot"], False),
+        ]:
+            if rng is None or rng == "":
+                if required: out.append(f"não declara {field}")
+            elif not isinstance(rng, str) or not readable_range(rng): out.append(f'tem {field} ilegível: "{rng}"')
+            elif not satisfies(version, rng): out.append(f'pede {field} "{rng}", e a versão daqui é {version}')
+    return out
+
 def parse_ver(v):
     m = re.match(r"^(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?", v.strip().lstrip("v="))
     if not m: return None
@@ -515,6 +540,14 @@ def main(root, plugin_dirs):
         namespaces[m["namespace"]] = pid
         for d in m.get("variables", []): define(f"plugin.{m['namespace']}.{d['key']}", d, pid)
 
+    # P022: faixas de compatibilidade e namespace (Plugin SDK §11.1); P023: dependência fora da faixa
+    for pid, m in manifests.items():
+        if plugins_cfg["plugins"].get(pid, {}).get("enabled") is False: continue
+        for p in compatibility_problems(m): err("P022", pid, f"o plugin {p}")
+        for dep, rng in (m.get("dependencies") or {}).items():
+            found = manifests[dep].get("version") if dep in manifests else (lock.get("plugins", {}).get(dep) or {}).get("version")
+            if found and not satisfies(found, rng): err("P023", pid, f"precisa de {dep} {rng}, e o projeto tem {found}")
+
     def resolve(ref, chapter_id, scene):
         if ref.startswith("sys."):
             if ref in SYS_FIXED: return {"type": SYS_FIXED[ref]}
@@ -690,6 +723,7 @@ def main(root, plugin_dirs):
     def check_vn_formats(schema, data, where):
         for prop, ps in (schema.get("properties") or {}).items():
             if prop not in (data or {}): continue
+            if not isinstance(ps, dict): continue
             v, fmt = data[prop], ps.get("format")
             vals = v if isinstance(v, list) else [v]
             for x in vals:

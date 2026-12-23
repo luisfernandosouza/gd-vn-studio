@@ -10,6 +10,7 @@ export type IssueKind =
   | 'revoked' // B003
   | 'catalog-offline' // B015 (aviso)
   | 'duplicate-namespace' // P001
+  | 'incompatible' // P022
   | 'link-on-export' // P013
   | 'bad-path' // P021
   | 'conflict'
@@ -56,6 +57,7 @@ export function issue(
     revoked: 'B003',
     'catalog-offline': 'B015',
     'duplicate-namespace': 'P001',
+    incompatible: 'P022',
     'link-on-export': 'P013',
     'bad-path': 'P021',
   };
