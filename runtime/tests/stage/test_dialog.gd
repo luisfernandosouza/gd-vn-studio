@@ -31,6 +31,7 @@ func _run_all() -> void:
 		"automatico_espera_a_voz", "pular_so_lido", "pular_para_em_nao_lido", "pular_nao_lido_ligado",
 		"segurar_vn_skip", "esconder_caixa", "tela_aberta_bloqueia", "entrada_so_teclado",
 		"engine_pausado_bloqueia", "atalhos_auto_e_backlog", "clear_esconde_a_caixa",
+		"indicador_nao_depende_da_fonte",
 	]:
 		_run(t)
 	print("%d/%d testes da caixa de diálogo passaram." % [_passed, _passed + _failed])
@@ -451,3 +452,22 @@ func test_seen_vem_do_perfil() -> String:
 	m.stage.show_line({"text": "sem caminho"})
 	_tick(box, 0.5)
 	return "" if _advanced == 1 else "sem text_path vale não lido"
+
+
+func test_indicador_nao_depende_da_fonte() -> String:
+	var m := _make()
+	var box := _box(m)
+	m.stage.show_line({"text": "Oi"})
+	var indicator := box.get_node("AdvanceIndicator") as Control
+	if indicator is Label:
+		return "o indicador é um Label: o glifo depende da fonte"
+	if indicator.visible:
+		return "o indicador apareceu antes de a fala terminar"
+	box.advance_input()
+	if not indicator.visible:
+		return "o indicador deveria aparecer com a fala completa"
+	var panel := box.panel_rect()
+	for p in VNDialogBox.INDICATOR_POINTS:
+		if not panel.has_point(indicator.position + p):
+			return "o triângulo saiu da caixa: %s" % p
+	return ""
