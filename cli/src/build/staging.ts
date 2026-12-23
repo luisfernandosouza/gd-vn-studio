@@ -21,7 +21,7 @@ import { canonicalize } from '../bundle/jcs.js';
 import type { JsonObject } from '../bundle/jcs.js';
 import type { CompiledBundle } from '../bundle/compile.js';
 import type { PreparedPlugin } from '../plugins/dependencies.js';
-import { readZip } from '../plugins/zip.js';
+import { extractEntries, readZip } from '../plugins/zip.js';
 import { satisfies } from '../validate/semver.js';
 import { ASSET_ROOT, AssetCache, ffmpegAvailable, planAssets, processAssets, pruneBundle, selectAssets } from './assets.js';
 import type { Converter } from './assets.js';
@@ -162,15 +162,9 @@ export function pluginIncluded(rel: string): boolean {
 async function stagePlugin(p: PreparedPlugin, dst: string): Promise<void> {
   await rm(dst, { recursive: true, force: true });
   if (p.package) {
-    let n = 0;
-    for (const e of readZip(p.package)) {
-      if (!pluginIncluded(e.path)) continue;
-      const target = join(dst, ...e.path.split('/'));
-      await mkdir(dirname(target), { recursive: true });
-      await writeFile(target, e.data);
-      n++;
-    }
-    if (n === 0) throw new StagingError('template', `o pacote do plugin ${p.id} não tem plugin.json`);
+    const entries = readZip(p.package).filter((e) => pluginIncluded(e.path));
+    await extractEntries(entries, dst);
+    if (entries.length === 0) throw new StagingError('template', `o pacote do plugin ${p.id} não tem plugin.json`);
     return;
   }
   if (!p.folder) throw new StagingError('template', `o plugin ${p.id} não tem pacote nem pasta`);

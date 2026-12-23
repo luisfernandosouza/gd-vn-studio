@@ -32,7 +32,8 @@ ZIP com a estrutura do ADD §5.3. Regras:
 - `runtime/` contém GDScript, cenas `.tscn` e assets; nada de binários nativos (GDExtension) no v1, porque eles não podem ser revisados como código-fonte.
 - `tests/` e `docs/` são incluídos; o Build System não os copia para o jogo.
 - Arquivos do ambiente de desenvolvimento nunca vão no pacote: `project.godot`, `override.cfg`, `.godot/`, `*.import`, `addons/`, `sandbox/`, `.vnplugin/`. O Build System reimporta os assets do plugin no Build Staging.
-- Tamanho máximo: 100 MB.
+- Tamanho máximo: 100 MB. Descompactado, o pacote tem no máximo 256 MB e 5.000 entradas; acima de 16 MB, o total descompactado não passa de 100 vezes o tamanho do arquivo.
+- Os caminhos das entradas são relativos e usam `/`. Quem abre um pacote (CLI, Studio e Build System) DEVE recusar o pacote inteiro, antes de gravar qualquer arquivo, se houver caminho absoluto, `\`, `:`, pasta vazia, nome terminado em ponto ou espaço (o que inclui `.` e `..`) ou nome repetido (sem diferenciar maiúsculas).
 
 ### 2.2. Empacotamento reprodutível
 

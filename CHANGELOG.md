@@ -4,6 +4,10 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Segurança: leitura de pacotes de plugin (#417)
+- Um `.vnplugin` com caminho que sai da pasta de destino, nome repetido ou descompressão acima do limite é recusado inteiro, na CLI, no build e no Studio. O `plugin-lock.json` é conferido pelo schema antes de qualquer pacote ser aberto.
+- `fflate` 0.8.4.
+
 ### Runtime: falha de plugin não apaga dados (#418)
 - Erro em `_vn_save`, numa migração de save ou de perfil ou em `_vn_load` mantém o dado anterior com a versão antiga, em vez de gravar `null` por cima.
 

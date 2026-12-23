@@ -1,5 +1,5 @@
 import type { PluginManifest } from '@vnstudio/plugin-schema';
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8 } from 'fflate';
 import type { DocumentStore, LogicalDocument, Operation } from '../document';
 import { joinPath } from '../project-manager/fs';
 import { slugify } from '../project-manager/ids';
@@ -7,7 +7,7 @@ import { cacheGet } from './cache';
 import { PluginInstallError } from './errors';
 import type { PluginManagerIo } from './io';
 import { readLock, readLocalLock, updateLock, type LockEntry } from './lock';
-import { LFS_SUGGESTION_BYTES } from './package';
+import { LFS_SUGGESTION_BYTES, readPackageFile } from './package';
 import { confirmTrust, isTrusted, revokeTrust } from './trust';
 import { pluginsChanged } from './revision';
 import { restorePackage } from './restore';
@@ -58,7 +58,7 @@ export async function loadInstalledManifest(io: PluginManagerIo, root: string, i
 }
 
 const manifestOf = (bytes: Uint8Array): PluginManifest =>
-  JSON.parse(strFromU8(unzipSync(bytes, { filter: (f) => f.name === 'plugin.json' })['plugin.json']!)) as PluginManifest;
+  JSON.parse(strFromU8(readPackageFile(bytes, 'plugin.json')!)) as PluginManifest;
 
 /** A lista do Plugin Manager: `plugins.json` + lock + confiança desta máquina + vínculos de desenvolvimento. */
 export async function listInstalled(io: PluginManagerIo, root: string, doc: LogicalDocument): Promise<InstalledPlugin[]> {
