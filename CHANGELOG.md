@@ -4,6 +4,10 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Segurança: leitura de pacotes de plugin (#417)
+- Um `.vnplugin` com caminho que sai da pasta de destino, nome repetido ou descompressão acima do limite é recusado inteiro, na CLI, no build e no Studio. O `plugin-lock.json` é conferido pelo schema antes de qualquer pacote ser aberto.
+- `fflate` 0.8.4.
+
 ### Plugin `vnstudio.fishing` 1.0.1 e empacotamento (#389)
 - O pacote sai com a extensão do editor compilada; na 1.0.0 faltava `editor/dist/index.js` e ela nunca rodava. A CI compila `editor/src/` antes de empacotar.
 - `vnplugin package` e `vnplugin publish` recusam o plugin quando falta um arquivo declarado em `entrypoints`.

@@ -22,8 +22,7 @@ import { systemVault, type SecretVault } from './vault.js';
 import { resolvePlugins } from './cli.js';
 import type { DependencyIssue } from '../plugins/errors.js';
 import type { PreparedPlugin } from '../plugins/dependencies.js';
-import { readZip } from '../plugins/zip.js';
-import { dirname } from 'node:path';
+import { extractEntries, readZip } from '../plugins/zip.js';
 
 /** Códigos de saída (BS §11). */
 export const EXIT = { ok: 0, validation: 1, prerequisite: 2, platform: 3, internal: 4 } as const;
@@ -112,11 +111,7 @@ async function pluginFolders(plugins: PreparedPlugin[], tmpRoot: string): Promis
     }
     if (!p.package) continue;
     const dst = join(tmpRoot, p.id);
-    for (const e of readZip(p.package)) {
-      const target = join(dst, ...e.path.split('/'));
-      await mkdir(dirname(target), { recursive: true });
-      await writeFile(target, e.data);
-    }
+    await extractEntries(readZip(p.package), dst);
     dirs.push(dst);
   }
   return dirs;

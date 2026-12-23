@@ -1,14 +1,15 @@
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8 } from 'fflate';
 import { joinPath } from '../project-manager/fs';
 import { cacheGet } from './cache';
 import type { PluginManagerIo } from './io';
+import { readPackageFile } from './package';
 import { readLocalLock, readLock, type LockEntry } from './lock';
 
 /** Onde o pacote guarda o código da Editor Extension, já compilado (Plugin SDK §3). */
 export const EDITOR_ENTRY = 'editor/dist/index.js';
 
 const fromZip = (bytes: Uint8Array): string | undefined => {
-  const file = unzipSync(bytes, { filter: (f) => f.name === EDITOR_ENTRY })[EDITOR_ENTRY];
+  const file = readPackageFile(bytes, EDITOR_ENTRY);
   return file ? strFromU8(file) : undefined;
 };
 

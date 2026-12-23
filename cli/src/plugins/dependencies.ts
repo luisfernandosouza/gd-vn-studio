@@ -9,6 +9,8 @@ import { downloadReleaseAsset, GithubAccessError } from './github.js';
 import type { HttpGet } from './http.js';
 import { integrityMatches, sriSha256 } from './integrity.js';
 import { packPluginFolder } from './pack.js';
+import type { J } from '../validate/py.js';
+import { findSpecs, schemasFor } from '../validate/specs-node.js';
 import { findEmbeddedPlugin, inspectLocalPath, projectPath } from './source.js';
 import type { LockEntry } from './resolver.js';
 
@@ -55,9 +57,33 @@ export interface PrepareOptions {
 
 /** Lê `plugin-lock.json` e, se existir, o lock local de vínculos. */
 export async function readLocks(projectDir: string): Promise<{ lock: PluginLock; localLock?: PluginLock }> {
-  const lock = JSON.parse(await readFile(join(projectDir, LOCK_FILE), 'utf8')) as PluginLock;
+  const lock = parseLock(await readFile(join(projectDir, LOCK_FILE), 'utf8'), LOCK_FILE);
   const local = await readFile(join(projectDir, LOCAL_LOCK_FILE), 'utf8').catch(() => undefined);
-  return { lock, ...(local ? { localLock: JSON.parse(local) as PluginLock } : {}) };
+  return { lock, ...(local ? { localLock: parseLock(local, LOCAL_LOCK_FILE) } : {}) };
+}
+
+/**
+ * O lock vem com o projeto, e o `id` e a `version` dele viram nomes de pasta (cache e extração): só passa
+ * o que segue o schema.
+ */
+function parseLock(text: string, file: string): PluginLock {
+  let data: unknown;
+  let problems: string[];
+  try {
+    data = JSON.parse(text);
+    problems = schemasFor(findSpecs())
+      .check('plugin-lock.schema.json', data as J)
+      .map((i) => `${i.path}: ${i.message}`);
+  } catch (err) {
+    if (!(err instanceof SyntaxError)) throw err;
+    problems = [err.message];
+  }
+  if (problems.length) {
+    throw new DependencyError([
+      issue('bad-lock', `O arquivo ${file} está inválido. Reinstale os plugins pelo Gerenciador de plugins.`, { details: problems.join('; ') }),
+    ]);
+  }
+  return data as PluginLock;
 }
 
 /** JSON do lock como vai para o Git: 2 espaços e quebra de linha no fim. */
