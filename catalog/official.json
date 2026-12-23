@@ -11,6 +11,13 @@
           "integrity": "sha256-OH6sMAwJDD7MrbTsFYnl9RkcXdoATewueYnYt8CAYxk=",
           "state": "published",
           "trust": "official"
+        },
+        {
+          "version": "1.0.1",
+          "url": "https://github.com/luisfernandosouza/gd-vn-studio/releases/download/plugin-fishing-v1.0.1/vnstudio.fishing-1.0.1.vnplugin",
+          "integrity": "sha256-cXP1MuEUZjVcShH7piSXpT5QRvDCUgtbt12tL2Ut3kY=",
+          "state": "published",
+          "trust": "official"
         }
       ]
     }
