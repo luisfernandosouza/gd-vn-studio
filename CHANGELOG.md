@@ -4,6 +4,9 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Plugins no Preview (#426)
+- O Studio empacota cada plugin ativo e confirmado num `.pck` e o Preview (painel e janela) o monta em `res://vn_plugins/`. "Recarregar do disco" troca o código alterado.
+- `preview.load` e `preview.reload_plugins` ganham `plugin_packs`.
 ### Plugins: robustez e documentação (#428)
 - `plugin.json` com tipos errados vira falha registrada no runtime.
 - O comando `create` do guia do dev volta a funcionar e é testado na CI; README, comentários e a versão do Runtime SDK atualizados.

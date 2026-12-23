@@ -6,10 +6,10 @@ name: Runtime preview
 
 on:
   pull_request:
-    paths: [runtime/vn_runtime/**, runtime/tests/preview/**, runtime/tests/fakes/**, runtime/project.godot, docs/specs/schemas/**, .github/workflows/runtime-preview.yml]
+    paths: [runtime/vn_runtime/**, runtime/tests/preview/**, runtime/tests/fakes/**, runtime/project.godot, docs/specs/schemas/**, studio/preview/pack_plugin.gd, sdk/runtime/addons/**, .github/workflows/runtime-preview.yml]
   push:
     branches: [main]
-    paths: [runtime/vn_runtime/**, runtime/tests/preview/**, runtime/tests/fakes/**, runtime/project.godot, docs/specs/schemas/**, .github/workflows/runtime-preview.yml]
+    paths: [runtime/vn_runtime/**, runtime/tests/preview/**, runtime/tests/fakes/**, runtime/project.godot, docs/specs/schemas/**, studio/preview/pack_plugin.gd, sdk/runtime/addons/**, .github/workflows/runtime-preview.yml]
   workflow_dispatch:
 
 env:
@@ -60,6 +60,13 @@ jobs:
         run: |
           set -euo pipefail
           godot --headless --path runtime --script res://tests/preview/test_preview_methods.gd 2>&1 | tee "$RUNNER_TEMP/methods.log"
+      - name: Plugins no Preview, do pacote à recarga (PP §1.3)
+        run: |
+          set -euo pipefail
+          python3 runtime/tools/stage_sdk.py
+          godot --headless --path runtime --import 2>&1 | tee -a "$RUNNER_TEMP/import.log"
+          godot --headless --path runtime --script res://tests/preview/test_preview_plugins.gd 2>&1 | tee "$RUNNER_TEMP/plugins.log"
+          rm -rf runtime/addons
       - name: Notificações do Preview na ordem do PP §4.2 (M4-06)
         run: |
           set -euo pipefail

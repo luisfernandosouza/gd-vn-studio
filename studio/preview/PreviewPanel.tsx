@@ -2,9 +2,15 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { useT } from '../src/i18n';
 import type { ProjectFs } from '../src/project-manager/fs';
 import type { PreviewTransport } from './client';
-import { closePreviewProject, closePreviewWindow, openPreviewProject, openPreviewWindow, previewWindowRunning, runtimeAvailable, windowAvailable } from './native';
+import { closePreviewProject, closePreviewWindow, packPreviewPlugin, openPreviewProject, openPreviewWindow, previewWindowRunning, runtimeAvailable, windowAvailable } from './native';
 import { usePreviewPreferences } from './preferences';
 import { readProjectInput } from './project-input';
+import { isTauri } from '@tauri-apps/api/core';
+import type { LogicalDocument } from '../src/document';
+import type { PluginManagerIo } from '../src/plugin-manager/io';
+import { nativePluginIo } from '../src/plugin-manager/native-io';
+import { joinPath } from '../src/project-manager/fs';
+import { buildPluginPacks, collectPreviewPlugins, type PackPlugin } from './plugin-packs';
 import { PreviewSession } from './session';
 import { usePreviewStore } from './store';
 import { IframeTransport, doubleTransport } from './transport';
@@ -23,6 +29,8 @@ export interface PreviewPanelProps {
   createWindow?: (opts: { keepSaves: boolean; remoteDebug: boolean; debugPort: number }) => Promise<{ transport: PreviewTransport; urls: PreviewUrls; token: string }>;
   /** O runtime nativo está disponível? Padrão: pergunta ao processo nativo. */
   windowReady?: () => Promise<boolean>;
+  /** Como ler e empacotar os plugins do projeto (PP §1.3). Padrão: o app; fora dele, o Preview fica sem eles. */
+  pluginHost?: { io: PluginManagerIo; pack: PackPlugin };
 }
 
 async function defaultWindow(root: string, opts: { keepSaves: boolean; remoteDebug: boolean; debugPort: number }) {
@@ -43,7 +51,7 @@ async function defaultTransport(host: HTMLElement, urls: ReturnType<typeof previ
 }
 
 /** Painel do Preview (M6-10): barra com os controles e o modo stream, e a página do runtime ao lado do editor. */
-export function PreviewPanel({ fs, root, createTransport, keepSaves: keepSavesProp, createWindow, windowReady = windowAvailable }: PreviewPanelProps) {
+export function PreviewPanel({ fs, root, createTransport, keepSaves: keepSavesProp, createWindow, windowReady = windowAvailable, pluginHost }: PreviewPanelProps) {
   const t = useT();
   const session = usePreviewStore((s) => s.session);
   const setSession = usePreviewStore((s) => s.setSession);
@@ -75,6 +83,30 @@ export function PreviewPanel({ fs, root, createTransport, keepSaves: keepSavesPr
     session?.getSnapshot ?? noSnapshot,
   );
 
+  const plugins = useCallback(async () => {
+    const host = pluginHost ?? (isTauri() ? { io: await nativePluginIo(fs), pack: packPreviewPlugin } : undefined);
+    if (!host) return undefined;
+    const cfg = (await fs.exists(joinPath(root, 'plugins.json'))) ? (JSON.parse(await fs.readText(joinPath(root, 'plugins.json'))) as { plugins?: LogicalDocument['plugins'] }) : {};
+    return { ...host, ...(await collectPreviewPlugins(host.io, root, cfg.plugins ?? {})) };
+  }, [fs, pluginHost, root]);
+
+  const readInput = useCallback(async () => {
+    const found = await plugins();
+    return readProjectInput(fs, root, found ? { manifests: found.plugins.map((p) => p.input) } : {});
+  }, [fs, plugins, root]);
+
+  const pluginPacks = useCallback(
+    (base: string) => async (warn: (message: string) => void) => {
+      const found = await plugins();
+      if (!found) return {};
+      const untrusted = [...found.skipped, ...found.plugins.filter((p) => !p.trusted).map((p) => p.id)];
+      if (untrusted.length) warn(`plugins fora do Preview (sem confirmação ou sem o pacote nesta máquina): ${untrusted.join(', ')}`);
+      const files = await buildPluginPacks(found.io, root, found.plugins, found.pack);
+      return Object.fromEntries(Object.entries(files).map(([ns, file]) => [ns, `${base}${file}`]));
+    },
+    [plugins, root],
+  );
+
   const open = useCallback(async (inWindow = false) => {
     if (!frameHost.current || opening) return;
     setOpening(true);
@@ -88,23 +120,23 @@ export function PreviewPanel({ fs, root, createTransport, keepSaves: keepSavesPr
           : defaultWindow(root, { keepSaves, remoteDebug: prefs.developerMode, debugPort: prefs.debugPort }));
         setKind('window');
         setMode('window');
-        next = new PreviewSession({ fs, root, transport: win.transport, urls: win.urls, keepSaves, token: win.token });
+        next = new PreviewSession({ fs, root, transport: win.transport, urls: win.urls, keepSaves, token: win.token, pluginPacks: pluginPacks(win.urls.pluginsBase ?? '') });
       } else {
         await openPreviewProject(root);
         projectMapHeld.current = true;
         const { transport, kind } = await (createTransport ? createTransport(frameHost.current) : defaultTransport(frameHost.current, panelUrls, t('studio/preview/frame_title')));
         setKind(kind);
         setMode('panel');
-        next = new PreviewSession({ fs, root, transport, urls: panelUrls, keepSaves });
+        next = new PreviewSession({ fs, root, transport, urls: panelUrls, keepSaves, pluginPacks: pluginPacks(panelUrls.pluginsBase ?? '') });
       }
       setSession(next);
-      await next.open(() => readProjectInput(fs, root));
+      await next.open(readInput);
     } catch {
       // o motivo fica no snapshot da sessão (status "error") e no log
     } finally {
       setOpening(false);
     }
-  }, [createTransport, createWindow, fs, keepSaves, opening, prefs.debugPort, prefs.developerMode, root, setSession, t]);
+  }, [createTransport, createWindow, fs, keepSaves, opening, pluginPacks, readInput, prefs.debugPort, prefs.developerMode, root, setSession, t]);
 
   const close = useCallback(() => {
     usePreviewStore.getState().session?.dispose();
@@ -123,8 +155,10 @@ export function PreviewPanel({ fs, root, createTransport, keepSaves: keepSavesPr
   }, [releaseProjectMap]);
 
   const reloadFromDisk = useCallback(async () => {
-    if (session) await session.update(await readProjectInput(fs, root)).catch(() => undefined);
-  }, [fs, root, session]);
+    if (!session) return;
+    await session.update(await readInput()).catch(() => undefined);
+    await session.refreshPlugins().catch(() => undefined);
+  }, [readInput, session]);
 
   const live = snap.status === 'ready';
   const running = snap.runState === 'RUNNING' || snap.runState === 'PAUSED';

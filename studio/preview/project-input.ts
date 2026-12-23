@@ -16,6 +16,8 @@ import { bundledPreset } from './presets';
 export interface ReadProjectOptions {
   /** Pastas de plugins (com `plugin.json` na raiz), além das origens `path:` de `plugins.json`. */
   pluginDirs?: string[];
+  /** Manifestos dos plugins ativos, já lidos de qualquer origem. Com eles, as pastas não são lidas. */
+  manifests?: PluginInput[];
   /** Preset de interface; padrão: o que vem no Studio (`docs/specs/presets/<nome>/`). */
   preset?: (name: string) => PresetInput;
 }
@@ -68,7 +70,7 @@ export async function readProjectInput(fs: ProjectFs, root: string, options: Rea
 
   // manifestos: as pastas passadas, depois as origens path: (spec 09 §3.2)
   const dirs = [...(options.pluginDirs ?? [])];
-  for (const cfg of Object.values(pluginsCfg)) {
+  for (const cfg of options.manifests ? [] : Object.values(pluginsCfg)) {
     const source = String((cfg as JsonObject).source ?? '');
     if (!source.startsWith('path:') || source.endsWith('.vnplugin')) continue;
     const base = joinPath(root, source.slice('path:'.length), 'vn_plugins');
@@ -76,7 +78,7 @@ export async function readProjectInput(fs: ProjectFs, root: string, options: Rea
     const namespaces = (await fs.readDir(base)).filter((e) => e.isDir).map((e) => e.name).sort(codePointCompare);
     for (const ns of namespaces) if (await fs.exists(joinPath(base, ns, 'plugin.json'))) dirs.push(joinPath(base, ns));
   }
-  const manifests: PluginInput[] = [];
+  const manifests: PluginInput[] = [...(options.manifests ?? [])];
   for (const dir of dirs) {
     const license = joinPath(dir, 'LICENSE');
     manifests.push({

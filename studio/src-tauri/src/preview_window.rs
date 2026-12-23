@@ -254,6 +254,81 @@ pub fn is_running(state: &WindowState) -> bool {
     }
 }
 
+/// Extensões que o Godot precisa importar antes de entrarem no pacote.
+const IMPORTED: [&str; 11] = [
+    "png", "jpg", "jpeg", "webp", "svg", "ogg", "mp3", "wav", "ttf", "otf", "glb",
+];
+
+fn has_importable(dir: &Path) -> bool {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    entries.flatten().any(|e| {
+        let path = e.path();
+        if path.is_dir() {
+            return has_importable(&path);
+        }
+        path.extension()
+            .and_then(|x| x.to_str())
+            .is_some_and(|x| IMPORTED.contains(&x.to_ascii_lowercase().as_str()))
+    })
+}
+
+/// Nomes vindos da página: só letras minúsculas, dígitos, `_` e o `-` do hash, para não sair da pasta.
+fn safe_name(s: &str) -> bool {
+    !s.is_empty()
+        && s.bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
+}
+
+/// Empacota `.vnstudio/preview/plugins/<name>/` em `<name>.pck`, com o Godot embutido em modo headless
+/// (PP §1.3). `pack_plugin.gd` é gravado pelo Studio na mesma pasta. A cópia é apagada no fim.
+pub fn pack_plugin(godot: &Path, root: &Path, name: &str, namespace: &str) -> Result<(), String> {
+    if !safe_name(name) || !safe_name(namespace) {
+        return Err("nome de plugin inválido".into());
+    }
+    if !godot.is_file() {
+        return Err("o Godot embutido não está disponível".into());
+    }
+    let base = root.join(".vnstudio").join("preview").join("plugins");
+    let copy = base.join(name);
+    std::fs::write(copy.join("project.godot"), "config_version=5\n").map_err(|e| e.to_string())?;
+    let run = |args: &[&std::ffi::OsStr]| -> Result<(), String> {
+        let out = Command::new(godot)
+            .arg("--headless")
+            .arg("--path")
+            .arg(&copy)
+            .args(args)
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|e| format!("não foi possível rodar o Godot: {e}"))?;
+        if out.status.success() {
+            return Ok(());
+        }
+        Err(format!(
+            "o Godot falhou ao empacotar {namespace}: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        ))
+    };
+    if has_importable(&copy) {
+        run(&["--import".as_ref()])?;
+    }
+    let script = base.join("pack_plugin.gd");
+    let partial = base.join(format!("{name}.partial.pck"));
+    run(&[
+        "--script".as_ref(),
+        script.as_os_str(),
+        "--".as_ref(),
+        "--ns".as_ref(),
+        namespace.as_ref(),
+        "--out".as_ref(),
+        partial.as_os_str(),
+    ])?;
+    std::fs::rename(&partial, base.join(format!("{name}.pck"))).map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_dir_all(&copy);
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

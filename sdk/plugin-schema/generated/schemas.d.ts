@@ -3467,6 +3467,12 @@ export interface PreviewLoadParams2 {
    */
   user_data?: 'memory' | 'project';
   /**
+   * Pacote (.pck) de cada plugin, por namespace: caminho absoluto na janela, URL /project/preview/plugins/ no painel. O runtime monta cada um em res://vn_plugins/<namespace>/ (spec 07 §1.3).
+   */
+  plugin_packs?: {
+    [k: string]: string;
+  };
+  /**
    * Só no painel com user_data 'project' (spec 07 §1.4): o conteúdo atual de .vnstudio/preview/user/, caminho relativo → bytes em base64. O VNStorage do runtime começa com esses arquivos na memória.
    */
   user_files?: {
@@ -3632,6 +3638,12 @@ export interface PreviewReloadParams2 {
  * via the `definition` "Preview_reload_plugins_params".
  */
 export interface PreviewReloadPluginsParams {
+  /**
+   * Pacote (.pck) de cada plugin, por namespace: caminho absoluto na janela, URL /project/preview/plugins/ no painel. O runtime monta cada um em res://vn_plugins/<namespace>/ (spec 07 §1.3).
+   */
+  plugin_packs?: {
+    [k: string]: string;
+  };
   /**
    * @minItems 1
    */

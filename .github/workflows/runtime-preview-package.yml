@@ -8,11 +8,11 @@ name: Runtime preview package
 
 on:
   pull_request:
-    paths: [runtime/**, docs/specs/presets/**, docs/specs/tools/sync_generated_copies.py, docs/specs/tools/generated_sources.json, .github/workflows/runtime-preview-package.yml]
+    paths: [runtime/**, sdk/runtime/addons/**, docs/specs/presets/**, docs/specs/tools/sync_generated_copies.py, docs/specs/tools/generated_sources.json, .github/workflows/runtime-preview-package.yml]
   push:
     branches: [main]
     tags: ['runtime-v*']
-    paths: [runtime/**, docs/specs/presets/**, docs/specs/tools/sync_generated_copies.py, docs/specs/tools/generated_sources.json, .github/workflows/runtime-preview-package.yml]
+    paths: [runtime/**, sdk/runtime/addons/**, docs/specs/presets/**, docs/specs/tools/sync_generated_copies.py, docs/specs/tools/generated_sources.json, .github/workflows/runtime-preview-package.yml]
   workflow_dispatch:
 
 env:
@@ -56,7 +56,7 @@ jobs:
       - name: Cópias geradas (presets, fontes e licenças entram nos pacotes)
         run: python docs/specs/tools/sync_generated_copies.py runtime
       - name: Importa o projeto
-        run: godot --headless --path runtime --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+        run: python3 runtime/tools/stage_sdk.py && godot --headless --path runtime --import 2>&1 | tee "$RUNNER_TEMP/import.log"
       - name: Exporta o runtime do Preview (Web e runtime-preview.pck)
         run: |
           set -euo pipefail

@@ -71,7 +71,7 @@ func _on_setting_changed(setting: StringName, _value: Variant) -> void:
 # --- load -------------------------------------------------------------------
 
 func _load(p: Dictionary) -> Variant:
-	var bad := _check_keys(p, ["bundle_path", "bundle_url", "assets_base", "locale", "user_data", "user_files"])
+	var bad := _check_keys(p, ["bundle_path", "bundle_url", "assets_base", "locale", "user_data", "user_files", "plugin_packs"])
 	if bad != null:
 		return bad
 	if not p.get("assets_base") is String or String(p["assets_base"]).is_empty():
@@ -83,6 +83,10 @@ func _load(p: Dictionary) -> Variant:
 		return VNPreviewError.invalid_params("user_data deve ser memory ou project")
 	if p.has("user_files") and not (p["user_files"] is Dictionary and ud == "project"):
 		return VNPreviewError.invalid_params("user_files só vale com user_data \"project\"")
+	if p.has("plugin_packs"):
+		var mounted: Variant = await _mount_packs(p["plugin_packs"])
+		if mounted != null:
+			return mounted
 	if p.has("bundle_url"):
 		return VNPreviewError.bundle_invalid("bundle_url", "bundle_url só existe no painel Web (runtime nativo usa bundle_path)") \
 			if not OS.has_feature("web") else await _load_web(p)
@@ -667,31 +671,146 @@ func patches_since_full() -> int:
 
 
 func _reload_plugins(p: Dictionary) -> Variant:
-	var bad := _check_keys(p, ["ids"])
+	var bad := _check_keys(p, ["ids", "plugin_packs"])
 	if bad != null:
 		return bad
 	if not (p.get("ids") is Array and not p["ids"].is_empty()):
 		return VNPreviewError.invalid_params("ids deve ser uma lista não vazia")
 	var host := modules.plugins
+	var packs: Variant = p.get("plugin_packs", {})
 	for id in p["ids"]:
+		# plugin que não carregou (script com erro) ou acabou de entrar também se recarrega, com o pacote novo
+		if packs is Dictionary and packs.has(id):
+			continue
 		if not host.is_loaded(StringName(id)) and not host.loaded_plugins().has(String(id)):
 			return VNPreviewError.not_found("plugin", String(id))
 	var cur := host.current_activity()
-	var restarted := false
-	var params: Dictionary = {}
-	var activity := StringName(String(cur.get("activity", "")))
-	var mode: StringName = cur.get("mode", VNPluginHost.MODE_STORY)
-	if not cur.is_empty() and String(cur["activity"]).get_slice(".", 0) in p["ids"]:
-		params = cur.get("params", {})
+	var swaps_one := host.has_method("reload_plugins")
+	# sem reload_plugins no host, o shutdown derruba todos os plugins: a atividade de qualquer um precisa voltar
+	if not cur.is_empty() and (not swaps_one or String(cur["activity"]).get_slice(".", 0) in p["ids"]):
+		_to_restart = {"activity": StringName(String(cur["activity"])), "params": cur.get("params", {}),
+			"mode": cur.get("mode", VNPluginHost.MODE_STORY)}
 		host.cancel_activity(VNPluginHost.STATUS_CANCELLED)
-		restarted = true
-	if host.has_method("reload_plugins"):
+	elif modules.engine != null and modules.engine.phase() != VNPhase.ACTIVITY:
+		_to_restart = {}
+	var mounted: Variant = null
+	if swaps_one:
+		mounted = await _mount_packs(packs)
 		host.call("reload_plugins", p["ids"])
 	else:
+		host.shutdown()
+		mounted = await _mount_packs(packs)
+		for id in p["ids"]:
+			_refresh_scripts("res://vn_plugins/%s/" % String(id))
 		host.load_plugins(plugins_doc)
-	if restarted:
-		restarted = host.start_activity(activity, params, mode).ok
+	if mounted != null:
+		return mounted
+	for failure in (host.load_failures() if host.has_method("load_failures") else []):
+		if String(failure.get("plugin", "")) in p["ids"]:
+			return VNPreviewError.bundle_invalid(String(failure.get("plugin", "")), "não carregou: %s" % failure.get("error", ""))
+	for id in p["ids"]:
+		var broken := _broken_script("res://vn_plugins/%s/" % String(id))
+		if not broken.is_empty():
+			return VNPreviewError.bundle_invalid(broken, "script com erro")
+	var restarted := false
+	if not _to_restart.is_empty() and host.current_activity().is_empty():
+		restarted = host.start_activity(_to_restart.activity, _to_restart.params, _to_restart.mode).ok
+		if restarted:
+			_to_restart = {}
 	return {"reloaded": p["ids"].map(func(i): return String(i)), "activity_restarted": restarted}
+
+
+## Caminho do primeiro [code].gd[/code] que não compila; "" se todos compilam.
+func _broken_script(dir: String) -> String:
+	if not DirAccess.dir_exists_absolute(dir):
+		return ""
+	for file in DirAccess.get_files_at(dir):
+		var name := file.trim_suffix(".remap")
+		if name.get_extension() != "gd":
+			continue
+		var script := load(dir + name) as GDScript
+		if script == null or (not script.can_instantiate() and script.get_base_script() == null and script.get_instance_base_type() == &""):
+			return dir + name
+	for sub in DirAccess.get_directories_at(dir):
+		var broken := _broken_script(dir + sub + "/")
+		if not broken.is_empty():
+			return broken
+	return ""
+
+
+const PACKS_DIR := "/tmp/vn_plugin_packs/"
+var _class_packs := 0
+## Atividade que a recarga interrompeu e ainda não voltou (script quebrado): volta na próxima que der certo.
+var _to_restart: Dictionary = {}
+
+
+## Monta o pacote de cada plugin ({namespace → caminho ou, no painel, URL}) em res://vn_plugins/<namespace>/
+## (PP §1.3). Devolve [code]null[/code] ou o [VNPreviewError].
+func _mount_packs(packs: Variant) -> Variant:
+	if not packs is Dictionary:
+		return VNPreviewError.invalid_params("plugin_packs deve ser um objeto")
+	for ns in packs:
+		if not VNPreviewSession._matches(String(ns), "^[a-z][a-z0-9_]{1,31}$") or not packs[ns] is String:
+			return VNPreviewError.invalid_params("plugin_packs: entrada inválida: %s" % ns)
+		var path := String(packs[ns])
+		if OS.has_feature("web"):
+			# O pacote vai para a memória do Emscripten, nunca para user:// (PP §1.3).
+			if _web_fetcher == null:
+				_web_fetcher = VNAssetWebFetcher.new()
+			var res: Dictionary = await _fetch_one(path)
+			if res.status != 200:
+				return VNPreviewError.bundle_invalid(path, "HTTP %d" % res.status)
+			DirAccess.make_dir_recursive_absolute(PACKS_DIR)
+			path = PACKS_DIR + path.get_file()
+			_write_bytes(path, res.bytes)
+		var classes := ProjectSettings.get_global_class_list()
+		if not FileAccess.file_exists(path) or not ProjectSettings.load_resource_pack(path, true):
+			return VNPreviewError.bundle_invalid(path, "não foi possível montar o pacote do plugin %s" % ns)
+		if not _keep_classes(classes, "res://vn_plugins/%s/" % ns):
+			return VNPreviewError.bundle_invalid(path, "não foi possível manter as classes do runtime (plugin %s)" % ns)
+		_refresh_scripts("res://vn_plugins/%s/" % ns)
+	return null
+
+
+## O pacote do plugin traz um cache de classes globais só com as dele, e montar um pacote troca o cache
+## inteiro: sem juntar os dois, o runtime perde VNActivityHandle, VNPluginContext e as demais.
+func _keep_classes(before: Array, plugin_dir: String) -> bool:
+	var added := ProjectSettings.get_global_class_list().filter(
+		func(c): return String(c.path).begins_with(plugin_dir))
+	var names := {}
+	for c in added:
+		names[c["class"]] = true
+	var merged := before.filter(func(c): return not String(c.path).begins_with(plugin_dir) and not names.has(c["class"]))
+	merged.append_array(added)
+	_class_packs += 1
+	var base := PACKS_DIR if OS.has_feature("web") else OS.get_cache_dir().path_join("vn_class_cache_%d/" % OS.get_process_id())
+	DirAccess.make_dir_recursive_absolute(base)
+	var cfg_path := base + "classes_%d.cfg" % _class_packs
+	var cfg := ConfigFile.new()
+	cfg.set_value("", "list", merged)
+	var packer := PCKPacker.new()
+	var pack_path := base + "classes_%d.pck" % _class_packs
+	return cfg.save(cfg_path) == OK and packer.pck_start(pack_path) == OK \
+		and packer.add_file("res://.godot/global_script_class_cache.cfg", cfg_path) == OK and packer.flush() == OK \
+		and ProjectSettings.load_resource_pack(pack_path, true)
+
+
+## Relê o que já está em cache: um [code]load()[/code] comum devolveria o script antigo (PP §3). Com
+## [constant ResourceLoader.CACHE_MODE_IGNORE] o mesmo objeto Script é recompilado.
+func _refresh_scripts(dir: String) -> void:
+	if not DirAccess.dir_exists_absolute(dir):
+		return
+	for file in DirAccess.get_files_at(dir):
+		var name := file.trim_suffix(".remap")
+		var path := dir + name
+		if not ResourceLoader.has_cached(path):
+			continue
+		if name.get_extension() == "gd":
+			ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+		else:
+			ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_REPLACE)
+	for sub in DirAccess.get_directories_at(dir):
+		_refresh_scripts(dir + sub + "/")
 
 
 # --- telas e configurações --------------------------------------------------
