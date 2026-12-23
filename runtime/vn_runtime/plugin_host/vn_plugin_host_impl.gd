@@ -993,20 +993,54 @@ func _read_manifest(rec: Dictionary) -> String:
 ## Um jogo montado fora do fluxo oficial pode trazer tipos errados (o validador os barra com S000); ler sem
 ## conferir aborta a função e o plugin some sem falha registrada.
 static func _manifest_type_error(m: Dictionary) -> String:
-	for key in ["id", "namespace", "version"]:
-		if m.has(key) and not m[key] is String:
-			return "%s deve ser texto" % key
-	if m.has("targets") and not m["targets"] is Array:
-		return "targets deve ser uma lista"
-	for key in ["compatibility", "sdk", "entrypoints", "dependencies", "optional_dependencies"]:
-		if not m.has(key):
-			continue
-		if not m[key] is Dictionary:
-			return "%s deve ser um objeto" % key
-		for name in m[key]:
-			# compatibility.platforms é uma lista; o host só lê as faixas
-			if name != "platforms" and not m[key][name] is String:
-				return "%s.%s deve ser texto" % [key, name]
+	return _type_error(m, MANIFEST_TYPES, "")
+
+
+## Só os campos que o host lê. "text", "number", "bool" e "object"; uma lista é [tipo do item]; um
+## dicionário dá o tipo de cada chave conhecida, e "*" o das demais.
+const MANIFEST_TYPES := {
+	"id": "text", "namespace": "text", "version": "text", "targets": ["text"],
+	"compatibility": {"runtime": "text", "studio": "text", "godot": "text"},
+	"sdk": {"*": "text"}, "entrypoints": {"*": "text"},
+	"dependencies": {"*": "text"}, "optional_dependencies": {"*": "text"},
+	"variable_permissions": {"read": ["text"], "write": ["text"]},
+	"variables": ["object"],
+	"events": {"emits": [{"name": "text"}], "subscribes": ["text"]},
+	"activities": [{"id": "text", "params_schema": "object", "outcomes": ["text"], "default_outcome": "text",
+		"skippable": "bool", "min_fps": "number",
+		"result_schema": {"required": ["text"], "properties": {"*": {}}}}],
+	"records": [{"id": "text", "order": "text", "keep": "number", "format": "text"}],
+	"save": {"data_version": "number"}, "profile": {"data_version": "number"},
+	"config_schema": "object", "plugin_locales": {"*": {"*": "text"}},
+}
+
+
+static func _type_error(value: Variant, type: Variant, path: String) -> String:
+	if type is Array:
+		if not value is Array:
+			return "%s deve ser uma lista" % path
+		for i in value.size():
+			var item := _type_error(value[i], type[0], "%s[%d]" % [path, i])
+			if not item.is_empty():
+				return item
+	elif type is Dictionary:
+		if not value is Dictionary:
+			return "%s deve ser um objeto" % path
+		for key in value:
+			var sub: Variant = type.get(key, type.get("*"))
+			if sub == null:
+				continue
+			var found := _type_error(value[key], sub, String(key) if path.is_empty() else "%s.%s" % [path, key])
+			if not found.is_empty():
+				return found
+	elif type == "text" and not value is String:
+		return "%s deve ser texto" % path
+	elif type == "number" and not (value is int or value is float):
+		return "%s deve ser um número" % path
+	elif type == "bool" and not value is bool:
+		return "%s deve ser verdadeiro ou falso" % path
+	elif type == "object" and not value is Dictionary:
+		return "%s deve ser um objeto" % path
 	return ""
 
 
