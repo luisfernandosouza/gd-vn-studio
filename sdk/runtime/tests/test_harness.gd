@@ -126,6 +126,11 @@ func test_ouvir_eventos_do_jogo() -> void:
 	eq(_probe(h).heard, ["sys.scene_ended"], "só o padrão sys.*")
 
 
+func test_assinatura_sem_declaracao_e_recusada() -> void:
+	var h := _h({"config": {"listen": true}})
+	check(h.plugin_context().narrative.events.on("story.*", func(_n, _p, _s): pass) == 0, "story.* não está em events.subscribes")
+
+
 func test_modo_stream_e_idioma() -> void:
 	var h := _h({"content_filter": true, "locale": "pt-BR", "config": {"listen": true}})
 	check(h.plugin_context().content_filter, "ctx.content_filter vem da opção")
