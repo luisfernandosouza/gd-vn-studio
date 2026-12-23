@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { chmod, mkdir, stat, writeFile } from 'node:fs/promises';
+import { chmod, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { PINNED_GODOT } from '../build/godot-project.js';
 import { type HttpGet } from '../plugins/http.js';
-import { readZip } from '../plugins/zip.js';
+import { extractEntries, readZip } from '../plugins/zip.js';
+import { TRUSTED_ARCHIVE_LIMITS } from '../plugins/zip-policy.js';
 
 export { PINNED_GODOT };
 
@@ -63,11 +64,7 @@ export async function installGodot(
   if (!want) throw new Error(`a lista de hashes do Godot ${version} não traz ${zip}`);
   const got = createHash('sha512').update(file.body).digest('hex');
   if (got !== want.toLowerCase()) throw new Error(`o hash de ${zip} não confere (esperado ${want}, obtido ${got})`);
-  for (const e of readZip(file.body)) {
-    const target = join(dir, ...e.path.split('/'));
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, e.data);
-  }
+  await extractEntries(readZip(file.body, TRUSTED_ARCHIVE_LIMITS), dir);
   const exePath = join(dir, exe);
   if (!(await stat(exePath).catch(() => undefined))) throw new Error(`${zip} não trouxe ${exe}`);
   await chmod(exePath, 0o755);

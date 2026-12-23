@@ -7,7 +7,7 @@ import { compileProject, loadProject } from '../bundle/index.js';
 import { PluginCache } from '../plugins/cache.js';
 import { githubTokenProvider } from '../plugins/credentials.js';
 import { LOCK_FILE, prepareDependencies, readLocks, type PreparedPlugin } from '../plugins/dependencies.js';
-import type { DependencyIssue } from '../plugins/errors.js';
+import { DependencyError, type DependencyIssue } from '../plugins/errors.js';
 import { fetchGet } from '../plugins/http.js';
 import { packPluginFolder } from '../plugins/pack.js';
 import { validateProject } from '../validate/index.js';
@@ -45,9 +45,14 @@ export async function resolvePlugins(projectDir: string, pluginDirs: string[], o
     return { plugins, issues: [] };
   }
   // Projeto sem plugins pode não ter plugin-lock.json: lock vazio.
-  const { lock, localLock } = existsSync(join(projectDir, LOCK_FILE))
-    ? await readLocks(projectDir)
-    : { lock: { lock_version: 1, plugins: {} } as PluginLock, localLock: undefined };
+  let locks: { lock: PluginLock; localLock?: PluginLock };
+  try {
+    locks = existsSync(join(projectDir, LOCK_FILE)) ? await readLocks(projectDir) : { lock: { lock_version: 1, plugins: {} } };
+  } catch (err) {
+    if (err instanceof DependencyError) return { plugins: [], issues: err.issues };
+    throw err;
+  }
+  const { lock, localLock } = locks;
   const report = await prepareDependencies({
     projectDir,
     lock,

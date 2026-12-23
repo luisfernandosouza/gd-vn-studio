@@ -21,6 +21,7 @@ export type IssueKind =
   | 'token-required'
   | 'network'
   | 'bad-package'
+  | 'bad-lock'
   | 'bad-catalog';
 
 export interface DependencyIssue {
