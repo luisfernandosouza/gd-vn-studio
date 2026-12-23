@@ -57,6 +57,8 @@
     "validator/P021": "The plugin folder or file given in {onde} was not found.",
     "validator/P022": "The plugin at {onde} does not work with this version of the program.",
     "validator/P023": "The plugin at {onde} needs a plugin or a version that the project does not have.",
+    "validator/P024": "{onde} uses a plugin that is turned off.",
+    "validator/P025": "The plugin at {onde} needs another plugin that is turned off.",
     "validator/W001": "This step is never reached.",
     "validator/W002": "A minigame result in {onde} has no destination; the scene continues with the next step.",
     "validator/W003": "There is a translation for a text that no longer exists ({onde}).",
