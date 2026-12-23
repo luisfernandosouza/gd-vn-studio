@@ -472,7 +472,7 @@ Pacotes: `@vnstudio/editor-sdk` (API), `@vnstudio/plugin-schema` (tipos e schema
 
 ### 10.1. Isolamento
 
-Cada Editor Extension roda num **iframe com `sandbox="allow-scripts"`** (sem `allow-same-origin`), com CSP própria e sem acesso ao IPC do Tauri. Toda comunicação passa por uma **API Bridge** via `postMessage`, que verifica a permissão efetiva em cada mensagem e só expõe os métodos abaixo. O plugin nunca vê caminhos absolutos do disco. Isso cumpre o ADD §8.1 desde o v1, mesmo que no início só existam plugins oficiais, para não mudar o contrato quando vierem os externos.
+Cada Editor Extension roda num **iframe com `sandbox="allow-scripts"`** (sem `allow-same-origin`), com CSP própria e sem acesso ao IPC do Tauri. No Windows, o WebView2 injeta a ponte nativa (`chrome.webview`) em todo frame; o Studio a remove do iframe antes de carregar o plugin. Toda comunicação passa por uma **API Bridge** via `postMessage`, que verifica a permissão efetiva em cada mensagem e só expõe os métodos abaixo. O plugin nunca vê caminhos absolutos do disco. Isso cumpre o ADD §8.1 desde o v1, mesmo que no início só existam plugins oficiais, para não mudar o contrato quando vierem os externos.
 
 ### 10.2. Ativação
 

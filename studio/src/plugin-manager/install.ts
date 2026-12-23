@@ -1,6 +1,7 @@
 import type { PluginLock } from '@vnstudio/plugin-schema';
 import { maxSatisfying, satisfies } from 'semver';
 import { applyPatch, withTests, type DocumentStore, type LogicalDocument, type Operation } from '../document';
+import { tryCreateAutoPoint } from '../history/points';
 import { joinPath } from '../project-manager/fs';
 import { PluginInstallError } from './errors';
 import type { PluginManagerIo } from './io';
@@ -119,6 +120,9 @@ export async function commitInstall(store: DocumentStore, io: PluginManagerIo, r
   for (const { prepared } of plan.items) {
     if (prepared.vendorPath) await io.bytes.writeBytes(joinPath(root, prepared.vendorPath), prepared.bytes);
   }
+  // o ponto guarda o que está no disco: grava antes o que falta (Data Model, histórico; #395)
+  await store.flush().catch(() => undefined);
+  await tryCreateAutoPoint(io.fs, root, 'plugin-install');
   let doc = store.getState().doc;
   const ops: Operation[] = [];
   const push = (list: Operation[]): void => {

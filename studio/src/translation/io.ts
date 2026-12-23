@@ -1,5 +1,6 @@
 import { isTauri } from '@tauri-apps/api/core';
 import { open, save } from '@tauri-apps/plugin-dialog';
+import { t } from '../i18n';
 import { readNativeBytes, writeNativeBytes } from '../native-bytes';
 
 /** Entrada e saída das planilhas: diálogos nativos no app, `download` e `<input type=file>` no navegador. */
@@ -22,7 +23,7 @@ const tauriSheetIo: SheetIo = {
     return path;
   },
   async pickSheet() {
-    const picked = await open({ multiple: false, directory: false, title: 'Importar planilha de tradução', filters: [{ name: 'Planilha', extensions: ['xlsx', 'csv'] }] });
+    const picked = await open({ multiple: false, directory: false, title: t('studio/translation/import'), filters: [{ name: 'Excel, CSV', extensions: ['xlsx', 'csv'] }] });
     if (typeof picked !== 'string') return null;
     const bytes = await readNativeBytes(picked);
     return { name: picked.split(/[\\/]/).pop() ?? picked, bytes };

@@ -37,7 +37,7 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
   const stream = useStreamView((s) => s.on);
   const name = (id: string): string => ctx.characters.find((c) => c.id === id)?.name ?? id;
   const sceneTitle = (id: string): string => ctx.scenes.find((s) => s.id === id)?.title ?? id;
-  const tr = { t, sceneTitle, stepName: (id: string) => ctx.nodeLabels[id] ?? id };
+  const tr = { t, sceneTitle, activityName: (id: string) => ctx.activityDefs?.[id]?.name ?? id, stepName: (id: string) => ctx.nodeLabels[id] ?? id };
   const rows = useMemo(() => flowOrder(nodes, start, t), [nodes, start, t]);
   // as arestas e os índices valem para a cena toda: calculados uma vez, não por linha (F6.2, #328)
   const edges = useMemo(() => sceneEdges(nodes), [nodes]);
@@ -269,6 +269,7 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
         <button type="button" onClick={() => setExtra([])}>{t('studio/scene/multi/clear')}</button>
       </div>
     )}
+    {nodes.some((n) => n.type === 'line') && <p className="se-hint se-keys">{t('studio/scene/keys_hint')}</p>}
     <ol className="se-script" aria-label={t('studio/scene/view_script')}>
       {rows.map((row, r) => {
         const node = row.node;
@@ -358,7 +359,7 @@ const ScriptRow = memo(function ScriptRow(p: ScriptRowProps) {
     <li data-node={node.id} data-depth={p.depth} className={[p.selected ? 'selected' : '', p.unreachable ? 'se-unreachable' : ''].filter(Boolean).join(' ') || undefined} style={p.depth ? { marginLeft: `${p.depth * 1.5}rem` } : undefined}>
       {p.headingBefore && <p className="se-flow-heading">{t('studio/scene/flow/unreachable_heading')}</p>}
       {p.via !== undefined && <p className="se-via">↳ {p.via}</p>}
-      <div className="se-row" tabIndex={p.tabStop ? 0 : -1} aria-selected={p.selected || undefined} aria-keyshortcuts="Enter Delete Control+C Control+V Control+D Alt+ArrowUp Alt+ArrowDown" onClick={(e) => handlers.onPick(node.id, e)} onKeyDown={(e) => handlers.onRowKey(e, r)}>
+      <div className="se-row" role="group" aria-label={[t(`studio/scene/node/${node.type}`), node.type === 'line' && typeof node.text === 'string' ? node.text : p.summary].filter(Boolean).join(': ')} tabIndex={p.tabStop ? 0 : -1} aria-current={p.selected || undefined} aria-keyshortcuts="Enter Delete Control+C Control+V Control+D Alt+ArrowUp Alt+ArrowDown" onClick={(e) => handlers.onPick(node.id, e)} onKeyDown={(e) => handlers.onRowKey(e, r)}>
         <span className="se-type" style={stepStyle(node.type)}>
           <span aria-hidden="true" className="se-type-icon">{stepIcon(node.type)}</span> {t(`studio/scene/node/${node.type}`)}
         </span>

@@ -197,7 +197,7 @@ describe('AssetManager (M6-09)', () => {
       const { store } = await withAssets();
       fireEvent.click(screen.getByRole('button', { name: /bg\/praia/ }));
       const usages = screen.getByRole('region', { name: 'Onde é usado' });
-      expect(within(usages).getByText('scenes/s1')).toBeInTheDocument();
+      expect(within(usages).getByText(/Cena “A”|Scene “A”/)).toBeInTheDocument();
       fireEvent.change(screen.getByLabelText('Novo ID'), { target: { value: 'Praia Bonita' } });
       expect(screen.getByRole('button', { name: 'Renomear ID' })).toBeDisabled();
       expect(screen.getByRole('alert')).toHaveTextContent('letra minúscula');

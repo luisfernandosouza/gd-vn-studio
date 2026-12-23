@@ -90,6 +90,32 @@ export function assetUsages(doc: LogicalDocument, id: string): AssetUsage[] {
 }
 
 /** Usos agrupados por parte do projeto (`scenes/praia` → 3 usos). */
+/** Onde o asset é usado, com o nome que o autor deu à cena ou ao personagem (#402). */
+export function usageOwner(doc: LogicalDocument, owner: string): string {
+  const [section, ...rest] = owner.split('/');
+  const id = rest.join('/');
+  const named = (list: Record<string, unknown>): string => {
+    const e = list[id] as { title?: unknown; name?: unknown } | undefined;
+    return [e?.title, e?.name].find((v): v is string => typeof v === 'string' && v !== '') ?? id;
+  };
+  switch (section) {
+    case 'scenes':
+      return t('studio/vars/use/scene', { title: named(doc.scenes) });
+    case 'characters':
+      return t('studio/vars/use/character', { title: named(doc.characters) });
+    case 'ui':
+      return t('studio/vars/use/ui', { title: id });
+    case 'sets':
+      return t('studio/vars/use/set', { title: id });
+    case 'assets':
+      return t('studio/assets/use/asset', { title: id });
+    case 'theme':
+      return t('studio/assets/use/theme');
+    default:
+      return t('studio/vars/use/project');
+  }
+}
+
 export function groupUsages(usages: AssetUsage[]): { owner: string; count: number }[] {
   const map = new Map<string, number>();
   for (const u of usages) map.set(u.owner, (map.get(u.owner) ?? 0) + 1);

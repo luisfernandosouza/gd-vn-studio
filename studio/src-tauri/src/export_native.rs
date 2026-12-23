@@ -58,8 +58,15 @@ pub fn build_args(req: &BuildRequest, result: &Path) -> Vec<String> {
     args
 }
 
-/// `VNSTUDIO_CLI` ganha do embutido, para desenvolver contra outra CLI.
+/// `VNSTUDIO_CLI` ganha do embutido, para desenvolver contra outra CLI. A versão do Studio vai no ambiente, para o
+/// `build-manifest.json` (`tools.studio`).
 fn cli_command(engine: Option<&embedded::Engine>) -> Command {
+    let mut cmd = cli_program(engine);
+    cmd.env("VNSTUDIO_STUDIO_VERSION", env!("CARGO_PKG_VERSION"));
+    cmd
+}
+
+fn cli_program(engine: Option<&embedded::Engine>) -> Command {
     match env::var_os("VNSTUDIO_CLI") {
         Some(path) => {
             let path = PathBuf::from(path);
@@ -289,7 +296,12 @@ pub fn export_default_out_dir(
     project_id: String,
     version: String,
 ) -> Result<String, String> {
-    let docs = app.path().document_dir().map_err(|e| e.to_string())?;
+    // Linux sem pasta Documentos do XDG: a pasta pessoal (#395)
+    let docs = app
+        .path()
+        .document_dir()
+        .or_else(|_| app.path().home_dir())
+        .map_err(|e| e.to_string())?;
     Ok(docs
         .join("VN Studio Builds")
         .join(project_id)

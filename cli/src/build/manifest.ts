@@ -41,6 +41,12 @@ export interface ManifestInput {
   now: Date;
 }
 
+/** Versão do Studio que chamou o build (`VNSTUDIO_STUDIO_VERSION`); na linha de comando, a da própria CLI (BS §9.2). */
+export function studioVersion(env: NodeJS.ProcessEnv = process.env): string {
+  const v = env.VNSTUDIO_STUDIO_VERSION ?? '';
+  return /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(v) ? v : CLI_VERSION;
+}
+
 const sha256File = async (path: string): Promise<string> => createHash('sha256').update(await readFile(path)).digest('hex');
 
 export async function buildManifest(i: ManifestInput): Promise<BuildManifest> {
@@ -68,7 +74,7 @@ export async function buildManifest(i: ManifestInput): Promise<BuildManifest> {
     created_at: i.now.toISOString().replace(/\.\d+Z$/, 'Z'),
     type: i.stage.type,
     edition: i.edition,
-    tools: { studio: CLI_VERSION, runtime: RUNTIME_VERSION, runtime_sdk: RUNTIME_VERSION, godot: PINNED_GODOT, godot_label: `${PINNED_GODOT}-stable` },
+    tools: { studio: studioVersion(), runtime: RUNTIME_VERSION, runtime_sdk: RUNTIME_VERSION, godot: PINNED_GODOT, godot_label: `${PINNED_GODOT}-stable` },
     plugins: i.plugins.map((p) => ({
       id: p.id,
       version: p.version,

@@ -78,7 +78,10 @@ function JsonField({ value, onCommit, label, draftKey }: { value: unknown; onCom
     try {
       parsed = draft.text.trim() === '' ? undefined : JSON.parse(draft.text);
     } catch (e) {
-      setDraft(draftKey, { text: draft.text, error: t('studio/scene/json_invalid_detail', { detail: e instanceof Error ? e.message : String(e) }) });
+      // o texto do motor vem em inglês; só a posição interessa
+      const at = /position (\d+)/.exec(e instanceof Error ? e.message : '')?.[1];
+      const line = at === undefined ? draft.text.split('\n').length : draft.text.slice(0, Number(at)).split('\n').length;
+      setDraft(draftKey, { text: draft.text, error: t('studio/scene/json_invalid_line', { line }) });
       return;
     }
     try {

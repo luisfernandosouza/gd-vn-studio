@@ -58,6 +58,11 @@ describe('mover passo preservando o fluxo (F1.5, #265, regra D3)', () => {
     expect(plan.warnings.unreachable).toEqual(['e1']);
   });
 
+  it('descer a primeira fala para baixo de uma escolha que sempre desvia avisa que ela fica fora do fluxo (#402)', () => {
+    const doc = { scenes: { s: { id: 's', nodes: [{ id: 'a', type: 'line' }, { id: 'b', type: 'choice', options: [{ id: 'o', goto: 'c' }] }, { id: 'c', type: 'end' }] } } } as never;
+    expect(planMoveNode(doc, { sceneId: 's', nodeId: 'a', toIndex: 1 }).warnings.unreachable).toEqual(['a']);
+  });
+
   it('descer um passo para depois de um salto avisa que ele fica fora do fluxo', () => {
     const doc = docWith([line('a'), line('b'), { id: 'j', type: 'jump', goto: 'z' }, line('c'), line('z'), { id: 'e', type: 'end' }]);
     const { plan, nodes } = after(doc, 'b', 2);

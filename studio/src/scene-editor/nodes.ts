@@ -61,6 +61,8 @@ const text = (v: unknown): string => (typeof v === 'string' ? v : v && typeof v 
 export interface SummaryText {
   t: (key: string, params?: Record<string, string | number>) => string;
   sceneTitle: (id: string) => string;
+  /** Nome da atividade de plugin (`fishing.fishing_game` vira "Pesca"). */
+  activityName?: (id: string) => string;
   /** Nome curto de um passo ("3. Fala"), para "Ir para …" do Salto. */
   stepName?: (id: string) => string;
 }
@@ -108,7 +110,7 @@ export function summarizeNode(node: SceneNode, characterName: (id: string) => st
     case 'emit':
       return text(node.event);
     case 'plugin':
-      return text(node.activity);
+      return tr?.activityName?.(text(node.activity)) ?? text(node.activity);
     case 'end': {
       const then = node.then;
       const scene = then && typeof then === 'object' ? text((then as Json).scene) : null;

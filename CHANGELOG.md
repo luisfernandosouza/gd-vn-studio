@@ -8,6 +8,16 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 - O pacote sai com a extensão do editor compilada; na 1.0.0 faltava `editor/dist/index.js` e ela nunca rodava. A CI compila `editor/src/` antes de empacotar.
 - `vnplugin package` e `vnplugin publish` recusam o plugin quando falta um arquivo declarado em `entrypoints`.
 
+### Studio: achados menores do teste manual (#395, #402)
+- Roteiro: uma escolha em que toda opção tem destino e alguma está sempre visível não "segue" mais para o passo de baixo; mover uma fala para lá avisa e mostra o selo "Inalcançável".
+- Trocar de aba e voltar mantém a cena e o passo abertos; o passo de plugin mostra o nome da atividade; o Roteiro diz como sair do texto pelo teclado.
+- Desfazer mostra o nome do campo ("Editar Texto"), e "Onde é usado" do asset mostra o título da cena ou do personagem.
+- Instalar ou atualizar um plugin cria antes um ponto no histórico; o quadro das permissões entra na tela e recebe o foco.
+- O menu mostra a versão do Studio, a tela Início conta as imagens e o `build-manifest.json` grava a versão do Studio em `tools.studio`.
+- Exportar funciona no Linux sem a pasta Documentos.
+- O iframe das extensões de editor perde a ponte nativa do WebView2 (`chrome.webview`) antes de carregar o plugin.
+- Acessibilidade: contraste dos botões no tema escuro, nome das linhas do Roteiro e dos botões de Plugins e Modo stream.
+
 ### Runtime: pergunta da escolha legível e nome do idioma (#402)
 - A pergunta acima das opções de escolha (e o texto do Interact) tem fundo escuro próprio, legível sobre qualquer cenário.
 - O seletor de idioma mostra o nome na própria língua ("Português (Brasil)", "日本語"), não o nome em inglês do Godot.
@@ -22,6 +32,10 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ### Studio: importar planilhas grandes de tradução (#390)
 - Importar 10 mil linhas não congela mais a janela por dezenas de segundos: o valor atual de cada texto é lido enquanto o patch se aplica, e não refazendo o patch a cada linha.
+
+### Studio: autosave (#412)
+- Guardar uma versão, exportar, instalar ou remover um plugin sem edição pendente não desliga mais o autosave. Antes, as edições seguintes ficavam em "Salvando…" e não iam para o disco até reabrir o projeto.
+
 
 ### Exportação: substitutas do modo stream (#394)
 - A imagem ou o som que substitui um asset no modo stream vai para o jogo junto com o original; antes era podado como "não usado" (B008) e a cena ficava sem fundo.

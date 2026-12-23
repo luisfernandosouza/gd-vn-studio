@@ -85,6 +85,14 @@ describe('SceneEditor', () => {
     }
   });
 
+  it('volta à cena e ao passo que estavam abertos quando o editor é montado de novo (#402)', () => {
+    const store = makeStore();
+    const { unmount } = render(<SceneEditor store={store} initialNodeId="n2" />);
+    unmount();
+    render(<SceneEditor store={store} />);
+    expect(document.querySelector('li[data-node="n2"] .se-row')).toHaveAttribute('aria-current', 'true');
+  });
+
   it('escolhe o passo inicial e marca "Start" no roteiro (F3.5)', () => {
     const store = makeStore();
     render(<SceneEditor store={store} initialNodeId="n2" />);
@@ -320,7 +328,7 @@ describe('campo JSON nunca descarta texto em silêncio (F1.6, #266)', () => {
     const payload = () => screen.getByRole('textbox', { name: 'Payload' }) as HTMLTextAreaElement;
     fireEvent.change(payload(), { target: { value: '{"peso": 3' } });
     fireEvent.blur(payload());
-    expect(screen.getByRole('alert').textContent).toMatch(/^Invalid JSON, not saved yet:/);
+    expect(screen.getByRole('alert').textContent).toMatch(/^Invalid JSON on line \d+, not saved yet\./);
     expect(nodes(store).find((n) => n.id === 'm')).not.toHaveProperty('payload');
     // troca de passo e volta: o texto continua lá, e o editor avisa que há campo pendente
     fireEvent.click(document.querySelector('[data-node="a"] .se-row') as HTMLElement);
