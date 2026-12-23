@@ -172,7 +172,7 @@ func test_semver() -> String:
 	if Semver.is_valid_range("^banana"):
 		return "faixa ilegível aceita"
 	# a mesma tabela da CLI e do validate.py
-	var path := ProjectSettings.globalize_path("res://").path_join("../docs/specs/conformance/semver.json")
+	var path := ProjectSettings.globalize_path("res://").path_join("../docs/specs/conformance/semver/cases.json")
 	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 	for row in table.cases:
 		var got: Array = table.versions.filter(func(v): return Semver.satisfies(v, row.range))

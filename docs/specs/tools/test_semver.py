@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Confere as faixas SemVer de validate.py contra conformance/semver.json (a mesma tabela da CLI e do runtime)."""
+"""Confere as faixas SemVer de validate.py contra conformance/semver/cases.json (a mesma tabela da CLI e do runtime)."""
 import json
 import sys
 from pathlib import Path
@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from validate import readable_range, satisfies  # noqa: E402
 
-table = json.loads((Path(__file__).parent.parent / "conformance" / "semver.json").read_text(encoding="utf-8"))
+table = json.loads((Path(__file__).parent.parent / "conformance" / "semver" / "cases.json").read_text(encoding="utf-8"))
 fails = 0
 for case in table["cases"]:
     got = [v for v in table["versions"] if satisfies(v, case["range"])]

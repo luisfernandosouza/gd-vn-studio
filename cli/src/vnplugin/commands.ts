@@ -7,6 +7,8 @@ import { githubTokenProvider } from '../plugins/credentials.js';
 import { LOCAL_LOCK_FILE, LOCK_FILE, formatLock, readLocks } from '../plugins/dependencies.js';
 import { fetchGet, type HttpGet } from '../plugins/http.js';
 import { sriSha256 } from '../plugins/integrity.js';
+import { machineId } from '../plugins/machine-id.js';
+import { parseTrustFile, TRUST_FILE } from '../plugins/trust.js';
 import { packPluginFolder, readPackageManifest } from '../plugins/pack.js';
 import { Registry } from '../plugins/registry.js';
 import { resolvePlugins } from '../plugins/resolver.js';
@@ -139,7 +141,7 @@ export async function packagePlugin(p: PluginProject, outDir: string): Promise<P
  * `vnplugin link <projeto>`: grava o vínculo em `.vnstudio/plugin-lock.local.json` do projeto de VN (SDK §12.3)
  * e o projeto em `.vnplugin/local.json` do plugin. `plugins.json` e `plugin-lock.json` não mudam.
  */
-export async function linkPlugin(p: PluginProject, projectDir: string): Promise<string> {
+export async function linkPlugin(p: PluginProject, projectDir: string, home?: string): Promise<string> {
   const vn = resolve(projectDir);
   if (!(await pathExists(join(vn, 'project.json')))) throw new Error(`${vn} não é um projeto de VN (falta project.json)`);
   const file = join(vn, LOCAL_LOCK_FILE);
@@ -154,6 +156,17 @@ export async function linkPlugin(p: PluginProject, projectDir: string): Promise<
   } as PluginLock['plugins'][string];
   await mkdir(dirname(file), { recursive: true });
   await writeFile(file, formatLock(lock));
+  // vincular é uma ação do usuário nesta máquina: vale como confirmação da pasta (SDK §4.3)
+  const trustFile = join(vn, TRUST_FILE);
+  const trust = parseTrustFile(await readFile(trustFile, 'utf8').catch(() => undefined));
+  const entry = lock.plugins[p.manifest.id]!;
+  trust.confirmed[p.manifest.id] = {
+    version: entry.version,
+    linked: entry.resolved,
+    machine: await machineId(home),
+    at: new Date().toISOString(),
+  };
+  await writeFile(trustFile, `${JSON.stringify(trust, null, 2)}\n`);
   const local = join(p.root, '.vnplugin', 'local.json');
   await mkdir(dirname(local), { recursive: true });
   await writeFile(local, `${JSON.stringify({ linked_project: vn }, null, 2)}\n`);
