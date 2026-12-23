@@ -44,6 +44,7 @@ export function unsafePathReason(path: string): string | undefined {
   if (path.includes(':')) return 'dois-pontos (unidade ou fluxo do Windows)';
   for (const part of path.replace(/\/$/, '').split('/')) {
     if (part === '') return 'pasta sem nome';
+    if (part === '.' || part === '..') return 'sai da pasta do pacote';
     // o Windows descarta pontos e espaços no fim: `.. ` e `...` viram `..`
     if (/[. ]$/.test(part)) return 'pasta ou arquivo terminado em ponto ou espaço';
   }
