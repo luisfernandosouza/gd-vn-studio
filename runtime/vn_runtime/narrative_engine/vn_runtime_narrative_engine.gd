@@ -38,6 +38,7 @@ var _waiting: StringName = &""
 var _filter := false                     # modo stream (RT §5.5)
 var _backlog: Array[Dictionary] = []
 var _used_hotspots: Array[String] = []
+var _activity_index := 0   # atividades terminadas nesta execução da cena (RT §12.2)
 var _options: Dictionary = {}            # id → {option, enabled} do choice/interact atual
 var _exit_option: Dictionary = {}        # saída do interact atual
 var _resuming := false                   # reexecução ao carregar: não repete o backlog (RT §8.3 passo 7)
@@ -118,10 +119,16 @@ func can_save(kind: StringName = SAVE_MANUAL) -> bool:
 	return _phase == VNPhase.SELECTION_POINT or (_phase == VNPhase.SCENE_RUNNING and _waiting in [_WAIT_LINE, _WAIT_CHOICE, _WAIT_INTERACT])
 
 
+func activity_index() -> int:
+	return _activity_index
+
+
 func snapshot() -> Dictionary:
 	var scene: Variant = null
 	if not _scene.is_empty():
 		scene = {"id": _scene, "node": _node, "used_hotspots": _used_hotspots.duplicate()}
+		if _activity_index > 0:
+			scene["activity_index"] = _activity_index
 	return {
 		"chapter": null if _chapter.is_empty() else {"id": _chapter, "entered_at": _chapter_entered_at},
 		"scene": scene,
@@ -196,6 +203,7 @@ func resume_from_save(state: Dictionary) -> void:
 	_load_scene(String(scene.id))
 	for h in scene.get("used_hotspots", []):
 		_used_hotspots.append(String(h))
+	_activity_index = int(scene.get("activity_index", 0))
 	var node := String(scene.get("node", ""))
 	if not _index.has(node):
 		# RT §8.4: nó que não existe mais → recomeça a cena do início, com scene.* zeradas.
@@ -344,6 +352,7 @@ func _load_scene(scene_id: String) -> void:
 	for i in nodes.size():
 		_index[String(nodes[i].id)] = i
 	_used_hotspots.clear()
+	_activity_index = 0
 
 
 func _start_scene(scene_id: String, from_node: String = "") -> void:
@@ -709,6 +718,7 @@ func _on_activity_ended(status: StringName, outcome: StringName, payload: Dictio
 	var m := modules()
 	var node: Dictionary = _scene_def.nodes[_index[_node]]
 	var on_result: Dictionary = node.get("on_result", {})
+	_activity_index += 1
 	activity_finished.emit(_scene, String(node.id), String(node.activity), status, outcome)
 	_set_phase(VNPhase.SCENE_RUNNING)
 	var target: String

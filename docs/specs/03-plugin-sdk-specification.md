@@ -129,7 +129,7 @@ Na instalação, o Plugin Manager mostra o pedido em linguagem simples ("Este pl
 | `ui.overlay` | Desenhar camada própria sobre o jogo |
 | `input.capture` | Receber a entrada do jogador durante atividades, com exclusividade |
 
-**Input sem e com `input.capture`.** Sem a capacidade, a `CanvasLayer` dos overlays do plugin tem `mouse_filter = IGNORE` e o runtime não entrega a ela `_input`/`_unhandled_input`: a UI narrativa continua com o foco. Com a capacidade, durante a atividade o runtime desliga o processamento de input da UI narrativa e entrega tudo à camada do plugin, menos a ação `vn_menu`, que continua com o runtime para o jogador poder pausar ou sair (§6.1); ao fim da atividade, devolve.
+**Input sem e com `input.capture`.** Sem a capacidade, o runtime põe `mouse_filter = IGNORE` e `focus_mode = NONE` nos `Control` dos overlays do plugin (e no que for acrescentado a eles) e desliga o `_input`, o `_shortcut_input` e o `_unhandled_input` deles: a UI narrativa continua com o foco. Com a capacidade, durante a atividade o runtime desliga o processamento de input da UI narrativa e entrega tudo à camada do plugin, menos a ação `vn_menu`, que continua com o runtime para o jogador poder pausar ou sair (§6.1); ao fim da atividade, devolve.
 
 Variáveis do próprio namespace não precisam de capacidade.
 
@@ -431,7 +431,7 @@ Uma atividade com `free_play` no manifesto pode ser jogada **fora da história**
 - Nome: `<namespace>.<nome>`; o plugin só emite no próprio namespace (P009).
 - Todo evento emitido DEVE estar em `events.emits`; emitir evento não declarado retorna `PERMISSION_DENIED` em debug e é descartado.
 - `payload` só com tipos JSON; o schema declarado é a documentação e o contrato. Adicionar campo opcional é MINOR; remover ou mudar tipo é MAJOR.
-- `subscribes` documenta e limita o que o plugin escuta; padrões com `*` no fim são permitidos.
+- `subscribes` documenta e limita o que o plugin escuta fora do próprio namespace; padrões com `*` no fim são permitidos, e `events.on` com um padrão fora da lista é recusado como falta de permissão (`PERMISSION_DENIED`). Sem a lista, o plugin só ouve os próprios eventos.
 - Conteúdo reage a eventos de plugin com a condição `event_since_last_selection` (Data Model §5.2).
 
 ## 8. Configuração por projeto

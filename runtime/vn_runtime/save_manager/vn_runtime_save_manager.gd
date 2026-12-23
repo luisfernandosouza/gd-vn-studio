@@ -452,6 +452,7 @@ func migrate_state(state: Dictionary) -> PackedStringArray:
 				scene["node"] = _scene_start(_scenes[sid])
 				scene.erase("stage")
 				scene.erase("used_hotspots")
+				scene.erase("activity_index")
 				_drop_scoped(variables, "scene.")
 	return warnings
 

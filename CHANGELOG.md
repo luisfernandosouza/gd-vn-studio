@@ -4,6 +4,11 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Plugins: entrada, sorteio e assinaturas como na spec (#424)
+- Sem `input.capture`, o overlay não recebe mouse, teclado nem foco.
+- `handle.rng` sai da semente do jogo: mesma semente, mesmo minijogo. O save ganha `scene.activity_index`.
+- `events.subscribes` do manifesto passa a limitar as assinaturas fora do namespace. **Quem assina `sys.*` ou `story.*` precisa declarar o padrão.**
+
 ### Plugins: telas, sons e assinaturas têm dono (#420)
 - Pausar o jogo pausa o minijogo, as telas e os sons dos plugins.
 - O que um plugin cria durante uma atividade sai quando ela termina; o resto sai quando o plugin é descarregado ou fica *faulted*.

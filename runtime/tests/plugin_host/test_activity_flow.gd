@@ -56,7 +56,8 @@ var _failed := 0
 var _case_modules: VNCaseModules
 
 
-func _init() -> void:
+func _initialize() -> void:
+	await process_frame
 	if not _has_class(&"VNPluginBridge"):
 		print("FALHOU  addon vn_runtime_sdk ausente em runtime/addons/ (veja o cabeçalho deste teste)")
 		quit(1)
@@ -69,14 +70,15 @@ func _init() -> void:
 		"voltar_ao_titulo_cancela", "modo_livre_sem_timeout", "params_recebem_os_defaults",
 		"sessao_libera_o_que_a_atividade_criou", "sessao_libera_tudo_ao_sair", "sessao_para_os_sons_ao_pular",
 		"sessao_recargas_nao_acumulam", "sessao_recusa_depois_de_faulted",
+		"sem_capture_o_overlay_nao_recebe_entrada", "rng_da_atividade_segue_a_semente", "subscribes_limita",
 	]:
-		_run(t)
+		await _run(t)
 	print("%d/%d testes de atividades passaram." % [_passed, _passed + _failed])
 	quit(1 if _failed > 0 else 0)
 
 
 func _run(test: String) -> void:
-	var ret: Variant = call("test_" + test)
+	var ret: Variant = await call("test_" + test)
 	var err: String = ret if ret is String else "o teste parou num erro de script"
 	if err.is_empty():
 		_passed += 1
@@ -103,6 +105,7 @@ func _write_plugin(capabilities: Array, min_fps := 30, with_schema := false) -> 
 		"default_locale": "en", "license": "MIT", "sdk": {"runtime": "^1.0.0"},
 		"compatibility": {"runtime": "^1.0.0"}, "targets": ["runtime"],
 		"entrypoints": {"runtime": "runtime/src/main.gd"},
+		"events": {"subscribes": ["sys.*", "test.*"]},
 		"activities": [{
 			"id": "fishing_game", "outcomes": ["won", "lost"], "skippable": true, "default_outcome": "lost",
 			"min_fps": min_fps,
@@ -399,6 +402,61 @@ func test_sessao_recusa_depois_de_faulted() -> String:
 	var count := layer.get_child_count()
 	m.stage.detach()
 	return "" if refused and count == 0 else "faulted criou tela"
+
+
+func test_sem_capture_o_overlay_nao_recebe_entrada() -> String:
+	var c := _case("plugin_resultado_e_outcome")
+	var m := _game(c.scene.nodes, c.variables, {}, ["runtime:ui.overlay"])
+	var p := _plugin(m)
+	m.stage.attach(root)
+	var script := GDScript.new()
+	script.source_code = "extends Control\nvar got := 0\nfunc _input(_e): got += 1\nfunc _unhandled_input(_e): got += 1\n"
+	script.reload()
+	var node := Control.new()
+	node.set_script(script)
+	var child := Button.new()
+	node.add_child(child)
+	child.owner = node
+	var scene := PackedScene.new()
+	scene.pack(node)
+	node.free()
+	var overlay: Control = p.ctx.ui.push_overlay(scene)
+	var late := Button.new()
+	overlay.add_child(late)
+	await process_frame
+	var event := InputEventKey.new()
+	event.keycode = KEY_SPACE
+	event.pressed = true
+	root.push_input(event)
+	var got: int = overlay.get("got")
+	var ignored: bool = overlay.mouse_filter == Control.MOUSE_FILTER_IGNORE and overlay.get_child(0).mouse_filter == Control.MOUSE_FILTER_IGNORE \
+			and late.mouse_filter == Control.MOUSE_FILTER_IGNORE and late.focus_mode == Control.FOCUS_NONE
+	m.stage.detach()
+	return "" if got == 0 and ignored else "recebeu %d eventos; mouse ignorado=%s" % [got, ignored]
+
+
+## Mesma semente, mesmo minijogo; a segunda passagem pelo nó sorteia outra coisa.
+func test_rng_da_atividade_segue_a_semente() -> String:
+	var c := _case("plugin_resultado_e_outcome")
+	var draws := []
+	for seed_hex in ["00000000000000aa", "00000000000000aa", "00000000000000bb"]:
+		var m := _game(c.scene.nodes, c.variables)
+		m.rng.reproducible = true
+		m.rng.new_game(seed_hex)
+		var p := _plugin(m)
+		(m.plugins as VNPluginHostImpl).cancel_activity(VNPluginHost.STATUS_CANCELLED)
+		(m.plugins as VNPluginHostImpl).start_activity(&"fishing.fishing_game", {}, VNPluginHost.MODE_STORY)
+		draws.append([p.handle.rng.randf(), p.handle.rng.randf()])
+	return "" if draws[0] == draws[1] and draws[0] != draws[2] else "sorteios: %s" % [draws]
+
+
+func test_subscribes_limita() -> String:
+	var c := _case("plugin_resultado_e_outcome")
+	var m := _game(c.scene.nodes, c.variables, {}, ["runtime:events.subscribe"])
+	var p := _plugin(m)
+	var allowed: int = p.ctx.narrative.events.on("sys.scene_ended", func(_n, _p, _s): pass)
+	var refused: int = p.ctx.narrative.events.on("story.*", func(_n, _p, _s): pass)
+	return "" if allowed > 0 and refused == 0 else "ids: %d e %d" % [allowed, refused]
 
 
 func test_sessao_libera_tudo_ao_sair() -> String:

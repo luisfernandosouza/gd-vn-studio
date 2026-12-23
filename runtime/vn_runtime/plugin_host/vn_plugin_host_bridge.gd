@@ -72,11 +72,10 @@ func can_emit(event_name: String) -> bool:
 	return h != null and h.can_emit(_ns, event_name)
 
 
-## [code]events.subscribes[/code] do manifesto é informativo no v1 (o validador
-## confere); o que barra é a capacidade [code]events.subscribe[/code], que a
-## fachada confere antes.
-func can_subscribe(_pattern: String) -> bool:
-	return _host() != null
+## [code]events.subscribes[/code] do manifesto limita o que o plugin escuta fora do próprio namespace (Plugin SDK §7).
+func can_subscribe(pattern: String) -> bool:
+	var h := _host()
+	return h != null and h.can_subscribe(_ns, pattern)
 
 
 func can_request_scene(scene_id: String) -> bool:
@@ -492,8 +491,30 @@ func add_overlay(node: Node) -> bool:
 	if layer == null:
 		return false
 	layer.add_child(node)
+	if not _host().has_capability(_ns, &"input.capture"):
+		_ignore_input(node)
 	_overlays.append({"node": node, "token": _activity_token()})
 	return true
+
+
+## Sem [code]input.capture[/code] o overlay só desenha: o mouse atravessa, ele não recebe foco nem
+## [code]_input[/code] (Plugin SDK §4.2). Vale também para o que o plugin puser dentro dele depois.
+func _ignore_input(node: Node) -> void:
+	if node is Control:
+		(node as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+		(node as Control).focus_mode = Control.FOCUS_NONE
+	if node is BaseButton:
+		(node as BaseButton).shortcut = null
+	if not node.is_node_ready():
+		node.ready.connect(_ignore_input.bind(node), CONNECT_ONE_SHOT)
+	node.set_process_input(false)
+	node.set_process_shortcut_input(false)
+	node.set_process_unhandled_input(false)
+	node.set_process_unhandled_key_input(false)
+	if not node.child_entered_tree.is_connected(_ignore_input):
+		node.child_entered_tree.connect(_ignore_input, CONNECT_DEFERRED)
+	for child in node.get_children():
+		_ignore_input(child)
 
 
 func remove_overlay(node: Node) -> void:

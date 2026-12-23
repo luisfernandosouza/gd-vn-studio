@@ -419,6 +419,18 @@ func can_request_scene(plugin: StringName, scene_id: String) -> bool:
 	return not rec.is_empty() and has_capability(plugin, &"scenes.request") and rec.scenes.has(scene_id)
 
 
+## O padrão está coberto por [code]events.subscribes[/code] do manifesto (igual, ou dentro de um [code]*[/code]).
+func can_subscribe(plugin: StringName, pattern: String) -> bool:
+	var rec: Dictionary = _plugins.get(String(plugin), {})
+	if pattern.begins_with(String(plugin) + "."):
+		return true
+	for declared in rec.get("manifest", {}).get("events", {}).get("subscribes", []):
+		var d := String(declared)
+		if d == pattern or (d.ends_with("*") and pattern.begins_with(d.left(-1))):
+			return true
+	return false
+
+
 func can_emit(plugin: StringName, event_name: String) -> bool:
 	var rec: Dictionary = _plugins.get(String(plugin), {})
 	if rec.is_empty() or not event_name.begins_with(String(plugin) + "."):
@@ -517,7 +529,7 @@ func plugin_on(plugin: StringName, pattern: String, callback: Callable) -> int:
 	if not is_loaded(plugin):
 		return -1
 	var own := pattern.begins_with(String(plugin) + ".")
-	if not own and not has_capability(plugin, &"events.subscribe"):
+	if not own and (not has_capability(plugin, &"events.subscribe") or not can_subscribe(plugin, pattern)):
 		deny(plugin, &"events.subscribe", call)
 		return -1
 	return modules().events.on(pattern, callback, plugin)
@@ -1129,7 +1141,17 @@ func _sdk_handle(ns: StringName, act: StringName, params: Dictionary, mode: Stri
 	var bridge = null
 	if ctx != null and "narrative" in ctx and ctx.narrative != null:
 		bridge = ctx.narrative.get(&"_bridge")
-	return _sdk_script(&"VNActivityHandle").new(act, params, mode, null, on_finish, bridge)
+	return _sdk_script(&"VNActivityHandle").new(act, params, mode, _activity_random(mode), on_finish, bridge)
+
+
+## [code]handle.rng[/code] (RT §12.2): na história, o fluxo da atividade sai da semente do jogo; no modo livre
+## (e sem os módulos), um RNG novo.
+func _activity_random(mode: StringName) -> Object:
+	var m := modules()
+	var script := _sdk_script(&"VNRandom")
+	if script == null or m == null or m.rng == null or m.engine == null or m.scheduler == null or mode != MODE_STORY:
+		return null
+	return script.new(m.rng.activity_stream(m.scheduler.selection_count(), m.engine.current_node(), m.engine.activity_index()))
 
 
 func _close_handle(handle: Variant) -> void:
