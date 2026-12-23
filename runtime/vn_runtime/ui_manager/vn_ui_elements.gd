@@ -406,7 +406,14 @@ static func _backlog_list(screen: VNUIScreen, def: Dictionary) -> Control:
 
 static func _records_list(screen: VNUIScreen, def: Dictionary) -> Control:
 	var parts := _scroll_list(def)
-	var box: VBoxContainer = parts[1]
+	fill_records(screen, def, parts[0])
+	return parts[0]
+
+
+## (Re)escreve as linhas do quadro. Devolve [code]true[/code] se elas mudaram: o quadro muda com
+## a tela aberta, quando o minijogo do modo livre termina por cima dela (SDK §6.1).
+static func fill_records(screen: VNUIScreen, def: Dictionary, list: Control) -> bool:
+	var box := list.get_child(0) as VBoxContainer
 	var m := screen.manager
 	var board := String(def.get("board", ""))
 	var plugin := StringName(board.get_slice(".", 0))
@@ -417,14 +424,23 @@ static func _records_list(screen: VNUIScreen, def: Dictionary) -> Control:
 		records = m.modules().saves.get_records(plugin, name)
 		format = String(m.modules().saves.record_format(plugin, name))
 	var max_items := int(def.get("max_items", 10))
+	var lines := PackedStringArray()
 	if records.is_empty():
 		var empty := screen.text_of(def, "empty_text", String(def.get("empty_text", m.text("runtime/records/empty", "No records yet"))))
-		box.add_child(_text_line(VNUIText.to_bbcode(empty)))
+		lines.append(VNUIText.to_bbcode(empty))
 	for i in mini(records.size(), max_items):
 		var r: Dictionary = records[i]
-		box.add_child(_text_line("%d.  %s" % [i + 1, m.text_model().format_record(r.get("score", 0), format)]))
-	parts[0].set_meta(&"vn_count", mini(records.size(), max_items))
-	return parts[0]
+		lines.append("%d.  %s" % [i + 1, m.text_model().format_record(r.get("score", 0), format)])
+	list.set_meta(&"vn_count", mini(records.size(), max_items))
+	if list.get_meta(&"vn_lines", PackedStringArray()) == lines:
+		return false
+	list.set_meta(&"vn_lines", lines)
+	for old in box.get_children():
+		box.remove_child(old)
+		old.queue_free()
+	for line in lines:
+		box.add_child(_text_line(line))
+	return true
 
 
 static func _licenses_list(screen: VNUIScreen, def: Dictionary) -> Control:

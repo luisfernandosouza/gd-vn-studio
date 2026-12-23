@@ -42,11 +42,11 @@ O Stage e o UI Manager desenham em `CanvasLayer`s fixos, de baixo para cima. Um 
 | Cenário | 0 | `background` (imagem ou set, com hotspots cosméticos) |
 | Personagens | 10 | Sprites de `show`, na ordem de `z` e depois de entrada |
 | Hotspots | 15 | Áreas clicáveis de `interact` |
-| Overlays de plugin | 20 | `ui.overlay` (Plugin SDK §5.6) |
+| Overlays de plugin | 20 | `ui.overlay` (Plugin SDK §5.6), inclusive o minijogo da história |
 | Caixa de texto | 30 | Caixa de fala, plaquinha de nome, escolhas |
 | HUD | 40 | Tela `hud` (UI Spec §2) |
 | Telas | 50 | Pilha de telas do UI Manager (pausa, salvar, carregar, configurações…) |
-| Atividade | 60 | Cena do minijogo, quando a atividade cobre a tela |
+| Atividade | 60 | Overlays do minijogo do modo livre (Plugin SDK §6.1), por cima das telas, que seguem abertas por baixo. Com `input.capture`, o clique e o foco não chegam a elas |
 | Sistema | 100 | Diálogos de confirmação, mensagens `runtime/message/*`, overlay de erro de debug |
 
 **Escala.** O projeto usa `stretch_mode = canvas_items` e `stretch_aspect = expand` sobre a resolução base (`project.json → settings.resolution`). Toda posição, tamanho e `scale` do conteúdo está em pixels da resolução base (Data Model §10.2): `scale: 1.0` desenha a imagem no tamanho original nessa resolução. Numa janela com outra proporção, a área base fica centrada e a sobra mostra o cenário estendido; elementos de UI com `anchor` de borda (UI Spec §3.1) acompanham a borda da janela, não a da área base.

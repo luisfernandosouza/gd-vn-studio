@@ -406,6 +406,9 @@ func _clear_stack(run_on_close: bool) -> void:
 
 
 func _focus_top() -> void:
+	if _in_free_play() and activity_captures_input():
+		_drop_screen_focus()
+		return
 	var top := top_screen()
 	if top != null and top.is_inside_tree() and _dialogs.is_empty():
 		top.focus_first()
@@ -955,6 +958,8 @@ func _do(a: Dictionary, run: Dictionary) -> Variant:
 			_free_play_screen = String(run.ctx.get("screen", ""))
 			_set_sys("sys.ui.last_record_rank", 0)   # "Novo recorde!" vale só para esta rodada (SDK §6.1)
 			refresh_sys_ui()
+			if activity_captures_input():
+				_drop_screen_focus()
 		"reset_profile":
 			if game:
 				return refuse.call("só fora do jogo")
@@ -1444,6 +1449,10 @@ func handle_input(event: InputEvent) -> bool:
 	if _popup_open(top):
 		return false
 	var capture := activity_captures_input()
+	# vn_menu no modo livre, com telas abertas por baixo ou não: pausa e pergunta (SDK §6.1).
+	if event.is_action_pressed(&"vn_menu") and _in_free_play():
+		_ask_quit_activity()
+		return true
 	# Atalhos (shortcut) da tela do topo; sem tela, da hud.
 	var target := top if top != null else _hud
 	if target != null and not (capture and target != _hud):
@@ -1455,20 +1464,14 @@ func handle_input(event: InputEvent) -> bool:
 				if target.is_element_enabled(id):
 					element_activated(target, id)
 					return true
-	# vn_menu: com a pilha vazia, abre a pausa (no modo livre, pergunta se sai do minijogo).
+	# vn_menu: com a pilha vazia, abre a pausa.
 	if top == null and event.is_action_pressed(&"vn_menu"):
 		var m := modules()
-		var act: Dictionary = m.plugins.current_activity() if m != null and m.plugins != null else {}
-		if not act.is_empty() and act.get("mode") == VNPluginHost.MODE_FREE_PLAY:
-			confirm("runtime/confirm/quit_activity", func(ok: bool):
-				if ok:
-					modules().plugins.cancel_activity(VNPluginHost.STATUS_CANCELLED))
-			return true
 		if in_game() and _bundle.get("ui", {}).has("pause"):
 			open_screen("pause")
 			return true
 		return false
-	if top == null or capture and top != null and modules().plugins.current_activity().get("mode") == VNPluginHost.MODE_FREE_PLAY:
+	if top == null or capture and _in_free_play():
 		return false
 	if event.is_action_pressed(&"vn_cancel"):
 		var back: Array = top.data.get("back", [] if top.screen_id == "title" else [{"do": "close_screen"}])
@@ -1505,6 +1508,31 @@ func handle_input(event: InputEvent) -> bool:
 			focus.pressed.emit()
 		return true
 	return false
+
+
+func _in_free_play() -> bool:
+	var m := modules()
+	return m != null and m.plugins != null \
+			and m.plugins.current_activity().get("mode") == VNPluginHost.MODE_FREE_PLAY
+
+
+func _ask_quit_activity() -> void:
+	modules().plugins.set_activity_paused(true)
+	confirm("runtime/confirm/quit_activity", func(ok: bool):
+		if ok:
+			modules().plugins.cancel_activity(VNPluginHost.STATUS_CANCELLED)
+		else:
+			modules().plugins.set_activity_paused(false))
+
+
+## Tira o foco dos controles das telas: com o minijogo capturando a entrada por cima delas,
+## confirmar não pode acionar o botão que ficou por baixo.
+func _drop_screen_focus() -> void:
+	if _root == null or not _root.is_inside_tree():
+		return
+	var focus := _root.get_viewport().gui_get_focus_owner()
+	if focus != null and _root.is_ancestor_of(focus):
+		focus.release_focus()
 
 
 func _is_direction(event: InputEvent) -> bool:

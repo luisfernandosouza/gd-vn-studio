@@ -86,6 +86,10 @@ func _playthrough(filter: bool) -> String:
 	var errors := []
 	m.engine.content_error.connect(func(code, message, _c): errors.append("%s: %s" % [code, message]))
 
+	var free_play: String = await _free_play(m)
+	if not free_play.is_empty():
+		return "modo livre: " + free_play
+
 	m.engine.new_game()
 	var lines := 0
 	var choices := 0
@@ -189,6 +193,107 @@ func _playthrough(filter: bool) -> String:
 	m.detach_all()
 	host.queue_free()
 	return ""
+
+
+## Pescaria pelo título (SDK §6.1), com o Stage, o UI Manager e a entrada de verdade: o
+## minijogo fica acima das telas, recebe as teclas e o Esc pausa e pergunta se sai.
+func _free_play(m: VNModules) -> String:
+	m.ui.open_screen("extras")
+	await process_frame
+	var game := await _start_from_extras(m)
+	if game == null:
+		return "a pescaria não começou pelo botão da tela extras"
+	var layer := _canvas_layer(game)
+	if layer == null or layer.layer <= VNLayers.SCREENS:
+		return "o minijogo está na camada %s, abaixo das telas" % ["?" if layer == null else str(layer.layer)]
+	game.set(&"_bite_left", 1.0)
+	await _key(KEY_SPACE)
+	if int(game.get(&"_fish")) != 1:
+		return "a tecla de confirmar não chegou ao minijogo"
+	await _key(KEY_ESCAPE)
+	if m.ui.open_dialogs().size() != 1:
+		return "Esc não perguntou se sai do minijogo"
+	if _canvas_layer(m.ui.open_dialogs()[0]).layer <= layer.layer:
+		return "a confirmação ficou atrás do minijogo"
+	var left: float = game.get(&"_time_left")
+	await create_timer(0.2).timeout
+	if game.get(&"_time_left") != left:
+		return "o minijogo seguiu correndo durante a pergunta"
+	await _key(KEY_ESCAPE)   # "Não"
+	await create_timer(0.2).timeout
+	if not m.ui.open_dialogs().is_empty() or game.get(&"_time_left") >= left or int(game.get(&"_fish")) != 1:
+		return "responder Não deveria retomar de onde parou"
+	await _key(KEY_ESCAPE)
+	m.ui.answer_dialog(true)
+	await process_frame
+	var err := _back_on_extras(m, "cancelled")
+	if not err.is_empty():
+		return "ao sair, " + err
+	if is_instance_valid(game):
+		return "o minijogo ficou na tela depois de sair"
+	game = await _start_from_extras(m)
+	if game == null:
+		return "a pescaria não começou de novo"
+	game.set(&"_score", 4321)
+	game.set(&"_time_left", 0.0)
+	await process_frame
+	await process_frame
+	err = _back_on_extras(m, "")
+	if not err.is_empty():
+		return "ao terminar, " + err
+	if not str(m.saves.get_records(&"fishing", &"high_scores")).contains("4321"):
+		return "o recorde não foi atualizado: %s" % str(m.saves.get_records(&"fishing", &"high_scores"))
+	# O quadro da tela que ficou aberta, sem reabri-la, e o foco no botão que abriu o minijogo.
+	var shown := _screen_text(m.ui.top_screen()).replace(".", "").replace(",", "")
+	if not shown.contains("4321"):
+		return "o quadro da tela não mostra o recorde novo: %s" % _screen_text(m.ui.top_screen())
+	if root.gui_get_focus_owner() != VNUIElements.focus_control(m.ui.top_screen().elements["btn_fishing"]):
+		return "o foco não voltou ao botão da pescaria"
+	m.ui.close_screen()
+	return ""
+
+
+func _start_from_extras(m: VNModules) -> FishingGame:
+	var screen: VNUIScreen = m.ui.top_screen()
+	VNUIElements.focus_control(screen.elements["btn_fishing"]).grab_focus()
+	await _key(KEY_ENTER)
+	await process_frame
+	var found := root.find_children("*", "Control", true, false).filter(func(n): return n is FishingGame and not n.is_queued_for_deletion())
+	return null if found.is_empty() else found[0] as FishingGame
+
+
+func _back_on_extras(m: VNModules, outcome: String) -> String:
+	if not m.plugins.current_activity().is_empty():
+		return "a atividade continua"
+	if m.ui.screen_stack() != PackedStringArray(["title", "extras"]):
+		return "as telas são %s" % [m.ui.screen_stack()]
+	if not outcome.is_empty() and m.variables.read("sys.ui.last_activity_outcome") != outcome:
+		return "o resultado é %s" % m.variables.read("sys.ui.last_activity_outcome")
+	if root.gui_get_focus_owner() == null:
+		return "a tela ficou sem foco"
+	return ""
+
+
+func _screen_text(screen: VNUIScreen) -> String:
+	var lines := screen.find_children("*", "RichTextLabel", true, false).map(func(l): return l.text)
+	return " | ".join(lines)
+
+
+func _canvas_layer(node: Node) -> CanvasLayer:
+	while node != null and not node is CanvasLayer:
+		node = node.get_parent()
+	return node as CanvasLayer
+
+
+func _key(code: Key) -> void:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.pressed = true
+	root.push_input(e)
+	e = e.duplicate()
+	e.pressed = false
+	root.push_input(e)
+	await process_frame
 
 
 func _find_game(stage: RecordingStage) -> FishingGame:
