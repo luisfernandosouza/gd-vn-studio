@@ -9,7 +9,7 @@ extends RefCounted
 ## implementa (M3-01) e que o [code]VNTestHarness[/code] imita (M3-07).
 
 ## Versão do Runtime SDK (SemVer próprio, ADD §10; [code]sdk.runtime[/code] do manifesto).
-const VERSION := "1.0.0-dev"
+const VERSION := "1.0.0"
 
 # --- Capacidades de runtime (Plugin SDK §4.2) --------------------------------
 

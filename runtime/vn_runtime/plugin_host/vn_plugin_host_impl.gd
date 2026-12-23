@@ -953,6 +953,9 @@ func _read_manifest(rec: Dictionary) -> String:
 	if not parsed is Dictionary:
 		return "plugin.json ilegível em %s" % rec.path
 	var m: Dictionary = parsed
+	var bad := _manifest_type_error(m)
+	if not bad.is_empty():
+		return "plugin.json inválido: %s" % bad
 	rec.manifest = m
 	if m.get("id", "") != rec.id:
 		return "plugin.json tem id '%s', esperado '%s'" % [m.get("id", ""), rec.id]
@@ -984,6 +987,25 @@ func _read_manifest(rec: Dictionary) -> String:
 		return "entrypoints.runtime ausente"
 	if entry.begins_with("/") or entry.contains("://") or entry.contains("..") or not entry.ends_with(".gd"):
 		return "entrypoints.runtime inválido: %s" % entry
+	return ""
+
+
+## Um jogo montado fora do fluxo oficial pode trazer tipos errados (o validador os barra com S000); ler sem
+## conferir aborta a função e o plugin some sem falha registrada.
+static func _manifest_type_error(m: Dictionary) -> String:
+	for key in ["id", "namespace", "version"]:
+		if m.has(key) and not m[key] is String:
+			return "%s deve ser texto" % key
+	if m.has("targets") and not m["targets"] is Array:
+		return "targets deve ser uma lista"
+	for key in ["compatibility", "sdk", "entrypoints", "dependencies", "optional_dependencies"]:
+		if not m.has(key):
+			continue
+		if not m[key] is Dictionary:
+			return "%s deve ser um objeto" % key
+		for name in m[key]:
+			if not m[key][name] is String:
+				return "%s.%s deve ser texto" % [key, name]
 	return ""
 
 
@@ -1091,9 +1113,9 @@ func _make_context(rec: Dictionary) -> Object:
 
 ## A [code]VNPluginBridge[/code] do Runtime SDK para o plugin, ligada aos
 ## módulos do M0-07 por [code]vn_plugin_host_bridge.gd[/code]; [code]null[/code]
-## se o addon não está no projeto. Enquanto o addon não entra no runtime
-## (integração), a subclasse de [code]VNPluginBridge[/code] é um adaptador
-## compilado aqui, que só repassa as chamadas; o código da ponte é o do arquivo.
+## se o addon não está no projeto (ele é copiado no build e no export). Como o
+## repositório do runtime não o tem, a subclasse de [code]VNPluginBridge[/code] é
+## um adaptador compilado aqui, que só repassa as chamadas.
 func make_sdk_bridge(plugin: StringName) -> Object:
 	if _sdk_script(&"VNPluginBridge") == null:
 		return null

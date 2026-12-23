@@ -4,6 +4,10 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Plugins: robustez e documentação (#428)
+- `plugin.json` com tipos errados vira falha registrada no runtime.
+- O comando `create` do guia do dev volta a funcionar e é testado na CI; README, comentários e a versão do Runtime SDK atualizados.
+
 ### Plugins: atualizar não perde cenas nem configuração (#425)
 - A atualização mantém `grants.scenes` e as variáveis concedidas pela configuração.
 - O Studio aplica as `config_migrations`; uma migração destrutiva pede confirmação.

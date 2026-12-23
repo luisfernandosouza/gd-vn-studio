@@ -82,6 +82,16 @@ describe('create', () => {
     expect(validatePluginFolder(made.pluginDir).errors).toEqual([]);
   });
 
+  it('o comando `create` do guia do dev funciona como está escrito', async () => {
+    const guide = await readFile(join(REPO, 'docs', 'guias', 'guia-do-dev-de-minijogos.md'), 'utf8');
+    const argv = guide.match(/^vnplugin (create .+)$/m)![1]!.trim().split(/\s+/);
+    const dir = join(tmp, 'guia');
+    await mkdir(dir, { recursive: true });
+    expect(await runVnplugin([...argv, '--dir', dir], quiet, quiet)).toBe(0);
+    const namespace = argv[argv.indexOf('--namespace') + 1]!;
+    expect(validatePluginFolder(join(dir, 'vn_plugins', namespace)).errors).toEqual([]);
+  });
+
   it('--embedded cria em plugins/<nome>/ e registra em plugins.json; o lock acompanha', async () => {
     const game = join(tmp, 'jogo');
     await cp(DEMO, game, { recursive: true });
