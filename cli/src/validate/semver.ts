@@ -1,7 +1,7 @@
 /**
  * SemVer com faixas no formato do npm, a mesma regra do jogo (`runtime/vn_runtime/plugin_host/
  * vn_plugin_semver.gd`) e de `docs/specs/tools/validate.py`. As três são conferidas contra
- * `docs/specs/conformance/semver.json`.
+ * `docs/specs/conformance/semver/cases.json`.
  */
 
 /** [major, minor, patch, prerelease] */
