@@ -4,6 +4,11 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Segurança: confiança conferida no build (#419)
+- `vnstudio build` e `stage` param (B019) num plugin local não confirmado nesta máquina; `--trust-plugins` dá a confirmação na CI. O nível `official` do lock só vale se o índice oficial confirmar o pacote.
+- A confirmação leva o identificador da máquina. Confirmações antigas precisam ser dadas de novo.
+- Um plugin vinculado também precisa de confirmação nesta máquina. Vínculos antigos: rode `vnplugin link` de novo ou confirme no Plugin Manager.
+
 ### Plugins: telas, sons e assinaturas têm dono (#420)
 - Pausar o jogo pausa o minijogo, as telas e os sons dos plugins.
 - O que um plugin cria durante uma atividade sai quando ela termina; o resto sai quando o plugin é descarregado ou fica *faulted*.

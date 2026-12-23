@@ -155,6 +155,14 @@ Variáveis do próprio namespace não precisam de capacidade.
 | `reviewed` | Catálogo oficial, plugin externo aprovado na revisão. **Reservado para o v2:** no v1 nenhum plugin recebe este nível (§13.2) | Instala e executa |
 | `local` | `path:` (pacote guardado ou plugin embutido) ou GitHub fora do catálogo (no v1, todo plugin de terceiros) | Instala, mas **não executa** até o usuário confirmar explicitamente por projeto (ADD §8.2). A confirmação fica em `.vnstudio/`, por máquina (spec 09 §3.2) |
 
+Como se decide o nível, no Studio e no Build System (o campo `trust` do lock vem com o projeto e não prova nada):
+
+- `official` e `reviewed` só valem quando o índice oficial tem aquele `id`, versão, `integrity` e nível, e a origem é `https://`. `path:` é sempre `local`.
+- A confirmação (`.vnstudio/plugin-trust.json`) leva o `id`, o `integrity` (no embutido, só o `id`) e o identificador desta máquina (`~/.vnstudio/machine-id`), então um arquivo enviado junto com o projeto não vale.
+- O vínculo de desenvolvimento (§12.3) também precisa de confirmação, presa ao caminho da pasta. `vnplugin link` e o botão de confirmação do Plugin Manager a gravam. `link` só vale no lock local; no `plugin-lock.json` é ignorado.
+- O Studio registra a mesma confirmação quando instala um pacote que o catálogo confirmou, para o build funcionar sem internet.
+- O `vnstudio build` e o `vnstudio stage` param (B019) num plugin sem uma coisa nem outra, antes de rodar qualquer código. Na CI, `--trust-plugins` dá a confirmação.
+
 Runtime plugins rodam no processo do Godot e **não são isolados** (ADD §8.2). A verificação de permissões do SDK protege contra erro, não contra código malicioso; contra isso valem revisão, hash e revogação (§13).
 
 ### 4.4. Permissão ligada à configuração

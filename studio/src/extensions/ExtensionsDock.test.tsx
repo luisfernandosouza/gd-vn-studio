@@ -78,6 +78,8 @@ describe('doca de extensões (F4.3, #309)', () => {
     await updateLock(io.fs, ROOT, (p) => {
       p['acme.shop']!.trust = 'local';
     });
+    // projeto vindo de outra máquina: sem a confirmação que a instalação registrou
+    await io.fs.removeFile(`${ROOT}/.vnstudio/plugin-trust.json`);
     const { mount, mounted } = fakeMount();
     render(<ExtensionsDock store={store} fs={io.fs} root={ROOT} manifests={manifests} io={io} mount={mount} />);
     expect(await screen.findByText(/não está rodando/)).toBeInTheDocument();
