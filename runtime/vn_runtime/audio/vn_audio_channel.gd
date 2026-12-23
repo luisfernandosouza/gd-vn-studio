@@ -78,6 +78,11 @@ func stop_all(fade: float = 0.0) -> void:
 		_fade_out(p, fade)
 
 
+## Para um som avulso devolvido por [method play_one_shot] e libera o player.
+func stop_sound(p: AudioStreamPlayer, fade: float = 0.0) -> void:
+	_fade_out(p, fade)
+
+
 ## O player do som principal, ou [code]null[/code].
 func main_player() -> AudioStreamPlayer:
 	return _main

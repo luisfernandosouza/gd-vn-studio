@@ -129,6 +129,15 @@ func _playthrough(filter: bool) -> String:
 				if game == null:
 					return "a atividade começou, mas o overlay da pescaria não está na camada do plugin"
 				activities_started += 1
+				# Pausar para o minijogo: o tempo dele não anda (RT §5.3 passo 7).
+				await process_frame
+				m.engine.set_paused(true)
+				var left: float = game.get(&"_time_left")
+				await create_timer(0.3).timeout
+				var after: float = game.get(&"_time_left")
+				m.engine.set_paused(false)
+				if after != left:
+					return "com o jogo pausado, o tempo da pescaria andou de %f para %f" % [left, after]
 				game.finished.emit({"fish_count": 5, "score": 50})
 				await process_frame
 			VNPhase.SCENE_RUNNING:
