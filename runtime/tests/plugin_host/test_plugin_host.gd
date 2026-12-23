@@ -22,7 +22,8 @@ func _init() -> void:
 		"semver", "ordem_topologica_e_ciclo_de_vida", "falhas_de_carga_e_jogo_segue",
 		"confianca", "capacidades_e_variaveis", "permission_denied_e_jogo_segue",
 		"faulted_apos_cinco_erros", "erro_de_script_conta", "eventos_e_cenas",
-		"atividade_basica", "asset_pronto_chega_ao_plugin", "saves_ordem_do_load", "saves_retomam_o_estado", "saves_invalidos_e_versoes", "shutdown",
+		"atividade_basica", "asset_pronto_chega_ao_plugin", "saves_ordem_do_load", "saves_retomam_o_estado", "saves_invalidos_e_versoes",
+		"save_com_erro_mantem_o_ultimo", "migracao_com_erro_mantem_o_original", "null_legitimo_e_release", "shutdown",
 	]:
 		_run(t)
 	print("%d/%d testes do Plugin Host passaram." % [_passed, _passed + _failed])
@@ -621,6 +622,100 @@ func test_saves_invalidos_e_versoes() -> String:
 	if h.save_data().get("nocap", {}).get("data") != 3:
 		return "dados de plugin sem save.data não foram preservados"
 	h.shutdown()
+	return ""
+
+
+const FRAGIL_SRC := """extends RefCounted
+var saved: Variant = {}
+var loaded: Variant = "unset"
+var crash_save := false
+var crash_at := -1
+var crash_load := false
+func _boom():
+	var n = null
+	n.boom()
+func _vn_save():
+	if crash_save:
+		_boom_here()
+	return saved
+func _boom_here():
+	var n = null
+	n.boom()
+func _vn_load(data):
+	loaded = data
+	if crash_load and data != null:
+		data["estragado"] = true
+		_boom_here()
+func _vn_migrate_save_data(data, from_version):
+	if from_version == crash_at:
+		data["estragado"] = true
+		_boom_here()
+	data["v"] = from_version + 1
+	return data
+"""
+
+
+func _fragil(data_version: int) -> VNPluginHostImpl:
+	_clean()
+	var h := _host()
+	h.load_plugins(_bundle([_plugin("fragil", {"save": {"data_version": data_version}},
+		{"capabilities": ["runtime:save.data"]}, FRAGIL_SRC)]))
+	return h
+
+
+func test_save_com_erro_mantem_o_ultimo() -> String:
+	var h := _fragil(1)
+	var p = h.plugin_instance(&"fragil")
+	p.saved = {"ouro": 5}
+	h.save_data()
+	p.crash_save = true
+	var again: Dictionary = h.save_data().get("fragil", {})
+	if again.get("data") != {"ouro": 5}:
+		return "o segundo save trocou o dado: %s" % again
+	# Jogo novo: nada da partida anterior vai para o save.
+	h.notify_game_started(true)
+	if h.save_data().has("fragil"):
+		return "dado da partida anterior num jogo novo"
+	h.shutdown()
+	return ""
+
+
+func test_migracao_com_erro_mantem_o_original() -> String:
+	for crash_at in [1, 2, -1]:  # primeira, do meio da cadeia e erro só no _vn_load
+		var h := _fragil(3)
+		var p = h.plugin_instance(&"fragil")
+		p.crash_at = crash_at
+		p.crash_load = crash_at == -1
+		var entry := {"plugin_version": "0.9.0", "data_version": 1, "data": {"ouro": 999}}
+		h.load_data({"fragil": entry.duplicate(true)})
+		if p.loaded != null:
+			return "crash_at %d: o plugin deveria começar do estado inicial (%s)" % [crash_at, p.loaded]
+		p.saved = {"ouro": 0}
+		var out: Dictionary = h.save_data().get("fragil", {})
+		if out != entry:
+			return "crash_at %d: original não preservado: %s" % [crash_at, out]
+		h.shutdown()
+	return ""
+
+
+func test_null_legitimo_e_release() -> String:
+	for debug in [true, false]:
+		var h := _fragil(1)
+		h.detects_script_errors = debug
+		var p = h.plugin_instance(&"fragil")
+		p.saved = null
+		if not h.save_data().get("fragil", {}).has("data"):
+			return "null sem dado anterior é válido"
+		p.saved = {"a": 1}
+		h.save_data()
+		p.saved = null
+		var data: Variant = h.save_data().fragil.data
+		# em release um null depois de um dado não se distingue de uma falha
+		if debug and data != null:
+			return "null devolvido de propósito foi descartado: %s" % [data]
+		if not debug and data != {"a": 1}:
+			return "release: null apagou o dado: %s" % [data]
+		h.shutdown()
 	return ""
 
 

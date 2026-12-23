@@ -21,6 +21,9 @@ func _vn_init(c: VNPluginContext) -> void:
 	first_data = c.profile.get_data()
 func _vn_migrate_profile_data(data, from_version: int):
 	migrations.append(from_version)
+	if data.has("veneno") and from_version == data["veneno"]:
+		var n = null
+		n.boom()
 	var d: Dictionary = data.duplicate()
 	d["v"] = from_version + 1
 	return d
@@ -41,7 +44,8 @@ func _init() -> void:
 		return
 	_case_modules = VNCaseModules.discover()
 	for t in ["quadros_e_posicao", "sem_capacidade", "quadro_nao_declarado", "dados_persistem_entre_sessoes",
-			"migracao_em_cadeia", "quadro_removido_e_ordem_nova", "ranking_no_modo_livre", "reset_perfil",
+			"migracao_em_cadeia", "migracao_com_erro_preserva_o_perfil",
+			"quadro_removido_e_ordem_nova", "ranking_no_modo_livre", "reset_perfil",
 			"recordes_nao_vao_para_o_save"]:
 		_run(t)
 	print("%d/%d testes de perfil passaram." % [_passed, _passed + _failed])
@@ -187,6 +191,22 @@ func test_migracao_em_cadeia() -> String:
 		return "o primeiro get_data deveria ver o dado migrado: %s" % [plugin2.first_data]
 	if m2.saves.profile().plugins.fishing.get("data_version") != 3:
 		return "data_version no perfil: %s" % [m2.saves.profile().plugins.fishing]
+	return ""
+
+
+func test_migracao_com_erro_preserva_o_perfil() -> String:
+	for crash_at in [1, 2]:
+		var storage := VNMemoryStorage.new()
+		var m := _boot(["runtime:profile.data"], _boards(), storage)
+		_ctx(m).profile.set_data({"trofeus": 12, "veneno": crash_at})
+		m.saves.flush_profile()
+		var m2 := _boot(["runtime:profile.data"], _boards(), storage, 3)
+		var p := _ctx(m2).profile
+		if p.get_data() != null or p.set_data({"trofeus": 0}).ok:
+			return "o plugin não deveria ler nem sobrescrever o dado que não migrou"
+		var entry: Dictionary = m2.saves.profile().plugins.fishing
+		if entry.get("data_version") != 1 or entry.get("data", {}).get("trofeus") != 12:
+			return "perfil alterado: %s" % [entry]
 	return ""
 
 

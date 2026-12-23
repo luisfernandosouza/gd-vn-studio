@@ -4,6 +4,9 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Runtime: falha de plugin não apaga dados (#418)
+- Erro em `_vn_save`, numa migração de save ou de perfil ou em `_vn_load` mantém o dado anterior com a versão antiga, em vez de gravar `null` por cima.
+
 ### Plugin `vnstudio.fishing` 1.0.1 e empacotamento (#389)
 - O pacote sai com a extensão do editor compilada; na 1.0.0 faltava `editor/dist/index.js` e ela nunca rodava. A CI compila `editor/src/` antes de empacotar.
 - `vnplugin package` e `vnplugin publish` recusam o plugin quando falta um arquivo declarado em `entrypoints`.
