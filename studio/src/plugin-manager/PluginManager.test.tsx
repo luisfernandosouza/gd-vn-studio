@@ -81,7 +81,7 @@ describe('PluginManager (tela)', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Baixar plugins do projeto' }));
     expect(await screen.findByText('Plugins baixados.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Baixar plugins do projeto' })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Baixar plugins do projeto' })).toBeNull());
     expect((await readLock(io.fs, ROOT)).plugins['vnstudio.fishing']!.version).toBe('1.0.0');
 
     fireEvent.click(await screen.findByRole('button', { name: 'Atualizar' }));
