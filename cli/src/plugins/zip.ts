@@ -1,4 +1,7 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib';
+import { PACKAGE_LIMITS, zipChecker, ZipPolicyError, type ZipLimits } from './zip-policy.js';
 
 /**
  * ZIP mínimo para pacotes `.vnplugin` (Plugin SDK §2.1–§2.2): escrita reprodutível e leitura.
@@ -95,8 +98,11 @@ export class ZipFormatError extends Error {
   }
 }
 
-/** Lê as entradas de um ZIP (métodos store e deflate). Pastas (nomes terminados em `/`) são ignoradas. */
-export function readZip(input: Uint8Array): ZipEntry[] {
+/**
+ * Lê as entradas de um ZIP (métodos store e deflate). Pastas (nomes terminados em `/`) são ignoradas.
+ * Todo o diretório central é conferido (caminhos e limites) antes de qualquer descompressão.
+ */
+export function readZip(input: Uint8Array, limits: ZipLimits = PACKAGE_LIMITS): ZipEntry[] {
   const buf = Buffer.from(input.buffer, input.byteOffset, input.byteLength);
   let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 0xffff); i--) {
@@ -108,7 +114,8 @@ export function readZip(input: Uint8Array): ZipEntry[] {
   if (eocd < 0) throw new ZipFormatError('não é um arquivo ZIP');
   const count = buf.readUInt16LE(eocd + 10);
   let p = buf.readUInt32LE(eocd + 16);
-  const entries: ZipEntry[] = [];
+  const checker = guard(() => zipChecker(limits, buf.length));
+  const central: { path: string; method: number; crc: number; compSize: number; size: number; localOffset: number }[] = [];
   for (let n = 0; n < count; n++) {
     if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) throw new ZipFormatError('diretório central inválido');
     const method = buf.readUInt16LE(p + 10);
@@ -121,7 +128,10 @@ export function readZip(input: Uint8Array): ZipEntry[] {
     const localOffset = buf.readUInt32LE(p + 42);
     const path = buf.toString('utf8', p + 46, p + 46 + nameLen);
     p += 46 + nameLen + extraLen + commentLen;
-    if (path.endsWith('/')) continue;
+    guard(() => checker.add(path, size));
+    if (!path.endsWith('/')) central.push({ path, method, crc, compSize, size, localOffset });
+  }
+  return central.map(({ path, method, crc, compSize, size, localOffset }) => {
     if (localOffset + 30 > buf.length || buf.readUInt32LE(localOffset) !== 0x04034b50) {
       throw new ZipFormatError(`cabeçalho local inválido: ${path}`);
     }
@@ -129,10 +139,38 @@ export function readZip(input: Uint8Array): ZipEntry[] {
     const raw = buf.subarray(start, start + compSize);
     let data: Buffer;
     if (method === 0) data = Buffer.from(raw);
-    else if (method === 8) data = inflateRawSync(raw);
-    else throw new ZipFormatError(`método de compressão ${method} não suportado: ${path}`);
+    else if (method === 8) {
+      // o tamanho declarado é o teto: um cabeçalho que mente não faz o deflate passar dele
+      try {
+        data = inflateRawSync(raw, { maxOutputLength: Math.max(size, 1) });
+      } catch {
+        throw new ZipFormatError(`CRC ou tamanho errado: ${path}`);
+      }
+    } else throw new ZipFormatError(`método de compressão ${method} não suportado: ${path}`);
     if (data.length !== size || crc32(data) !== crc) throw new ZipFormatError(`CRC ou tamanho errado: ${path}`);
-    entries.push({ path, data });
+    return { path, data };
+  });
+}
+
+function guard<T>(fn: () => T): T {
+  try {
+    return fn();
+  } catch (err) {
+    if (err instanceof ZipPolicyError) throw new ZipFormatError(err.message);
+    throw err;
   }
-  return entries;
+}
+
+/** Grava as entradas em `dst`. Recusa, também aqui, qualquer caminho que saia da pasta. */
+export async function extractEntries(entries: ZipEntry[], dst: string, mode?: number): Promise<void> {
+  const root = resolve(dst);
+  for (const e of entries) {
+    const target = join(root, ...e.path.split('/'));
+    const rel = relative(root, target);
+    if (rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+      throw new ZipFormatError(`caminho fora da pasta de destino: ${e.path}`);
+    }
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, e.data, mode === undefined ? {} : { mode });
+  }
 }

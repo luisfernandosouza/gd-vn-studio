@@ -1,5 +1,6 @@
 import { strFromU8, unzipSync } from 'fflate';
 import type { PluginManifest } from '@vnstudio/plugin-schema';
+import { PACKAGE_LIMITS, zipChecker } from '../../../cli/src/plugins/zip-policy';
 
 /** Tamanho acima do qual "Guardar no projeto" sugere Git LFS (spec 09 §3.3). */
 export const LFS_SUGGESTION_BYTES = 10 * 1024 * 1024;
@@ -20,16 +21,29 @@ export class PackageError extends Error {
   }
 }
 
+/**
+ * Um arquivo de dentro de um `.vnplugin`, com a mesma política de caminhos e limites da CLI: o pacote
+ * inteiro é recusado se qualquer entrada for perigosa ou passar dos limites.
+ */
+export function readPackageFile(pkg: Uint8Array, name: string): Uint8Array | undefined {
+  const checker = zipChecker(PACKAGE_LIMITS, pkg.length);
+  return unzipSync(pkg, {
+    filter: (f) => {
+      checker.add(f.name, f.originalSize);
+      return f.name === name;
+    },
+  })[name];
+}
+
 /** Lê o `plugin.json` da raiz de um `.vnplugin`. Pacote que não abre, ou sem manifesto, é `PackageError`. */
 export function readPackageManifest(pkg: Uint8Array): PluginManifest {
   if (pkg.length > MAX_PACKAGE_BYTES) throw new PackageError('O pacote passa de 100 MB.');
-  let files: Record<string, Uint8Array>;
+  let raw: Uint8Array | undefined;
   try {
-    files = unzipSync(pkg, { filter: (f) => f.name === 'plugin.json' });
+    raw = readPackageFile(pkg, 'plugin.json');
   } catch (err) {
     throw new PackageError(`O arquivo não é um pacote .vnplugin válido (${(err as Error).message}).`);
   }
-  const raw = files['plugin.json'];
   if (!raw) throw new PackageError('O pacote não tem plugin.json na raiz.');
   try {
     const manifest = JSON.parse(strFromU8(raw)) as PluginManifest;

@@ -11,10 +11,11 @@
  *   Com `VNSTUDIO_SIGN_MACOS_APPLE_ID`, `_TEAM_ID` e `_NOTARY_PASSWORD` (senha de app), notariza com `notarytool` e grampeia o tíquete.
  * - Linux e Web não têm assinatura de código no v1.
  */
-import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { readZip } from '../plugins/zip.js';
+import { join } from 'node:path';
+import { extractEntries, readZip } from '../plugins/zip.js';
+import { TRUSTED_ARCHIVE_LIMITS } from '../plugins/zip-policy.js';
 import { exportFileName, type Platform } from './export-presets.js';
 import { spawnRunner, type ExportRunner } from './export.js';
 import type { SecretVault } from './vault.js';
@@ -125,12 +126,7 @@ export async function signOutput(platform: Platform, outDir: string, executableN
     await rm(work, { recursive: true, force: true });
     await mkdir(work, { recursive: true });
     try {
-      for (const e of readZip(await readFile(zip))) {
-        if (e.path.endsWith('/')) continue;
-        const target = join(work, ...e.path.split('/'));
-        await mkdir(dirname(target), { recursive: true });
-        await writeFile(target, e.data, { mode: 0o755 });
-      }
+      await extractEntries(readZip(await readFile(zip), TRUSTED_ARCHIVE_LIMITS), work, 0o755);
       const app = (await readdir(work)).find((n) => n.endsWith('.app'));
       if (!app) return { signed: false, message: 'o zip do macOS não traz um .app' };
       const res = await run({ command: 'codesign', args: ['--force', '--deep', '--options', 'runtime', '--sign', identity, join(work, app)] });
