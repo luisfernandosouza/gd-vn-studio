@@ -26,6 +26,29 @@
       }
     },
     {
+      "id": "params_com_default",
+      "description": "params sem os campos que têm default no params_schema: o bundle é o mesmo do caso demo",
+      "edits": [
+        {
+          "file": "scenes/ch01/scene_beach.json",
+          "pointer": "/nodes/6/params/duration_seconds"
+        },
+        {
+          "file": "scenes/ch01/scene_beach.json",
+          "pointer": "/nodes/6/params/target_fish"
+        }
+      ],
+      "expect": {
+        "content_hash": "sha256-S3bocb0yIA2Veo6e0HSGilZI1Ux/Z4qXfKC4/lfasII=",
+        "locales": {
+          "en": "sha256-YxuQQXOHnU1AYrITZef+5berTqy8p/Et+3JqjCw7GL8=",
+          "pt-BR": "sha256-pWK8Yad9s8RSEHgsrv51Zu/iZv8vZ9JmcG6Ej1+0PSc="
+        },
+        "plugins": "sha256-6bbziWicmrjC0stBozX38VsinQV7SUpvd0Z0yFqiQvc=",
+        "licenses": "sha256-gm2T+eJ+EW1XSh4Plt44mWXwHkLiLh2mIoAtlFVCEfY="
+      }
+    },
+    {
       "id": "edicao_censurada",
       "description": "edição censurada: texto censurado no lugar do original, substituta no lugar do asset",
       "edition": "censored",

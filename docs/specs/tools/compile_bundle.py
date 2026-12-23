@@ -84,6 +84,34 @@ def deep_merge(base, over):
 
 # ------------------------------------------------------------------ compilação
 
+def apply_defaults(schema, value):
+    """`default` de propriedades ausentes, também dentro de objetos e itens de lista (Plugin SDK §6)."""
+    schema = schema if isinstance(schema, dict) else {}
+    if isinstance(value, list):
+        return [apply_defaults(schema.get("items"), v) for v in value]
+    if not isinstance(value, dict):
+        return value
+    out = dict(value)
+    for key, prop in schema.get("properties", {}).items():
+        prop = prop if isinstance(prop, dict) else {}
+        if key not in out:
+            if "default" not in prop: continue
+            out[key] = copy.deepcopy(prop["default"])
+        out[key] = apply_defaults(prop, out[key])
+    return out
+
+def with_param_defaults(node, manifests):
+    """Nó `plugin`: os `default` do `params_schema` entram em `params` (Build System §5.1)."""
+    if node.get("type") != "plugin": return node
+    namespace, _, activity_id = node["activity"].partition(".")
+    for m in manifests.values():
+        if m.get("namespace") != namespace: continue
+        for a in m.get("activities", []):
+            if a.get("id") == activity_id:
+                params = apply_defaults(a.get("params_schema"), node.get("params", {}))
+                return {**node, "params": params} if "params" in node or params else node
+    return node
+
 def compile_project(root, plugin_dirs=(), edition=None):
     root = Path(root)
     errs, _ = validate.run(root, plugin_dirs)
@@ -194,6 +222,7 @@ def compile_project(root, plugin_dirs=(), edition=None):
         s.setdefault("variables", [])
         for d in s["variables"]: d.setdefault("persistence", "save")
         if censored_ed: s["nodes"] = censor_nodes(s["nodes"], assets)
+        s["nodes"] = [with_param_defaults(n, manifests) for n in s["nodes"]]
         scenes[sid] = s
 
     # --- preset: tema, telas e textos

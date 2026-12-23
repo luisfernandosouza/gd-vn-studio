@@ -43,7 +43,7 @@ python3 tools/test_schemas.py
 python3 tools/conformance.py
 # 147/147 vetores conferem com a referência.
 python3 tools/test_compile.py
-# 8/8 vetores de compilação conferem.
+# 9/9 vetores de compilação conferem.
 python3 tools/compile_bundle.py examples/demo-project /tmp/demo-bundle examples/fishing-plugin
 # grava bundle.json, locales/<lang>.json, plugins.json e licenses.json; --stage copia também assets e plugins;
 # --godot <projeto-godot> grava em vn_content/ e vn_plugins/ do projeto do runtime

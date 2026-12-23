@@ -45,7 +45,7 @@ func _init() -> void:
 		"flow_resultado_e_outcome", "flow_pulado_sem_efeitos", "payload_incompleto_usa_default",
 		"min_fps_e_input_capture", "sem_input_capture", "pausa_congela_plugin_e_timeout",
 		"timeout_falha_para_on_error", "pular_pela_pausa_chama_cancel_depois_do_handle",
-		"voltar_ao_titulo_cancela", "modo_livre_sem_timeout",
+		"voltar_ao_titulo_cancela", "modo_livre_sem_timeout", "params_recebem_os_defaults",
 	]:
 		_run(t)
 	print("%d/%d testes de atividades passaram." % [_passed, _passed + _failed])
@@ -72,7 +72,7 @@ func _has_class(cls: StringName) -> bool:
 
 # --- Montagem -----------------------------------------------------------------------------------
 
-func _write_plugin(capabilities: Array, min_fps := 30) -> void:
+func _write_plugin(capabilities: Array, min_fps := 30, with_schema := false) -> void:
 	var dir := ROOT + "fishing/"
 	DirAccess.make_dir_recursive_absolute(dir + "runtime/src")
 	var m := {
@@ -85,6 +85,8 @@ func _write_plugin(capabilities: Array, min_fps := 30) -> void:
 			"min_fps": min_fps,
 			"result_schema": {"type": "object", "required": ["won"], "properties": {"won": {"type": "boolean"}}},
 			"free_play": {"params": {"difficulty": "easy"}},
+			"params_schema": {"type": "object", "properties": {"difficulty": {"type": "string"},
+				"duration_seconds": {"type": "integer", "default": 60}}} if with_schema else {},
 		}],
 	}
 	var f := FileAccess.open(dir + "plugin.json", FileAccess.WRITE)
@@ -323,3 +325,21 @@ func test_modo_livre_sem_timeout() -> String:
 		return "modo livre não iniciou"
 	host.tick(30.0)
 	return "" if not m.plugins.current_activity().is_empty() else "o modo livre não tem timeout"
+
+
+func test_params_recebem_os_defaults() -> String:
+	var m := _game([{"id": "n1", "type": "line", "text": "oi"}], {})
+	_write_plugin([], 30, true)
+	var host := m.plugins as VNPluginHostImpl
+	host.load_plugins({"plugins": {"test.fishing": {
+		"id": "test.fishing", "namespace": "fishing", "version": "1.0.0", "path": ROOT + "fishing/",
+		"trust": "local", "embedded": true, "capabilities": [],
+		"variables": {"read": [], "write": []}, "scenes": [], "config": {},
+	}}})
+	if not host.start_activity(&"fishing.fishing_game", {"difficulty": "hard"}).ok:
+		return "atividade não iniciou"
+	var p = _plugin(m)
+	var got: Dictionary = p.starts[0][1]
+	if got != {"difficulty": "hard", "duration_seconds": 60} or typeof(got.duration_seconds) != TYPE_INT:
+		return "params: %s" % [got]
+	return ""

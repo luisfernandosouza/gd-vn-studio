@@ -192,7 +192,7 @@ func request_scene(scene_id: String) -> VNResult:
 
 func profile_get_data() -> Variant:
 	var m := _modules()
-	if m == null or m.saves == null:
+	if m == null or m.saves == null or _profile_held():
 		return null
 	return m.saves.get_plugin_profile_data(_ns)
 
@@ -201,7 +201,14 @@ func profile_set_data(data: Variant) -> VNResult:
 	var m := _modules()
 	if m == null or m.saves == null:
 		return VNResult.failure(VNErrors.INVALID_STATE, "perfil indisponível")
+	if _profile_held():
+		return VNResult.failure(VNErrors.INVALID_STATE, "o dado do perfil não pôde ser migrado e está preservado")
 	return m.saves.set_plugin_profile_data(_ns, data)
+
+
+func _profile_held() -> bool:
+	var h := _host()
+	return h != null and h.is_profile_held(_ns)
 
 
 ## Posição alcançada (1…keep) ou 0. Quadro que o manifesto não declara é recusado com erro no log.

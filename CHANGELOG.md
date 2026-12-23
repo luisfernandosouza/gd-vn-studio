@@ -9,9 +9,15 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 - A confirmação leva o identificador da máquina. Confirmações antigas precisam ser dadas de novo.
 - Um plugin vinculado também precisa de confirmação nesta máquina. Vínculos antigos: rode `vnplugin link` de novo ou confirme no Plugin Manager.
 
+### Parâmetros de atividade recebem os valores padrão (#421)
+- O compilador e o runtime preenchem os `default` do `params_schema`. O minijogo de pesca roda só com `difficulty`.
+
 ### Segurança: leitura de pacotes de plugin (#417)
 - Um `.vnplugin` com caminho que sai da pasta de destino, nome repetido ou descompressão acima do limite é recusado inteiro, na CLI, no build e no Studio. O `plugin-lock.json` é conferido pelo schema antes de qualquer pacote ser aberto.
 - `fflate` 0.8.4.
+
+### Runtime: falha de plugin não apaga dados (#418)
+- Erro em `_vn_save`, numa migração de save ou de perfil ou em `_vn_load` mantém o dado anterior com a versão antiga, em vez de gravar `null` por cima.
 
 ### Plugin `vnstudio.fishing` 1.0.1 e empacotamento (#389)
 - O pacote sai com a extensão do editor compilada; na 1.0.0 faltava `editor/dist/index.js` e ela nunca rodava. A CI compila `editor/src/` antes de empacotar.

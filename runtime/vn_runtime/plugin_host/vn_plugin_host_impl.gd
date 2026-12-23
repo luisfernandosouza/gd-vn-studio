@@ -86,6 +86,10 @@ var context_factory: Callable
 ## projeto; sem ele, [method start_activity] recusa.
 var handle_factory: Callable
 
+## O motor só reporta erros de script em builds de debug: em release, uma função que falha só devolve
+## [code]null[/code]. Os testes mudam para cobrir os dois casos.
+var detects_script_errors := OS.is_debug_build()
+
 var _plugins: Dictionary = {}          # namespace → registro (ver _new_record)
 var _ids: Dictionary = {}              # id → namespace
 var _order: PackedStringArray = []     # namespaces carregados, na ordem do _vn_init
@@ -95,6 +99,7 @@ var _activity_token := 0
 var _last_tick_usec := 0
 var _foreign_saves: Dictionary = {}    # state.plugins de plugins ausentes, preservados
 var _last_saves: Dictionary = {}       # último state.plugins de cada plugin
+var _held_saves: Dictionary = {}       # ns → entrada que não pôde ser migrada ou carregada
 var _bundle: Dictionary = {}
 var _logger: Logger = null
 var _container: Node = null
@@ -299,6 +304,11 @@ func report_error(plugin: StringName, error: String) -> void:
 
 
 func notify_game_started(is_new_game: bool) -> void:
+	if is_new_game:
+		# dados da partida anterior não passam para a nova
+		_last_saves.clear()
+		_held_saves.clear()
+		_foreign_saves.clear()
 	for ns in _order:
 		_invoke(StringName(ns), &"_vn_game_started", [is_new_game])
 
@@ -547,6 +557,8 @@ func start_activity(activity: StringName, params: Dictionary, mode: StringName =
 		var merged: Dictionary = decl.free_play.params.duplicate(true)
 		merged.merge(params, true)
 		params = merged
+	# Defesa: o compilador já aplica; aqui cobrem o modo livre, ações de tela e bundles antigos.
+	params = _with_defaults(decl.get("params_schema"), params)
 	_activity_token += 1
 	_activity = {
 		"activity": activity, "mode": mode, "params": params,
@@ -569,6 +581,29 @@ func start_activity(activity: StringName, params: Dictionary, mode: StringName =
 	if _activity.get("token", -1) == token and _activity.get("script_error", false):
 		_end_activity(STATUS_FAILED, &"", {})
 	return VNResult.success()
+
+
+## [code]default[/code] de propriedades ausentes, também dentro de objetos e itens de lista (SDK §6).
+static func _with_defaults(schema: Variant, value: Variant) -> Variant:
+	var s: Dictionary = schema if schema is Dictionary else {}
+	if value is Array:
+		return value.map(func(v): return _with_defaults(s.get("items"), v))
+	if not value is Dictionary:
+		return value
+	var out: Dictionary = value.duplicate(true)
+	var props: Dictionary = s.get("properties") if s.get("properties") is Dictionary else {}
+	for key in props:
+		var prop: Dictionary = props[key] if props[key] is Dictionary else {}
+		if not out.has(key):
+			if not prop.has("default"):
+				continue
+			var d: Variant = prop.default
+			out[key] = d.duplicate(true) if d is Dictionary or d is Array else d
+			# o JSON do manifesto traz números como float
+			if prop.get("type") == "integer" and typeof(out[key]) == TYPE_FLOAT:
+				out[key] = int(out[key])
+		out[key] = _with_defaults(prop, out[key])
+	return out
 
 
 func cancel_activity(status: StringName) -> void:
@@ -720,16 +755,24 @@ func save_data() -> Dictionary:
 		var rec: Dictionary = _plugins[ns]
 		if not has_capability(StringName(ns), &"save.data"):
 			continue
+		if _held_saves.has(ns):
+			out[ns] = _held_saves[ns].duplicate(true)
+			continue
 		if rec.faulted:
 			if _last_saves.has(ns):
 				out[ns] = _last_saves[ns].duplicate(true)
 			continue
 		if not _has_method(rec, &"_vn_save"):
 			continue
-		var data = _invoke(StringName(ns), &"_vn_save")
-		if not _is_json_value(data):
-			# Dado que não vai para JSON: o save segue com o último estado bom (se houver).
-			report_error(StringName(ns), "_vn_save devolveu um valor que não é JSON; dados do plugin não gravados")
+		var call := _call(StringName(ns), &"_vn_save")
+		var data: Variant = call.value
+		var previous: Variant = _last_saves.get(ns, {}).get("data")
+		if not call.ok or _lost(data, previous) or not _is_json_value(data):
+			# Falha ou dado que não vai para JSON: o save segue com o último estado bom (se houver).
+			if not call.ok or _lost(data, previous):
+				push_warning("[vn_plugin %s] _vn_save falhou; o save mantém o último estado bom" % ns)
+			else:
+				report_error(StringName(ns), "_vn_save devolveu um valor que não é JSON; dados do plugin não gravados")
 			if _last_saves.has(ns):
 				out[ns] = _last_saves[ns].duplicate(true)
 			continue
@@ -744,6 +787,7 @@ func save_data() -> Dictionary:
 func load_data(plugins_state: Dictionary) -> void:
 	_foreign_saves.clear()
 	_last_saves.clear()
+	_held_saves.clear()
 	for ns in plugins_state:
 		var known: bool = _order.has(String(ns))
 		if known and not has_capability(StringName(ns), &"save.data"):
@@ -766,34 +810,46 @@ func load_data(plugins_state: Dictionary) -> void:
 
 
 ## Migra em cadeia (de [code]data_version[/code] em [code]data_version[/code]) e chama
-## [code]_vn_load[/code]. Falha na migração: o dado original continua no save e o plugin
-## começa do estado inicial ([code]_vn_load(null)[/code]).
+## [code]_vn_load[/code]. Falha na migração ou na carga: a entrada original, com a versão antiga,
+## continua nos próximos saves (até outra carga ou um jogo novo), e o plugin começa do estado
+## inicial ([code]_vn_load(null)[/code]).
 func _load_plugin_entry(ns: StringName, rec: Dictionary, entry: Dictionary) -> void:
-	var data = entry.get("data")
-	var saved_from: int = maxi(1, int(entry.get("data_version", 1)))
-	var from := saved_from
+	var data: Variant = _copy_entry(entry.get("data"))
+	var from: int = maxi(1, int(entry.get("data_version", 1)))
 	var current := _data_version(rec)
 	var kept := entry.duplicate(true)
-	if from > current:
-		push_warning("[vn_plugin %s] data_version %d do save é maior que a do plugin (%d)" % [ns, from, current])
-		_last_saves[String(ns)] = kept
-		_invoke(ns, &"_vn_load", [data])
-		return
 	while from < current:
 		if not _has_method(rec, &"_vn_migrate_save_data"):
 			push_warning("[vn_plugin %s] sem _vn_migrate_save_data: dados v%d usados como estão" % [ns, from])
 			break
-		data = _invoke(ns, &"_vn_migrate_save_data", [data, from])
-		from += 1
-		if rec.faulted or not _is_json_value(data):
-			if not rec.faulted:
-				report_error(ns, "_vn_migrate_save_data (v%d) devolveu um valor que não é JSON" % (from - 1))
-			_last_saves[String(ns)] = kept
-			if not rec.faulted:
-				_invoke(ns, &"_vn_load", [null])
+		var call := _call(ns, &"_vn_migrate_save_data", [data, from])
+		if rec.faulted or not call.ok or _lost(call.value, data) or not _is_json_value(call.value):
+			if not rec.faulted and call.ok and not _is_json_value(call.value):
+				report_error(ns, "_vn_migrate_save_data (v%d) devolveu um valor que não é JSON" % from)
+			_hold_save(ns, rec, kept)
 			return
-	_last_saves[String(ns)] = {"plugin_version": rec.version, "data_version": current, "data": data}
-	_invoke(ns, &"_vn_load", [data])
+		data = call.value
+		from += 1
+	if from > current:
+		push_warning("[vn_plugin %s] data_version %d do save é maior que a do plugin (%d)" % [ns, from, current])
+		_last_saves[String(ns)] = kept
+	else:
+		_last_saves[String(ns)] = {"plugin_version": rec.version, "data_version": current, "data": data}
+	# uma cópia: um _vn_load que altera o dado e falha não mexe no que será regravado
+	if not _call(ns, &"_vn_load", [_copy_entry(data)]).ok and not rec.faulted:
+		_hold_save(ns, rec, kept)
+
+
+func _hold_save(ns: StringName, rec: Dictionary, entry: Dictionary) -> void:
+	push_warning("[vn_plugin %s] os dados do save não puderam ser carregados; o original será mantido" % rec.id)
+	_held_saves[String(ns)] = entry
+	_last_saves[String(ns)] = entry
+	_invoke(ns, &"_vn_load", [null])
+
+
+## Em release não há como saber se a função falhou: [code]null[/code] no lugar de um dado conta como falha.
+func _lost(value: Variant, previous: Variant) -> bool:
+	return not detects_script_errors and value == null and previous != null
 
 
 func _copy_entry(entry: Variant) -> Variant:
@@ -838,7 +894,7 @@ func _new_record(id: String, entry: Variant) -> Dictionary:
 		"capabilities": caps, "read": Array(vars.get("read", [])), "write": Array(vars.get("write", [])),
 		"scenes": Array(e.get("scenes", [])), "config": Dictionary(e.get("config", {})),
 		"manifest": {}, "instance": null, "status": &"pending",
-		"errors": 0, "faulted": false, "last_error": "",
+		"errors": 0, "faulted": false, "last_error": "", "script_errors": 0, "profile_held": false,
 	}
 
 
@@ -1101,14 +1157,43 @@ func _has_method(rec: Dictionary, method: StringName) -> bool:
 
 ## Chama um método do plugin, se ele existir, e atribui os erros de script.
 func _invoke(ns: StringName, method: StringName, args: Array = [], even_faulted := false) -> Variant:
+	return _call(ns, method, args, even_faulted).value
+
+
+## Como [method _invoke], mas diz se a chamada deu certo: [code]{ ok, value }[/code]. [code]ok[/code] é
+## falso quando o método não pôde ser chamado ou houve erro de script nele (só em debug, ver
+## [member detects_script_errors]); [code]value[/code] sozinho não distingue um [code]null[/code] devolvido
+## de uma falha.
+func _call(ns: StringName, method: StringName, args: Array = [], even_faulted := false) -> Dictionary:
+	var failed := {"ok": false, "value": null}
 	var rec: Dictionary = _plugins.get(String(ns), {})
 	if rec.is_empty() or rec.status != &"loaded" or (rec.faulted and not even_faulted):
-		return null
+		return failed
 	if not _has_method(rec, method):
-		return null
-	var result = rec.instance.callv(method, args)
+		return failed
+	if not _accepts(rec.instance, method, args.size()):
+		report_error(ns, "%s não aceita %d argumento(s)" % [method, args.size()])
+		return failed
 	_drain_script_errors()
-	return result
+	var before: int = rec.script_errors
+	var out := {"done": false, "value": null}
+	# Sem await: se o método usa await, o _run fica suspenso, `done` continua falso e quem chamou segue.
+	# Chamado direto, um método assíncrono abortaria esta função (e o save dos outros plugins).
+	_run(out, rec.instance, method, args)
+	_drain_script_errors()
+	return {"ok": out.done and rec.script_errors == before, "value": out.value}
+
+
+func _run(out: Dictionary, inst: Object, method: StringName, args: Array) -> void:
+	out.value = await inst.callv(method, args)
+	out.done = true
+
+
+static func _accepts(inst: Object, method: StringName, count: int) -> bool:
+	for m in inst.get_method_list():
+		if m.name == method:
+			return count <= m.args.size() and count >= m.args.size() - m.default_args.size()
+	return true
 
 
 ## Atribui os erros de script da fila a plugins pelo caminho do arquivo.
@@ -1120,6 +1205,7 @@ func _drain_script_errors() -> void:
 		if ns.is_empty():
 			continue
 		var msg := "erro de script em %s:%d: %s" % [e.file, e.line, e.message]
+		_plugins[String(ns)].script_errors += 1
 		if ns == _init_ns:
 			_init_failed = true
 			_plugins[String(ns)].last_error = msg
@@ -1202,6 +1288,7 @@ func _prepare_profile(rec: Dictionary) -> void:
 	if m == null or m.saves == null or not has_capability(ns, &"profile.data"):
 		return
 	var current: int = int(rec.manifest.get("profile", {}).get("data_version", 1))
+	rec.profile_held = false
 	var boards: Array = []
 	for b in rec.manifest.get("records", []):
 		boards.append({"id": b.get("id", ""), "order": b.get("order", "desc"), "keep": b.get("keep", 10), "format": b.get("format", "integer")})
@@ -1215,20 +1302,39 @@ func _prepare_profile(rec: Dictionary) -> void:
 	if from > current:
 		push_warning("[vn_plugin %s] data_version %d do perfil é maior que a do plugin (%d)" % [ns, from, current])
 		return
-	var migrated: Variant = data
+	var migrated: Variant = _copy_entry(data)
 	while from < current:
 		if not _has_method(rec, &"_vn_migrate_profile_data"):
 			push_warning("[vn_plugin %s] sem _vn_migrate_profile_data: dados de perfil v%d usados como estão" % [ns, from])
 			break
-		migrated = _invoke(ns, &"_vn_migrate_profile_data", [migrated, from])
+		var call := _call(ns, &"_vn_migrate_profile_data", [migrated, from])
+		if rec.faulted or not call.ok or _lost(call.value, migrated) or not _is_json_value(call.value):
+			if not rec.faulted and call.ok and not _is_json_value(call.value):
+				report_error(ns, "_vn_migrate_profile_data (v%d) devolveu um valor que não é JSON; perfil mantido" % from)
+			# o dado original continua no perfil, fora do alcance do plugin, para a próxima versão migrar
+			rec.profile_held = true
+			rec.profile_declaration = [String(rec.version), current, boards]
+			return
+		migrated = call.value
 		from += 1
-		if rec.faulted or not _is_json_value(migrated):
-			if not rec.faulted:
-				report_error(ns, "_vn_migrate_profile_data (v%d) devolveu um valor que não é JSON; perfil mantido" % (from - 1))
-			return  # o dado original continua no perfil
 	m.saves.declare_plugin_profile(ns, String(rec.version), current, boards)
 	if from != saved or migrated != data:
 		m.saves.set_plugin_profile_data(ns, migrated)
+
+
+## O dado de perfil do plugin não pôde ser migrado: a ponte não o entrega nem o sobrescreve.
+func is_profile_held(plugin: StringName) -> bool:
+	var rec: Dictionary = _plugins.get(String(plugin), {})
+	if not rec.get("profile_held", false):
+		return false
+	var saves := modules().saves
+	if saves.get_plugin_profile_data(plugin) != null:
+		return true
+	# o perfil foi apagado (reset_profile): não há mais o que preservar
+	rec.profile_held = false
+	var d: Array = rec.profile_declaration
+	saves.declare_plugin_profile(plugin, d[0], d[1], d[2])
+	return false
 
 
 func _data_version(rec: Dictionary) -> int:
