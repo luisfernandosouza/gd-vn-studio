@@ -136,14 +136,34 @@ export class BridgePeer {
   }
 
   call<T = unknown>(method: string, ...params: unknown[]): Promise<T> {
+    return this.send<T>(method, params);
+  }
+
+  /** `call` que desiste depois de `ms` sem resposta, com `VNError { code: "TIMEOUT" }`. */
+  callWithTimeout<T = unknown>(ms: number, method: string, ...params: unknown[]): Promise<T> {
+    return this.send<T>(method, params, ms);
+  }
+
+  private send<T>(method: string, params: unknown[], timeoutMs?: number): Promise<T> {
     const id = this.nextId++;
     return new Promise<T>((resolve, reject) => {
-      this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject });
+      const timer =
+        timeoutMs === undefined
+          ? undefined
+          : setTimeout(() => {
+              this.pending.delete(id);
+              reject(new BridgeError({ code: 'TIMEOUT', message: `A extensão não respondeu a ${method} em ${timeoutMs} ms.` }));
+            }, timeoutMs);
+      const done = <A>(settle: (a: A) => void) => (a: A): void => {
+        clearTimeout(timer);
+        settle(a);
+      };
+      this.pending.set(id, { resolve: done(resolve as (v: unknown) => void), reject: done(reject) });
       try {
         this.transport.post({ vn: BRIDGE_VERSION, t: 'req', id, method, params });
       } catch (e) {
         this.pending.delete(id);
-        reject(e);
+        done(reject)(e);
       }
     });
   }

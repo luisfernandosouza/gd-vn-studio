@@ -32,6 +32,8 @@ export interface PluginIdentity {
   declared: readonly string[];
   /** Capacidades de editor concedidas no projeto (`grants.capabilities`, com ou sem o prefixo `editor:`). */
   granted: readonly string[];
+  /** Ids (sem namespace) das atividades do manifesto: só delas o plugin registra inspetor. */
+  activities?: readonly string[];
 }
 
 export interface ExtensionHostDeps {
@@ -44,6 +46,8 @@ export interface ExtensionHostDeps {
   importAsset?(file: { name: string; mime: string; bytes: ArrayBuffer }, opts: { id: string; type: string }): Promise<AssetInfo>;
   /** Valida `data` contra o schema nomeado (`$ref` das specs ou do próprio plugin). */
   validate?(pluginId: string, schemaRef: string, data: unknown): ValidationIssue[] | Promise<ValidationIssue[]>;
+  /** Problemas de `value` como `config` do plugin, contra o `config_schema`; vazio = pode gravar. */
+  validateConfig?(pluginId: string, value: unknown): ValidationIssue[] | Promise<ValidationIssue[]>;
   /** Mostra o painel do plugin. */
   revealPanel?(pluginId: string, panelId: string): void;
 }
@@ -56,6 +60,10 @@ export const editorCapabilities = (p: PluginIdentity): Set<string> => {
 
 const denied = (id: string, method: string, cap: string): VNError =>
   new VNError('PERMISSION_DENIED', `O plugin ${id} não tem a capacidade "${cap}" para ${method}.`);
+
+/** Prazo das chamadas do Studio à extensão (ms). Um comando pode esperar o autor, por isso o prazo maior. */
+export const CALL_TIMEOUT_MS = 10_000;
+export const COMMAND_TIMEOUT_MS = 120_000;
 
 /** `SceneSummary` das cenas do documento. */
 function summarize(scenes: Record<string, Record<string, unknown>>, chapter?: string): SceneSummary[] {
@@ -121,7 +129,7 @@ export interface ExtensionHost {
   dispose(): Promise<void>;
 }
 
-export function createExtensionHost(deps: ExtensionHostDeps): ExtensionHost {
+export function createExtensionHost(deps: ExtensionHostDeps, timeouts = { call: CALL_TIMEOUT_MS, command: COMMAND_TIMEOUT_MS }): ExtensionHost {
   const conns = new Set<ExtensionConnection>();
   const commandIndex = new Map<string, ExtensionConnection>();
   const panelIndex = new Map<string, ExtensionConnection>();
@@ -133,8 +141,24 @@ export function createExtensionHost(deps: ExtensionHostDeps): ExtensionHost {
       const subs = new Map<string, StudioEventName>();
       const mine = { commands: new Set<string>(), panels: new Set<string>(), inspectors: new Set<string>(), state: false };
       const key = (id: string): string => `${plugin.id}:${id}`;
+      /** `<namespace>.<atividade>` de uma atividade do próprio manifesto; qualquer outra é recusada. */
+      const ownActivity = (id: string): string => {
+        const local = id.startsWith(`${plugin.namespace}.`) ? id.slice(plugin.namespace.length + 1) : id;
+        if (!plugin.activities?.includes(local)) throw new VNError('NOT_FOUND', `"${id}" não é uma atividade do plugin ${plugin.id}.`);
+        return `${plugin.namespace}.${local}`;
+      };
 
+      /** Registros que o cliente não espera: a recusa vira aviso, senão o autor não fica sabendo. */
+      const SILENT = new Set(['panels.register', 'commands.register', 'narrative.registerNodeInspector', 'events.subscribe', 'preview.subscribeState']);
       const handle = async (rawMethod: string, params: unknown[]): Promise<unknown> => {
+        try {
+          return await serve(rawMethod, params);
+        } catch (e) {
+          if (SILENT.has(rawMethod)) deps.notify(plugin.id, e instanceof Error ? e.message : String((e as { message?: unknown }).message), 'error');
+          throw e;
+        }
+      };
+      const serve = async (rawMethod: string, params: unknown[]): Promise<unknown> => {
         if (!Object.hasOwn(PLUGIN_METHODS, rawMethod)) throw new VNError('NOT_FOUND', `Método "${rawMethod}" não existe na bridge.`);
         const method = rawMethod as PluginMethod;
         const need = PLUGIN_METHODS[method] as string | null;
@@ -151,6 +175,10 @@ export function createExtensionHost(deps: ExtensionHostDeps): ExtensionHost {
           }
           case 'config.set': {
             if (!doc().plugins[plugin.id]) throw new VNError('NOT_FOUND', `O plugin ${plugin.id} não está no projeto.`);
+            const value = params[0];
+            if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new VNError('INVALID_PATCH', 'config.set espera um objeto.');
+            const issues = (await deps.validateConfig?.(plugin.id, value)) ?? [];
+            if (issues.length) throw new VNError('INVALID_PATCH', `A config não segue o config_schema: ${issues.map((i) => `${i.path || '/'} ${i.message}`).join('; ')}`);
             const had = Object.hasOwn(doc().plugins[plugin.id] as object, 'config');
             deps.store.applyEdit([{ op: had ? 'replace' : 'add', path: `/plugins/${plugin.id}/config`, value: clone(params[0]) }], {
               label: lab('plugin_config', { plugin: plugin.id }),
@@ -160,7 +188,9 @@ export function createExtensionHost(deps: ExtensionHostDeps): ExtensionHost {
             return null;
           }
           case 'schemas.validate':
-            return deps.validate ? await deps.validate(plugin.id, str(0), params[1]) : [];
+            // sem validador, "[]" diria que o dado é válido
+            if (!deps.validate) throw new VNError('NOT_FOUND', 'Este Studio não valida dados para plugins.');
+            return await deps.validate(plugin.id, str(0), params[1]);
           case 'panels.register':
             panelIndex.set(key(str(0)), conn);
             mine.panels.add(str(0));
@@ -235,16 +265,18 @@ export function createExtensionHost(deps: ExtensionHostDeps): ExtensionHost {
             deps.store.applyEdit(edit.patch as JsonPatchOperation[] as Operation[], { label: edit.label ?? lab('plugin_edit', { plugin: plugin.id }), source: 'plugin' });
             return null;
           }
-          case 'narrative.registerNodeInspector':
-            inspectorIndex.set(`${plugin.namespace}.${str(0)}`, conn);
-            inspectorIndex.set(str(0), conn);
-            mine.inspectors.add(str(0));
+          case 'narrative.registerNodeInspector': {
+            const full = ownActivity(str(0));
+            inspectorIndex.set(full, conn);
+            mine.inspectors.add(full);
             return null;
-          case 'narrative.unregisterNodeInspector':
-            inspectorIndex.delete(`${plugin.namespace}.${str(0)}`);
-            if (inspectorIndex.get(str(0)) === conn) inspectorIndex.delete(str(0));
-            mine.inspectors.delete(str(0));
+          }
+          case 'narrative.unregisterNodeInspector': {
+            const full = ownActivity(str(0));
+            inspectorIndex.delete(full);
+            mine.inspectors.delete(full);
             return null;
+          }
           case 'notifications.show': {
             const level = params[1] === 'warning' || params[1] === 'error' ? params[1] : 'info';
             deps.notify(plugin.id, str(0), level);
@@ -271,11 +303,11 @@ export function createExtensionHost(deps: ExtensionHostDeps): ExtensionHost {
         emit(name, payload) {
           for (const [sub, n] of subs) if (n === name) peer.notify('event.emit', sub, payload);
         },
-        migrateConfig: (config, from) => peer.call('lifecycle.migrateConfig', config, from),
-        runCommand: (id, ...args) => peer.call('command.run', id, args),
-        renderPanel: async (id) => void (await peer.call('panel.render', id)),
-        renderInspector: async ({ activityId, ...input }) => void (await peer.call('inspector.render', activityId, input)),
-        disposeInspector: async (activityId) => void (await peer.call('inspector.dispose', activityId)),
+        migrateConfig: (config, from) => peer.callWithTimeout(timeouts.call, 'lifecycle.migrateConfig', config, from),
+        runCommand: (id, ...args) => peer.callWithTimeout(timeouts.command, 'command.run', id, args),
+        renderPanel: async (id) => void (await peer.callWithTimeout(timeouts.call, 'panel.render', id)),
+        renderInspector: async ({ activityId, ...input }) => void (await peer.callWithTimeout(timeouts.call, 'inspector.render', activityId, input)),
+        disposeInspector: async (activityId) => void (await peer.callWithTimeout(timeouts.call, 'inspector.dispose', activityId)),
         notifyStateChanged: (changes) => {
           if (mine.state) peer.notify('preview.state', changes);
         },
@@ -283,16 +315,14 @@ export function createExtensionHost(deps: ExtensionHostDeps): ExtensionHost {
           conns.delete(conn);
           for (const id of mine.commands) commandIndex.delete(key(id));
           for (const id of mine.panels) panelIndex.delete(key(id));
-          for (const id of mine.inspectors) {
-            inspectorIndex.delete(`${plugin.namespace}.${id}`);
-            if (inspectorIndex.get(id) === conn) inspectorIndex.delete(id);
-          }
+          for (const id of mine.inspectors) inspectorIndex.delete(id);
           try {
-            await peer.call('lifecycle.deactivate');
+            await peer.callWithTimeout(timeouts.call, 'lifecycle.deactivate');
           } catch {
-            /* o iframe já pode ter ido embora */
+            /* o iframe já pode ter ido embora, ou a extensão não responde */
+          } finally {
+            peer.close();
           }
-          peer.close();
         },
       };
       conns.add(conn);
@@ -304,7 +334,7 @@ export function createExtensionHost(deps: ExtensionHostDeps): ExtensionHost {
     inspectorFor(activityId) {
       const connection = inspectorIndex.get(activityId);
       if (!connection) return null;
-      return { connection, activityId: activityId.startsWith(`${connection.plugin.namespace}.`) ? activityId.slice(connection.plugin.namespace.length + 1) : activityId };
+      return { connection, activityId: activityId.slice(connection.plugin.namespace.length + 1) };
     },
     emit(name, payload) {
       for (const c of conns) c.emit(name, payload);

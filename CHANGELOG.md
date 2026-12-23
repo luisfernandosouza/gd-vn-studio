@@ -7,6 +7,10 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 ### Plugins no Preview (#426)
 - O Studio empacota cada plugin ativo e confirmado num `.pck` e o Preview (painel e janela) o monta em `res://vn_plugins/`. "Recarregar do disco" troca o código alterado.
 - `preview.load` e `preview.reload_plugins` ganham `plugin_packs`.
+### Plugins: Editor SDK completo e protegido (#427)
+- Assets (`getUrl`, `import`), `schemas.validate`, os eventos do Studio, os inspetores próprios e o `migrateConfig` passam a funcionar.
+- `config.set` segue o `config_schema`; inspetor só para atividade do próprio plugin; extensão que não responde não prende o Studio.
+
 ### Plugins: atualizar não perde cenas nem configuração (#425)
 - A atualização mantém `grants.scenes` e as variáveis concedidas pela configuração.
 - O Studio aplica as `config_migrations`; uma migração destrutiva pede confirmação.
