@@ -13,7 +13,7 @@
     { "key": "best", "type": "integer", "default": 0, "persistence": "profile" },
     { "key": "flag", "type": "boolean", "default": false }
   ],
-  "events": { "emits": [ { "name": "probe.done" } ] },
+  "events": { "emits": [ { "name": "probe.done" } ], "subscribes": ["sys.*"] },
   "records": [
     { "id": "high", "name": "High", "order": "desc", "keep": 3, "format": "integer" },
     { "id": "fast", "name": "Fast", "order": "asc", "keep": 2, "format": "time_ms" }

@@ -7,6 +7,13 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 ### Plugins: atualizar não perde cenas nem configuração (#425)
 - A atualização mantém `grants.scenes` e as variáveis concedidas pela configuração.
 - O Studio aplica as `config_migrations`; uma migração destrutiva pede confirmação.
+### Plugins: entrada, sorteio e assinaturas como na spec (#424)
+- Sem `input.capture`, o overlay não recebe mouse, teclado nem foco.
+- `handle.rng` sai da semente do jogo: mesma semente, mesmo minijogo. O save ganha `scene.activity_index`.
+- `events.subscribes` do manifesto passa a limitar as assinaturas fora do namespace. **Quem assina `sys.*` ou `story.*` precisa declarar o padrão.**
+### Plugins: ativar e desativar (#423)
+- O Plugin Manager ativa e desativa um plugin; `plugins.json` é o dono do estado.
+- O validador e o build apontam conteúdo que usa um plugin desativado (P024) e plugin ativo que depende de um desativado (P025).
 
 ### Plugins: compatibilidade e conflitos conferidos antes do jogo (#422)
 - A instalação recusa plugin fora das faixas (runtime, SDKs, Godot, Studio), com manifesto inválido, namespace repetido ou que um dependente não aceite.

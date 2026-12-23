@@ -10,7 +10,7 @@ import { createEmbeddedMinigame } from './embedded';
 import { PluginInstallError } from './errors';
 import { accessSentences, commitInstall, planInstall, type InstallPlan } from './install';
 import type { PluginManagerIo } from './io';
-import { listInstalled, pluginUsages, removePlugin, storeInProject, trustPlugin, type InstalledPlugin, type PluginUsage } from './manage';
+import { listInstalled, pluginUsages, removePlugin, setPluginEnabled, storeInProject, trustPlugin, type InstalledPlugin, type PluginUsage } from './manage';
 import { variableKey, type PermissionDecision } from './permissions';
 import { restoreMissing } from './restore';
 import { usePluginRevision } from './revision';
@@ -171,8 +171,14 @@ export function PluginManager({ store, io, root, pickFiles, manifests }: PluginM
                 {p.vendored && <span className="plm-badge">{t('studio/plugins/badge_vendored')}</span>}
                 {p.linkedPath && <span className="plm-badge">{t('studio/plugins/badge_dev', { path: p.linkedPath })}</span>}
                 {!p.trusted && <span className="plm-badge plm-warn">{t('studio/plugins/badge_untrusted')}</span>}
+                {!p.enabled && <span className="plm-badge plm-warn">{t('studio/plugins/badge_disabled')}</span>}
               </div>
               <div className="plm-actions">
+                {!p.missingFromLock && (
+                  <button type="button" disabled={busy} onClick={() => void run(async () => setPluginEnabled(store, io, root, p.id, !p.enabled))} aria-label={`${t(p.enabled ? 'studio/plugins/disable' : 'studio/plugins/enable')}: ${p.name}`}>
+                    {t(p.enabled ? 'studio/plugins/disable' : 'studio/plugins/enable')}
+                  </button>
+                )}
                 {!p.trusted && (
                   <button type="button" disabled={busy} onClick={() => void run(async () => trustPlugin(io, root, p.id))} aria-label={`${t('studio/plugins/confirm')}: ${p.name}`}>
                     {t('studio/plugins/confirm')}

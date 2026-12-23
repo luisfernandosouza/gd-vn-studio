@@ -613,6 +613,8 @@ O JSON Schema garante a forma. O Content Validator (implementação de referênc
 | P021 | erro | Fonte `path:` de `plugins.json` não existe, ou a pasta de um plugin embutido não tem exatamente um `vn_plugins/<namespace>/plugin.json` (spec 09 §3.2) |
 | P022 | erro | Plugin fora das faixas de `compatibility.runtime`, `sdk.runtime` ou `compatibility.godot`, faixa ilegível ou namespace reservado ou inválido (Plugin SDK §11.1) |
 | P023 | erro | Plugin depende (`dependencies`) de um plugin que não está no projeto, ou de uma versão que o projeto não tem |
+| P024 | erro | O projeto usa atividade, variável, quadro de recordes ou evento de um plugin com `enabled: false` (um diagnóstico por passo, elemento ou arquivo) |
+| P025 | erro | Plugin ativo depende de um plugin com `enabled: false` |
 | W001 | aviso | Nó inalcançável |
 | W002 | aviso | Outcome de atividade sem destino explícito |
 | W003 | aviso | Tradução órfã |

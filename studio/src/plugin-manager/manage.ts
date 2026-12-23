@@ -101,6 +101,29 @@ export async function trustPlugin(io: PluginManagerIo, root: string, id: string)
   pluginsChanged();
 }
 
+/**
+ * Ativa ou desativa (PLG-10). O dono do estado é `plugins.json`; o lock só recebe a cópia. Recusa o que
+ * deixaria um plugin ativo sem um de que precisa.
+ */
+export async function setPluginEnabled(store: DocumentStore, io: PluginManagerIo, root: string, id: string, enabled: boolean): Promise<void> {
+  const plugins = store.getState().doc.plugins as Record<string, { enabled?: boolean }>;
+  if (!plugins[id]) throw new PluginInstallError('not-found', `O plugin ${id} não está instalado neste projeto.`, id);
+  const off = (other: string): boolean => plugins[other]?.enabled === false;
+  if (enabled) {
+    const missing = Object.keys((await readLock(io.fs, root)).plugins[id]?.dependencies ?? {}).filter(off);
+    if (missing.length) throw new PluginInstallError('invalid', `Ative antes ${missing.join(', ')}, de que ${id} precisa.`, id);
+  } else {
+    const dependents = (await dependentsOf(io, root, id)).filter((other) => !off(other));
+    if (dependents.length) throw new PluginInstallError('invalid', `Os plugins ${dependents.join(', ')} precisam de ${id}. Desative esses primeiro.`, id);
+  }
+  store.applyEdit([{ op: 'add', path: `${ptr(id)}/enabled`, value: enabled }], { label: lab(enabled ? 'plugin_enable' : 'plugin_disable', { id }), autoTest: true });
+  await updateLock(io.fs, root, (entries) => {
+    if (entries[id]) entries[id] = { ...entries[id], enabled };
+  });
+  await store.flush();
+  pluginsChanged();
+}
+
 export interface VendorResult {
   path: string;
   bytes: number;

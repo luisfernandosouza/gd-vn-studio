@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { PluginLock } from '@vnstudio/plugin-schema';
+import type { PluginLock, ProjectPlugins } from '@vnstudio/plugin-schema';
 import type { PluginCache } from './cache.js';
 import { fetchCatalog, findCatalogVersion, OFFICIAL_CATALOG_URL, type CatalogIndex } from './catalog.js';
 import { tokenHelp, type TokenProvider } from './credentials.js';
@@ -54,6 +54,8 @@ export interface PrepareOptions {
   catalogUrl?: string;
   /** Versões revogadas que o autor confirmou que quer usar mesmo assim (`<id>@<versão>`, SDK §13.3). */
   allowRevoked?: Iterable<string>;
+  /** `plugins.json` do projeto, dono do `enabled`. Sem ele (testes da resolução), vale o do lock. */
+  project?: ProjectPlugins['plugins'];
   /**
    * Confiança (SDK §4.3), obrigatória em todo build que vai rodar o plugin. Ausente só quando quem chama
    * não executa código (testes da resolução).
@@ -127,7 +129,7 @@ export async function prepareDependencies(opts: PrepareOptions): Promise<Depende
   if (issues.length) return { plugins, issues };
 
   for (const [id, e] of entries) {
-    if (!e.enabled) continue;
+    if (!(opts.project ? (opts.project[id]?.enabled ?? true) : e.enabled)) continue;
     try {
       plugins.push(await preparePlugin(id, e, opts));
     } catch (err) {

@@ -370,6 +370,11 @@ func load_save_data(data: Variant, slot: StringName = &"") -> VNResult:
 	# 4. Histórico (o capítulo e o RNG seguem no state para o Engine).
 	if m.scheduler != null:
 		m.scheduler.restore_history(state.get("history", {}))
+	if m.rng != null:    # antes dos plugins: o _vn_load já pode sortear
+		var rng_problem := m.rng.restore(state.get("rng"))
+		if not rng_problem.is_empty():
+			push_warning("Save %s: %s" % [slot, rng_problem])
+			m.rng.new_game()
 
 	# 5. Plugins: _vn_game_started(false), migração, _vn_load.
 	if m.plugins != null:
@@ -452,6 +457,7 @@ func migrate_state(state: Dictionary) -> PackedStringArray:
 				scene["node"] = _scene_start(_scenes[sid])
 				scene.erase("stage")
 				scene.erase("used_hotspots")
+				scene.erase("activity_index")
 				_drop_scoped(variables, "scene.")
 	return warnings
 

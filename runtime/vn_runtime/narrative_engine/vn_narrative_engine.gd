@@ -61,6 +61,9 @@ func module_id() -> StringName:
 @abstract func current_chapter() -> String
 @abstract func current_scene() -> String
 @abstract func current_node() -> String
+## Quantas atividades já terminaram nesta execução da cena (o [code]activity_index[/code] de RT §12.2).
+func activity_index() -> int:
+	return 0
 
 ## O estado permite escrita narrativa: não em [code]LOAD_GAME[/code] nem em
 ## [code]GAME_END[/code] (RT §6.2, verificação 2). O State Manager consulta.

@@ -57,6 +57,8 @@
     "validator/P021": "Le dossier ou le fichier du plugin indiqué dans {onde} est introuvable.",
     "validator/P022": "L’extension indiquée dans {onde} ne fonctionne pas avec cette version du programme.",
     "validator/P023": "L’extension indiquée dans {onde} a besoin d’une extension ou d’une version absente du projet.",
+    "validator/P024": "{onde} utilise une extension désactivée.",
+    "validator/P025": "L’extension indiquée dans {onde} a besoin d’une autre extension désactivée.",
     "validator/W001": "Cette étape n'est jamais atteinte.",
     "validator/W002": "Un résultat du mini-jeu dans {onde} n'a pas de destination ; la scène passe à l'étape suivante.",
     "validator/W003": "Il existe une traduction pour un texte qui n'existe plus ({onde}).",
