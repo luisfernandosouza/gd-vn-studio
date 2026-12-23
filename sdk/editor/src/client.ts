@@ -184,7 +184,8 @@ export async function connectExtension(transport: BridgeTransport, module: Edito
       listVariables: () => peer.call('narrative.listVariables'),
       getDocument: (pointer) => peer.call('narrative.getDocument', pointer ?? ''),
       applyEdit: async (edit) => void (await peer.call('narrative.applyEdit', edit)),
-      registerNodeInspector(activityId, inspector) {
+      registerNodeInspector(id, inspector) {
+        const activityId = id.startsWith(`${init.namespace}.`) ? id.slice(init.namespace.length + 1) : id;
         inspectors.set(activityId, inspector);
         quiet(peer.call('narrative.registerNodeInspector', activityId));
         return disposable(() => {

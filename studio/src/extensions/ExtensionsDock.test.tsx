@@ -6,7 +6,7 @@ import { connectExtension } from '../../../sdk/editor/src/client';
 import type { EditorExtensionModule, PluginContext } from '../../../sdk/editor/src/types';
 import { usePreviewStore } from '../../preview/store';
 import type { PreviewSession } from '../../preview/session';
-import { usePendingMigrations } from '../plugin-manager/pending-migrations';
+import { addPendingMigration, readPendingMigrations } from '../plugin-manager/pending-migrations';
 import { useI18n } from '../i18n';
 import { commitInstall, planInstall } from '../plugin-manager/install';
 import { readLock, updateLock } from '../plugin-manager/lock';
@@ -115,7 +115,7 @@ describe('doca de extensões (F4.3, #309)', () => {
     };
     let runState = 'IDLE';
     const listeners = new Set<() => void>();
-    usePreviewStore.getState().setSession({ getSnapshot: () => ({ runState }), subscribe: (l: () => void) => (listeners.add(l), () => listeners.delete(l)) } as unknown as PreviewSession);
+    usePreviewStore.getState().setSession({ getSnapshot: () => ({ runState }), subscribe: (l: () => void) => (listeners.add(l), () => listeners.delete(l)), onStateChanged: () => () => {} } as unknown as PreviewSession);
     render(<ExtensionsDock store={store} fs={io.fs} root={ROOT} manifests={manifests} io={io} mount={fakeMount([], listen).mount} />);
     await waitFor(() => expect(got).toContain('project.opened'));
     act(() => useSelectionInfo.getState().set({ scene: 'Cais', sceneId: 's1', step: null }));
@@ -131,16 +131,42 @@ describe('doca de extensões (F4.3, #309)', () => {
     usePreviewStore.getState().setSession(null);
   });
 
+  it('mudança de variável no Preview chega a preview.onStateChanged', async () => {
+    const { io, store, manifests } = await setup();
+    const got: unknown[] = [];
+    let send: (changes: unknown[]) => void = () => {};
+    usePreviewStore.getState().setSession({
+      getSnapshot: () => ({ runState: 'RUNNING' }),
+      subscribe: () => () => {},
+      onStateChanged: (cb: (c: unknown[]) => void) => ((send = cb), () => {}),
+    } as unknown as PreviewSession);
+    const listen = (ctx: PluginContext) => void ctx.preview.onStateChanged((c) => void got.push(...c));
+    render(<ExtensionsDock store={store} fs={io.fs} root={ROOT} manifests={manifests} io={io} mount={fakeMount([], listen).mount} />);
+    await screen.findByText('em execução');
+    act(() => send([{ key: 'global.money', old: 1, new: 2 }]));
+    await waitFor(() => expect(got).toEqual([{ key: 'global.money', old: 1, new: 2 }]));
+    usePreviewStore.getState().setSession(null);
+  });
+
   it('atualização de MAJOR: migrateConfig roda quando a extensão sobe e a config é gravada', async () => {
     const { io, store, manifests } = await setup();
     store.applyEdit([{ op: 'add', path: '/plugins/acme.shop/config', value: { velho: 1 } }], { label: 'x' });
-    usePendingMigrations.getState().add('acme.shop', '0.9.0');
+    await addPendingMigration(io.fs, ROOT, 'acme.shop', '0.9.0');
     const seen: unknown[] = [];
     const module = { migrateConfig: (old: unknown, from: string) => (seen.push(from), { novo: (old as { velho: number }).velho }) };
     render(<ExtensionsDock store={store} fs={io.fs} root={ROOT} manifests={manifests} io={io} mount={fakeMount([], undefined, module).mount} />);
     await waitFor(() => expect((store.getState().doc.plugins['acme.shop'] as { config?: unknown }).config).toEqual({ novo: 1 }));
     expect(seen).toEqual(['0.9.0']);
-    expect(usePendingMigrations.getState().from).toEqual({});
+    await waitFor(async () => expect(await readPendingMigrations(io.fs, ROOT)).toEqual({}));
+  });
+
+  it('migrateConfig que falha continua pendente', async () => {
+    const { io, store, manifests } = await setup();
+    await addPendingMigration(io.fs, ROOT, 'acme.shop', '0.9.0');
+    const module = { migrateConfig: () => { throw new Error('quebrou'); } };
+    render(<ExtensionsDock store={store} fs={io.fs} root={ROOT} manifests={manifests} io={io} mount={fakeMount([], undefined, module).mount} />);
+    expect(await screen.findByText(/quebrou/)).toBeInTheDocument();
+    expect(await readPendingMigrations(io.fs, ROOT)).toEqual({ 'acme.shop': '0.9.0' });
   });
 
   it('o passo de atividade selecionado abre o inspetor do plugin e o descarta ao sair (§10.3)', async () => {

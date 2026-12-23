@@ -25,7 +25,7 @@ import {
 import { loadOfficialCatalog, prepareFromCatalog, prepareSource, type InstallSource, type PreparedPlugin } from './sources';
 import { confirmTrust } from './trust';
 import { pluginsChanged } from './revision';
-import { usePendingMigrations } from './pending-migrations';
+import { addPendingMigration } from './pending-migrations';
 import { lab } from '../document/label';
 
 const ptr = (id: string): string => `/plugins/${id.replace(/~/g, '~0').replace(/\//g, '~1')}`;
@@ -264,6 +264,6 @@ export async function commitInstall(
     await confirmTrust(io, root, prepared.id, { version: prepared.version, resolved: prepared.resolved, integrity: prepared.integrity, trust: prepared.trust } as LockEntry);
   }
   await store.flush();
-  for (const i of plan.items) if (i.migratedFrom) usePendingMigrations.getState().add(i.prepared.id, i.migratedFrom);
+  for (const i of plan.items) if (i.migratedFrom) await addPendingMigration(io.fs, root, i.prepared.id, i.migratedFrom);
   pluginsChanged();
 }

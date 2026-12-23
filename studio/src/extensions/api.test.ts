@@ -79,6 +79,45 @@ describe('API do Editor SDK ligada ao projeto (§10.3)', () => {
     expect(host.inspectorFor('devx.play')?.activityId).toBe('play');
   });
 
+  it('getUrl não sai de assets/', async () => {
+    const { ctx, store } = await setup();
+    for (const [n, path] of ['../../segredo.txt', '/etc/passwd', 'a\\b', 'c:/x', 'images/../../x'].entries()) {
+      store.applyEdit([{ op: 'add', path: `/assets/fora_${n}`, value: { path, type: 'other' } }], { label: 'x' });
+      expect(await code(ctx.assets.getUrl(`fora_${n}`))).toBe('INVALID_PATCH');
+    }
+  });
+
+  it('imports ao mesmo tempo não se sobrescrevem; tipo que não combina é recusado', async () => {
+    const { ctx, io } = await setup();
+    const file = (byte: number) => new File([new Uint8Array([byte])], 'isca.png');
+    await Promise.all([ctx.assets.import(file(1), { id: 'a', type: 'image' }), ctx.assets.import(file(2), { id: 'b', type: 'image' })]);
+    expect(await ctx.assets.getUrl('a')).toBe('data:image/png;base64,AQ==');
+    expect(await ctx.assets.getUrl('b')).toBe('data:image/png;base64,Ag==');
+    const same = await Promise.all([1, 2].map((n) => code(ctx.assets.import(file(n), { id: 'c', type: 'image' }))));
+    expect(same.sort()).toEqual(['INVALID_PATCH', 'ok']);
+    expect(await code(ctx.assets.import(new File([], 'som.ogg'), { id: 'd', type: 'image' }))).toBe('INVALID_PATCH');
+    expect(await io.fs.exists(`${ROOT}/assets/images/plugins/isca.png`)).toBe(true);
+  });
+
+  it('inspetor registrado com o id completo desenha', async () => {
+    const { ctx, host, conn } = await setup();
+    const calls: string[] = [];
+    ctx.narrative.registerNodeInspector('devx.play', { render: () => void calls.push('render') });
+    await tick();
+    await conn.renderInspector({ activityId: host.inspectorFor('devx.play')!.activityId, scene: 's', node: 'n', value: {} });
+    expect(calls).toEqual(['render']);
+  });
+
+  it('registro recusado vira aviso de erro', async () => {
+    const notices: string[] = [];
+    const { ctx } = await setup({ notify: (_id, message, level) => void notices.push(`${level}: ${message}`) });
+    ctx.narrative.registerNodeInspector('um.jogo', { render: () => {} });
+    ctx.commands.register('oi', () => {});
+    await tick();
+    expect(notices).toHaveLength(2);
+    expect(notices.every((n) => n.startsWith('error: '))).toBe(true);
+  });
+
   it('extensão que não responde não prende o close', async () => {
     const { conn } = await setup({}, true, true);
     await conn.close();

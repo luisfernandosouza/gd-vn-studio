@@ -16,7 +16,7 @@ import { Notice } from '../ui';
 import { testFrom } from '../../preview/test-from';
 import { usePreviewStore } from '../../preview/store';
 import { lab } from '../document/label';
-import { usePendingMigrations } from '../plugin-manager/pending-migrations';
+import { readPendingMigrations, removePendingMigration } from '../plugin-manager/pending-migrations';
 import { projectDeps } from './deps';
 import { createExtensionHost, type ExtensionHost, type PluginIdentity } from './host';
 import { mountExtensionFrame, type ExtensionStatus } from './iframe';
@@ -87,14 +87,14 @@ export function ExtensionsDock({ store, fs, root, manifests, onReveal, io: ioPro
     const mountFrame: MountFrame = mount ?? ((c, boot, onStatus) => mountExtensionFrame(c, boot, onStatus));
     /** `migrateConfig` (§10.5): depois das migrações declarativas, quando a versão nova está rodando. */
     const migrate = async (pluginId: string): Promise<void> => {
-      const from = usePendingMigrations.getState().from[pluginId];
       const conn = created?.connections().find((c) => c.plugin.id === pluginId);
-      if (!from || !conn) return;
-      usePendingMigrations.getState().done(pluginId);
+      if (!conn) return;
       try {
+        const from = (await readPendingMigrations(fs, root))[pluginId];
+        if (!from) return;
         const old = (store.getState().doc.plugins[pluginId] as { config?: unknown } | undefined)?.config ?? {};
         const next = await conn.migrateConfig(old, from);
-        if (JSON.stringify(next) === JSON.stringify(old)) return;
+        if (JSON.stringify(next) === JSON.stringify(old)) return await removePendingMigration(fs, root, pluginId);
         const io = ioProp ?? (await nativePluginIo(fs));
         const issues = await projectDeps({ store, io, root, manifests }).validateConfig(pluginId, next);
         if (issues.length || typeof next !== 'object' || next === null || Array.isArray(next)) {
@@ -102,6 +102,8 @@ export function ExtensionsDock({ store, fs, root, manifests, onReveal, io: ioPro
         }
         const has = Object.hasOwn(store.getState().doc.plugins[pluginId] as object, 'config');
         store.applyEdit([{ op: has ? 'replace' : 'add', path: `/plugins/${pluginId}/config`, value: next }], { label: lab('plugin_config', { id: pluginId }), autoTest: true });
+        await store.flush();
+        await removePendingMigration(fs, root, pluginId);
       } catch (e) {
         say(pluginId, e instanceof Error ? e.message : String(e), 'error');
       }
@@ -218,6 +220,12 @@ export function ExtensionsDock({ store, fs, root, manifests, onReveal, io: ioPro
       stop();
       if (was) host.emit('preview.stopped', {});
     };
+  }, [host, session]);
+
+  // `preview.onStateChanged` (§10.3): as mudanças que o runtime do Preview notifica
+  useEffect(() => {
+    if (!host || !session) return;
+    return session.onStateChanged((changes) => host.notifyStateChanged(changes));
   }, [host, session]);
 
   // Inspetor próprio (§10.3): no passo de atividade selecionado, o plugin desenha o dele na doca.

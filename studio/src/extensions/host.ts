@@ -148,7 +148,17 @@ export function createExtensionHost(deps: ExtensionHostDeps, timeouts = { call: 
         return `${plugin.namespace}.${local}`;
       };
 
+      /** Registros que o cliente não espera: a recusa vira aviso, senão o autor não fica sabendo. */
+      const SILENT = new Set(['panels.register', 'commands.register', 'narrative.registerNodeInspector', 'events.subscribe', 'preview.subscribeState']);
       const handle = async (rawMethod: string, params: unknown[]): Promise<unknown> => {
+        try {
+          return await serve(rawMethod, params);
+        } catch (e) {
+          if (SILENT.has(rawMethod)) deps.notify(plugin.id, e instanceof Error ? e.message : String((e as { message?: unknown }).message), 'error');
+          throw e;
+        }
+      };
+      const serve = async (rawMethod: string, params: unknown[]): Promise<unknown> => {
         if (!Object.hasOwn(PLUGIN_METHODS, rawMethod)) throw new VNError('NOT_FOUND', `Método "${rawMethod}" não existe na bridge.`);
         const method = rawMethod as PluginMethod;
         const need = PLUGIN_METHODS[method] as string | null;
