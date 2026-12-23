@@ -502,7 +502,12 @@ func add_overlay(node: Node) -> bool:
 	var m := _modules()
 	if m == null or m.stage == null or _refused():
 		return false
-	var layer := m.stage.get_layer(VNLayers.PLUGIN_OVERLAYS)
+	var layer: CanvasLayer = null
+	var host := _host()
+	if host != null and host.has_method(&"free_play_layer"):
+		layer = host.call(&"free_play_layer", _ns)
+	if layer == null:
+		layer = m.stage.get_layer(VNLayers.PLUGIN_OVERLAYS)
 	if layer == null:
 		return false
 	layer.add_child(node)

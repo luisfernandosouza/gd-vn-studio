@@ -104,6 +104,8 @@ var _held_saves: Dictionary = {}       # ns → entrada que não pôde ser migra
 var _bundle: Dictionary = {}
 var _logger: Logger = null
 var _container: Node = null
+## Camada 60 do minijogo do modo livre, por cima das telas (RT §1.1); [code]null[/code] fora dele.
+var _free_play_layer: CanvasLayer = null
 var _parent: Node = null
 var _init_ns: StringName = &""         # plugin em _vn_init (erro de script = falha de carga)
 var _init_failed := false
@@ -589,6 +591,8 @@ func start_activity(activity: StringName, params: Dictionary, mode: StringName =
 		"elapsed": 0.0, "paused": false,
 	}
 	_last_tick_usec = Time.get_ticks_usec()
+	if mode == MODE_FREE_PLAY:
+		_open_free_play_layer(_activity.input_capture)
 	var handle = handle_factory.call(self, current_activity()) if handle_factory.is_valid() else _sdk_handle(ns, StringName(act), params, mode)
 	if _activity.get("token", -1) == _activity_token:
 		_activity.handle = handle
@@ -1382,6 +1386,36 @@ func _release_activity(act: Dictionary, completed: bool) -> void:
 		return
 	for core in _bridge_cores.get(act.plugin, []):
 		core.release_activity(act.token, completed)
+	if act.mode == MODE_FREE_PLAY and _free_play_layer != null:
+		if is_instance_valid(_free_play_layer):
+			_free_play_layer.queue_free()
+		_free_play_layer = null
+
+
+## Camada onde os overlays do minijogo do modo livre aparecem: as telas seguem abertas por baixo
+## (SDK §6.1), então eles não podem ficar em [code]PLUGIN_OVERLAYS[/code]. Só para o plugin dono
+## da atividade; [code]null[/code] nos demais casos.
+func free_play_layer(ns: StringName) -> CanvasLayer:
+	if _activity.is_empty() or _activity.plugin != ns or _activity.mode != MODE_FREE_PLAY:
+		return null
+	return _free_play_layer
+
+
+## Cria a camada do modo livre. Com [code]input.capture[/code] um fundo invisível impede que o
+## clique chegue à tela de baixo.
+func _open_free_play_layer(capture: bool) -> void:
+	if _container == null:
+		return
+	_free_play_layer = CanvasLayer.new()
+	_free_play_layer.name = "FreePlay"
+	_free_play_layer.layer = VNLayers.ACTIVITY
+	if capture:
+		var blocker := Control.new()
+		blocker.name = "Blocker"
+		blocker.set_anchors_preset(Control.PRESET_FULL_RECT)
+		blocker.mouse_filter = Control.MOUSE_FILTER_STOP
+		_free_play_layer.add_child(blocker)
+	_container.add_child(_free_play_layer)
 
 
 ## Tudo o que o plugin criou, mais os ouvintes dele no Event Bus.

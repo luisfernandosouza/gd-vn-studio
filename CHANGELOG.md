@@ -4,6 +4,9 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Minijogo no modo livre
+- O minijogo aparece por cima do menu e recebe a entrada; antes ficava escondido atrás da tela.
+- Esc (`vn_menu`) volta a pausar e perguntar "Sair do minijogo?".
 ### Plugins no Preview (#426)
 - O Studio empacota cada plugin ativo e confirmado num `.pck` e o Preview (painel e janela) o monta em `res://vn_plugins/`. "Recarregar do disco" troca o código alterado.
 - `preview.load` e `preview.reload_plugins` ganham `plugin_packs`.
