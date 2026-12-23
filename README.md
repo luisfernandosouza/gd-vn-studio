@@ -2,7 +2,7 @@
 
 Visual Novel Studio: um editor externo (Tauri + React + TypeScript) para criar visual novels com narrativa dinâmica, um runtime em Godot 4.7.2 + GDScript e um sistema de minijogos por plugins.
 
-O repositório é um monorepo, com o layout da [spec 09](docs/specs/09-repositories-and-code-layout.md). Por enquanto só as especificações têm conteúdo; as pastas dos componentes já existem e vão sendo preenchidas pelas tarefas do backlog da v1.
+O repositório é um monorepo, com o layout da [spec 09](docs/specs/09-repositories-and-code-layout.md). As especificações são a referência; o Studio, o runtime, os SDKs, as CLIs e o plugin de pesca estão nas pastas abaixo.
 
 | Pasta | Conteúdo |
 |---|---|
