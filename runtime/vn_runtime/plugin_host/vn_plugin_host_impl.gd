@@ -1004,7 +1004,8 @@ static func _manifest_type_error(m: Dictionary) -> String:
 		if not m[key] is Dictionary:
 			return "%s deve ser um objeto" % key
 		for name in m[key]:
-			if not m[key][name] is String:
+			# compatibility.platforms é uma lista; o host só lê as faixas
+			if name != "platforms" and not m[key][name] is String:
 				return "%s.%s deve ser texto" % [key, name]
 	return ""
 
