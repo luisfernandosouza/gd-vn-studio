@@ -13,7 +13,7 @@ import type { J } from '../validate/py.js';
 import { findSpecs, schemasFor } from '../validate/specs-node.js';
 import { findEmbeddedPlugin, inspectLocalPath, projectPath } from './source.js';
 import type { LockEntry } from './resolver.js';
-import { catalogConfirms, claimsCatalog, isConfirmed, type TrustFile } from './trust.js';
+import { catalogConfirms, claimsCatalog, isConfirmed, type TrustFile, effectiveEntry } from './trust.js';
 
 export const LOCK_FILE = 'plugin-lock.json';
 export const LOCAL_LOCK_FILE = join('.vnstudio', 'plugin-lock.local.json');
@@ -162,21 +162,21 @@ export async function prepareDependencies(opts: PrepareOptions): Promise<Depende
       }
     }
   }
-  if (opts.trust) issues.push(...untrusted(plugins, entries, index, opts.trust));
+  if (opts.trust) issues.push(...untrusted(plugins, opts.lock, opts.localLock, index, opts.trust));
   return { plugins, issues };
 }
 
 /** B019: plugin que nem o catálogo oficial nem uma confirmação desta máquina liberam. */
 function untrusted(
   plugins: PreparedPlugin[],
-  entries: [string, LockEntry][],
+  gitLock: PluginLock,
+  localLock: PluginLock | undefined,
   index: CatalogIndex | undefined,
   trust: NonNullable<PrepareOptions['trust']>,
 ): DependencyIssue[] {
   const out: DependencyIssue[] = [];
-  const lock = new Map(entries);
   for (const p of plugins) {
-    const e = lock.get(p.id)!;
+    const e = effectiveEntry(gitLock.plugins[p.id], localLock?.plugins[p.id])!;
     const official = !!index && catalogConfirms(index, p.id, e);
     // o nível que o lock declara só vale se o catálogo confirmar
     if (!official) p.trust = 'local';

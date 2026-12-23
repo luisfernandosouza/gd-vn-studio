@@ -58,6 +58,7 @@ export async function confirmTrust(io: PluginManagerIo, root: string, id: string
     version: entry.version,
     ...(entry.integrity ? { integrity: entry.integrity } : {}),
     ...(entry.embedded ? { embedded: true } : {}),
+    ...(entry.link ? { linked: entry.resolved } : {}),
     machine: await machineId(io),
     at,
   };

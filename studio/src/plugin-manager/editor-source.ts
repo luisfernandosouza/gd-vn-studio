@@ -1,4 +1,5 @@
 import { strFromU8 } from 'fflate';
+import { effectiveEntry } from '../../../cli/src/plugins/trust';
 import { joinPath } from '../project-manager/fs';
 import { cacheGet } from './cache';
 import type { PluginManagerIo } from './io';
@@ -46,7 +47,7 @@ async function fromLock(io: PluginManagerIo, root: string, id: string, entry: Lo
  */
 export async function readEditorSource(io: PluginManagerIo, root: string, id: string, cfg: { source?: string } | undefined): Promise<string | undefined> {
   try {
-    const entry = (await readLocalLock(io.fs, root)).plugins[id] ?? (await readLock(io.fs, root)).plugins[id];
+    const entry = effectiveEntry((await readLock(io.fs, root)).plugins[id], (await readLocalLock(io.fs, root)).plugins[id]);
     if (entry) return await fromLock(io, root, id, entry);
     const source = String(cfg?.source ?? '');
     if (source.startsWith('path:') && !source.endsWith('.vnplugin')) return await fromFolder(io, joinPath(root, source.slice(5)));

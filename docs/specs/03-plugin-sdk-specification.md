@@ -159,6 +159,7 @@ Como se decide o nível, no Studio e no Build System (o campo `trust` do lock ve
 
 - `official` e `reviewed` só valem quando o índice oficial tem aquele `id`, versão, `integrity` e nível, e a origem é `https://`. `path:` é sempre `local`.
 - A confirmação (`.vnstudio/plugin-trust.json`) leva o `id`, o `integrity` (no embutido, só o `id`) e o identificador desta máquina (`~/.vnstudio/machine-id`), então um arquivo enviado junto com o projeto não vale.
+- O vínculo de desenvolvimento (§12.3) também precisa de confirmação, presa ao caminho da pasta. `vnplugin link` e o botão de confirmação do Plugin Manager a gravam. `link` só vale no lock local; no `plugin-lock.json` é ignorado.
 - O Studio registra a mesma confirmação quando instala um pacote que o catálogo confirmou, para o build funcionar sem internet.
 - O `vnstudio build` e o `vnstudio stage` param (B019) num plugin sem uma coisa nem outra, antes de rodar qualquer código. Na CI, `--trust-plugins` dá a confirmação.
 

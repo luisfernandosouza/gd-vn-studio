@@ -15,6 +15,8 @@ export interface TrustRecord {
   version: string;
   integrity?: string;
   embedded?: boolean;
+  /** Vínculo de desenvolvimento: a pasta confirmada (o código dela muda a cada edição). */
+  linked?: string;
   /** Máquina em que a confirmação foi dada. */
   machine?: string;
   at: string;
@@ -32,6 +34,19 @@ export interface TrustSubject {
   integrity?: string;
   trust?: 'official' | 'reviewed' | 'local';
   embedded?: boolean;
+  link?: boolean;
+}
+
+/**
+ * A entrada que vale para um plugin: a do lock local, se houver. `link` só existe no lock local, que é desta
+ * máquina; no `plugin-lock.json`, que vem com o projeto, ele é ignorado.
+ */
+export function effectiveEntry<T extends TrustSubject>(lock: T | undefined, local: T | undefined): T | undefined {
+  if (local) return local;
+  if (!lock?.link) return lock;
+  const rest = { ...lock };
+  delete rest.link;
+  return rest;
 }
 
 export function parseTrustFile(text: string | undefined): TrustFile {
@@ -47,6 +62,7 @@ export function parseTrustFile(text: string | undefined): TrustFile {
 export function isConfirmed(file: TrustFile, machine: string, id: string, entry: TrustSubject): boolean {
   const rec = file.confirmed[id];
   if (!rec || !machine || rec.machine !== machine) return false;
+  if (entry.link) return rec.linked === entry.resolved;
   // `embedded` só vale para uma pasta: um lock trocado não transforma um pacote baixado em "embutido".
   if (entry.embedded) return rec.embedded === true && entry.resolved.startsWith('path:');
   return rec.integrity !== undefined && rec.integrity === entry.integrity;

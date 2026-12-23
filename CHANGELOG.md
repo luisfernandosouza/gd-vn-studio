@@ -7,6 +7,7 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 ### Segurança: confiança conferida no build (#419)
 - `vnstudio build` e `stage` param (B019) num plugin local não confirmado nesta máquina; `--trust-plugins` dá a confirmação na CI. O nível `official` do lock só vale se o índice oficial confirmar o pacote.
 - A confirmação leva o identificador da máquina. Confirmações antigas precisam ser dadas de novo.
+- Um plugin vinculado também precisa de confirmação nesta máquina. Vínculos antigos: rode `vnplugin link` de novo ou confirme no Plugin Manager.
 
 ### Segurança: leitura de pacotes de plugin (#417)
 - Um `.vnplugin` com caminho que sai da pasta de destino, nome repetido ou descompressão acima do limite é recusado inteiro, na CLI, no build e no Studio. O `plugin-lock.json` é conferido pelo schema antes de qualquer pacote ser aberto.
