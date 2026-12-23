@@ -8,6 +8,10 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 - A instalação recusa plugin fora das faixas (runtime, SDKs, Godot, Studio), com manifesto inválido, namespace repetido ou que um dependente não aceite.
 - O validador e o build acusam P022 e P023. Problemas de dependência aparecem antes dos de validação.
 
+### Plugins: telas, sons e assinaturas têm dono (#420)
+- Pausar o jogo pausa o minijogo, as telas e os sons dos plugins.
+- O que um plugin cria durante uma atividade sai quando ela termina; o resto sai quando o plugin é descarregado ou fica *faulted*.
+
 ### Parâmetros de atividade recebem os valores padrão (#421)
 - O compilador e o runtime preenchem os `default` do `params_schema`. O minijogo de pesca roda só com `difficulty`.
 
