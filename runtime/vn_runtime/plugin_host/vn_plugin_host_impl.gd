@@ -96,6 +96,7 @@ var _order: PackedStringArray = []     # namespaces carregados, na ordem do _vn_
 var _failures: Array[Dictionary] = []  # [{ plugin, id, error }]
 var _activity: Dictionary = {}
 var _activity_token := 0
+var _closing: Dictionary = {}           # atividade em _vn_cancel_activity: o que nasce ali ainda é dela
 var _last_tick_usec := 0
 var _foreign_saves: Dictionary = {}    # state.plugins de plugins ausentes, preservados
 var _last_saves: Dictionary = {}       # último state.plugins de cada plugin
@@ -561,6 +562,8 @@ func start_activity(activity: StringName, params: Dictionary, mode: StringName =
 		var merged: Dictionary = decl.free_play.params.duplicate(true)
 		merged.merge(params, true)
 		params = merged
+	# Defesa: o compilador já aplica; aqui cobrem o modo livre, ações de tela e bundles antigos.
+	params = _with_defaults(decl.get("params_schema"), params)
 	_activity_token += 1
 	_activity = {
 		"activity": activity, "mode": mode, "params": params,
@@ -585,6 +588,29 @@ func start_activity(activity: StringName, params: Dictionary, mode: StringName =
 	return VNResult.success()
 
 
+## [code]default[/code] de propriedades ausentes, também dentro de objetos e itens de lista (SDK §6).
+static func _with_defaults(schema: Variant, value: Variant) -> Variant:
+	var s: Dictionary = schema if schema is Dictionary else {}
+	if value is Array:
+		return value.map(func(v): return _with_defaults(s.get("items"), v))
+	if not value is Dictionary:
+		return value
+	var out: Dictionary = value.duplicate(true)
+	var props: Dictionary = s.get("properties") if s.get("properties") is Dictionary else {}
+	for key in props:
+		var prop: Dictionary = props[key] if props[key] is Dictionary else {}
+		if not out.has(key):
+			if not prop.has("default"):
+				continue
+			var d: Variant = prop.default
+			out[key] = d.duplicate(true) if d is Dictionary or d is Array else d
+			# o JSON do manifesto traz números como float
+			if prop.get("type") == "integer" and typeof(out[key]) == TYPE_FLOAT:
+				out[key] = int(out[key])
+		out[key] = _with_defaults(prop, out[key])
+	return out
+
+
 func cancel_activity(status: StringName) -> void:
 	if _activity.is_empty():
 		return
@@ -594,7 +620,9 @@ func cancel_activity(status: StringName) -> void:
 	if status == STATUS_FAILED:
 		report_error(act.plugin, "timeout da atividade %s" % act.activity)
 	_close_handle(act.get("handle"))
+	_closing = act
 	_invoke(act.plugin, &"_vn_cancel_activity", [act.get("handle")])
+	_closing = {}
 	_release_activity(act, false)
 	var outcome := StringName(act.default_outcome) if status == STATUS_SKIPPED else &""
 	activity_ended.emit(status, outcome, {})
@@ -1288,7 +1316,10 @@ func _release_plugin(ns: StringName) -> void:
 
 ## Token da atividade em curso, se é do plugin [param ns]; -1 caso contrário.
 func activity_token_of(ns: StringName) -> int:
-	return _activity.token if not _activity.is_empty() and _activity.plugin == ns else -1
+	for act in [_activity, _closing]:
+		if not act.is_empty() and act.plugin == ns:
+			return act.token
+	return -1
 
 
 func _activity_decl(ns: StringName, act: String) -> Dictionary:

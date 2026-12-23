@@ -166,7 +166,7 @@ func emit_event(event_name: String, payload: Dictionary) -> VNResult:
 func subscribe(pattern: String, callback: Callable) -> int:
 	var m := _modules()
 	var h := _host()
-	if m == null or m.events == null or h == null or h.is_faulted(_ns):
+	if m == null or m.events == null or _refused():
 		return 0
 	var id := m.events.on(pattern, callback, _ns)
 	_subs.append({"id": id, "token": _activity_token()})
@@ -177,6 +177,7 @@ func unsubscribe(subscription_id: int) -> void:
 	var m := _modules()
 	if m != null and m.events != null:
 		m.events.off(subscription_id)
+	_subs = _subs.filter(func(i): return i.id != subscription_id)
 
 
 # --- Cenas -------------------------------------------------------------------
@@ -245,6 +246,7 @@ func profile_get_records(board: StringName) -> Array[Dictionary]:
 
 # Posse do que o plugin cria (PLG-09, PLG-12). Cada item leva o token da atividade em que nasceu, ou -1 se
 # nasceu fora de atividade: o da atividade sai quando ela termina, o resto quando o plugin sai.
+var _disposed := false
 var _overlays: Array[Dictionary] = []  # [{ node, token }]
 var _sounds: Array[Dictionary] = []    # [{ player, token }]
 var _subs: Array[Dictionary] = []      # [{ id, token }]
@@ -261,9 +263,28 @@ func release_activity(token: int, keep_sounds: bool) -> void:
 	_release(func(item: Dictionary) -> bool: return item.token == token, keep_sounds)
 
 
-## Libera tudo o que o plugin criou (faulted, falha de carga, shutdown).
+## Libera tudo o que o plugin criou (faulted, falha de carga, shutdown) e aposenta a ponte: ela deixa de
+## ouvir o runtime e recusa criar telas, sons e assinaturas.
 func release_all() -> void:
 	_release(func(_item: Dictionary) -> bool: return true, false)
+	_disposed = true
+	var m := _modules()
+	if m != null:
+		if m.state != null and m.state.state_changed.is_connected(_on_state_changed):
+			m.state.state_changed.disconnect(_on_state_changed)
+		if m.assets != null:
+			for sig: Signal in [m.assets.asset_ready, m.assets.asset_changed]:
+				if sig.is_connected(_on_asset_ready):
+					sig.disconnect(_on_asset_ready)
+	# o adaptador segura a ponte e os ouvintes dela seguram o adaptador: sem soltar, nenhum dos dois é liberado
+	for sig: Signal in [state_changed, asset_ready]:
+		for c in sig.get_connections():
+			sig.disconnect(c.callable)
+
+
+func _refused() -> bool:
+	var h := _host()
+	return _disposed or h == null or h.is_faulted(_ns)
 
 
 func _release(mine: Callable, keep_sounds: bool) -> void:
@@ -447,7 +468,7 @@ func load_asset(asset_id: String) -> Resource:
 ## Toca o som no Audio Manager; o player (ou [code]null[/code]) vai para o adaptador montar o [code]VNSound[/code].
 func play_sound_player(asset: String, channel: StringName, volume: float) -> AudioStreamPlayer:
 	var m := _modules()
-	if m == null or m.audio == null:
+	if m == null or m.audio == null or _refused():
 		return null
 	var p := m.audio.play(asset, channel, volume)
 	if p != null:
@@ -465,7 +486,7 @@ func stop_sounds(fade: float) -> void:
 
 func add_overlay(node: Node) -> bool:
 	var m := _modules()
-	if m == null or m.stage == null:
+	if m == null or m.stage == null or _refused():
 		return false
 	var layer := m.stage.get_layer(VNLayers.PLUGIN_OVERLAYS)
 	if layer == null:

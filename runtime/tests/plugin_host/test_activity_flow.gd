@@ -26,6 +26,7 @@ var cancels := []
 var ctx: VNPluginContext
 var heard := []
 var overlays := []
+var on_cancel_push := false
 func _vn_init(c: VNPluginContext) -> void:
 	ctx = c
 func keep_hud() -> void:
@@ -45,6 +46,9 @@ func _vn_start_activity(activity_id: StringName, params: Dictionary, h: VNActivi
 	starts.append([activity_id, params.duplicate(), h.mode])
 func _vn_cancel_activity(h: VNActivityHandle) -> void:
 	cancels.append(h.is_active())
+	if on_cancel_push:
+		ctx.ui.push_overlay(_scene())
+		ctx.narrative.events.on("test.*", func(n, _p, _s): heard.append("cancel:" + n))
 """
 
 var _passed := 0
@@ -62,8 +66,9 @@ func _init() -> void:
 		"flow_resultado_e_outcome", "flow_pulado_sem_efeitos", "payload_incompleto_usa_default",
 		"min_fps_e_input_capture", "sem_input_capture", "pausa_congela_plugin_e_timeout",
 		"timeout_falha_para_on_error", "pular_pela_pausa_chama_cancel_depois_do_handle",
-		"voltar_ao_titulo_cancela", "modo_livre_sem_timeout",
+		"voltar_ao_titulo_cancela", "modo_livre_sem_timeout", "params_recebem_os_defaults",
 		"sessao_libera_o_que_a_atividade_criou", "sessao_libera_tudo_ao_sair", "sessao_para_os_sons_ao_pular",
+		"sessao_recargas_nao_acumulam", "sessao_recusa_depois_de_faulted",
 	]:
 		_run(t)
 	print("%d/%d testes de atividades passaram." % [_passed, _passed + _failed])
@@ -90,7 +95,7 @@ func _has_class(cls: StringName) -> bool:
 
 # --- Montagem -----------------------------------------------------------------------------------
 
-func _write_plugin(capabilities: Array, min_fps := 30) -> void:
+func _write_plugin(capabilities: Array, min_fps := 30, with_schema := false) -> void:
 	var dir := ROOT + "fishing/"
 	DirAccess.make_dir_recursive_absolute(dir + "runtime/src")
 	var m := {
@@ -103,6 +108,8 @@ func _write_plugin(capabilities: Array, min_fps := 30) -> void:
 			"min_fps": min_fps,
 			"result_schema": {"type": "object", "required": ["won"], "properties": {"won": {"type": "boolean"}}},
 			"free_play": {"params": {"difficulty": "easy"}},
+			"params_schema": {"type": "object", "properties": {"difficulty": {"type": "string"},
+				"duration_seconds": {"type": "integer", "default": 60}}} if with_schema else {},
 		}],
 	}
 	var f := FileAccess.open(dir + "plugin.json", FileAccess.WRITE)
@@ -335,6 +342,65 @@ func test_sessao_para_os_sons_ao_pular() -> String:
 	return "" if left == 0 else "o som continuou depois do pulo"
 
 
+## 40 recargas: nenhuma ponte, ouvinte de estado nem assinatura sobra.
+func test_sessao_recargas_nao_acumulam() -> String:
+	var c := _case("plugin_resultado_e_outcome")
+	var caps := ["runtime:ui.overlay", "runtime:events.subscribe"]
+	var m := _game(c.scene.nodes, c.variables, {}, caps)
+	var host := m.plugins as VNPluginHostImpl
+	host.shutdown()
+	var base: int = m.state.state_changed.get_connections().size()
+	var bundle := {"plugins": {"test.fishing": {
+		"id": "test.fishing", "namespace": "fishing", "version": "1.0.0", "path": ROOT + "fishing/",
+		"trust": "local", "embedded": true, "capabilities": caps,
+		"variables": {"read": [], "write": []}, "scenes": [], "config": {},
+	}}}
+	m.stage.attach(root)
+	m.events.drain()
+	var heard := []
+	for i in 40:
+		host.load_plugins(bundle)
+		var p := _plugin(m)
+		p.keep_hud()
+		heard = p.heard
+		host.shutdown()
+	var left: int = m.state.state_changed.get_connections().size() - base
+	heard.clear()
+	m.events.emit("test.ping", {}, "test")
+	m.events.drain()
+	var layer := m.stage.get_layer(VNLayers.PLUGIN_OVERLAYS)
+	var err := ""
+	if left != 0:
+		err = "%d ouvintes de state_changed sobraram" % left
+	elif not heard.is_empty() or layer.get_child_count() != 0:
+		err = "sobraram assinaturas %s e %d telas" % [heard, layer.get_child_count()]
+	m.stage.detach()
+	return err
+
+
+## Plugin faulted não cria tela nem assinatura, e o que nasce em _vn_cancel_activity sai junto.
+func test_sessao_recusa_depois_de_faulted() -> String:
+	var c := _case("plugin_resultado_e_outcome")
+	var caps := ["runtime:ui.overlay", "runtime:events.subscribe"]
+	var m := _game([{"id": "l", "type": "line", "text": "a"}] + c.scene.nodes, c.variables, {}, caps)
+	var host := m.plugins as VNPluginHostImpl
+	var p := _plugin(m)
+	m.stage.attach(root)
+	p.on_cancel_push = true
+	(m.stage as FakeStage).press_advance()
+	var layer := m.stage.get_layer(VNLayers.PLUGIN_OVERLAYS)
+	host.cancel_activity(VNPluginHost.STATUS_SKIPPED)
+	if layer.get_child_count() != 0:
+		m.stage.detach()
+		return "a tela criada em _vn_cancel_activity ficou"
+	for i in VNPluginHost.FAULT_THRESHOLD:
+		host.report_error(&"fishing", "x")
+	var refused: bool = p.ctx.ui.push_overlay(p._scene()) == null
+	var count := layer.get_child_count()
+	m.stage.detach()
+	return "" if refused and count == 0 else "faulted criou tela"
+
+
 func test_sessao_libera_tudo_ao_sair() -> String:
 	var c := _case("plugin_resultado_e_outcome")
 	var caps := ["runtime:ui.overlay", "runtime:events.subscribe"]
@@ -420,3 +486,21 @@ func test_modo_livre_sem_timeout() -> String:
 		return "modo livre não iniciou"
 	host.tick(30.0)
 	return "" if not m.plugins.current_activity().is_empty() else "o modo livre não tem timeout"
+
+
+func test_params_recebem_os_defaults() -> String:
+	var m := _game([{"id": "n1", "type": "line", "text": "oi"}], {})
+	_write_plugin([], 30, true)
+	var host := m.plugins as VNPluginHostImpl
+	host.load_plugins({"plugins": {"test.fishing": {
+		"id": "test.fishing", "namespace": "fishing", "version": "1.0.0", "path": ROOT + "fishing/",
+		"trust": "local", "embedded": true, "capabilities": [],
+		"variables": {"read": [], "write": []}, "scenes": [], "config": {},
+	}}})
+	if not host.start_activity(&"fishing.fishing_game", {"difficulty": "hard"}).ok:
+		return "atividade não iniciou"
+	var p = _plugin(m)
+	var got: Dictionary = p.starts[0][1]
+	if got != {"difficulty": "hard", "duration_seconds": 60} or typeof(got.duration_seconds) != TYPE_INT:
+		return "params: %s" % [got]
+	return ""

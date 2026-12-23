@@ -37,7 +37,7 @@ Os casos de RNG só valem para projetos com `settings.reproducible_rng` ligado (
 
 ```bash
 python3 tools/test_compile.py
-# 8/8 vetores de compilação conferem.
+# 9/9 vetores de compilação conferem.
 ```
 
 O compilador do Studio DEVE passar nos mesmos casos. Como o projeto-base não acompanha o exemplo nem a demo, um caso muda de hash só junto com uma mudança no compilador justificada pela spec, ou quando o PR troca o projeto-base de propósito e diz por quê; `python3 tools/test_compile.py --print` mostra os hashes atuais.

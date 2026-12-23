@@ -8,6 +8,9 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 - Pausar o jogo pausa o minijogo, as telas e os sons dos plugins.
 - O que um plugin cria durante uma atividade sai quando ela termina; o resto sai quando o plugin é descarregado ou fica *faulted*.
 
+### Parâmetros de atividade recebem os valores padrão (#421)
+- O compilador e o runtime preenchem os `default` do `params_schema`. O minijogo de pesca roda só com `difficulty`.
+
 ### Segurança: leitura de pacotes de plugin (#417)
 - Um `.vnplugin` com caminho que sai da pasta de destino, nome repetido ou descompressão acima do limite é recusado inteiro, na CLI, no build e no Studio. O `plugin-lock.json` é conferido pelo schema antes de qualquer pacote ser aberto.
 - `fflate` 0.8.4.
