@@ -342,7 +342,39 @@ export function compileScene(ctx: CompileContext, src: Obj): Obj {
   s.start = truthy(start) ? start : obj(arr(s.nodes)[0]).id!;
   s.variables = withPersistence(has(s, 'variables') ? s.variables : []);
   if (ctx.censored) s.nodes = censorNodes(arr(s.nodes).map(obj), ctx.assets);
+  s.nodes = arr(s.nodes).map((n) => withParamDefaults(ctx, obj(n)));
   return s;
+}
+
+/** Nó `plugin`: os `default` do `params_schema` entram em `params` (Plugin SDK §6, BS §5.1). */
+function withParamDefaults(ctx: CompileContext, node: Obj): Obj {
+  if (node.type !== 'plugin') return node;
+  const name = str(node.activity);
+  const namespace = name.slice(0, name.indexOf('.'));
+  const manifest = [...ctx.manifests.values()].find((m) => m.namespace === namespace);
+  const activity = arr(get(manifest ?? {}, 'activities', [])).map(obj).find((a) => a.id === name.slice(namespace.length + 1));
+  if (!activity) return node;
+  const params = applyDefaults(obj(get(activity, 'params_schema', {})), obj(get(node, 'params', {}))) as Obj;
+  return has(node, 'params') || Object.keys(params).length ? { ...node, params } : node;
+}
+
+/** `default` de propriedades ausentes, também dentro de objetos e itens de lista presentes ou criados por um default. */
+function applyDefaults(schema: Obj, value: Json): Json {
+  if (Array.isArray(value)) {
+    const items = obj(get(schema, 'items', {}));
+    return value.map((v) => applyDefaults(items, v));
+  }
+  if (!isObj(value)) return value;
+  const out: Obj = { ...(value as Obj) };
+  for (const [key, p] of Object.entries(obj(get(schema, 'properties', {})))) {
+    const prop = obj(p);
+    if (!has(out, key)) {
+      if (!has(prop, 'default')) continue;
+      out[key] = clone(prop.default!);
+    }
+    out[key] = applyDefaults(prop, out[key]!);
+  }
+  return out;
 }
 
 export function compileScenes(ctx: CompileContext): Obj {

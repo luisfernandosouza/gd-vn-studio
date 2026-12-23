@@ -4,6 +4,9 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Parâmetros de atividade recebem os valores padrão (#421)
+- O compilador e o runtime preenchem os `default` do `params_schema`. O minijogo de pesca roda só com `difficulty`.
+
 ### Plugin `vnstudio.fishing` 1.0.1 e empacotamento (#389)
 - O pacote sai com a extensão do editor compilada; na 1.0.0 faltava `editor/dist/index.js` e ela nunca rodava. A CI compila `editor/src/` antes de empacotar.
 - `vnplugin package` e `vnplugin publish` recusam o plugin quando falta um arquivo declarado em `entrypoints`.
