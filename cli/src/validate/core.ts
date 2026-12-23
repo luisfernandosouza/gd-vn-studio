@@ -228,7 +228,13 @@ function run(env: ValidatorEnv, root: string, pluginDirsIn: string[], opts: Pick
   const mk = (code: string, severity: Severity, where: string, detail: string, params?: Params): Diagnostic => ({
     code, severity, where, detail, message: plainMessage(code, where, detail, params, opts.locale),
   });
-  const err = (code: string, where: string, msg: string, params?: Params) => void errors.push(mk(code, 'error', where, msg, params));
+  /** Namespaces desativados sem manifesto: o que viraria "não existe" por causa deles é o P024. */
+  const hidden: RegExp[] = [];
+  const isHidden = (code: string, msg: string): boolean =>
+    (code === 'P002' || code === 'P020' || code === 'R005' || (code === 'U001' && msg.startsWith('quadro de recordes'))) && hidden.some((r) => r.test(msg));
+  const err = (code: string, where: string, msg: string, params?: Params) => {
+    if (!isHidden(code, msg)) errors.push(mk(code, 'error', where, msg, params));
+  };
   const warn = (code: string, where: string, msg: string, params?: Params) => void warnings.push(mk(code, 'warning', where, msg, params));
   const errOrWarn = (asError: boolean) => (asError ? err : warn);
 
@@ -417,22 +423,46 @@ function run(env: ValidatorEnv, root: string, pluginDirsIn: string[], opts: Pick
     }
   }
 
-  // P024/P025: plugin desativado (o dono do `enabled` é plugins.json) usado pelo conteúdo ou exigido por outro
+  // P024/P025: plugin desativado (o dono do `enabled` é plugins.json) usado pelo conteúdo ou exigido por outro.
+  // O build não prepara o plugin desativado: sem o manifesto, o namespace vem do lock.
   const isOff = (pid: string) => get(get(cfgPlugins, pid, {}), 'enabled') === false;
-  const offNs = items(manifests).filter(([pid]) => isOff(pid)).map(([pid, m]) => [pyStr(get(m, 'namespace')), pid] as const);
+  const offNs: (readonly [string, string])[] = [];
+  for (const pid of keys(cfgPlugins)) {
+    if (!isOff(pid)) continue;
+    const ns = has(manifests, pid) ? get(manifests[pid], 'namespace') : get(get(get(lock, 'plugins', {}), pid, {}), 'namespace');
+    if (!isStr(ns)) continue;
+    offNs.push([ns, pid]);
+    if (!has(manifests, pid)) hidden.push(new RegExp(`(^|[^a-z0-9_.])(plugin\\.)?${ns}\\.`));
+  }
   if (offNs.length) {
-    const uses = (v: J, ns: string): boolean => {
-      if (isStr(v)) return new RegExp(`(^|[^a-z0-9_.])plugin\\.${ns}\\.`).test(v);
-      if (Array.isArray(v)) return v.some((x) => uses(x, ns));
-      if (v === null || typeof v !== 'object') return false;
-      return items(v as Dict).some(([k, x]) => (k === 'activity' && isStr(x) && x.startsWith(`${ns}.`)) || uses(x, ns));
+    const REFS = new Set(['activity', 'board', 'event_since_last_selection']);
+    const ANCHORS = new Set(['nodes', 'elements', 'children', 'hotspots']);
+    /** Os lugares (`arquivo#passo`, `arquivo#elemento` ou o arquivo) que citam o namespace. */
+    const places = (v: J, ns: string, where: string, at: string, out: Set<string>): Set<string> => {
+      if (isStr(v)) {
+        if (new RegExp(`(^|[^a-z0-9_.])plugin\\.${ns}\\.`).test(v)) out.add(at);
+      } else if (Array.isArray(v)) {
+        for (const x of v) places(x, ns, where, at, out);
+      } else if (v !== null && typeof v === 'object') {
+        for (const [k, x] of items(v as Dict)) {
+          if (REFS.has(k) && isStr(x) && x.startsWith(`${ns}.`)) out.add(at);
+          else if (ANCHORS.has(k) && Array.isArray(x)) for (const item of x) places(item, ns, where, isStr(get(item, 'id')) ? `${where}#${get(item, 'id')}` : at, out);
+          else places(x, ns, where, at, out);
+        }
+      }
+      return out;
     };
     const docs: [string, J][] = [['project.json', project]];
-    for (const [kind, table] of [['chapters', chapters], ['scenes', scenes], ['ui', screens], ['sets', sets]] as const)
-      for (const [id, d] of items(table)) docs.push([`${kind}/${id}`, d]);
+    for (const d of list(get(variables, 'global', []))) docs.push([`variables/global.${pyStr(get(d, 'key'))}`, d]);
+    docs.push(['variables.json', get(variables, 'character', [])]);
+    for (const [id, d] of items(chapters)) docs.push([`chapters/${id}`, d]);
+    for (const [id, d] of items(chars)) docs.push([`characters/${id}`, d]);
+    for (const [id, d] of items(scenes)) docs.push([rel(root, scenePaths[id]!), d]);
+    for (const [id, d] of items(screens)) docs.push([`ui/${id}.json`, d]);
+    for (const [id, d] of items(sets)) docs.push([`sets/${id}.json`, d]);
     for (const [ns, pid] of offNs)
       for (const [where, d] of docs)
-        if (uses(d, ns)) err('P024', where, `usa o plugin ${pid}, que está desativado`, { plugin: pid });
+        for (const at of places(d, ns, where, where, new Set())) err('P024', at, `usa o plugin ${pid}, que está desativado`, { plugin: pid });
   }
   for (const [pid, m] of items(manifests)) {
     if (isOff(pid)) continue;

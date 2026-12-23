@@ -70,7 +70,11 @@ SETTING_TYPES = {"volume.master": "number", "volume.music": "number", "volume.am
 
 errors, warnings = [], []
 EXPORT = False
-def err(code, where, msg): errors.append(f"[{code}] {where}: {msg}")
+# Namespaces desativados sem manifesto: o que viraria "não existe" por causa deles é o P024.
+hidden = []
+def err(code, where, msg):
+    if (code in ("P002", "P020", "R005") or (code == "U001" and msg.startswith("quadro de recordes"))) and any(r.search(msg) for r in hidden): return
+    errors.append(f"[{code}] {where}: {msg}")
 def warn(code, where, msg): warnings.append(f"[{code}] {where}: {msg}")
 
 def check_schema(path, schema):
@@ -612,21 +616,45 @@ def main(root, plugin_dirs):
             if not found: err("P023", pid, f"precisa de {dep} {rng}, que não está no projeto")
             elif not satisfies(found, rng): err("P023", pid, f"precisa de {dep} {rng}, e o projeto tem {found}")
 
-    # P024/P025: plugin desativado (o dono do `enabled` é plugins.json) usado pelo conteúdo ou exigido por outro
+    # P024/P025: plugin desativado (o dono do `enabled` é plugins.json) usado pelo conteúdo ou exigido por outro.
+    # O build não prepara o plugin desativado: sem o manifesto, o namespace vem do lock.
     def is_off(pid): return plugins_cfg["plugins"].get(pid, {}).get("enabled") is False
-    off_ns = [(m.get("namespace"), pid) for pid, m in manifests.items() if is_off(pid)]
+    off_ns = []
+    for pid in plugins_cfg["plugins"]:
+        if not is_off(pid): continue
+        ns = manifests[pid].get("namespace") if pid in manifests else (lock.get("plugins", {}).get(pid) or {}).get("namespace")
+        if not isinstance(ns, str): continue
+        off_ns.append((ns, pid))
+        if pid not in manifests: hidden.append(re.compile(rf"(^|[^a-z0-9_.])(plugin\.)?{ns}\."))
     if off_ns:
-        def uses(v, ns):
-            if isinstance(v, str): return re.search(rf"(^|[^a-z0-9_.])plugin\.{ns}\.", v) is not None
-            if isinstance(v, list): return any(uses(x, ns) for x in v)
-            if not isinstance(v, dict): return False
-            return any((k == "activity" and isinstance(x, str) and x.startswith(f"{ns}.")) or uses(x, ns) for k, x in v.items())
+        REFS = ("activity", "board", "event_since_last_selection")
+        ANCHORS = ("nodes", "elements", "children", "hotspots")
+        def places(v, ns, where, at, out):
+            """Os lugares (arquivo#passo, arquivo#elemento ou o arquivo) que citam o namespace."""
+            if isinstance(v, str):
+                if re.search(rf"(^|[^a-z0-9_.])plugin\.{ns}\.", v): out[at] = True
+            elif isinstance(v, list):
+                for x in v: places(x, ns, where, at, out)
+            elif isinstance(v, dict):
+                for k, x in v.items():
+                    if k in REFS and isinstance(x, str) and x.startswith(f"{ns}."): out[at] = True
+                    elif k in ANCHORS and isinstance(x, list):
+                        for item in x:
+                            iid = item.get("id") if isinstance(item, dict) else None
+                            places(item, ns, where, f"{where}#{iid}" if isinstance(iid, str) else at, out)
+                    else: places(x, ns, where, at, out)
+            return out
         docs = [("project.json", project)]
-        for kind, table in (("chapters", chapters), ("scenes", scenes), ("ui", screens), ("sets", sets)):
-            docs += [(f"{kind}/{i}", d) for i, d in table.items()]
+        docs += [(f"variables/global.{d.get('key')}", d) for d in variables.get("global", [])]
+        docs.append(("variables.json", variables.get("character", [])))
+        docs += [(f"chapters/{i}", d) for i, d in chapters.items()]
+        docs += [(f"characters/{i}", d) for i, d in chars.items()]
+        docs += [(scene_paths[i].relative_to(root).as_posix(), d) for i, d in scenes.items()]
+        docs += [(f"ui/{i}.json", d) for i, d in screens.items()]
+        docs += [(f"sets/{i}.json", d) for i, d in sets.items()]
         for ns, pid in off_ns:
             for where, d in docs:
-                if uses(d, ns): err("P024", where, f"usa o plugin {pid}, que está desativado")
+                for at in places(d, ns, where, where, {}): err("P024", at, f"usa o plugin {pid}, que está desativado")
     for pid, m in manifests.items():
         if is_off(pid): continue
         for dep in (m.get("dependencies") or {}):
@@ -1205,7 +1233,7 @@ def main(root, plugin_dirs):
 def run(root, plugin_dirs=(), export=False):
     """Roda o validador e devolve (erros, avisos). Usado por test_validate.py."""
     global EXPORT
-    errors.clear(); warnings.clear(); EXPORT = export
+    errors.clear(); warnings.clear(); hidden.clear(); EXPORT = export
     main(root, list(plugin_dirs))
     return list(errors), list(warnings)
 
