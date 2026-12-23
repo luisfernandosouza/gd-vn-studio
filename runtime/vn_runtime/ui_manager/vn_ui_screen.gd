@@ -161,6 +161,8 @@ func refresh() -> void:
 			node.visible = not def.has("visible_if") or manager.check(def.visible_if)
 		var enabled := _enabled_chain(id)
 		var fc := VNUIElements.focus_control(node)
+		if String(def.get("type", "")) == "records_list" and VNUIElements.fill_records(self, def, node):
+			manager.theme_model().apply_element(node, def)   # as linhas novas
 		if node is GridContainer and String(def.get("type", "")) in ["slot_grid", "gallery_grid"]:
 			for c in node.get_children():
 				if c is BaseButton:

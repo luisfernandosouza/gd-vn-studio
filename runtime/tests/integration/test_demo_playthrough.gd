@@ -243,6 +243,12 @@ func _free_play(m: VNModules) -> String:
 		return "ao terminar, " + err
 	if not str(m.saves.get_records(&"fishing", &"high_scores")).contains("4321"):
 		return "o recorde não foi atualizado: %s" % str(m.saves.get_records(&"fishing", &"high_scores"))
+	# O quadro da tela que ficou aberta, sem reabri-la, e o foco no botão que abriu o minijogo.
+	var shown := _screen_text(m.ui.top_screen()).replace(".", "").replace(",", "")
+	if not shown.contains("4321"):
+		return "o quadro da tela não mostra o recorde novo: %s" % _screen_text(m.ui.top_screen())
+	if root.gui_get_focus_owner() != VNUIElements.focus_control(m.ui.top_screen().elements["btn_fishing"]):
+		return "o foco não voltou ao botão da pescaria"
 	m.ui.close_screen()
 	return ""
 
@@ -266,6 +272,11 @@ func _back_on_extras(m: VNModules, outcome: String) -> String:
 	if root.gui_get_focus_owner() == null:
 		return "a tela ficou sem foco"
 	return ""
+
+
+func _screen_text(screen: VNUIScreen) -> String:
+	var lines := screen.find_children("*", "RichTextLabel", true, false).map(func(l): return l.text)
+	return " | ".join(lines)
 
 
 func _canvas_layer(node: Node) -> CanvasLayer:
