@@ -126,6 +126,11 @@
                 "stage": {
                   "$ref": "#/$defs/Stage"
                 },
+                "activity_index": {
+                  "description": "Atividades já terminadas nesta execução da cena; entra na semente de handle.rng (Runtime Spec §12.2).",
+                  "type": "integer",
+                  "minimum": 1
+                },
                 "used_hotspots": {
                   "description": "Hotspots 'once' de nós interact já usados nesta execução da cena (UI Spec §6).",
                   "type": "array",

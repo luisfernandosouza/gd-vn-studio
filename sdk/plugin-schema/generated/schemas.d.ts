@@ -4166,6 +4166,10 @@ export interface Save {
       node: EntityId;
       stage?: Stage;
       /**
+       * Atividades já terminadas nesta execução da cena; entra na semente de handle.rng (Runtime Spec §12.2).
+       */
+      activity_index?: number;
+      /**
        * Hotspots 'once' de nós interact já usados nesta execução da cena (UI Spec §6).
        */
       used_hotspots?: EntityId[];
