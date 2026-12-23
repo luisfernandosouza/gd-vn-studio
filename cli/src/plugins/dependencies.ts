@@ -13,6 +13,7 @@ import type { J } from '../validate/py.js';
 import { findSpecs, schemasFor } from '../validate/specs-node.js';
 import { findEmbeddedPlugin, inspectLocalPath, projectPath } from './source.js';
 import type { LockEntry } from './resolver.js';
+import { catalogConfirms, claimsCatalog, isConfirmed, type TrustFile } from './trust.js';
 
 export const LOCK_FILE = 'plugin-lock.json';
 export const LOCAL_LOCK_FILE = join('.vnstudio', 'plugin-lock.local.json');
@@ -53,6 +54,17 @@ export interface PrepareOptions {
   catalogUrl?: string;
   /** Versões revogadas que o autor confirmou que quer usar mesmo assim (`<id>@<versão>`, SDK §13.3). */
   allowRevoked?: Iterable<string>;
+  /**
+   * Confiança (SDK §4.3), obrigatória em todo build que vai rodar o plugin. Ausente só quando quem chama
+   * não executa código (testes da resolução).
+   */
+  trust?: {
+    /** `.vnstudio/plugin-trust.json` do projeto. */
+    confirmed: TrustFile;
+    machine: string;
+    /** `--trust-plugins`: a confirmação dada na linha de comando, para CI. */
+    acceptUnconfirmed?: boolean;
+  };
 }
 
 /** Lê `plugin-lock.json` e, se existir, o lock local de vínculos. */
@@ -124,10 +136,10 @@ export async function prepareDependencies(opts: PrepareOptions): Promise<Depende
     }
   }
 
+  let index: CatalogIndex | undefined;
   if (opts.offline) {
     issues.push(issue('catalog-offline', 'Sem internet: não foi possível conferir se algum plugin foi retirado pelo autor.'));
   } else if (plugins.length) {
-    let index: CatalogIndex | undefined;
     try {
       index = await fetchCatalog(opts.http, opts.catalogUrl ?? OFFICIAL_CATALOG_URL);
     } catch (err) {
@@ -150,7 +162,35 @@ export async function prepareDependencies(opts: PrepareOptions): Promise<Depende
       }
     }
   }
+  if (opts.trust) issues.push(...untrusted(plugins, entries, index, opts.trust));
   return { plugins, issues };
+}
+
+/** B019: plugin que nem o catálogo oficial nem uma confirmação desta máquina liberam. */
+function untrusted(
+  plugins: PreparedPlugin[],
+  entries: [string, LockEntry][],
+  index: CatalogIndex | undefined,
+  trust: NonNullable<PrepareOptions['trust']>,
+): DependencyIssue[] {
+  const out: DependencyIssue[] = [];
+  const lock = new Map(entries);
+  for (const p of plugins) {
+    const e = lock.get(p.id)!;
+    const official = !!index && catalogConfirms(index, p.id, e);
+    // o nível que o lock declara só vale se o catálogo confirmar
+    if (!official) p.trust = 'local';
+    if (official || trust.acceptUnconfirmed || isConfirmed(trust.confirmed, trust.machine, p.id, e)) continue;
+    const offline = !index && claimsCatalog(e) ? ' Sem internet, não dá para conferir no catálogo oficial.' : '';
+    out.push(
+      issue(
+        'untrusted',
+        `O plugin ${p.id} não foi revisado e ainda não foi confirmado neste computador. Confirme no Gerenciador de plugins ou, se você confia no código, use --trust-plugins.${offline}`,
+        { plugin: p.id, version: p.version },
+      ),
+    );
+  }
+  return out;
 }
 
 async function preparePlugin(id: string, e: LockEntry, opts: PrepareOptions): Promise<PreparedPlugin> {

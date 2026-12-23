@@ -130,7 +130,7 @@ func _vn_start_activity(activity_id: StringName, _params: Dictionary, handle: VN
   await updateLock(io.fs, root, (plugins) => {
     plugins[id] = entry;
   });
-  await confirmTrust(io.fs, root, id, entry, (io.now ?? (() => new Date().toISOString()))());
+  await confirmTrust(io, root, id, entry);
   await store.flush();
   pluginsChanged();
   return { id, namespace, folder, files: Object.keys(files).sort() };

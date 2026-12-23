@@ -178,7 +178,12 @@ describe('vnstudio build de ponta a ponta com Godot simulado', () => {
     const lock = JSON.parse(readFileSync(join(proj, 'plugin-lock.json'), 'utf8'));
     Object.assign(lock.plugins['vnstudio.fishing'], { resolved: 'path:vendor/plugins/vnstudio.fishing-1.0.0.vnplugin', integrity: sriSha256(pkg), trust: 'local' });
     writeFileSync(join(proj, 'plugin-lock.json'), JSON.stringify(lock, null, 2));
-    const r = await runBuildPipeline(opts({ projectDir: proj, pluginDirs: [], platforms: ['linux'], run: fakeGodot().run }));
+    // plugin local sem confirmação: para antes de qualquer código rodar (SDK §4.3)
+    const godot = fakeGodot();
+    const blocked = await runBuildPipeline(opts({ projectDir: proj, pluginDirs: [], platforms: ['linux'], run: godot.run }));
+    expect(blocked.exitCode).toBe(EXIT.prerequisite);
+    expect(blocked.error).toContain('B019');
+    const r = await runBuildPipeline(opts({ projectDir: proj, pluginDirs: [], platforms: ['linux'], run: fakeGodot().run, trustPlugins: true }));
     expect(r.error).toBeUndefined();
     expect(r.exitCode).toBe(EXIT.ok);
     expect(r.manifest?.plugins.find((x) => x.id === 'vnstudio.fishing')?.integrity).toBe(sriSha256(pkg));

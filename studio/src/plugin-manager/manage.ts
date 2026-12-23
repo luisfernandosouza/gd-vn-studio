@@ -80,7 +80,7 @@ export async function listInstalled(io: PluginManagerIo, root: string, doc: Logi
       source: cfg.source,
       enabled: cfg.enabled ?? true,
       trust: entry.trust ?? 'local',
-      trusted: entry.link ? true : await isTrusted(io.fs, root, id, entry),
+      trusted: entry.link ? true : await isTrusted(io, root, id, entry),
       embedded: !!entry.embedded,
       vendored: cfg.source.startsWith('path:') && !entry.embedded && !entry.link,
       ...(entry.link ? { linkedPath: entry.resolved.replace(/^path:/, '') } : {}),
@@ -95,7 +95,7 @@ export async function listInstalled(io: PluginManagerIo, root: string, doc: Logi
 export async function trustPlugin(io: PluginManagerIo, root: string, id: string): Promise<void> {
   const entry = (await readLock(io.fs, root)).plugins[id];
   if (!entry) throw new PluginInstallError('not-found', `O plugin ${id} não está no lock do projeto.`, id);
-  await confirmTrust(io.fs, root, id, entry, (io.now ?? (() => new Date().toISOString()))());
+  await confirmTrust(io, root, id, entry);
   pluginsChanged();
 }
 
@@ -175,7 +175,7 @@ export async function removePlugin(store: DocumentStore, io: PluginManagerIo, ro
   await updateLock(io.fs, root, (plugins) => {
     delete plugins[id];
   });
-  await revokeTrust(io.fs, root, id);
+  await revokeTrust(io, root, id);
   if (entry && !entry.embedded && !entry.link && entry.resolved.startsWith('path:')) {
     await io.fs.removeFile(joinPath(root, entry.resolved.slice(5)));
   }

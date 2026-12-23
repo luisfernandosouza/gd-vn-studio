@@ -156,7 +156,8 @@ jobs:
           python .github/release/release_tools.py lock --file demo/plugin-lock.json --id "$PLUGIN_ID" --integrity "$integrity" --version "$version" --replace
           mkdir -p ~/.vnstudio/cache/plugins/"$PLUGIN_ID"/"$version"
           cp "$pkg" ~/.vnstudio/cache/plugins/"$PLUGIN_ID"/"$version"/"$PLUGIN_ID-$version.vnplugin"
-          echo "OFFLINE=--offline" >> "$GITHUB_ENV"
+          # o pacote do PR não está no índice: a confiança vem da linha de comando (SDK §4.3)
+          echo "OFFLINE=--offline --trust-plugins" >> "$GITHUB_ENV"
 
       # ---------------- publicado: índice e Release baixáveis sem token
       - if: steps.access.outputs.ok == 'true' && env.PUBLISHED == 'true'

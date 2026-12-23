@@ -1,12 +1,14 @@
 /** `vnstudio stage <projeto> --out <pasta> [--plugin <pasta>...]`: monta o Build Staging (BS §4) e para aí. */
 import { existsSync, readFileSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import type { PluginLock } from '@vnstudio/plugin-schema';
 import { dirname, join, resolve } from 'node:path';
 import { compileProject, loadProject } from '../bundle/index.js';
 import { PluginCache } from '../plugins/cache.js';
 import { githubTokenProvider } from '../plugins/credentials.js';
 import { LOCK_FILE, prepareDependencies, readLocks, type PreparedPlugin } from '../plugins/dependencies.js';
+import { machineId } from '../plugins/machine-id.js';
+import { parseTrustFile, TRUST_FILE } from '../plugins/trust.js';
 import { DependencyError, type DependencyIssue } from '../plugins/errors.js';
 import { fetchGet } from '../plugins/http.js';
 import { packPluginFolder } from '../plugins/pack.js';
@@ -21,11 +23,12 @@ import { buildResultJson } from './result.js';
 import { normalizePlatforms, type Platform } from './export-presets.js';
 import type { Edition } from '../bundle/input.js';
 
-export const STAGE_USAGE = `uso: vnstudio stage <pasta-do-projeto> --out <pasta-de-staging> [--offline] [--edition standard|censored] [--platform windows,linux,macos,web] [--plugin <pasta>...]
+export const STAGE_USAGE = `uso: vnstudio stage <pasta-do-projeto> --out <pasta-de-staging> [--offline] [--trust-plugins] [--edition standard|censored] [--platform windows,linux,macos,web] [--plugin <pasta>...]
 
   --plugin <pasta>   usa a pasta vn_plugins/<namespace>/ do plugin no lugar do lock (desenvolvimento e testes)
   --platform <lista> plataformas do export_presets.cfg (BS §7); o padrão é build.platforms
   --offline          não consulta o catálogo nem baixa nada; falta no cache é erro
+  --trust-plugins  roda plugins não revisados sem a confirmação desta máquina (CI; SDK §4.3)
   --release          build de release: .vnb cifrado e chave de saves do projeto (BS §8); o padrão é debug
   --new-save-key     gera chave de saves nova mesmo com save_key_id (todos os saves dos jogadores aparecerão como modificados)
   --pck-templates <pasta>
@@ -35,7 +38,12 @@ A chave de saves vem do cofre do sistema (vnstudio/<project_id>/save-key) ou de 
 Sai com 0 ao montar o staging, 1 com erro de validação, 2 com dependência ausente, template incompleto ou chave ausente (B012, B017).`;
 
 /** Plugins do build (BS §3.2): as pastas `--plugin` (desenvolvimento) ou o lock, conferido contra o cache. */
-export async function resolvePlugins(projectDir: string, pluginDirs: string[], offline: boolean): Promise<{ plugins: PreparedPlugin[]; issues: DependencyIssue[] }> {
+export async function resolvePlugins(
+  projectDir: string,
+  pluginDirs: string[],
+  offline: boolean,
+  trustPlugins = false,
+): Promise<{ plugins: PreparedPlugin[]; issues: DependencyIssue[] }> {
   if (pluginDirs.length) {
     const plugins: PreparedPlugin[] = [];
     for (const dir of pluginDirs) {
@@ -62,16 +70,22 @@ export async function resolvePlugins(projectDir: string, pluginDirs: string[], o
     cache: new PluginCache(),
     http: fetchGet,
     githubToken: githubTokenProvider(),
+    trust: {
+      confirmed: parseTrustFile(await readFile(join(projectDir, TRUST_FILE), 'utf8').catch(() => undefined)),
+      machine: await machineId(),
+      acceptUnconfirmed: trustPlugins,
+    },
   });
   return { plugins: report.plugins, issues: report.issues };
 }
 
 export async function runStage(args: string[]): Promise<number> {
-  const flags = { out: undefined as string | undefined, offline: false, edition: undefined as Edition | undefined, plugins: [] as string[], platforms: undefined as Platform[] | undefined, release: false, newSaveKey: false, pckTemplates: undefined as string | undefined };
+  const flags = { out: undefined as string | undefined, offline: false, edition: undefined as Edition | undefined, plugins: [] as string[], platforms: undefined as Platform[] | undefined, release: false, trustPlugins: false, newSaveKey: false, pckTemplates: undefined as string | undefined };
   const rest: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
     if (a === '--offline') flags.offline = true;
+    else if (a === '--trust-plugins') flags.trustPlugins = true;
     else if (a === '--release') flags.release = true;
     else if (a === '--new-save-key') flags.newSaveKey = true;
     else if (a === '--pck-templates' && args[i + 1]) flags.pckTemplates = resolve(args[++i]!);
@@ -103,7 +117,7 @@ export async function runStage(args: string[]): Promise<number> {
       return 1;
     }
 
-    const deps = await resolvePlugins(projectDir, flags.plugins, flags.offline);
+    const deps = await resolvePlugins(projectDir, flags.plugins, flags.offline, flags.trustPlugins);
     for (const i of deps.issues) console.error(`${i.code ?? ''} ${i.message}`.trim());
     if (deps.issues.some((i) => i.code !== 'B015')) return 2;
     const prepared = deps.plugins;
@@ -203,7 +217,7 @@ export async function runExport(args: string[]): Promise<number> {
   }
 }
 
-export const BUILD_USAGE = `uso: vnstudio build <pasta-do-projeto> [--platform windows,linux,macos,web] [--out <pasta>] [--debug] [--keep-staging] [--offline] [--json] [--result-json <arquivo>] [--new-save-key] [--edition standard|censored] [--godot <executável>] [--pck-templates <pasta>]
+export const BUILD_USAGE = `uso: vnstudio build <pasta-do-projeto> [--platform windows,linux,macos,web] [--out <pasta>] [--debug] [--keep-staging] [--offline] [--trust-plugins] [--json] [--result-json <arquivo>] [--new-save-key] [--edition standard|censored] [--godot <executável>] [--pck-templates <pasta>]
 
 Gera o jogo de um projeto: valida, confere os plugins do lock, compila o bundle, monta o staging, verifica, exporta cada plataforma,
 assina (se houver perfil) e grava build-manifest.json e build-report.txt ao lado das entregas (BS §3, §9, §11).
@@ -213,6 +227,7 @@ assina (se houver perfil) e grava build-manifest.json e build-report.txt ao lado
   --debug              build de debug (BS §11.1): .vnb sem cifra, chave de saves de debug, roda --vn-selfcheck; entrega com sufixo -debug
   --keep-staging       não apaga staging/ e out/ (em ~/.vnstudio/builds/<project_id>/<build_id>/) ao terminar
   --offline            não consulta catálogo nem baixa nada; falta no cache é erro
+  --trust-plugins    roda plugins não revisados sem a confirmação desta máquina (CI; SDK §4.3)
   --json               imprime o manifesto em stdout ao terminar (o resto vai para stderr)
   --result-json <a>    grava em <a> o resultado completo (manifesto, falhas e duração por plataforma, logs); é o que o assistente do Studio lê
   --new-save-key       gera chave de saves nova mesmo com save_key_id (BS §8.1)
@@ -227,13 +242,14 @@ Códigos de saída: 0 todas as plataformas geradas (pode haver avisos); 1 erro d
 ausente ou recusada (B001, B002, B003, B004, B012, B013, B014, B017) ou uso errado; 3 falha de import, verificação ou export (B006, B007); 4 erro interno.`;
 
 export async function runBuild(args: string[]): Promise<number> {
-  const flags = { platforms: undefined as Platform[] | undefined, out: undefined as string | undefined, debug: false, keepStaging: false, offline: false, json: false, resultJson: undefined as string | undefined, newSaveKey: false, edition: undefined as Edition | undefined, godot: undefined as string | undefined, pck: undefined as string | undefined };
+  const flags = { platforms: undefined as Platform[] | undefined, out: undefined as string | undefined, debug: false, keepStaging: false, offline: false, trustPlugins: false, json: false, resultJson: undefined as string | undefined, newSaveKey: false, edition: undefined as Edition | undefined, godot: undefined as string | undefined, pck: undefined as string | undefined };
   const rest: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
     if (a === '--debug') flags.debug = true;
     else if (a === '--keep-staging') flags.keepStaging = true;
     else if (a === '--offline') flags.offline = true;
+    else if (a === '--trust-plugins') flags.trustPlugins = true;
     else if (a === '--json') flags.json = true;
     else if (a === '--new-save-key') flags.newSaveKey = true;
     else if (a === '--result-json' && args[i + 1]) flags.resultJson = resolve(args[++i]!);
@@ -262,6 +278,7 @@ export async function runBuild(args: string[]): Promise<number> {
     debug: flags.debug,
     keepStaging: flags.keepStaging,
     offline: flags.offline,
+    trustPlugins: flags.trustPlugins,
     newSaveKey: flags.newSaveKey,
     ...(flags.platforms ? { platforms: flags.platforms } : {}),
     ...(flags.out ? { outDir: flags.out } : {}),

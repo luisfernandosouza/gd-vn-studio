@@ -36,6 +36,8 @@ export interface BuildOptions {
   debug?: boolean;
   keepStaging?: boolean;
   offline?: boolean;
+  /** `--trust-plugins`: roda plugins não revisados sem a confirmação desta máquina (SDK §4.3). */
+  trustPlugins?: boolean;
   newSaveKey?: boolean;
   edition?: Edition;
   /** Executável do Godot (padrão: `godot` no PATH). */
@@ -126,7 +128,7 @@ export async function runBuildPipeline(o: BuildOptions): Promise<BuildResult> {
     // 3. Dependências (BS §3.2) vêm antes da validação: o validador precisa do `plugin.json` de cada plugin do lock
     // para saber que minijogos e telas eles oferecem (P002, P020, U001).
     log('conferindo os plugins do lock');
-    const deps = await resolvePlugins(projectDir, o.pluginDirs ?? [], o.offline ?? false);
+    const deps = await resolvePlugins(projectDir, o.pluginDirs ?? [], o.offline ?? false, o.trustPlugins ?? false);
     const folders = await pluginFolders(deps.plugins, pluginTmp);
     // 1. Preparação (BS §3.1)
     log('validando o projeto');

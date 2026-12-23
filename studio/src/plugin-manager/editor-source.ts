@@ -2,7 +2,7 @@ import { strFromU8 } from 'fflate';
 import { joinPath } from '../project-manager/fs';
 import { cacheGet } from './cache';
 import type { PluginManagerIo } from './io';
-import { readPackageFile } from './package';
+import { readPackageFile, sriSha256 } from './package';
 import { readLocalLock, readLock, type LockEntry } from './lock';
 
 /** Onde o pacote guarda o código da Editor Extension, já compilado (Plugin SDK §3). */
@@ -28,7 +28,11 @@ async function fromFolder(io: PluginManagerIo, dir: string, namespace?: string):
 async function fromLock(io: PluginManagerIo, root: string, id: string, entry: LockEntry): Promise<string | undefined> {
   if (entry.resolved.startsWith('path:')) {
     const abs = joinPath(root, entry.resolved.slice(5));
-    if (abs.endsWith('.vnplugin')) return fromZip(await io.bytes.readBytes(abs));
+    if (abs.endsWith('.vnplugin')) {
+      // o pacote guardado só vale se for o que o lock (e a confirmação) fixou
+      const data = await io.bytes.readBytes(abs);
+      return (await sriSha256(data)) === entry.integrity ? fromZip(data) : undefined;
+    }
     return fromFolder(io, abs, entry.embedded ? entry.namespace : undefined);
   }
   const bytes = await cacheGet(io, id, entry.version, entry.integrity);
