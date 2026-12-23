@@ -1,5 +1,6 @@
 import type { PluginLock, ProjectPlugins } from '@vnstudio/plugin-schema';
 import { maxSatisfying, satisfies, validRange } from 'semver';
+import { compatibilityProblems } from './compat.js';
 import { DependencyError, issue, type DependencyIssue } from './errors.js';
 import type { Candidate, LoadedPackage, Registry } from './registry.js';
 
@@ -94,6 +95,13 @@ export async function resolvePlugins(opts: ResolveOptions): Promise<PluginLock> 
           issue('disabled-dependency', `O plugin ${s.id} precisa de ${dep}, que está desativado no projeto.`, { plugin: s.id }),
         );
       }
+    }
+  }
+  // faixas de compatibilidade (P022, SDK §11.1)
+  for (const s of selected.values()) {
+    if (!s.enabled) continue;
+    for (const p of compatibilityProblems(s.pkg.manifest)) {
+      problems.push(issue('incompatible', `O plugin ${s.id} ${s.cand.version} ${p}.`, { plugin: s.id, version: s.cand.version }));
     }
   }
   // ciclo

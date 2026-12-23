@@ -92,7 +92,7 @@ export function PluginManager({ store, io, root, pickFiles, manifests }: PluginM
   const startInstall = (src: InstallSource): Promise<void> =>
     run(async () => {
       const lock = await readLock(io.fs, root);
-      const next = await planInstall(io, store.getState().doc, lock, src);
+      const next = await planInstall(io, store.getState().doc, lock, src, root);
       setDecisions(Object.fromEntries(next.items.map((i) => [i.prepared.id, i.initial])));
       setPlan(next);
     });

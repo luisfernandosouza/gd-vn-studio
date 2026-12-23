@@ -38,6 +38,7 @@ import {
   type Dict,
   type J,
 } from './py.js';
+import { compatibilityProblems, type CompatManifest } from '../plugins/compat.js';
 import { satisfies } from './semver.js';
 import type { Schemas } from './schemas.js';
 
@@ -403,6 +404,17 @@ function run(env: ValidatorEnv, root: string, pluginDirsIn: string[], opts: Pick
     if (has(namespaces, ns)) err('P001', pid, `namespace ${ns} já usado por ${namespaces[ns]}`);
     namespaces[ns] = pid;
     for (const d of list(get(m, 'variables', []))) define(`plugin.${ns}.${pyStr(get(d, 'key'))}`, d, pid);
+  }
+
+  // P022: faixas de compatibilidade e namespace (Plugin SDK §11.1); P023: dependência fora da faixa
+  for (const [pid, m] of items(manifests)) {
+    if (get(get(cfgPlugins, pid, {}), 'enabled') === false) continue;
+    for (const p of compatibilityProblems(m as CompatManifest)) err('P022', pid, `o plugin ${p}`);
+    for (const [dep, range] of items(get(m, 'dependencies', {}))) {
+      const found = has(manifests, dep) ? get(manifests[dep], 'version') : get(get(get(lock, 'plugins', {}), dep, {}), 'version');
+      if (!found) err('P023', pid, `precisa de ${dep} ${pyStr(range)}, que não está no projeto`);
+      else if (!satisfies(pyStr(found), pyStr(range))) err('P023', pid, `precisa de ${dep} ${pyStr(range)}, e o projeto tem ${pyStr(found)}`);
+    }
   }
 
   const resolve = (ref: J, chapterId: J, scene: J): Dict | null => {

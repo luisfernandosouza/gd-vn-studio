@@ -382,7 +382,7 @@ Contrato entre o nó `plugin` da cena e o código do plugin.
 
 **Declaração** (manifesto): `id`, `name`, `params_schema`, `outcomes` (os nomes `cancelled` e `failed` são reservados, §6.1), `outcome_labels`, `result_schema`, `suggested_effects`, `skippable`, `default_outcome` (obrigatório com `skippable: true`, e deve estar em `outcomes`). Opcional: `min_fps`, a menor taxa de quadros em que a atividade é jogável; o runtime a respeita quando o limite de FPS vem do padrão do projeto, e a escolha explícita do jogador vence (Runtime Spec §5.3, UI Spec §8).
 
-**Textos para o autor.** O Studio gera o formulário da atividade a partir do `params_schema`, então cada propriedade DEVERIA ter `title` e `description`, e cada outcome um rótulo em `outcome_labels` (sem isso, aviso W007 e o Studio mostra o nome técnico). Os textos são escritos no idioma do autor do plugin e traduzidos em `plugin_locales` (`activity/<id>/param/<prop>/title`, `activity/<id>/outcome/<outcome>` etc.). O mesmo vale para `config_schema`.
+**Textos para o autor.** O Studio gera o formulário da atividade a partir do `params_schema`, então cada propriedade DEVERIA ter `title` e `description`, e cada outcome um rótulo em `outcome_labels` (sem isso, aviso W007 e o Studio mostra o nome técnico). Os textos são escritos no idioma do autor do plugin e traduzidos em `plugin_locales` (`activity/<id>/param/<prop>/title`, `activity/<id>/outcome/<outcome>` etc.). O mesmo vale para `config_schema`. Os `params` são conferidos contra o schema antes de os `default` serem preenchidos: um campo em `required` precisa estar escrito, mesmo com `default`.
 
 **Mapeamentos sugeridos.** `suggested_effects` lista efeitos prontos (`label`, `op`, `value` com `{"result": …}`, `variable_type`). O Studio os oferece no inspetor do nó como frases ("Somar a pontuação ÷ 100 em…") e o autor só escolhe a variável do tipo indicado. O resultado é gravado como `on_result.effects` comum, então nada muda no runtime.
 
@@ -601,7 +601,7 @@ Chamado pelo Studio ao atualizar o plugin quando a `config` salva foi criada com
 
 ### 11.1. Versões controladas
 
-Studio, Editor SDK, Runtime SDK, Runtime, Godot, Data Model (`format_version`) e cada plugin — todos em SemVer (ADD §10). O plugin declara faixas em `sdk` e `compatibility`; o Plugin Manager recusa instalar fora das faixas.
+Studio, Editor SDK, Runtime SDK, Runtime, Godot, Data Model (`format_version`) e cada plugin — todos em SemVer (ADD §10). O plugin declara faixas em `sdk` e `compatibility`; o Plugin Manager recusa instalar fora das faixas. A instalação confere também o schema do manifesto, o namespace e se os plugins que dependem dele aceitam a versão nova; o validador e o build repetem a conferência (P022, P023).
 
 ### 11.2. Política de mudanças do SDK
 

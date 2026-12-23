@@ -30,7 +30,7 @@ async function setup() {
   const { net } = await netWithFishing([shop], { 'acme.shop': { 'editor/dist/index.js': EDITOR_JS } });
   const io = makeIo(net);
   const store = makeStore(io);
-  const plan = await planInstall(io, store.getState().doc, await readLock(io.fs, ROOT), { kind: 'catalog', id: 'acme.shop' });
+  const plan = await planInstall(io, store.getState().doc, await readLock(io.fs, ROOT), { kind: 'catalog', id: 'acme.shop' }, ROOT);
   await commitInstall(store, io, ROOT, plan, {});
   const manifests = await readPluginManifests(io, ROOT, store.getState().doc);
   return { io, store, manifests: manifests as ReadonlyMap<string, PluginManifest> };
