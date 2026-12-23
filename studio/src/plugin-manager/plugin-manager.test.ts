@@ -9,7 +9,7 @@ import { listInstalled, loadInstalledManifest, pluginUsages, removePlugin, store
 import { accessOperations, approveAll, buildPermissionRequest } from './permissions';
 import { sriSha256 } from './package';
 import { CATALOG_URL, FISHING_URL, fishingManifest, makeIo, makePackage, makeStore, MemoryIo, netWithFishing, ROOT } from './test-support';
-import { isTrusted } from './trust';
+import { isTrusted, machineIdFile } from './trust';
 import { restoreMissing } from './restore';
 import { usePluginRevision } from './revision';
 import { useI18n } from '../i18n';
@@ -117,11 +117,16 @@ describe('GitHub e arquivo (trust: local)', () => {
 
     expect((await listInstalled(io, ROOT, store.getState().doc))[0]).toMatchObject({ id: 'acme.cards', trust: 'local', trusted: false });
     await trustPlugin(io, ROOT, 'acme.cards');
-    expect(await isTrusted(io.fs, ROOT, 'acme.cards', entry)).toBe(true);
+    expect(await isTrusted(io, ROOT, 'acme.cards', entry)).toBe(true);
     // outra versão do pacote (outro hash) precisa de nova confirmação
-    expect(await isTrusted(io.fs, ROOT, 'acme.cards', { ...entry, integrity: 'sha256-outro' })).toBe(false);
+    expect(await isTrusted(io, ROOT, 'acme.cards', { ...entry, integrity: 'sha256-outro' })).toBe(false);
     // a confirmação fica em .vnstudio/, fora do Git
     expect(await io.fs.exists(`${ROOT}/.vnstudio/plugin-trust.json`)).toBe(true);
+    // o mesmo arquivo noutra máquina (projeto copiado) não vale
+    await io.fs.writeText(machineIdFile(io), 'outra-maquina');
+    expect(await isTrusted(io, ROOT, 'acme.cards', entry)).toBe(false);
+    // nem um lock que se diz oficial e o catálogo não confirma
+    expect(await isTrusted(io, ROOT, 'acme.cards', { ...entry, trust: 'official' })).toBe(false);
   });
 
   it('repositório privado sem token explica como criar o token', async () => {

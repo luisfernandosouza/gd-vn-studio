@@ -7,6 +7,10 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 ### Plugins: compatibilidade e conflitos conferidos antes do jogo (#422)
 - A instalação recusa plugin fora das faixas (runtime, SDKs, Godot, Studio), com manifesto inválido, namespace repetido ou que um dependente não aceite.
 - O validador e o build acusam P022 e P023. Problemas de dependência aparecem antes dos de validação.
+### Segurança: confiança conferida no build (#419)
+- `vnstudio build` e `stage` param (B019) num plugin local não confirmado nesta máquina; `--trust-plugins` dá a confirmação na CI. O nível `official` do lock só vale se o índice oficial confirmar o pacote.
+- A confirmação leva o identificador da máquina. Confirmações antigas precisam ser dadas de novo.
+- Um plugin vinculado também precisa de confirmação nesta máquina. Vínculos antigos: rode `vnplugin link` de novo ou confirme no Plugin Manager.
 
 ### Plugins: telas, sons e assinaturas têm dono (#420)
 - Pausar o jogo pausa o minijogo, as telas e os sons dos plugins.

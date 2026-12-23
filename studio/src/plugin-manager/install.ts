@@ -20,6 +20,7 @@ import {
   type PermissionRequest,
 } from './permissions';
 import { loadOfficialCatalog, prepareFromCatalog, prepareSource, type InstallSource, type PreparedPlugin } from './sources';
+import { confirmTrust } from './trust';
 import { pluginsChanged } from './revision';
 import { lab } from '../document/label';
 
@@ -211,6 +212,11 @@ export async function commitInstall(store: DocumentStore, io: PluginManagerIo, r
       plugins[prepared.id] = entry;
     }
   });
+  // o pacote do catálogo acabou de ser conferido: registra, para o build valer mesmo sem internet
+  for (const { prepared } of plan.items) {
+    if (prepared.trust === 'local') continue;
+    await confirmTrust(io, root, prepared.id, { version: prepared.version, resolved: prepared.resolved, integrity: prepared.integrity, trust: prepared.trust } as LockEntry);
+  }
   await store.flush();
   pluginsChanged();
 }
