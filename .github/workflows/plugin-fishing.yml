@@ -9,10 +9,10 @@ name: Plugin Fishing
 
 on:
   pull_request:
-    paths: [plugins/**, sdk/runtime/addons/**, docs/specs/examples/fishing-plugin/**, docs/specs/tools/sync_fishing_example.py, docs/specs/tools/validate.py, docs/specs/schemas/**, sdk/editor/**, cli/src/vnplugin/**, cli/src/plugins/pack.ts, .github/release/build_plugin_editor.mjs, .github/workflows/plugin-fishing.yml]
+    paths: [plugins/**, docs/guias/guia-do-dev-de-minijogos.md, sdk/runtime/addons/**, docs/specs/examples/fishing-plugin/**, docs/specs/tools/sync_fishing_example.py, docs/specs/tools/validate.py, docs/specs/schemas/**, sdk/editor/**, cli/src/vnplugin/**, cli/src/plugins/pack.ts, .github/release/build_plugin_editor.mjs, .github/workflows/plugin-fishing.yml]
   push:
     branches: [main]
-    paths: [plugins/**, sdk/runtime/addons/**, docs/specs/examples/fishing-plugin/**, docs/specs/tools/sync_fishing_example.py, docs/specs/tools/validate.py, docs/specs/schemas/**, sdk/editor/**, cli/src/vnplugin/**, cli/src/plugins/pack.ts, .github/release/build_plugin_editor.mjs, .github/workflows/plugin-fishing.yml]
+    paths: [plugins/**, docs/guias/guia-do-dev-de-minijogos.md, sdk/runtime/addons/**, docs/specs/examples/fishing-plugin/**, docs/specs/tools/sync_fishing_example.py, docs/specs/tools/validate.py, docs/specs/schemas/**, sdk/editor/**, cli/src/vnplugin/**, cli/src/plugins/pack.ts, .github/release/build_plugin_editor.mjs, .github/workflows/plugin-fishing.yml]
   workflow_dispatch:
 
 env:
@@ -66,6 +66,19 @@ jobs:
           set -euo pipefail
           install -m 755 ~/.cache/godot-bin/"Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
           godot --headless --version
+      # create, validate, package e link do guia rodam nos testes da CLI; doctor e test precisam do Godot
+      - name: Comandos `doctor` e `test` do guia do dev de minijogos
+        run: |
+          set -euo pipefail
+          guide=docs/guias/guia-do-dev-de-minijogos.md
+          cli="$PWD/cli/dist/bin/vnplugin.js"
+          create=$(sed -n 's/^vnplugin \(create [^#]*\).*/\1/p' "$guide" | head -n 1)
+          node "$cli" $create --dir "$RUNNER_TEMP/guia"
+          cd "$RUNNER_TEMP/guia"
+          for command in doctor test; do
+            grep -q "^vnplugin $command\b" "$GITHUB_WORKSPACE/$guide"
+            node "$cli" "$command"
+          done
       - name: Restaura o addon do SDK no projeto (o que `vnplugin doctor --fix` faz)
         run: |
           mkdir -p plugins/fishing/addons

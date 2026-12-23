@@ -953,6 +953,9 @@ func _read_manifest(rec: Dictionary) -> String:
 	if not parsed is Dictionary:
 		return "plugin.json ilegível em %s" % rec.path
 	var m: Dictionary = parsed
+	var bad := _manifest_type_error(m)
+	if not bad.is_empty():
+		return "plugin.json inválido: %s" % bad
 	rec.manifest = m
 	if m.get("id", "") != rec.id:
 		return "plugin.json tem id '%s', esperado '%s'" % [m.get("id", ""), rec.id]
@@ -984,6 +987,60 @@ func _read_manifest(rec: Dictionary) -> String:
 		return "entrypoints.runtime ausente"
 	if entry.begins_with("/") or entry.contains("://") or entry.contains("..") or not entry.ends_with(".gd"):
 		return "entrypoints.runtime inválido: %s" % entry
+	return ""
+
+
+## Um jogo montado fora do fluxo oficial pode trazer tipos errados (o validador os barra com S000); ler sem
+## conferir aborta a função e o plugin some sem falha registrada.
+static func _manifest_type_error(m: Dictionary) -> String:
+	return _type_error(m, MANIFEST_TYPES, "")
+
+
+## Só os campos que o host lê. "text", "number", "bool" e "object"; uma lista é [tipo do item]; um
+## dicionário dá o tipo de cada chave conhecida, e "*" o das demais.
+const MANIFEST_TYPES := {
+	"id": "text", "namespace": "text", "version": "text", "targets": ["text"],
+	"compatibility": {"runtime": "text", "studio": "text", "godot": "text"},
+	"sdk": {"*": "text"}, "entrypoints": {"*": "text"},
+	"dependencies": {"*": "text"}, "optional_dependencies": {"*": "text"},
+	"variable_permissions": {"read": ["text"], "write": ["text"]},
+	"variables": ["object"],
+	"events": {"emits": [{"name": "text"}], "subscribes": ["text"]},
+	"activities": [{"id": "text", "params_schema": "object", "outcomes": ["text"], "default_outcome": "text",
+		"skippable": "bool", "min_fps": "number",
+		"result_schema": {"required": ["text"], "properties": {"*": {}}}}],
+	"records": [{"id": "text", "order": "text", "keep": "number", "format": "text"}],
+	"save": {"data_version": "number"}, "profile": {"data_version": "number"},
+	"config_schema": "object", "plugin_locales": {"*": {"*": "text"}},
+}
+
+
+static func _type_error(value: Variant, type: Variant, path: String) -> String:
+	if type is Array:
+		if not value is Array:
+			return "%s deve ser uma lista" % path
+		for i in value.size():
+			var item := _type_error(value[i], type[0], "%s[%d]" % [path, i])
+			if not item.is_empty():
+				return item
+	elif type is Dictionary:
+		if not value is Dictionary:
+			return "%s deve ser um objeto" % path
+		for key in value:
+			var sub: Variant = type.get(key, type.get("*"))
+			if sub == null:
+				continue
+			var found := _type_error(value[key], sub, String(key) if path.is_empty() else "%s.%s" % [path, key])
+			if not found.is_empty():
+				return found
+	elif type == "text" and not value is String:
+		return "%s deve ser texto" % path
+	elif type == "number" and not (value is int or value is float):
+		return "%s deve ser um número" % path
+	elif type == "bool" and not value is bool:
+		return "%s deve ser verdadeiro ou falso" % path
+	elif type == "object" and not value is Dictionary:
+		return "%s deve ser um objeto" % path
 	return ""
 
 
@@ -1091,9 +1148,9 @@ func _make_context(rec: Dictionary) -> Object:
 
 ## A [code]VNPluginBridge[/code] do Runtime SDK para o plugin, ligada aos
 ## módulos do M0-07 por [code]vn_plugin_host_bridge.gd[/code]; [code]null[/code]
-## se o addon não está no projeto. Enquanto o addon não entra no runtime
-## (integração), a subclasse de [code]VNPluginBridge[/code] é um adaptador
-## compilado aqui, que só repassa as chamadas; o código da ponte é o do arquivo.
+## se o addon não está no projeto (ele é copiado no build e no export). Como o
+## repositório do runtime não o tem, a subclasse de [code]VNPluginBridge[/code] é
+## um adaptador compilado aqui, que só repassa as chamadas.
 func make_sdk_bridge(plugin: StringName) -> Object:
 	if _sdk_script(&"VNPluginBridge") == null:
 		return null

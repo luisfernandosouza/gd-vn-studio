@@ -82,6 +82,27 @@ describe('create', () => {
     expect(validatePluginFolder(made.pluginDir).errors).toEqual([]);
   });
 
+  it('os comandos do guia do dev funcionam como estão escritos (validate, package, link)', async () => {
+    const guide = await readFile(join(REPO, 'docs', 'guias', 'guia-do-dev-de-minijogos.md'), 'utf8');
+    const command = (name: string) => guide.match(new RegExp(`^vnplugin (${name}\\b[^#\\n]*)`, 'm'))![1]!.trim().split(/\s+/);
+    const dir = join(tmp, 'guia', 'meu-minijogo');
+    await mkdir(dir, { recursive: true });
+    const run = async (argv: string[]) => {
+      const errors: string[] = [];
+      const code = await runVnplugin([...argv, '--dir', dir], quiet, (s) => errors.push(s));
+      expect(errors, argv.join(' ')).toEqual([]);
+      expect(code, argv.join(' ')).toBe(0);
+    };
+    await run(command('create'));
+    await run(command('validate'));
+    await run(command('package'));
+    // o guia liga a pasta a uma VN ao lado dela
+    const game = await emptyGame(join('guia', 'minha-vn'));
+    const link = command('link');
+    expect(link).toEqual(['link', '../minha-vn']);
+    await run(['link', game]);
+  });
+
   it('--embedded cria em plugins/<nome>/ e registra em plugins.json; o lock acompanha', async () => {
     const game = join(tmp, 'jogo');
     await cp(DEMO, game, { recursive: true });

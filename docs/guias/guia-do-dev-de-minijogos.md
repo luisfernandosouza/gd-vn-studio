@@ -10,7 +10,7 @@ Para quem programa um minijogo (plugin) para o Visual Novel Studio. A referênci
 ## 2. Criar o projeto de desenvolvimento
 
 ```bash
-vnplugin create meu-minijogo --id minha.empresa.meu_minijogo --namespace meujogo
+vnplugin create meu-minijogo --id minhaempresa.meu_minijogo --namespace meujogo
 cd meu-minijogo
 vnplugin doctor          # versões do CLI, Node, Godot e Runtime SDK
 vnplugin godot open      # abre o projeto; F5 roda o sandbox

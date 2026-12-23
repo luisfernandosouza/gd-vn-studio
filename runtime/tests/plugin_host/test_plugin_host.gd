@@ -235,6 +235,12 @@ func test_falhas_de_carga_e_jogo_segue() -> String:
 		_plugin("badpath", {}, {"path": "res://outro/"}),
 		_plugin("badentry", {"entrypoints": {"runtime": "../../fora.gd"}}),
 	]
+	var types := {"badep": {"entrypoints": []}, "badcompat": {"compatibility": "^1.0.0"},
+		"badtargets": {"targets": "runtime"}, "badsdk": {"sdk": {"runtime": 1}},
+		"badact": {"activities": [{"id": 1}]}, "badevents": {"events": []}, "badrecords": {"records": {}},
+		"badsave": {"save": {"data_version": "2"}}, "badprofile": {"profile": 1}, "badlocales": {"plugin_locales": {"en": []}}}
+	for ns in types:
+		entries.append(_plugin(ns, types[ns]))
 	var sys_entry := _plugin("sysx")
 	sys_entry.namespace = "sys"
 	entries.append(sys_entry)
@@ -247,7 +253,9 @@ func test_falhas_de_carga_e_jogo_segue() -> String:
 	if h.loaded_plugins() != PackedStringArray(["good"]):
 		return "carregados %s" % h.loaded_plugins()
 	var expected := ["nomani", "oldrt", "oldsdk", "godot3", "syntax", "initcrash", "needsbad",
-		"needsnone", "needsnew", "cyca", "cycb", "badpath", "badentry", "sys"]
+		"needsnone", "needsnew", "cyca", "cycb", "badpath", "badentry", "sys",
+		"badep", "badcompat", "badtargets", "badsdk",
+		"badact", "badevents", "badrecords", "badsave", "badprofile", "badlocales"]
 	for ns in expected:
 		if not failed.has(ns):
 			return "%s deveria falhar; falhas: %s" % [ns, h.load_failures()]

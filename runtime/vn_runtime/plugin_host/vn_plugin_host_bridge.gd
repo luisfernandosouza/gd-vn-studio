@@ -6,9 +6,8 @@ extends RefCounted
 ## pedidos de cena no [method VNSceneScheduler.request].
 ##
 ## Tem os mesmos métodos e o mesmo sinal da [code]VNPluginBridge[/code], mas não
-## a estende: o addon ainda não faz parte do projeto do runtime (ele entra na
-## integração, quando a cópia de [code]VNResult[/code] em [code]core/[/code]
-## sai). Enquanto isso, o Plugin Host monta um adaptador que estende
+## a estende: o addon não está no repositório do runtime (é copiado no build e
+## no export, sem o seu [code]vn_result.gd[/code]). Por isso o Plugin Host monta um adaptador que estende
 ## [code]VNPluginBridge[/code] e repassa cada chamada para cá, só quando a
 ## classe existe no projeto ([method VNPluginHostImpl.make_sdk_bridge]).
 ##
