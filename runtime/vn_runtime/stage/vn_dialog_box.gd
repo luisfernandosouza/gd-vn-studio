@@ -35,14 +35,17 @@ const MARGIN := 40.0
 const DEFAULT_HEIGHT := 0.28
 const DEFAULT_PADDING: Array[int] = [32, 24, 32, 24]  # esquerda, cima, direita, baixo
 const PANEL_COLOR := Color(0.05, 0.05, 0.09, 0.82)
-const INDICATOR := "▼"
+## Triângulo de "avançar", desenhado em vez de escrito: a fonte padrão do Godot não tem "▼" e, sem as
+## fontes do sistema (Web e Preview do painel), o caractere vira um quadradinho com o código "25BC".
+const INDICATOR_SIZE := Vector2(24.0, 42.0)
+const INDICATOR_POINTS: Array[Vector2] = [Vector2(2, 14), Vector2(22, 14), Vector2(12, 30)]
 
 var _stage_ref: WeakRef = null
 var _panel: PanelContainer = null
 var _plate: PanelContainer = null
 var _name: Label = null
 var _text: RichTextLabel = null
-var _indicator: Label = null
+var _indicator: Control = null
 var _theme_box: Dictionary = {}
 
 var _script: VNTextScript = null
@@ -87,15 +90,19 @@ func _init(stage: VNStage = null) -> void:
 	_name.name = "Name"
 	_name.add_theme_font_size_override(&"font_size", NAME_FONT_SIZE)
 	_plate.add_child(_name)
-	_indicator = Label.new()
+	_indicator = Control.new()
 	_indicator.name = "AdvanceIndicator"
-	_indicator.text = INDICATOR
-	_indicator.add_theme_font_size_override(&"font_size", NAME_FONT_SIZE)
+	_indicator.size = INDICATOR_SIZE
+	_indicator.draw.connect(_draw_indicator)
 	_indicator.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_indicator)
 	visible = false
 	set_process(true)
 	set_process_unhandled_input(true)
+
+
+func _draw_indicator() -> void:
+	_indicator.draw_colored_polygon(PackedVector2Array(INDICATOR_POINTS), Color.WHITE)
 
 
 func _stage() -> VNRuntimeStage:

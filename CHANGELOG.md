@@ -4,6 +4,9 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Indicador de avançar o diálogo
+- O ▼ da caixa de diálogo é desenhado em vez de escrito. No Preview do painel e no jogo Web ele aparecia como um quadradinho com "25BC".
+
 ### Minijogo no modo livre
 - O minijogo aparece por cima do menu e recebe a entrada; antes ficava escondido atrás da tela.
 - Esc (`vn_menu`) volta a pausar e perguntar "Sair do minijogo?".
