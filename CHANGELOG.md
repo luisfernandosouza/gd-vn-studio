@@ -4,6 +4,10 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Plugin `vnstudio.fishing` 1.0.1 e empacotamento (#389)
+- O pacote sai com a extensão do editor compilada; na 1.0.0 faltava `editor/dist/index.js` e ela nunca rodava. A CI compila `editor/src/` antes de empacotar.
+- `vnplugin package` e `vnplugin publish` recusam o plugin quando falta um arquivo declarado em `entrypoints`.
+
 ### Studio: achados menores do teste manual (#395, #402)
 - Roteiro: uma escolha em que toda opção tem destino e alguma está sempre visível não "segue" mais para o passo de baixo; mover uma fala para lá avisa e mostra o selo "Inalcançável".
 - Trocar de aba e voltar mantém a cena e o passo abertos; o passo de plugin mostra o nome da atividade; o Roteiro diz como sair do texto pelo teclado.

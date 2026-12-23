@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { cp, mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -96,10 +96,14 @@ describe('create', () => {
 
 describe('package', () => {
   it('dá o mesmo arquivo para a mesma árvore, mesmo com datas diferentes (SDK §2.2)', async () => {
-    const proj = await findPluginProject(FISHING);
-    const a = await packagePlugin(proj, join(tmp, 'a'));
+    const source = join(tmp, 'fishing-source');
+    await cp(FISHING, source, { recursive: true });
+    const dist = join(source, 'vn_plugins', 'fishing', 'editor', 'dist');
+    await mkdir(dist, { recursive: true });
+    await writeFile(join(dist, 'index.js'), 'export async function activate() {}\n');
+    const a = await packagePlugin(await findPluginProject(source), join(tmp, 'a'));
     const copy = join(tmp, 'fishing-copy');
-    await cp(FISHING, copy, { recursive: true });
+    await cp(source, copy, { recursive: true });
     const old = new Date('2001-02-03T04:05:06Z');
     await utimes(join(copy, 'vn_plugins', 'fishing', 'plugin.json'), old, old);
     const b = await packagePlugin(await findPluginProject(copy), join(tmp, 'b'));
@@ -110,6 +114,15 @@ describe('package', () => {
   it('o plugin oficial fishing não tem erros no validate', async () => {
     const proj = await findPluginProject(FISHING);
     expect(validatePluginFolder(proj.pluginDir).errors).toEqual([]);
+  });
+
+  it('package recusa o plugin sem o editor/dist/ declarado no manifesto; validate só avisa (#389)', async () => {
+    const made = await createPlugin({ name: 'semdist', id: 'acme.semdist', targets: ['runtime', 'editor'], cwd: tmp });
+    await rm(join(made.pluginDir, 'editor', 'dist'), { recursive: true });
+    const v = validatePluginFolder(made.pluginDir);
+    expect(v.errors).toEqual([]);
+    expect(v.warnings.map((w) => w.code)).toContain('W027');
+    await expect(packagePlugin(await findPluginProject(made.root), join(tmp, 'semdist-out'))).rejects.toThrow(/editor\/dist\/index\.js.*compile/);
   });
 
   it('package recusa plugin com erro de validação', async () => {

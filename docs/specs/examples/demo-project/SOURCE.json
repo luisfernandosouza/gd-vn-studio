@@ -1,5 +1,5 @@
 {
   "description": "Versão da demo copiada para este exemplo (spec 09 §1.1, decisão D23). Gerado por tools/sync_demo_example.py; a CI confere com a demo neste commit.",
   "repository": "luisfernandosouza/gd-vn-studio-demo",
-  "commit": "076bed190100bcee43097d49b5c2b77b6520d7a5"
+  "commit": "60182f60a3d2c5ad3491e264442de8205ab8b63e"
 }

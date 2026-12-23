@@ -4,14 +4,15 @@
 # 2. O plugin valida (manifesto, caminhos res://, class_name, textos) e carrega no projeto de desenvolvimento.
 # 3. Os testes de runtime (tests/runtime/) rodam verdes no VNTestHarness, com o relógio virtual (--fixed-fps 60).
 # 4. O sandbox abre sem erros.
+# 5. A parte de editor compila e o .vnplugin sai com editor/dist/index.js (#389).
 name: Plugin Fishing
 
 on:
   pull_request:
-    paths: [plugins/**, sdk/runtime/addons/**, docs/specs/examples/fishing-plugin/**, docs/specs/tools/sync_fishing_example.py, docs/specs/tools/validate.py, docs/specs/schemas/**, .github/workflows/plugin-fishing.yml]
+    paths: [plugins/**, sdk/runtime/addons/**, docs/specs/examples/fishing-plugin/**, docs/specs/tools/sync_fishing_example.py, docs/specs/tools/validate.py, docs/specs/schemas/**, sdk/editor/**, cli/src/vnplugin/**, cli/src/plugins/pack.ts, .github/release/build_plugin_editor.mjs, .github/workflows/plugin-fishing.yml]
   push:
     branches: [main]
-    paths: [plugins/**, sdk/runtime/addons/**, docs/specs/examples/fishing-plugin/**, docs/specs/tools/sync_fishing_example.py, docs/specs/tools/validate.py, docs/specs/schemas/**, .github/workflows/plugin-fishing.yml]
+    paths: [plugins/**, sdk/runtime/addons/**, docs/specs/examples/fishing-plugin/**, docs/specs/tools/sync_fishing_example.py, docs/specs/tools/validate.py, docs/specs/schemas/**, sdk/editor/**, cli/src/vnplugin/**, cli/src/plugins/pack.ts, .github/release/build_plugin_editor.mjs, .github/workflows/plugin-fishing.yml]
   workflow_dispatch:
 
 env:
@@ -31,6 +32,21 @@ jobs:
         run: python docs/specs/tools/sync_fishing_example.py --check
       - name: Validador sobre o plugin oficial
         run: python docs/specs/tools/validate.py docs/specs/examples/demo-project plugins/fishing/vn_plugins/fishing
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Pacote com a extensão do editor compilada
+        run: |
+          set -euo pipefail
+          python -m pip install -q fonttools==4.60.1
+          npm ci
+          python docs/specs/tools/sync_generated_copies.py cli
+          npm run build -w @vnstudio/cli
+          npm run build -w @vnstudio/editor-sdk
+          node .github/release/build_plugin_editor.mjs plugins/fishing/vn_plugins/fishing
+          node cli/dist/bin/vnplugin.js package --dir plugins/fishing --out "$RUNNER_TEMP/pkg"
+          unzip -l "$RUNNER_TEMP"/pkg/*.vnplugin | grep -F editor/dist/index.js
       - name: Cache do Godot ${{ env.GODOT_VERSION }}
         id: cache-godot
         uses: actions/cache@v5

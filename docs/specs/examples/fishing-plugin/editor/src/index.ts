@@ -10,7 +10,7 @@ export async function activate(ctx: PluginContext): Promise<void> {
     selected = payload as typeof selected;
   });
   ctx.commands.register("play_fishing_here", async () => {
-    if (!selected || selected.type !== "activity") {
+    if (!selected || selected.type !== "plugin") {
       ctx.notifications.show("Select a fishing activity step first.", "info");
       return;
     }

@@ -42,6 +42,11 @@ func setup(opts: Dictionary, rng: VNRandom, i18n: VNI18nAPI, theme_info: VNTheme
 	for label in [_fish_label, _time_label, _hint_label]:
 		label.add_theme_font_override("font", theme_info.font(&"ui"))
 		label.add_theme_color_override("font_color", theme_info.color(&"text"))
+		# contorno escuro: o placar fica legível sobre o mar claro (#402)
+		label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		label.add_theme_constant_override("outline_size", 8)
+	for label in [_fish_label, _time_label]:
+		label.add_theme_font_size_override("font_size", 32)
 	_bobber.color = theme_info.color(&"accent")
 	_hint_label.text = _i18n.text("runtime/tutorial/cast", "Press Space to cast the line") if opts.show_tutorial else ""
 	_schedule_bite()

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1
+
+- O pacote traz a extensão do editor compilada (`editor/dist/index.js`); na 1.0.0 ela não rodava no Studio.
+- Placar (peixes e tempo) maior e com contorno escuro, legível sobre o mar claro.
+- "Testar a pescaria aqui" (`play_fishing_here`) reconhece o passo de minijogo selecionado.
+
 ## 1.0.0
 
 - Textos-fonte em inglês (`default_locale: en`), com tradução pt-BR em `plugin_locales`.

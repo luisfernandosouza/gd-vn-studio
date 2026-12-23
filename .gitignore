@@ -23,6 +23,8 @@ plugins/*/addons/vn_runtime_sdk/
 !.vnplugin/
 plugins/*/.vnplugin/local.json
 plugins/*/vn_plugins/*/editor/node_modules/
+# Compilado por .github/release/build_plugin_editor.mjs (ou à mão) antes de empacotar (SDK §2.1)
+plugins/*/vn_plugins/*/editor/dist/
 
 # Node (Studio, CLI, Editor SDK)
 node_modules/

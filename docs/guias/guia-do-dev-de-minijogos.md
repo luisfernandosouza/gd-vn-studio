@@ -61,7 +61,7 @@ Veja o exemplo inteiro em [`fishing_plugin.gd`](../../plugins/fishing/vn_plugins
 
 ## 5. Extensão do editor (opcional)
 
-Se `entrypoints.editor` existir, o Studio carrega o JavaScript num iframe isolado e fala com ele pelo Editor SDK (`@vnstudio/editor-sdk`). As capacidades do editor (`commands`, `notifications`, `preview`) também são aprovadas pelo autor. O código fica em `editor/src/` e `editor/dist/` é gerado.
+Se `entrypoints.editor` existir, o Studio carrega o JavaScript num iframe isolado e fala com ele pelo Editor SDK (`@vnstudio/editor-sdk`). As capacidades do editor (`commands`, `notifications`, `preview`) também são aprovadas pelo autor. O código fica em `editor/src/` e `editor/dist/` é gerado: compile para um único módulo ESM em `editor/dist/index.js` antes de `vnplugin package`, que recusa o pacote sem esse arquivo.
 
 ## 6. Testar
 

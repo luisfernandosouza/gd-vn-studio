@@ -240,18 +240,24 @@ PROVISIONAL_INTEGRITY = sri(b"")
 INTEGRITY_RE = re.compile(r"sha256-[A-Za-z0-9+/]{43}=")
 
 
-def lock_set_integrity(doc: dict, *, plugin_id: str, integrity: str, replace: bool = False) -> bool:
-    """Grava o `integrity` do plugin no lock. `False` se já estava igual. Só troca o provisório, salvo `replace`."""
+def lock_set_integrity(doc: dict, *, plugin_id: str, integrity: str, replace: bool = False, version: str | None = None) -> bool:
+    """Grava o `integrity` do plugin no lock. `False` se já estava igual. Só troca o provisório, salvo `replace`.
+
+    `version` troca também a versão travada e a URL: o ensaio da demo usa o pacote do pull request, que pode ser mais novo."""
     if not INTEGRITY_RE.fullmatch(integrity):
         raise Fail(f"integrity inválido: {integrity}")
     entry = doc.get("plugins", {}).get(plugin_id)
     if entry is None:
         raise Fail(f"{plugin_id} não está no lock")
     old = entry.get("integrity")
-    if old == integrity:
+    moved = version is not None and version != entry.get("version")
+    if old == integrity and not moved:
         return False
     if old and old != PROVISIONAL_INTEGRITY and not replace:
         raise Fail(f"{plugin_id} já tem um integrity real no lock ({old}); use --replace para trocá-lo")
+    if moved:
+        entry["resolved"] = str(entry.get("resolved", "")).replace(f"v{entry['version']}/", f"v{version}/").replace(f"-{entry['version']}.vnplugin", f"-{version}.vnplugin")
+        entry["version"] = version
     entry["integrity"] = integrity
     return True
 
@@ -360,6 +366,7 @@ def main(argv: list[str] | None = None) -> int:
     lk.add_argument("--id", required=True)
     lk.add_argument("--integrity", required=True)
     lk.add_argument("--replace", action="store_true")
+    lk.add_argument("--version")
     vl = sub.add_parser("verify-lock")
     vl.add_argument("--lock", required=True, type=pathlib.Path)
     vl.add_argument("--catalog", required=True, type=pathlib.Path)
@@ -411,7 +418,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.cmd == "lock":
             doc = json.loads(args.file.read_text(encoding="utf-8"))
-            changed = lock_set_integrity(doc, plugin_id=args.id, integrity=args.integrity, replace=args.replace)
+            changed = lock_set_integrity(doc, plugin_id=args.id, integrity=args.integrity, replace=args.replace, version=args.version)
             if changed:
                 args.file.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
             print("changed=" + ("true" if changed else "false"))
