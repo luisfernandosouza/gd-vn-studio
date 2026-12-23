@@ -13,6 +13,7 @@ import { buildResultJson } from './result.js';
 import { signOutput } from './signing.js';
 import { defaultTemplateDirs } from './staging.js';
 import { packPluginFolder } from '../plugins/pack.js';
+import { writeZip } from '../plugins/zip.js';
 import { sriSha256 } from '../plugins/integrity.js';
 
 const repo = dirname(defaultTemplateDirs().runtimeDir);
@@ -182,6 +183,25 @@ describe('vnstudio build de ponta a ponta com Godot simulado', () => {
     expect(r.error).toBeUndefined();
     expect(r.exitCode).toBe(EXIT.ok);
     expect(r.manifest?.plugins.find((x) => x.id === 'vnstudio.fishing')?.integrity).toBe(sriSha256(pkg));
+  });
+
+  it('pacote hostil: código 2 com mensagem, sem pilha e sem gravar fora (#417)', async () => {
+    const proj = join(tmp, 'project-hostil');
+    cpSync(project, proj, { recursive: true });
+    const pkg = writeZip([
+      { path: 'plugin.json', data: readFileSync(join(fishing, 'plugin.json')) },
+      { path: '../../escapou.txt', data: Buffer.from('x') },
+    ]);
+    put(join(proj, 'vendor', 'plugins', 'vnstudio.fishing-1.0.0.vnplugin'), pkg);
+    const lock = JSON.parse(readFileSync(join(proj, 'plugin-lock.json'), 'utf8'));
+    Object.assign(lock.plugins['vnstudio.fishing'], { resolved: 'path:vendor/plugins/vnstudio.fishing-1.0.0.vnplugin', integrity: sriSha256(pkg), trust: 'local' });
+    writeFileSync(join(proj, 'plugin-lock.json'), JSON.stringify(lock, null, 2));
+    const r = await runBuildPipeline(opts({ projectDir: proj, pluginDirs: [], platforms: ['linux'], run: fakeGodot().run }));
+    expect(r.exitCode).toBe(EXIT.prerequisite);
+    expect(r.error).toMatch(/plugin vnstudio\.fishing 1\.\d+\.\d+ foi recusado: .*sai da pasta.*escapou\.txt/);
+    expect(r.error).not.toContain('at guard');
+    expect(existsSync(join(tmpdir(), 'escapou.txt'))).toBe(false);
+    expect(existsSync(join(tmp, 'escapou.txt'))).toBe(false);
   });
 
   it('projeto inválido: código 1; plataforma desconhecida: código 2', async () => {

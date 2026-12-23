@@ -20,9 +20,9 @@ import { buildManifest, formatReport, manifestIssues, type BuildManifest } from 
 import { signOutput } from './signing.js';
 import { systemVault, type SecretVault } from './vault.js';
 import { resolvePlugins } from './cli.js';
-import type { DependencyIssue } from '../plugins/errors.js';
+import { DependencyError, issue, type DependencyIssue } from '../plugins/errors.js';
 import type { PreparedPlugin } from '../plugins/dependencies.js';
-import { extractEntries, readZip } from '../plugins/zip.js';
+import { extractEntries, readZip, ZipFormatError } from '../plugins/zip.js';
 
 /** Códigos de saída (BS §11). */
 export const EXIT = { ok: 0, validation: 1, prerequisite: 2, platform: 3, internal: 4 } as const;
@@ -111,7 +111,14 @@ async function pluginFolders(plugins: PreparedPlugin[], tmpRoot: string): Promis
     }
     if (!p.package) continue;
     const dst = join(tmpRoot, p.id);
-    await extractEntries(readZip(p.package), dst);
+    try {
+      await extractEntries(readZip(p.package), dst);
+    } catch (err) {
+      if (!(err instanceof ZipFormatError)) throw err;
+      throw new DependencyError([
+        issue('bad-package', `O pacote do plugin ${p.id} ${p.version} foi recusado: ${err.message}.`, { plugin: p.id, version: p.version }),
+      ]);
+    }
     dirs.push(dst);
   }
   return dirs;
@@ -127,7 +134,13 @@ export async function runBuildPipeline(o: BuildOptions): Promise<BuildResult> {
     // para saber que minijogos e telas eles oferecem (P002, P020, U001).
     log('conferindo os plugins do lock');
     const deps = await resolvePlugins(projectDir, o.pluginDirs ?? [], o.offline ?? false);
-    const folders = await pluginFolders(deps.plugins, pluginTmp);
+    let folders: string[];
+    try {
+      folders = await pluginFolders(deps.plugins, pluginTmp);
+    } catch (err) {
+      if (err instanceof DependencyError) return stop(EXIT.prerequisite, err.message);
+      throw err;
+    }
     // 1. Preparação (BS §3.1)
     log('validando o projeto');
     const { errors } = validateProject(projectDir, [...(o.pluginDirs ?? []), ...folders], { export: true });
