@@ -769,6 +769,7 @@
     "studio/plugins/wants_read": "此插件想读取 {name}",
     "studio/plugins/wants_write": "此插件想修改 {name}",
     "studio/plugins/var_missing": "（该变量在此项目中不存在）",
+    "studio/plugins/migration_destructive": "{name} 的新版本会删除部分已保存的配置。我确认。",
     "studio/plugins/deferred": "在插件设置中选择的变量，会在你选择时再请求权限。",
     "studio/plugins/err_repo": "请按“所有者/名称”的格式填写仓库，例如 acme/cards。",
     "studio/plugins/installed_notice": "已安装 {name}。",
