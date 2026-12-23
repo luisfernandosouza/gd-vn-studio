@@ -57,6 +57,8 @@
     "validator/P021": "La cartella o il file del plugin indicato in {onde} non è stato trovato.",
     "validator/P022": "Il plugin in {onde} non funziona con questa versione del programma.",
     "validator/P023": "Il plugin in {onde} richiede un plugin o una versione che il progetto non ha.",
+    "validator/P024": "{onde} usa un plugin disattivato.",
+    "validator/P025": "Il plugin in {onde} richiede un altro plugin disattivato.",
     "validator/W001": "Questo passo non viene mai raggiunto.",
     "validator/W002": "Un risultato del minigioco in {onde} non ha destinazione; la scena prosegue con il passo successivo.",
     "validator/W003": "C'è una traduzione per un testo che non esiste più ({onde}).",

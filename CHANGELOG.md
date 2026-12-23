@@ -7,6 +7,9 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 ### Plugins no Preview (#426)
 - O Studio empacota cada plugin ativo e confirmado num `.pck` e o Preview (painel e janela) o monta em `res://vn_plugins/`. "Recarregar do disco" troca o código alterado.
 - `preview.load` e `preview.reload_plugins` ganham `plugin_packs`.
+### Plugins: ativar e desativar (#423)
+- O Plugin Manager ativa e desativa um plugin; `plugins.json` é o dono do estado.
+- O validador e o build apontam conteúdo que usa um plugin desativado (P024) e plugin ativo que depende de um desativado (P025).
 
 ### Plugins: compatibilidade e conflitos conferidos antes do jogo (#422)
 - A instalação recusa plugin fora das faixas (runtime, SDKs, Godot, Studio), com manifesto inválido, namespace repetido ou que um dependente não aceite.

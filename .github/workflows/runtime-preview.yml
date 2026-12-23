@@ -6,10 +6,10 @@ name: Runtime preview
 
 on:
   pull_request:
-    paths: [runtime/vn_runtime/**, runtime/tests/preview/**, runtime/tests/fakes/**, runtime/project.godot, docs/specs/schemas/**, .github/workflows/runtime-preview.yml]
+    paths: [runtime/vn_runtime/**, runtime/tests/preview/**, runtime/tests/fakes/**, runtime/project.godot, docs/specs/schemas/**, studio/preview/pack_plugin.gd, sdk/runtime/addons/**, .github/workflows/runtime-preview.yml]
   push:
     branches: [main]
-    paths: [runtime/vn_runtime/**, runtime/tests/preview/**, runtime/tests/fakes/**, runtime/project.godot, docs/specs/schemas/**, .github/workflows/runtime-preview.yml]
+    paths: [runtime/vn_runtime/**, runtime/tests/preview/**, runtime/tests/fakes/**, runtime/project.godot, docs/specs/schemas/**, studio/preview/pack_plugin.gd, sdk/runtime/addons/**, .github/workflows/runtime-preview.yml]
   workflow_dispatch:
 
 env:

@@ -81,7 +81,7 @@ As variáveis `VNSTUDIO_SIGN_<WINDOWS|MACOS>_<CAMPO>` (`CERT`, `PASSWORD`, `TIME
 
 ### 3.2. Dependências
 
-1. Lê `plugin-lock.json`. Plugins com `enabled: false` não entram.
+1. Lê `plugin-lock.json`. Plugins com `enabled: false` em `plugins.json` não entram (é ele o dono do campo; o do lock é só cópia).
 2. Para cada plugin, pega o `.vnplugin` do cache; se não estiver lá, baixa de `resolved`. Um pacote guardado (`path:` para um `.vnplugin`) é lido do repositório.
 3. Calcula o SHA-256 do arquivo e compara com `integrity`. Diferente: B002.
 4. Plugin embutido (`embedded: true`, spec 09 §3.2): empacota a pasta `vn_plugins/<namespace>/` com as regras do pacote reprodutível (Plugin SDK §2.1–§2.2), calcula o `integrity` e o registra no manifesto do build (§9.2). Não há o que conferir, porque o código é do próprio projeto; o histórico do Git é a referência.
