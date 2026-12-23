@@ -27,8 +27,10 @@ describe('CSP do Studio empacotado', () => {
   });
 
   it('deixa o iframe das extensões tocar som e usar fonte em data: (ele herda a CSP do app)', () => {
-    expect(directive('media-src')).toContain('data:');
-    expect(directive('font-src')).toContain('data:');
+    for (const name of ['img-src', 'media-src', 'font-src']) {
+      expect(directive(name)).toContain('data:');
+      expect(directive(name)).toContain('blob:');
+    }
   });
 
   it('libera o protocolo do projeto aberto para imagens e sons (F2.1), sem liberar o disco', () => {

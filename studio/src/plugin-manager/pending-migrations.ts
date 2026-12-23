@@ -16,14 +16,22 @@ export async function readPendingMigrations(fs: ProjectFs, root: string): Promis
   }
 }
 
-/** A versão anotada primeiro vale: é a que gravou a config que ainda está no projeto. */
-export async function addPendingMigration(fs: ProjectFs, root: string, id: string, from: string): Promise<void> {
-  const all = await readPendingMigrations(fs, root);
-  await fs.writeText(file(root), `${JSON.stringify({ ...all, [id]: all[id] ?? from }, null, 2)}\n`);
+/** Ler, alterar e gravar em fila, por projeto: dois plugins que terminam juntos não se desfazem. */
+const queues = new Map<string, Promise<unknown>>();
+
+function update(fs: ProjectFs, root: string, change: (all: Record<string, string>) => void): Promise<void> {
+  const run = (queues.get(root) ?? Promise.resolve()).then(async () => {
+    const all = await readPendingMigrations(fs, root);
+    change(all);
+    await fs.writeText(file(root), `${JSON.stringify(all, null, 2)}\n`);
+  });
+  queues.set(root, run.catch(() => undefined));
+  return run;
 }
 
-export async function removePendingMigration(fs: ProjectFs, root: string, id: string): Promise<void> {
-  const all = await readPendingMigrations(fs, root);
-  delete all[id];
-  await fs.writeText(file(root), `${JSON.stringify(all, null, 2)}\n`);
-}
+/** A versão anotada primeiro vale: é a que gravou a config que ainda está no projeto. */
+export const addPendingMigration = (fs: ProjectFs, root: string, id: string, from: string): Promise<void> =>
+  update(fs, root, (all) => void (all[id] ??= from));
+
+export const removePendingMigration = (fs: ProjectFs, root: string, id: string): Promise<void> =>
+  update(fs, root, (all) => void delete all[id]);
