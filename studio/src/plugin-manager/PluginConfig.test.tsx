@@ -133,7 +133,7 @@ describe('permissão ligada à configuração (Plugin SDK §4.4)', () => {
     const io = makeIo(net);
     const store = makeStore(io);
     store.applyEdit([{ op: 'add', path: '/variables/global/-', value: { key: 'gems', name: 'Gemas', type: 'integer', default: 0 } }], { label: 'x' });
-    const plan = await planInstall(io, store.getState().doc, await readLock(io.fs, ROOT), { kind: 'catalog', id: 'acme.shop' });
+    const plan = await planInstall(io, store.getState().doc, await readLock(io.fs, ROOT), { kind: 'catalog', id: 'acme.shop' }, ROOT);
     await commitInstall(store, io, ROOT, plan, {});
     return { io, store };
   }

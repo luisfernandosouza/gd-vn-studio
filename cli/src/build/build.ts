@@ -147,7 +147,7 @@ export async function runBuildPipeline(o: BuildOptions): Promise<BuildResult> {
     // 1. Preparação (BS §3.1)
     log('validando o projeto');
     const { errors } = validateProject(projectDir, [...(o.pluginDirs ?? []), ...folders], { export: true });
-    if (errors.length) return stop(EXIT.validation, errors.map((d) => `${d.code} ${d.where}: ${d.message}`).join('\n'));
+    if (errors.length) return stop(EXIT.validation, errors.map((d) => `${d.code} ${d.where}: ${d.message}${d.code === 'P022' || d.code === 'P023' ? ` (${d.detail})` : ''}`).join('\n'));
     const projectJson = JSON.parse(await readFile(join(projectDir, 'project.json'), 'utf8')) as Record<string, unknown>;
     const build = (projectJson.build ?? {}) as Record<string, unknown>;
     let platforms: Platform[];

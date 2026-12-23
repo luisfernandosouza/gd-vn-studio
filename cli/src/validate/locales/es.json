@@ -56,7 +56,7 @@
     "validator/P020": "{onde} abre un minijuego que no existe o que no se puede jugar fuera de la historia.",
     "validator/P021": "No se encontró la carpeta o el archivo del plugin indicado en {onde}.",
     "validator/P022": "El plugin en {onde} no funciona con esta versión del programa.",
-    "validator/P023": "El plugin en {onde} necesita otra versión de un plugin del proyecto.",
+    "validator/P023": "El plugin en {onde} necesita un plugin o una versión que el proyecto no tiene.",
     "validator/W001": "Este paso nunca se alcanza.",
     "validator/W002": "Un resultado del minijuego en {onde} no tiene destino; la escena sigue con el paso siguiente.",
     "validator/W003": "Hay una traducción para un texto que ya no existe ({onde}).",

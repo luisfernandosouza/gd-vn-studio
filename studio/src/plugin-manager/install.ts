@@ -79,7 +79,7 @@ function toItem(prepared: PreparedPlugin, doc: LogicalDocument, requiredBy?: str
  * Prepara a instalação (baixa, confere o hash, lê o manifesto) e monta o diálogo único: o pedido do
  * plugin e dos que ele exige, em frases. Nada é gravado no projeto até `commitInstall`.
  */
-export async function planInstall(io: PluginManagerIo, doc: LogicalDocument, lock: PluginLock, src: InstallSource, root = ''): Promise<InstallPlan> {
+export async function planInstall(io: PluginManagerIo, doc: LogicalDocument, lock: PluginLock, src: InstallSource, root: string): Promise<InstallPlan> {
   const main = await prepareSource(io, src);
   const items: PlanItem[] = [toItem(main, doc)];
   const seen = new Set([main.id]);

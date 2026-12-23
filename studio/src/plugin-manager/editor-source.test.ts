@@ -26,7 +26,7 @@ describe('código da Editor Extension do plugin (F4.3)', () => {
     const { makeStore } = await import('./test-support');
     const store = makeStore(io);
     for (const id of ['acme.with', 'acme.without']) {
-      await commitInstall(store, io, ROOT, await planInstall(io, store.getState().doc, await readLock(io.fs, ROOT), { kind: 'catalog', id }), {});
+      await commitInstall(store, io, ROOT, await planInstall(io, store.getState().doc, await readLock(io.fs, ROOT), { kind: 'catalog', id }, ROOT), {});
     }
     const doc = store.getState().doc.plugins as Record<string, { source: string }>;
     expect(await readEditorSource(io, ROOT, 'acme.with', doc['acme.with'])).toBe(JS);

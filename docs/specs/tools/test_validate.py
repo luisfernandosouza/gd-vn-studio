@@ -188,6 +188,7 @@ CASES = [
     ("P022", "Runtime SDK fora da faixa", lambda w: w.edit("plugin.json", lambda d: d["sdk"].update(runtime="^9.0.0"), plugin=True), False),
     ("P022", "Godot fora da faixa", lambda w: w.edit("plugin.json", lambda d: d["compatibility"].update(godot="^3.0.0"), plugin=True), False),
     ("P023", "dependência fora da faixa", lambda w: w.edit("plugin.json", lambda d: d.update(dependencies={"vnstudio.fishing": "^9.0.0"}), plugin=True), False),
+    ("P023", "dependência ausente", lambda w: w.edit("plugin.json", lambda d: d.update(dependencies={"xx.falta": "^1.0.0"}), plugin=True), False),
     ("P021", "plugin embutido sem pasta", lambda w: w.edit("plugins.json", lambda d: d["plugins"].update({"seaside_story.quiz": {"version": "^0.1.0", "source": "path:plugins/quiz"}})), False),
     ("P021", "pacote guardado inexistente", lambda w: w.edit("plugins.json", lambda d: d["plugins"]["vnstudio.fishing"].update(source="path:vendor/plugins/vnstudio.fishing-1.0.0.vnplugin")), False),
     # revisão 4: idiomas do jogo, traduções, licenças, galeria e perfil
