@@ -308,6 +308,7 @@ func notify_game_started(is_new_game: bool) -> void:
 		# dados da partida anterior não passam para a nova
 		_last_saves.clear()
 		_held_saves.clear()
+		_foreign_saves.clear()
 	for ns in _order:
 		_invoke(StringName(ns), &"_vn_game_started", [is_new_game])
 
@@ -1150,9 +1151,17 @@ func _call(ns: StringName, method: StringName, args: Array = [], even_faulted :=
 		return failed
 	_drain_script_errors()
 	var before: int = rec.script_errors
-	var result = rec.instance.callv(method, args)
+	var out := {"done": false, "value": null}
+	# Sem await: se o método usa await, o _run fica suspenso, `done` continua falso e quem chamou segue.
+	# Chamado direto, um método assíncrono abortaria esta função (e o save dos outros plugins).
+	_run(out, rec.instance, method, args)
 	_drain_script_errors()
-	return {"ok": rec.script_errors == before, "value": result}
+	return {"ok": out.done and rec.script_errors == before, "value": out.value}
+
+
+func _run(out: Dictionary, inst: Object, method: StringName, args: Array) -> void:
+	out.value = await inst.callv(method, args)
+	out.done = true
 
 
 static func _accepts(inst: Object, method: StringName, count: int) -> bool:
@@ -1254,6 +1263,7 @@ func _prepare_profile(rec: Dictionary) -> void:
 	if m == null or m.saves == null or not has_capability(ns, &"profile.data"):
 		return
 	var current: int = int(rec.manifest.get("profile", {}).get("data_version", 1))
+	rec.profile_held = false
 	var boards: Array = []
 	for b in rec.manifest.get("records", []):
 		boards.append({"id": b.get("id", ""), "order": b.get("order", "desc"), "keep": b.get("keep", 10), "format": b.get("format", "integer")})
@@ -1278,6 +1288,7 @@ func _prepare_profile(rec: Dictionary) -> void:
 				report_error(ns, "_vn_migrate_profile_data (v%d) devolveu um valor que não é JSON; perfil mantido" % from)
 			# o dado original continua no perfil, fora do alcance do plugin, para a próxima versão migrar
 			rec.profile_held = true
+			rec.profile_declaration = [String(rec.version), current, boards]
 			return
 		migrated = call.value
 		from += 1
@@ -1288,7 +1299,17 @@ func _prepare_profile(rec: Dictionary) -> void:
 
 ## O dado de perfil do plugin não pôde ser migrado: a ponte não o entrega nem o sobrescreve.
 func is_profile_held(plugin: StringName) -> bool:
-	return _plugins.get(String(plugin), {}).get("profile_held", false)
+	var rec: Dictionary = _plugins.get(String(plugin), {})
+	if not rec.get("profile_held", false):
+		return false
+	var saves := modules().saves
+	if saves.get_plugin_profile_data(plugin) != null:
+		return true
+	# o perfil foi apagado (reset_profile): não há mais o que preservar
+	rec.profile_held = false
+	var d: Array = rec.profile_declaration
+	saves.declare_plugin_profile(plugin, d[0], d[1], d[2])
+	return false
 
 
 func _data_version(rec: Dictionary) -> int:

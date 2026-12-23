@@ -23,7 +23,8 @@ func _init() -> void:
 		"confianca", "capacidades_e_variaveis", "permission_denied_e_jogo_segue",
 		"faulted_apos_cinco_erros", "erro_de_script_conta", "eventos_e_cenas",
 		"atividade_basica", "asset_pronto_chega_ao_plugin", "saves_ordem_do_load", "saves_retomam_o_estado", "saves_invalidos_e_versoes",
-		"save_com_erro_mantem_o_ultimo", "migracao_com_erro_mantem_o_original", "null_legitimo_e_release", "shutdown",
+		"save_com_erro_mantem_o_ultimo", "migracao_com_erro_mantem_o_original", "null_legitimo_e_release",
+		"await_nao_derruba_os_outros", "shutdown",
 	]:
 		_run(t)
 	print("%d/%d testes do Plugin Host passaram." % [_passed, _passed + _failed])
@@ -715,6 +716,36 @@ func test_null_legitimo_e_release() -> String:
 			return "null devolvido de propósito foi descartado: %s" % [data]
 		if not debug and data != {"a": 1}:
 			return "release: null apagou o dado: %s" % [data]
+		h.shutdown()
+	return ""
+
+
+func test_await_nao_derruba_os_outros() -> String:
+	const WAIT := "\tawait Engine.get_main_loop().process_frame\n"
+	var casos := {
+		"asave": "extends RefCounted\nfunc _vn_save():\n" + WAIT + "\treturn {'x': 1}\n",
+		"aload": "extends RefCounted\nfunc _vn_save(): return {'novo': 1}\nfunc _vn_load(_d):\n" + WAIT,
+		"amigra": "extends RefCounted\nfunc _vn_save(): return {'novo': 1}\nfunc _vn_migrate_save_data(d, _v):\n" + WAIT + "\treturn d\n",
+		# a migração que termina antes do _vn_load assíncrono
+		"aperfil": "extends RefCounted\nfunc _vn_save(): return {'ouro': 7}\nfunc _vn_migrate_profile_data(d, _v):\n" + WAIT + "\treturn d\n",
+	}
+	var bom := "extends RefCounted\nfunc _vn_save(): return {'ouro': 7}\n"
+	var cap := {"capabilities": ["runtime:save.data"]}
+	for caso in casos:
+		_clean()
+		var h := _host()
+		h.load_plugins(_bundle([_plugin("aaa", {}, cap, bom),
+			_plugin(caso, {"save": {"data_version": 2}}, cap, casos[caso]), _plugin("zzz", {}, cap, bom)]))
+		var entry := {"plugin_version": "1.0.0", "data_version": 2 if caso == "aload" else 1, "data": {"ouro": 99}}
+		if caso in ["aload", "amigra"]:
+			h.load_data({caso: entry.duplicate(true)})
+		var out := h.save_data()
+		if out.get("aaa", {}).get("data") != {"ouro": 7} or out.get("zzz", {}).get("data") != {"ouro": 7}:
+			return "%s derrubou o save dos outros: %s" % [caso, out]
+		if caso in ["aload", "amigra"] and out.get(caso) != entry:
+			return "%s: original não preservado: %s" % [caso, out.get(caso)]
+		if caso == "asave" and out.has(caso):
+			return "_vn_save com await não devolve dado: %s" % [out[caso]]
 		h.shutdown()
 	return ""
 

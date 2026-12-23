@@ -443,6 +443,7 @@ Uma atividade com `free_play` no manifesto pode ser jogada **fora da história**
 - Com `save.data`, o runtime chama `_vn_save()` a cada save e grava o retorno em `state.plugins.<namespace>` com `plugin_version` e `data_version`.
 - O dado DEVE ser serializável em JSON e DEVERIA ter menos de 256 KB.
 - Ao mudar o formato, o plugin incrementa `save.data_version` e implementa `_vn_migrate_save_data(data, from_version)`; o runtime chama a migração em cadeia antes de `_vn_load`.
+- `_vn_save`, `_vn_load`, `_vn_migrate_save_data` e `_vn_migrate_profile_data` são síncronos: um `await` neles conta como falha, e o dado anterior é mantido.
 - Estado que afeta a história DEVE ficar em variáveis (visíveis ao autor e ao Condition Evaluator), não nos dados opacos do plugin. Dados opacos são para estado interno de gameplay (nível da vara de pesca, recordes, inventário interno).
 
 ### 9.1. Dados de perfil e recordes

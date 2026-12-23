@@ -21,6 +21,8 @@ func _vn_init(c: VNPluginContext) -> void:
 	first_data = c.profile.get_data()
 func _vn_migrate_profile_data(data, from_version: int):
 	migrations.append(from_version)
+	if data.has("espera"):
+		await Engine.get_main_loop().process_frame
 	if data.has("veneno") and from_version == data["veneno"]:
 		var n = null
 		n.boom()
@@ -195,10 +197,11 @@ func test_migracao_em_cadeia() -> String:
 
 
 func test_migracao_com_erro_preserva_o_perfil() -> String:
-	for crash_at in [1, 2]:
+	for crash_at in [1, 2, 0]:  # erro na primeira, no meio da cadeia e migração com await
 		var storage := VNMemoryStorage.new()
 		var m := _boot(["runtime:profile.data"], _boards(), storage)
-		_ctx(m).profile.set_data({"trofeus": 12, "veneno": crash_at})
+		var poison := {"trofeus": 12, "veneno": crash_at} if crash_at > 0 else {"trofeus": 12, "espera": true}
+		_ctx(m).profile.set_data(poison)
 		m.saves.flush_profile()
 		var m2 := _boot(["runtime:profile.data"], _boards(), storage, 3)
 		var p := _ctx(m2).profile
@@ -207,6 +210,11 @@ func test_migracao_com_erro_preserva_o_perfil() -> String:
 		var entry: Dictionary = m2.saves.profile().plugins.fishing
 		if entry.get("data_version") != 1 or entry.get("data", {}).get("trofeus") != 12:
 			return "perfil alterado: %s" % [entry]
+		# reset_profile apaga o dado: a retenção acaba, e o que for gravado leva a versão nova
+		if not m2.saves.reset_profile().ok or not p.set_data({"trofeus": 0}).ok:
+			return "depois do reset o plugin deveria voltar a gravar"
+		if m2.saves.profile().plugins.fishing.get("data_version") != 3:
+			return "data_version depois do reset: %s" % [m2.saves.profile().plugins.fishing]
 	return ""
 
 
