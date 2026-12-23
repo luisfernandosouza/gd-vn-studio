@@ -450,7 +450,7 @@ func test_eventos_e_cenas() -> String:
 	var h := _host(m)
 	h.load_plugins(_bundle([
 		_plugin("talker", {}, {"capabilities": ["runtime:events.emit", "runtime:scenes.request"], "scenes": ["scene_x"]}),
-		_plugin("listener", {}, {"capabilities": ["runtime:events.subscribe"]}),
+		_plugin("listener", {"events": {"subscribes": ["sys.*"]}}, {"capabilities": ["runtime:events.subscribe"]}),
 	]))
 	var fb := m.events as FakeEventBus
 	var r := h.plugin_emit(&"talker", "talker.done", {"a": 1})
@@ -464,6 +464,8 @@ func test_eventos_e_cenas() -> String:
 		return "assinatura do próprio namespace recusada"
 	if h.plugin_on(&"listener", "sys.*", func(_n, _p, _s): pass) < 0:
 		return "assinatura concedida recusada"
+	if h.plugin_on(&"listener", "story.*", func(_n, _p, _s): pass) != -1:
+		return "assinatura fora de events.subscribes aceita"
 	if not h.plugin_request_scene(&"talker", "scene_x").ok:
 		return "pedido de cena concedido falhou"
 	if h.plugin_request_scene(&"talker", "scene_y").error != VNErrors.PERMISSION_DENIED:

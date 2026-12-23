@@ -30,6 +30,9 @@ var reproducible := false
 ## [method new_game]).
 var seed_hex := ""
 
+## Semente do próximo [method new_game] sem argumento (Preview com [code]seed[/code] e testes); vale uma vez.
+var next_seed := ""
+
 var _pcg: VNPcg32 = null
 var _engine: _EngineSource = null
 ## ns_id → VNPcg32 (ligado) ou _EngineSource (desligado). Os fluxos de [code]ctx.rng[/code].
@@ -61,6 +64,9 @@ func configure(p_reproducible: bool) -> void:
 ## Preview) ou gera uma semente de 64 bits com o RNG do motor. Desligado: só semeia de novo o RNG
 ## do motor (com [param fixed_seed_hex], de forma fixa, para testes).
 func new_game(fixed_seed_hex: String = "") -> void:
+	if fixed_seed_hex == "":
+		fixed_seed_hex = next_seed
+	next_seed = ""
 	_streams.clear()
 	if not reproducible:
 		seed_hex = ""

@@ -155,7 +155,7 @@ func can_emit(event_name: String) -> bool:
 
 func can_subscribe(pattern: String) -> bool:
 	var declared: Array = manifest.get("events", {}).get("subscribes", [])
-	return declared.is_empty() or declared.has(pattern)
+	return declared.any(func(d): return d == pattern or (String(d).ends_with("*") and pattern.begins_with(String(d).left(-1))))
 
 
 func can_request_scene(scene_id: String) -> bool:
