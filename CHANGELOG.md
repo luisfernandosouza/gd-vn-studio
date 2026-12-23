@@ -4,6 +4,9 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Studio 1.2.0
+Reúne as entradas abaixo, até a da 1.1.1: plugins completos (inclusive no Preview), a pesca no menu Minijogos e correções do Studio, do Preview, do runtime e da exportação.
+
 ### Indicador de avançar o diálogo
 - O ▼ da caixa de diálogo é desenhado em vez de escrito. No Preview do painel e no jogo Web ele aparecia como um quadradinho com "25BC".
 
