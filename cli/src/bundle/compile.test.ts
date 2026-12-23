@@ -6,7 +6,7 @@ import { canonicalHash, compileProject, loadProject } from './index.js';
 const cases = readCases();
 
 describe('conformance/compile/cases.json', () => {
-  it('tem os 8 vetores', () => expect(cases).toHaveLength(8));
+  it('tem os 9 vetores', () => expect(cases).toHaveLength(9));
   for (const c of cases) {
     it(`${c.id}: ${c.description}`, () => {
       const m = materialize(c);
