@@ -430,7 +430,7 @@ function run(env: ValidatorEnv, root: string, pluginDirsIn: string[], opts: Pick
   for (const pid of keys(cfgPlugins)) {
     if (!isOff(pid)) continue;
     const ns = has(manifests, pid) ? get(manifests[pid], 'namespace') : get(get(get(lock, 'plugins', {}), pid, {}), 'namespace');
-    if (!isStr(ns)) continue;
+    if (!isStr(ns) || !/^[a-z][a-z0-9_]{1,31}$/.test(ns)) continue; // o lock pode estar inválido (S000)
     offNs.push([ns, pid]);
     if (!has(manifests, pid)) hidden.push(new RegExp(`(^|[^a-z0-9_.])(plugin\\.)?${ns}\\.`));
   }

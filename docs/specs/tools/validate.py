@@ -623,7 +623,7 @@ def main(root, plugin_dirs):
     for pid in plugins_cfg["plugins"]:
         if not is_off(pid): continue
         ns = manifests[pid].get("namespace") if pid in manifests else (lock.get("plugins", {}).get(pid) or {}).get("namespace")
-        if not isinstance(ns, str): continue
+        if not isinstance(ns, str) or not re.fullmatch(r"[a-z][a-z0-9_]{1,31}", ns): continue    # o lock pode estar inválido (S000)
         off_ns.append((ns, pid))
         if pid not in manifests: hidden.append(re.compile(rf"(^|[^a-z0-9_.])(plugin\.)?{ns}\."))
     if off_ns:
