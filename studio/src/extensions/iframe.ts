@@ -43,7 +43,7 @@ send('lifecycle.loaded', []);
 export const BOOT_HASH = `sha256-${btoa(String.fromCharCode(...(sha256Hex(new TextEncoder().encode(BOOT_SCRIPT)).match(/../g) ?? []).map((h) => parseInt(h, 16))))}`;
 
 /** CSP do iframe: nada de rede; só o bootstrap (por hash) e os módulos `blob:` do cliente e do plugin. */
-export const EXTENSION_CSP = `default-src 'none'; script-src '${BOOT_HASH}' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; connect-src 'none'; form-action 'none'`;
+export const EXTENSION_CSP = `default-src 'none'; script-src '${BOOT_HASH}' blob:; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data: blob:; connect-src 'none'; form-action 'none'`;
 
 export const EXTENSION_SANDBOX = 'allow-scripts';
 
