@@ -4,6 +4,10 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Plugins: ativar e desativar (#423)
+- O Plugin Manager ativa e desativa um plugin; `plugins.json` é o dono do estado.
+- O validador e o build apontam conteúdo que usa um plugin desativado (P024) e plugin ativo que depende de um desativado (P025).
+
 ### Plugins: compatibilidade e conflitos conferidos antes do jogo (#422)
 - A instalação recusa plugin fora das faixas (runtime, SDKs, Godot, Studio), com manifesto inválido, namespace repetido ou que um dependente não aceite.
 - O validador e o build acusam P022 e P023. Problemas de dependência aparecem antes dos de validação.

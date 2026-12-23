@@ -548,6 +548,26 @@ def main(root, plugin_dirs):
             found = manifests[dep].get("version") if dep in manifests else (lock.get("plugins", {}).get(dep) or {}).get("version")
             if found and not satisfies(found, rng): err("P023", pid, f"precisa de {dep} {rng}, e o projeto tem {found}")
 
+    # P024/P025: plugin desativado (o dono do `enabled` é plugins.json) usado pelo conteúdo ou exigido por outro
+    def is_off(pid): return plugins_cfg["plugins"].get(pid, {}).get("enabled") is False
+    off_ns = [(m.get("namespace"), pid) for pid, m in manifests.items() if is_off(pid)]
+    if off_ns:
+        def uses(v, ns):
+            if isinstance(v, str): return re.search(rf"(^|[^a-z0-9_.])plugin\.{ns}\.", v) is not None
+            if isinstance(v, list): return any(uses(x, ns) for x in v)
+            if not isinstance(v, dict): return False
+            return any((k == "activity" and isinstance(x, str) and x.startswith(f"{ns}.")) or uses(x, ns) for k, x in v.items())
+        docs = [("project.json", project)]
+        for kind, table in (("chapters", chapters), ("scenes", scenes), ("ui", screens), ("sets", sets)):
+            docs += [(f"{kind}/{i}", d) for i, d in table.items()]
+        for ns, pid in off_ns:
+            for where, d in docs:
+                if uses(d, ns): err("P024", where, f"usa o plugin {pid}, que está desativado")
+    for pid, m in manifests.items():
+        if is_off(pid): continue
+        for dep in (m.get("dependencies") or {}):
+            if is_off(dep): err("P025", pid, f"precisa de {dep}, que está desativado")
+
     def resolve(ref, chapter_id, scene):
         if ref.startswith("sys."):
             if ref in SYS_FIXED: return {"type": SYS_FIXED[ref]}

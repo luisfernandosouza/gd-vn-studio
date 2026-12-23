@@ -1,7 +1,7 @@
 /** `vnstudio stage <projeto> --out <pasta> [--plugin <pasta>...]`: monta o Build Staging (BS §4) e para aí. */
 import { existsSync, readFileSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
-import type { PluginLock } from '@vnstudio/plugin-schema';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import type { PluginLock, ProjectPlugins } from '@vnstudio/plugin-schema';
 import { dirname, join, resolve } from 'node:path';
 import { compileProject, loadProject } from '../bundle/index.js';
 import { PluginCache } from '../plugins/cache.js';
@@ -53,9 +53,13 @@ export async function resolvePlugins(projectDir: string, pluginDirs: string[], o
     throw err;
   }
   const { lock, localLock } = locks;
+  const plugins = await readFile(join(projectDir, 'plugins.json'), 'utf8')
+    .then((t) => (JSON.parse(t) as ProjectPlugins).plugins)
+    .catch(() => undefined);
   const report = await prepareDependencies({
     projectDir,
     lock,
+    ...(plugins ? { project: plugins } : {}),
     ...(localLock ? { localLock } : {}),
     export: true,
     offline,

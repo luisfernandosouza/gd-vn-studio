@@ -417,6 +417,29 @@ function run(env: ValidatorEnv, root: string, pluginDirsIn: string[], opts: Pick
     }
   }
 
+  // P024/P025: plugin desativado (o dono do `enabled` é plugins.json) usado pelo conteúdo ou exigido por outro
+  const isOff = (pid: string) => get(get(cfgPlugins, pid, {}), 'enabled') === false;
+  const offNs = items(manifests).filter(([pid]) => isOff(pid)).map(([pid, m]) => [pyStr(get(m, 'namespace')), pid] as const);
+  if (offNs.length) {
+    const uses = (v: J, ns: string): boolean => {
+      if (isStr(v)) return new RegExp(`(^|[^a-z0-9_.])plugin\\.${ns}\\.`).test(v);
+      if (Array.isArray(v)) return v.some((x) => uses(x, ns));
+      if (v === null || typeof v !== 'object') return false;
+      return items(v as Dict).some(([k, x]) => (k === 'activity' && isStr(x) && x.startsWith(`${ns}.`)) || uses(x, ns));
+    };
+    const docs: [string, J][] = [['project.json', project]];
+    for (const [kind, table] of [['chapters', chapters], ['scenes', scenes], ['ui', screens], ['sets', sets]] as const)
+      for (const [id, d] of items(table)) docs.push([`${kind}/${id}`, d]);
+    for (const [ns, pid] of offNs)
+      for (const [where, d] of docs)
+        if (uses(d, ns)) err('P024', where, `usa o plugin ${pid}, que está desativado`, { plugin: pid });
+  }
+  for (const [pid, m] of items(manifests)) {
+    if (isOff(pid)) continue;
+    for (const dep of keys(get(m, 'dependencies', {})))
+      if (isOff(dep)) err('P025', pid, `precisa de ${dep}, que está desativado`);
+  }
+
   const resolve = (ref: J, chapterId: J, scene: J): Dict | null => {
     if (!isStr(ref)) return null;
     if (ref.startsWith('sys.')) {
