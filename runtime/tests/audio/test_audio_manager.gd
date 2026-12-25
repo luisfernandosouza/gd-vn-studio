@@ -37,6 +37,7 @@ func _run_all() -> void:
 		"som_parado_libera_o_player", "musica_de_tela_suspende_a_da_historia",
 		"pausa_abaixa_a_musica_e_segura_a_voz", "som_a_espera_do_arquivo", "arquivo_trocado_recomeca",
 		"wav_em_laco_sem_pontos",
+		"wav_em_laco_nao_estala",
 	]:
 		_run(t)
 	print("%d/%d testes do Audio Manager passaram." % [_passed, _passed + _failed])
@@ -751,6 +752,34 @@ func test_arquivo_trocado_recomeca() -> String:
 	return err
 
 
+## Uma onda que fecha o ciclo no fim do arquivo não pode estalar na volta do laço.
+## Cosseno, para que uma amostra lida além do fim (zero ou lixo) apareça como salto.
+func test_wav_em_laco_nao_estala() -> String:
+	var rate := 44100
+	var data := PackedByteArray()
+	data.resize(rate)   # 0,5 s, 16 bits, mono
+	for i in rate / 2:
+		data.encode_s16(i * 2, int(8000.0 * cos(TAU * 880.0 * i / rate)))
+	var src := AudioStreamWAV.new()
+	src.format = AudioStreamWAV.FORMAT_16_BITS
+	src.mix_rate = rate
+	src.data = data
+	var c := VNAudioChannel.new(&"music")
+	get_root().add_child(c)
+	var looped := c.play_main(src, true).stream as AudioStreamWAV
+	var playback := looped.instantiate_playback()
+	playback.start(0.0)
+	var last := playback.mix_audio(float(rate) / AudioServer.get_mix_rate(), 64)[63].x
+	var jump := 0.0
+	for i in 60:   # passa da emenda duas vezes
+		for v: Vector2 in playback.mix_audio(float(rate) / AudioServer.get_mix_rate(), 1024):
+			jump = maxf(jump, absf(v.x - last))
+			last = v.x
+	c.free()
+	var step := TAU * 880.0 / minf(rate, AudioServer.get_mix_rate()) * 8000.0 / 32768.0
+	return "" if jump < step * 2.5 else "estalo na volta do laço: salto de %.3f, a onda faz %.3f" % [jump, step]
+
+
 func test_wav_em_laco_sem_pontos() -> String:
 	var ctx := _setup()
 	var au: VNRuntimeAudioManager = ctx.au
@@ -762,6 +791,6 @@ func test_wav_em_laco_sem_pontos() -> String:
 	fa.resources["music/loop_a"] = src
 	au.run_audio_node({"id": "a", "action": "play", "channel": "music", "asset": "music/loop_a"})
 	var w := au.channel_node(&"music").main_player().stream as AudioStreamWAV
-	var ok := w.loop_mode == AudioStreamWAV.LOOP_FORWARD and w.loop_begin == 0 and w.loop_end == roundi(src.get_length() * src.mix_rate)
+	var ok := w.loop_mode == AudioStreamWAV.LOOP_FORWARD and w.loop_begin == 0 and w.loop_end == roundi(src.get_length() * src.mix_rate) - 1
 	_teardown(ctx)
 	return "" if ok and src.loop_mode == AudioStreamWAV.LOOP_DISABLED else "WAV sem pontos repete inteiro, sem mexer no original"

@@ -14,7 +14,7 @@ Runtime:
 - Um efeito avulso não tira mais do save o efeito em laço.
 - A voz de uma fala interrompida libera o player. No Preview do painel ela para com a fala, e o modo automático a espera.
 - Trocar o arquivo de um som durante o Preview troca o que está tocando.
-- WAV sem pontos de laço repete sem emenda.
+- WAV sem pontos de laço repete sem emenda no Preview em janela e no jogo nativo. No navegador o Godot reinicia o som a cada volta e fica um intervalo de uns 20 ms.
 - `voice.blip` do personagem, que já existia no formato do projeto, passa a tocar enquanto a fala é digitada.
 
 Exportação:

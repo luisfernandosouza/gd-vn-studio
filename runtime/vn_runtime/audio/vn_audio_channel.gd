@@ -313,7 +313,8 @@ static func _with_loop(stream: AudioStream, loop: bool) -> AudioStream:
 		var c := w.duplicate() as AudioStreamWAV
 		if whole:
 			c.loop_begin = 0
-			c.loop_end = roundi(w.get_length() * w.mix_rate)
+			# A última amostra, como no import: com o total, o Godot lê além do fim e estala a cada volta.
+			c.loop_end = maxi(roundi(w.get_length() * w.mix_rate) - 1, 0)
 		c.loop_mode = wants
 		return c
 	return stream
