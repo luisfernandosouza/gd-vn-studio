@@ -21,7 +21,7 @@ Uso:
   python docs/specs/tools/sync_generated_copies.py [runtime|studio|cli ...]      gera (padrão: todos)
   python docs/specs/tools/sync_generated_copies.py --check [runtime|studio|cli]  só confere
 """
-import argparse, ast, hashlib, json, os, shutil, subprocess, sys, tempfile, urllib.request
+import argparse, ast, hashlib, json, os, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.request
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
@@ -54,15 +54,32 @@ def tree(src: Path, prefix=""):
 
 # --- fontes e licenças externas ------------------------------------------------------------------
 
+RETRY_WAITS = (2, 5, 15, 30)  # segundos entre as tentativas de um download
+
+
+def download(url: str) -> bytes:
+    """Baixa com novas tentativas quando a falha é passageira: rede, 429 ou erro do servidor (5xx)."""
+    req = urllib.request.Request(url, headers={"User-Agent": "vnstudio-build"})
+    for wait in (*RETRY_WAITS, None):
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                return r.read()
+        except OSError as e:  # HTTPError e URLError são OSError
+            permanent = isinstance(e, urllib.error.HTTPError) and e.code != 429 and e.code < 500
+            if permanent or wait is None:
+                raise
+            print(f"  {e}; nova tentativa em {wait} s")
+            time.sleep(wait)
+    raise AssertionError("inalcançável")
+
+
 def fetch(url: str, expected: str, cache: Path) -> bytes:
     """Baixa (ou lê do cache) e confere o sha256. O cache é indexado pelo hash, então nunca fica velho."""
     cached = cache / expected
     if cached.is_file() and sha256(cached.read_bytes()) == expected:
         return cached.read_bytes()
     print(f"  baixando {url}")
-    req = urllib.request.Request(url, headers={"User-Agent": "vnstudio-build"})
-    with urllib.request.urlopen(req, timeout=120) as r:
-        data = r.read()
+    data = download(url)
     got = sha256(data)
     if got != expected:
         raise SystemExit(f"sha256 diferente para {url}\n  esperado {expected}\n  recebido {got}")
