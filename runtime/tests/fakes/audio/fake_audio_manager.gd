@@ -17,6 +17,8 @@ func count_calls(method: StringName) -> int:
 var playing: Dictionary = {}   # canal → { asset, loop, volume }
 var volumes: Dictionary = {MUSIC: 1.0, AMBIENT: 1.0, SFX: 1.0, VOICE: 1.0}
 var content_filter: bool = false
+var screen_asset: String = ""
+var story_paused: bool = false
 
 
 func run_audio_node(node: Dictionary) -> void:
@@ -33,6 +35,31 @@ func run_audio_node(node: Dictionary) -> void:
 func play(asset: String, channel: StringName = SFX, volume: float = 1.0) -> AudioStreamPlayer:
 	_rec(&"play", [asset, channel, volume])
 	return null
+
+
+func stop_sound(player: AudioStreamPlayer, fade: float = 0.0) -> void:
+	_rec(&"stop_sound", [player, fade])
+	if is_instance_valid(player):
+		player.stop()
+
+
+func play_screen_music(asset: String, loop: bool = true) -> void:
+	_rec(&"play_screen_music", [asset, loop])
+	screen_asset = asset
+
+
+func stop_screen_music(fade: float = 0.3) -> void:
+	_rec(&"stop_screen_music", [fade])
+	screen_asset = ""
+
+
+func screen_music() -> String:
+	return screen_asset
+
+
+func set_story_paused(paused: bool) -> void:
+	_rec(&"set_story_paused", [paused])
+	story_paused = paused
 
 
 func stop_channel(channel: StringName, fade: float = 0.0) -> void:

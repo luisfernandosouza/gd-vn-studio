@@ -6,8 +6,10 @@ import { useDocumentSession } from '../document/session';
 import { useT } from '../i18n';
 import { useReveal } from '../navigation/reveal';
 import { uuidv7 } from '../project-manager/ids';
+import { AssetThumb } from '../media';
 import { SelectField } from '../settings/fields';
 import {
+  blipAssets,
   characterReferences,
   characterVariables,
   charactersOf,
@@ -16,6 +18,7 @@ import {
   keyFromName,
   keyInUse,
   removeExpression,
+  setBlip,
   setCharacterField,
   setCharacterKey,
   setDefaultExpression,
@@ -197,6 +200,8 @@ function CharacterForm({ doc, character: c, sprites, vars, newExpr, newAsset, se
   const exprError = newExpr ? validateExpressionId(newExpr, Object.keys(c.expressions ?? {})) : null;
   const assetChoice = newAsset || sprites[0] || '';
   const references = characterReferences(doc, c.id);
+  const blip = c.voice?.blip ?? '';
+  const blipAsset = blip ? (doc.assets as Record<string, { path: string; type: string }>)[blip] : undefined;
 
   return (
     <div className="cm-detail" role="group" aria-label={t('studio/characters/group_label', { name: c.name })}>
@@ -212,6 +217,17 @@ function CharacterForm({ doc, character: c, sprites, vars, newExpr, newAsset, se
       <div className="ps-field">
         <label htmlFor="cm-color">{t('studio/characters/color')}</label>
         <input id="cm-color" type="color" value={c.color ?? '#888888'} onChange={(e) => run(setCharacterField, { id: c.id, field: 'color', value: e.target.value })} />
+      </div>
+
+      <div className="cm-blip">
+        <SelectField
+          label={t('studio/characters/blip')}
+          hint={t('studio/characters/blip_hint')}
+          value={blip}
+          options={[{ value: '', label: '—' }, ...[...new Set([...(blip ? [blip] : []), ...blipAssets(doc)])].map((s) => ({ value: s, label: s }))]}
+          onChange={(asset) => run(setBlip, { id: c.id, asset })}
+        />
+        {blipAsset && <AssetThumb path={blipAsset.path} type={blipAsset.type} alt={blip} size={32} playable />}
       </div>
 
       <fieldset className="ps-section">

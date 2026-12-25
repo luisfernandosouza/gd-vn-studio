@@ -29,7 +29,7 @@ export function AssetThumb({ path, type, alt, size = 64, playable = false }: Ass
   const media = useMedia();
   const url = media?.urlFor(path) ?? null;
   if (IMAGE_TYPES.has(type)) return url ? <ImageThumb key={url} url={url} alt={alt} size={size} /> : <Missing alt={alt} size={size} />;
-  if (type.startsWith('audio')) return <AudioThumb url={url} alt={alt} size={size} playable={playable} />;
+  if (type.startsWith('audio')) return <AudioThumb key={url} url={url} path={path} alt={alt} size={size} playable={playable} />;
   return (
     <span className="asset-thumb asset-thumb-glyph" style={{ width: size, height: size }} role="img" aria-label={alt} title={alt}>
       {type === 'font' ? 'Aa' : '📄'}
@@ -69,29 +69,64 @@ function ImageThumb({ url, alt, size }: { url: string; alt: string; size: number
   );
 }
 
-function AudioThumb({ url, alt, size, playable }: { url: string | null; alt: string; size: number; playable: boolean }) {
+/** O som que toca agora: ouvir outro, em qualquer lugar do Studio, para este. */
+let stopCurrent: (() => void) | null = null;
+
+const AUDIO_MIME: Record<string, string> = { ogg: 'audio/ogg', mp3: 'audio/mpeg', wav: 'audio/wav' };
+
+type AudioState = 'idle' | 'playing' | 'failed';
+
+/** Botão de ouvir de um som (a `key` é a URL: trocar o asset ou o arquivo para o som antigo e recomeça o estado). */
+function AudioThumb({ url, path, alt, size, playable }: { url: string | null; path: string; alt: string; size: number; playable: boolean }) {
   const t = useT();
-  const player = useRef<HTMLAudioElement | null>(null);
-  const [playing, setPlaying] = useState(false);
-  useEffect(() => () => player.current?.pause(), []);
-  const toggle = (): void => {
+  const media = useMedia();
+  const stopRef = useRef<(() => void) | null>(null);
+  const [state, setState] = useState<AudioState>('idle');
+  useEffect(() => () => stopRef.current?.(), []);
+  const play = async (): Promise<void> => {
     if (!url) return;
-    if (playing) {
-      player.current?.pause();
-      setPlaying(false);
-      return;
+    stopCurrent?.();
+    const audio = new Audio();
+    let blob: string | null = null;
+    let live = true;
+    const end = (next: AudioState): void => {
+      if (!live) return;
+      live = false;
+      audio.onended = null;
+      audio.pause();
+      if (blob) URL.revokeObjectURL(blob);
+      if (stopCurrent === stop) stopCurrent = null;
+      if (stopRef.current === stop) stopRef.current = null;
+      setState(next);
+    };
+    const stop = (): void => end('idle');
+    stopCurrent = stop;
+    stopRef.current = stop;
+    audio.onended = stop;
+    setState('playing');
+    const attempt = async (src: string): Promise<boolean> => {
+      audio.src = src;
+      return audio.play().then(
+        () => true,
+        () => false,
+      );
+    };
+    if (await attempt(url)) return;
+    if (!live) return;
+    // Nem todo webview toca som direto do protocolo do projeto (WebKitGTK): tenta com os bytes lidos pelo app.
+    const bytes = (await media?.bytesFor?.(path)) ?? null;
+    if (!live) return;
+    if (bytes) {
+      blob = URL.createObjectURL(new Blob([bytes as BlobPart], { type: AUDIO_MIME[path.split('.').pop()?.toLowerCase() ?? ''] ?? '' }));
+      if (await attempt(blob)) return;
     }
-    player.current ??= new Audio();
-    const audio = player.current;
-    if (audio.src !== url) audio.src = url;
-    audio.currentTime = 0;
-    audio.onended = () => setPlaying(false);
-    audio.onerror = () => setPlaying(false);
-    void audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+    end('failed');
   };
+  const label = state === 'playing' ? 'studio/media/stop' : state === 'failed' ? 'studio/media/cant_play' : 'studio/media/play';
+  const icon = state === 'playing' ? '■' : state === 'failed' ? '⚠' : '▶';
   return (
-    <span className="asset-thumb asset-thumb-glyph" style={{ width: size, height: size }} title={alt}>
-      {playable && url ? <IconButton label={t(playing ? 'studio/media/stop' : 'studio/media/play', { name: alt })} icon={playing ? '■' : '▶'} onClick={toggle} /> : <span role="img" aria-label={alt}>♪</span>}
+    <span className="asset-thumb asset-thumb-glyph" style={{ width: size, height: size }} title={state === 'failed' ? t(label, { name: alt }) : alt}>
+      {playable && url ? <IconButton label={t(label, { name: alt })} icon={icon} onClick={() => (state === 'playing' ? stopRef.current?.() : void play())} /> : <span role="img" aria-label={alt}>♪</span>}
     </span>
   );
 }

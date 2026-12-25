@@ -19,6 +19,7 @@ export interface CharacterRecord {
   color?: string;
   expressions?: Record<string, string>;
   default_expression?: string;
+  voice?: { blip?: string };
   initial_values?: Record<string, string | number | boolean>;
   renamed_from?: string[];
   [field: string]: unknown;
@@ -185,6 +186,24 @@ export const setDefaultExpression: Command<{ id: string; expression: string }> =
     const rec = need(doc, a.id);
     if (!rec.expressions || !(a.expression in rec.expressions)) throw new VNError('VALIDATION_FAILED', t('studio/characters/err_default_expr'));
     return [{ op: 'add', path: ptr(a.id, 'default_expression'), value: a.expression }];
+  },
+};
+
+/** Sons que servem de som de fala do personagem (os tipos que o validador aceita sem o aviso W014). */
+export const blipAssets = (doc: LogicalDocument): string[] =>
+  Object.entries(doc.assets as Record<string, { type?: string }>)
+    .filter(([, a]) => a.type === 'audio_sfx' || a.type === 'audio_voice')
+    .map(([id]) => id)
+    .sort();
+
+/** Som que toca enquanto a fala do personagem é digitada (`voice.blip`); vazio tira. */
+export const setBlip: Command<{ id: string; asset: string }> = {
+  id: 'characters.blip.set',
+  label: () => lab('char_blip'),
+  build(doc, a) {
+    const rec = need(doc, a.id);
+    if (!a.asset) return rec.voice ? [{ op: 'remove', path: ptr(a.id, 'voice') }] : [];
+    return [{ op: 'add', path: ptr(a.id, 'voice'), value: { blip: a.asset } }];
   },
 };
 

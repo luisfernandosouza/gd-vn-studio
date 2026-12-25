@@ -4,6 +4,29 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Áudio: o que se ouve é o que o autor montou (#445)
+Runtime:
+- O volume geral vale uma vez só. Antes 50% saía como 25%. **Jogos feitos com a versão anterior ficam mais altos com o mesmo ajuste.**
+- Os fades duram o tempo pedido (duravam a metade), também no Preview do painel, onde o de entrada se perdia.
+- A música de uma tela suspende a da história e, ao fechar, ela volta de onde parou. A música de tela não vai mais para o save nem desbloqueia a galeria.
+- A galeria toca uma música por vez e para ao sair.
+- Na pausa, música e ambiente ficam mais baixos e a voz e o efeito em laço esperam a volta.
+- Um efeito avulso não tira mais do save o efeito em laço.
+- A voz de uma fala interrompida libera o player. No Preview do painel ela para com a fala, e o modo automático a espera.
+- Trocar o arquivo de um som durante o Preview troca o que está tocando.
+- WAV sem pontos de laço repete sem emenda.
+- `voice.blip` do personagem, que já existia no formato do projeto, passa a tocar enquanto a fala é digitada.
+
+Exportação:
+- `tema.wav` convertido não toma mais o lugar do `tema.ogg` de outro asset.
+- Sem `ffmpeg`, a música em WAV sai com o laço ligado; o campo `import` vale também para MP3 e efeitos.
+
+Studio:
+- A fala tem o campo Voz, e o personagem o campo Som da fala.
+- A lista de sons mostra primeiro os do tipo do canal.
+- Um passo de som que passa de tocar para parar perde os campos que só valem ao tocar (um deles dava erro escondido).
+- Ouvir um som para o anterior, trocar o asset para o som, e uma falha aparece no botão. O protocolo local atende pedidos por trecho.
+
 ### Studio 1.2.0
 Reúne as entradas abaixo, até a da 1.1.1: plugins completos (inclusive no Preview), a pesca no menu Minijogos e correções do Studio, do Preview, do runtime e da exportação.
 

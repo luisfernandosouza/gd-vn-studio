@@ -1,6 +1,7 @@
 import type { Command, DocumentStore, LogicalDocument, Operation } from '../document';
 import { VNError } from '../document';
 import { followingNode, handlePath, type Handle } from './graph';
+import { PLAY_ONLY_FIELDS } from './inspector-spec';
 import { planMoveNode } from './move';
 import { createNode, TERMINAL_TYPES, type Json, type NodeType, type SceneNode } from './nodes';
 import { fieldLab, lab } from '../document/label';
@@ -201,7 +202,13 @@ export const setField: Command<SetFieldArgs> = {
     const full = `${nodeBase(sceneId, nodeId)}${path}`;
     const present = exists(node, path);
     if (value === undefined) return present ? [{ op: 'remove', path: full }] : [];
-    return [...missingParents(node, path, nodeBase(sceneId, nodeId)), { op: present ? 'replace' : 'add', path: full, value }];
+    // Som que passa de tocar para parar: os campos que o inspetor deixa de mostrar saem junto. Um `censor` esquecido ali
+    // é erro de validação (R023), e o asset seguiria contando como usado.
+    const leftovers: Operation[] =
+      node.type === 'audio' && path === '/action' && value === 'stop'
+        ? PLAY_ONLY_FIELDS.filter((p) => exists(node, p)).map((p) => ({ op: 'remove', path: `${nodeBase(sceneId, nodeId)}${p}` }))
+        : [];
+    return [...missingParents(node, path, nodeBase(sceneId, nodeId)), { op: present ? 'replace' : 'add', path: full, value }, ...leftovers];
   },
 };
 

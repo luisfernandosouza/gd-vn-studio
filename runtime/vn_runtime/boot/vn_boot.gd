@@ -299,10 +299,8 @@ func _on_setting_changed(setting: StringName, value: Variant) -> void:
 
 
 func _apply_audio_settings() -> void:
-	var master := clampf(float(_setting("volume.master")), 0.0, 1.0)
-	if AudioServer.bus_count > 0:
-		AudioServer.set_bus_volume_db(0, linear_to_db(master) if master > 0.0 else -80.0)
-	for ch in VNAudioManager.CHANNELS:
+	# O geral também é do Audio Manager: aplicado aqui e lá, valia duas vezes.
+	for ch: StringName in [VNAudioManager.MASTER] + VNAudioManager.CHANNELS:
 		modules.audio.set_channel_volume(ch, clampf(float(_setting("volume." + String(ch))), 0.0, 1.0))
 
 

@@ -60,6 +60,7 @@ var _root: Control = null
 var _layers: Dictionary = {}       # camada → CanvasLayer
 var _input_node: Node = null
 var _stack: Array[VNUIScreen] = []
+var _gallery_track: Dictionary = {}   # { asset, screen } da faixa ouvida na galeria, ou vazio
 var _hud: VNUIScreen = null
 var _hud_visible: bool = false
 var _dialogs: Array[VNUIDialog] = []
@@ -227,6 +228,8 @@ func _connect_modules() -> void:
 	_connected = true
 	if m.engine != null:
 		m.engine.phase_changed.connect(_on_phase_changed)
+	if m.audio != null:
+		m.audio.screen_music_finished.connect(_on_screen_music_finished)
 	if m.state != null:
 		m.state.state_changed.connect(func(_c): refresh())
 	if m.plugins != null:
@@ -306,7 +309,7 @@ func open_screen(screen_id: String) -> VNResult:
 	if _layers.has(VNLayers.SCREENS):
 		_layers[VNLayers.SCREENS].add_child(screen)
 	screen.refresh()
-	_play_screen_music(data)
+	_sync_screen_music()
 	_transition_in(screen)
 	_update_pause()
 	screens_changed.emit(screen_stack())
@@ -388,6 +391,7 @@ func _pop(run_on_close: bool) -> void:
 	if run_on_close:
 		run_actions(s.data.get("on_close", []), {"screen": s.screen_id, "list": "on_close"})
 	_transition_out(s)
+	_sync_screen_music()
 	_update_pause()
 	screens_changed.emit(screen_stack())
 	_focus_top()
@@ -401,6 +405,7 @@ func _clear_stack(run_on_close: bool) -> void:
 		if run_on_close:
 			run_actions(s.data.get("on_close", []), {"screen": s.screen_id, "list": "on_close"})
 		s.queue_free()
+	_sync_screen_music()
 	_update_pause()
 	screens_changed.emit(screen_stack())
 
@@ -456,20 +461,30 @@ func _play_appear(screen: VNUIScreen) -> void:
 	screen.start_idle()
 
 
-func _play_screen_music(data: Dictionary) -> void:
+## Toca a música que vale agora (UI Spec §3): a faixa escolhida na galeria
+## aberta, senão a da tela mais alta da pilha que tem [code]music[/code] (tela
+## sem música continua com a de baixo). Sem nenhuma, a da história volta de onde
+## parou. A música do título, assim, não segue para o jogo (#403).
+func _sync_screen_music() -> void:
 	var m := modules()
-	if data.has("music") and m != null and m.audio != null:
-		# Música rastreada do canal (em loop): um nó de música da história a
-		# substitui, em vez de tocar junto com ela (#403).
-		m.audio.run_audio_node({"channel": "music", "action": "play", "asset": String(data.music), "loop": true})
+	if m == null or m.audio == null:
+		return
+	if not _gallery_track.is_empty() and not _stack.any(func(s: VNUIScreen) -> bool: return s.screen_id == _gallery_track.screen):
+		_gallery_track = {}
+	if not _gallery_track.is_empty():
+		m.audio.play_screen_music(String(_gallery_track.asset), false)
+		return
+	for i in range(_stack.size() - 1, -1, -1):
+		var music := String(_stack[i].data.get("music", ""))
+		if not music.is_empty():
+			m.audio.play_screen_music(music)
+			return
+	m.audio.stop_screen_music()
 
 
-## A música do título não segue para o jogo (#403): ao sair dele, o canal de
-## música para. A da história começa pelo nó [code]audio[/code].
-func _stop_title_music() -> void:
-	var m := modules()
-	if m != null and m.audio != null:
-		m.audio.stop_channel(VNAudioManager.MUSIC)
+func _on_screen_music_finished() -> void:
+	_gallery_track = {}
+	_sync_screen_music()
 
 
 # --- Fases do jogo ----------------------------------------------------------
@@ -487,9 +502,6 @@ func _on_phase_changed(phase: StringName, previous: StringName) -> void:
 	elif phase in [VNPhase.NEW_GAME, VNPhase.LOAD_GAME] or (VNPhase.is_in_game(phase) and not VNPhase.is_in_game(previous)):
 		if not _stack.is_empty() and _stack[0].screen_id == "title":
 			_clear_stack(false)
-		# Ao carregar, o save já pôs o áudio dele (e tirou o do título) antes desta fase: não mexe.
-		if previous == VNPhase.TITLE and phase != VNPhase.LOAD_GAME and _bundle.get("ui", {}).get("title", {}).has("music"):
-			_stop_title_music()
 		set_hud_visible(true)
 	refresh_sys_ui()
 	_apply_activity_capture()
@@ -1100,14 +1112,18 @@ func slot_pressed(screen: VNUIScreen, mode: String, n: int, exists: bool) -> voi
 		do_save.call()
 
 
-## Item da galeria: imagem abre em tela cheia; música toca.
-func gallery_pressed(_screen: VNUIScreen, item: Dictionary) -> void:
+## Item da galeria: imagem abre em tela cheia; música toca no lugar da que
+## tocava, e escolher a mesma de novo a para.
+func gallery_pressed(screen: VNUIScreen, item: Dictionary) -> void:
 	var m := modules()
 	if not item.get("unlocked", false):
 		return
 	if item.kind == "music":
-		if m.audio != null:
-			m.audio.play(String(item.asset), VNAudioManager.MUSIC)
+		if item.get("hidden", false) or m.audio == null:
+			return   # escondida no modo stream
+		var same := String(_gallery_track.get("asset", "")) == String(item.asset)
+		_gallery_track = {} if same else {"asset": String(item.asset), "screen": screen.screen_id}
+		_sync_screen_music()
 		return
 	if item.get("hidden", false):
 		return
@@ -1277,11 +1293,7 @@ func _apply_setting(key: String, value: Variant) -> void:
 	var m := modules()
 	if key.begins_with("volume."):
 		var ch := key.trim_prefix("volume.")
-		if ch == "master":
-			var bus := AudioServer.get_bus_index(&"Master")
-			if bus >= 0:
-				AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(float(value), 0.0001)))
-		elif m != null and m.audio != null and StringName(ch) in VNAudioManager.CHANNELS:
+		if m != null and m.audio != null and (StringName(ch) == VNAudioManager.MASTER or StringName(ch) in VNAudioManager.CHANNELS):
 			m.audio.set_channel_volume(StringName(ch), float(value))
 		return
 	if key == "text_scale" or key == "high_contrast":

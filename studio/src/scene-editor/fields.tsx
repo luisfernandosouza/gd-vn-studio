@@ -9,7 +9,7 @@ import { InterpolatedTextarea } from './InterpolatedText';
 import { effectMayFail, guardsFor } from './failure-hints';
 import { FormatField, PluginOutcomes } from './PluginForm';
 import { ConditionsEditor, EffectsEditor } from './LogicEditor';
-import type { FieldSpec } from './inspector-spec';
+import type { AudioChannel, FieldSpec } from './inspector-spec';
 import { ActivityPicker, AssetPicker, CursorPicker, EndingPicker, EventPicker, ExpressionPicker, VariablePicker } from './pickers';
 import type { Json, SceneNode } from './nodes';
 
@@ -198,9 +198,11 @@ function FieldBody({ node, spec, base = '', ctx }: { node: SceneNode; spec: Fiel
         </select>
       );
       break;
-    case 'asset':
-      control = <AssetPicker label={label} value={str} kinds={spec.assets ?? 'any'} onChange={(v) => write(v)} />;
+    case 'asset': {
+      const channel = spec.channel ?? (spec.owner ? (getValue(node, spec.owner) as AudioChannel | undefined) : undefined);
+      control = <AssetPicker label={label} value={str} kinds={spec.assets ?? 'any'} channel={channel} onChange={(v) => write(v)} />;
       break;
+    }
     case 'set':
       control = (
         <select aria-label={label} value={str} onChange={(e) => write(e.target.value)}>

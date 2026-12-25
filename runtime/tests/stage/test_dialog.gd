@@ -28,7 +28,7 @@ func _run_all() -> void:
 		"campos_nulos_do_engine", "seen_vem_do_perfil",
 		"digita_na_velocidade", "advance_completa_depois_avanca", "pause_atrasa_o_texto",
 		"plaquinha_e_cor_da_personagem", "narracao_sem_plaquinha", "automatico_conta_do_fim_da_digitacao",
-		"automatico_espera_a_voz", "pular_so_lido", "pular_para_em_nao_lido", "pular_nao_lido_ligado",
+		"automatico_espera_a_voz", "fala_nova_libera_a_voz", "som_do_personagem", "pular_so_lido", "pular_para_em_nao_lido", "pular_nao_lido_ligado",
 		"segurar_vn_skip", "esconder_caixa", "tela_aberta_bloqueia", "entrada_so_teclado",
 		"engine_pausado_bloqueia", "atalhos_auto_e_backlog", "clear_esconde_a_caixa",
 		"indicador_nao_depende_da_fonte",
@@ -285,6 +285,45 @@ func test_automatico_espera_a_voz() -> String:
 		return "auto_delay conta a partir do fim da voz"
 	_tick(box, 0.3)
 	return "" if _advanced == 1 else "acabou a voz: avança depois de auto_delay (%d)" % _advanced
+
+
+## A voz interrompida é parada pelo Audio Manager, que libera o player do canal.
+func test_fala_nova_libera_a_voz() -> String:
+	var m := _make()
+	var box := _box(m)
+	m.stage.show_line({"text": "oi", "voice": "voz/alice_01"})
+	var player := AudioStreamPlayer.new()
+	_host.add_child(player)
+	box._voice = player
+	m.stage.show_line({"text": "tchau"})
+	var stops := (m.audio as FakeAudioManager).calls.filter(func(c): return c.method == &"stop_sound")
+	player.queue_free()
+	return "" if stops.size() == 1 and stops[0].args[0] == player else "a fala nova deveria parar a voz da anterior: %s" % [stops]
+
+
+## voice.blip do personagem: soa enquanto a fala é digitada, só sem voz gravada.
+func test_som_do_personagem() -> String:
+	var m := _make({"text_speed": 20.0})
+	var box := _box(m)
+	(m.stage as VNRuntimeStage)._character_defs[ALICE]["voice"] = {"blip": "sfx/alice"}
+	var a := m.audio as FakeAudioManager
+	var blips := func() -> int: return a.calls.filter(func(c): return c.method == &"play" and c.args[0] == "sfx/alice" and c.args[1] == VNAudioManager.VOICE).size()
+	m.stage.show_line({"text": "abcdefghij", "speaker": ALICE})
+	_tick(box, 0.5)
+	var n: int = blips.call()
+	if n < 4 or n > 8:
+		return "cerca de um toque a cada 0,07 s durante a digitação: %d em 0,5 s" % n
+	m.stage.advance_input()
+	_tick(box, 0.5)
+	if blips.call() != n:
+		return "com a fala inteira na tela o som para"
+	m.stage.show_line({"text": "...    ...", "speaker": ALICE})
+	_tick(box, 0.6)
+	m.stage.show_line({"text": "abcdefghij", "speaker": ALICE, "voice": "voz/alice_01"})
+	_tick(box, 0.6)
+	m.stage.show_line({"text": "abcdefghij"})
+	_tick(box, 0.6)
+	return "" if blips.call() == n else "pontuação, fala com voz e narração não soam: %d" % (blips.call() - n)
 
 
 func test_pular_so_lido() -> String:

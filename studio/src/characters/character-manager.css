@@ -66,6 +66,12 @@
   align-items: center;
 }
 
+.cm-blip {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
 .cm-add-expr {
   display: grid;
   gap: 8px;

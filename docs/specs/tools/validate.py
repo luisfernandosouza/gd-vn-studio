@@ -701,6 +701,7 @@ def main(root, plugin_dirs):
         if de and de not in c.get("expressions", {}): err("R011", f"characters/{cid}", f"default_expression {de} não existe")
         blip = c.get("voice", {}).get("blip")
         if blip and blip not in assets: err("R004", f"characters/{cid}", f"asset {blip} não registrado (voice.blip)")
+        elif blip and assets[blip]["type"] not in ("audio_sfx", "audio_voice"): warn("W014", f"characters/{cid}", f"voice.blip usa asset {blip} do tipo {assets[blip]['type']} (esperado audio_sfx ou audio_voice)")
         for e, a in c.get("expressions", {}).items():
             if a not in assets: err("R004", f"characters/{cid}", f"asset {a} não registrado")
             elif assets[a]["type"] != "sprite": warn("W014", f"characters/{cid}", f"expressão {e} usa asset {a} do tipo {assets[a]['type']} (esperado sprite)")

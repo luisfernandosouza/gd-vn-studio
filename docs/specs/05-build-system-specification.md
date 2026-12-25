@@ -241,7 +241,8 @@ Asset registrado e não usado gera aviso B008 e não entra no jogo. Isso reduz o
 |---|---|---|
 | `background`, `sprite`, `image` (PNG/JPG/WebP) | Copiados sem conversão | `compress/mode` conforme `build.textures`: `lossless` (padrão) ou `lossy` (WebP qualidade 0,85); `mipmaps` desligado |
 | `image` SVG | Rasterizado pelo import do Godot na escala 1 | Igual acima |
-| `audio_music`, `audio_voice` em WAV | Convertidos para OGG Vorbis (qualidade 0,6) no staging, aviso B009 | `loop` ligado para música |
+| `audio_music`, `audio_voice` em WAV | Convertidos para OGG Vorbis (qualidade 0,6) no staging, aviso B009. Se já houver outro asset com o nome `.ogg`, o convertido fica com `<nome>.wav.ogg`. Sem `ffmpeg`, o WAV vai como está | `loop` ligado para música (no WAV, `edit/loop_mode` do começo ao fim) |
+| `audio_music`, `audio_voice` em OGG e MP3 | Copiados sem conversão | `loop` ligado para música |
 | `audio_sfx` | Copiados sem conversão | Padrão |
 | `video` | OGV, copiado | Padrão |
 | `font` | Copiada | `antialiasing` e `hinting` padrão; MSDF desligado |

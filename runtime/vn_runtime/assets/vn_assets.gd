@@ -50,6 +50,11 @@ func module_id() -> StringName:
 ## Fica em cache até [method invalidate].
 @abstract func load_asset(asset_id: String) -> Resource
 
+## O arquivo do id foi pedido e ainda está chegando (só no painel do Preview):
+## [signal asset_ready] ou [signal asset_failed] avisa o fim.
+func is_pending(_asset_id: String) -> bool:
+	return false
+
 ## Modo preview (PP §1.3): [param assets_base] é a URL do protocolo
 ## [code]vnpreview[/code] no painel ou a pasta [code]assets/[/code] na janela.
 ## Vazio volta ao modo normal ([code]res://[/code]).

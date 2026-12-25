@@ -7,7 +7,7 @@ import { Field } from './fields';
 import { MiniStage } from './MiniStage';
 import { AssetPicker } from './pickers';
 import { canCensor } from '../stream-mode/model';
-import { NODE_SPECS, type FieldSpec } from './inspector-spec';
+import { fieldsFor, NODE_SPECS, type FieldSpec } from './inspector-spec';
 import { TERMINAL_TYPES, type Json, type NodeType, type SceneNode } from './nodes';
 
 const NEXT: FieldSpec = { path: '/next', kind: 'node', optional: true };
@@ -143,7 +143,7 @@ export function NodeInspector({ node, start }: { node: SceneNode; start?: string
       <StartControl node={node} start={start} />
       <MiniStage node={node} />
       {node.type === 'background' && <BackgroundSource node={node} />}
-      {spec.fields.map((f) => (
+      {fieldsFor(node).map((f) => (
         <Field key={f.path} node={node} spec={f} />
       ))}
       {spec.list && (

@@ -50,6 +50,11 @@ func load_asset(asset_id: String) -> Resource:
 	return resources.get(id) if not id.is_empty() else null
 
 
+## Id do bundle sem recurso programado: faz de conta que o arquivo ainda está chegando.
+func is_pending(asset_id: String) -> bool:
+	return paths.has(asset_id) and not resources.has(asset_id)
+
+
 func set_assets_base(p_assets_base: String) -> void:
 	assets_base = p_assets_base
 

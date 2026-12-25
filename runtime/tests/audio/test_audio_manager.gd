@@ -33,6 +33,10 @@ func _run_all() -> void:
 		"legenda_de_sfx_some_sozinha", "legenda_modo_stream", "modo_stream_troca_o_som",
 		"vetores_modo_stream", "snapshot_e_restore", "galeria_marca_musica",
 		"play_avulso_e_plugin", "edicao_censurada", "asset_assincrono_toca",
+		"volume_geral_vale_uma_vez", "fade_dura_o_tempo_pedido", "efeito_em_laco_segue_no_save",
+		"som_parado_libera_o_player", "musica_de_tela_suspende_a_da_historia",
+		"pausa_abaixa_a_musica_e_segura_a_voz", "som_a_espera_do_arquivo", "arquivo_trocado_recomeca",
+		"wav_em_laco_sem_pontos",
 	]:
 		_run(t)
 	print("%d/%d testes do Audio Manager passaram." % [_passed, _passed + _failed])
@@ -111,12 +115,18 @@ func _approx(a: float, b: float) -> bool:
 	return absf(a - b) < 0.001
 
 
+## O que se ouve do canal: o player vezes o volume geral (bus Master).
 func _vol(au: VNRuntimeAudioManager, ch: StringName) -> float:
 	var c := au.channel_node(ch)
 	var p := c.main_player()
 	if p == null and not c.players().is_empty():
 		p = c.players()[0]
-	return c.effective_volume(p) if p != null else -1.0
+	return c.effective_volume(p) * _master() if p != null else -1.0
+
+
+func _master() -> float:
+	var db := AudioServer.get_bus_volume_db(0)
+	return db_to_linear(db) if db > -79.0 else 0.0
 
 
 # --- Testes -----------------------------------------------------------------
@@ -155,9 +165,9 @@ func test_volumes_das_configuracoes() -> String:
 		_teardown(ctx)
 		return "volume inicial %f" % v
 	var db := au.channel_node(&"music").main_player().volume_db
-	if not _approx(db, linear_to_db(0.1)):
+	if not _approx(db_to_linear(db) * _master(), 0.1):
 		_teardown(ctx)
-		return "volume_db %f" % db
+		return "volume que sai: player %f dB × geral %f" % [db, _master()]
 	ui.set_setting(&"volume.music", 1.0)
 	v = _vol(au, &"music")
 	if not _approx(v, 0.25):
@@ -165,7 +175,7 @@ func test_volumes_das_configuracoes() -> String:
 		return "mudar volume.music não valeu na hora: %f" % v
 	ui.set_setting(&"volume.master", 0.0)
 	v = _vol(au, &"music")
-	var muted := au.channel_node(&"music").main_player().volume_db
+	var muted := AudioServer.get_bus_volume_db(0)
 	_teardown(ctx)
 	if v != 0.0 or muted > -79.0:
 		return "volume.master 0 deveria silenciar: %f / %f dB" % [v, muted]
@@ -463,7 +473,7 @@ func test_play_avulso_e_plugin() -> String:
 	var au: VNRuntimeAudioManager = ctx.au
 	(ctx.m.ui as FakeUIManager).set_setting(&"volume.sfx", 0.5)
 	var p := au.play("sfx/click", &"sfx", 0.5)
-	var ok_vol := p != null and _approx(au.channel_node(&"sfx").effective_volume(p), 0.8 * 0.5 * 0.5)
+	var ok_vol := p != null and _approx(au.channel_node(&"sfx").effective_volume(p) * _master(), 0.8 * 0.5 * 0.5)
 	var plugin_ok := au.play(FIXTURES + "stream/assets/audio/sfx/click.wav") != null
 	au.set_content_filter(true)
 	var hidden := au.play("sfx/noise")
@@ -510,13 +520,16 @@ func test_asset_assincrono_toca() -> String:
 	var sfx := au.channel_node(&"sfx")
 	var err := ""
 	var mp := au.channel_node(&"music").main_player()
-	if (mp != null and mp.playing) or early != null or not sfx.players().is_empty():
+	if (mp != null and mp.playing) or sfx.players().any(func(p: AudioStreamPlayer) -> bool: return p.playing):
 		err = "nada devia tocar antes de o arquivo chegar"
+	if early == null or not sfx.is_waiting(early):
+		err = "quem pede o som recebe o player, mesmo com o arquivo a caminho"
 	fa.resources["music/loop_a"] = music
 	fa.resources["sfx/click"] = click
 	fa.asset_ready.emit("music/loop_a")
 	fa.asset_ready.emit("sfx/click")
-	if err.is_empty() and au.channel_node(&"music").main_player() == null or au.channel_node(&"music").main_player().stream != music:
+	mp = au.channel_node(&"music").main_player()
+	if err.is_empty() and (mp == null or not mp.playing or au.channel_node(&"music").source_of(mp) != music):
 		err = "a música não tocou depois de asset_ready"
 	if err.is_empty() and sfx.players().size() != 2:
 		err = "os dois efeitos (nó e avulso) deviam tocar depois de asset_ready: %d" % sfx.players().size()
@@ -530,3 +543,225 @@ func test_asset_assincrono_toca() -> String:
 		err = "canal parado não devia tocar quando o arquivo chega"
 	_teardown(ctx)
 	return err
+
+
+## Um quadro do Godot: chama o _process de todos os nós do áudio.
+func _frame(delta: float) -> void:
+	var nodes := _root.find_children("*", "Node", true, false)
+	for n in nodes:
+		if n.has_method(&"_process"):
+			n.call(&"_process", delta)
+
+
+## O volume geral era aplicado no bus Master e de novo em cada player: 50% saía como 25%.
+func test_volume_geral_vale_uma_vez() -> String:
+	var ctx := _setup("dialogue", true, {"volume.master": 1.0, "volume.music": 1.0})
+	var au: VNRuntimeAudioManager = ctx.au
+	au.run_audio_node({"id": "n1", "action": "play", "channel": "music", "asset": "music/loop_a"})
+	var err := ""
+	for v: float in [1.0, 0.5, 0.25, 0.0]:
+		(ctx.m.ui as FakeUIManager).set_setting(&"volume.master", v)
+		var p := au.channel_node(&"music").main_player()
+		var out := db_to_linear(p.volume_db) * _master()
+		if not _approx(out, v):
+			err = "volume.master %.2f saiu como %.3f" % [v, out]
+			break
+	(ctx.m.ui as FakeUIManager).set_setting(&"volume.master", 1.0)
+	_teardown(ctx)
+	return err
+
+
+## O canal e o Audio Manager andavam os fades cada um, e um fade de 2 s durava 1 s.
+func test_fade_dura_o_tempo_pedido() -> String:
+	var ctx := _setup("dialogue", true, {"volume.master": 1.0, "volume.music": 1.0})
+	var au: VNRuntimeAudioManager = ctx.au
+	au.run_audio_node({"id": "n1", "action": "play", "channel": "music", "asset": "music/loop_a", "fade": 2.0})
+	_frame(0.5)
+	_frame(0.5)
+	var v := _vol(au, &"music")
+	_teardown(ctx)
+	return "" if _approx(v, 0.5) else "1 s de um fade de 2 s deveria dar metade do volume: %f" % v
+
+
+func test_efeito_em_laco_segue_no_save() -> String:
+	var ctx := _setup()
+	var au: VNRuntimeAudioManager = ctx.au
+	au.run_audio_node({"id": "a", "action": "play", "channel": "sfx", "asset": "sfx/chime", "loop": true, "caption": "alarme"})
+	var alarm := au.channel_node(&"sfx").main_player()
+	au.run_audio_node({"id": "b", "action": "play", "channel": "sfx", "asset": "sfx/click"})
+	var err := ""
+	if au.snapshot().get("sfx", {}).get("asset", "") != "sfx/chime":
+		err = "o efeito em laço ainda toca e tem de ir para o save: %s" % au.snapshot()
+	elif au.channel_node(&"sfx").main_player() != alarm or au.channel_node(&"sfx").players().size() != 2:
+		err = "o efeito avulso toca por cima do efeito em laço"
+	elif au.current_caption(&"sfx") != "alarme":
+		err = "o efeito avulso sem legenda apagou a do efeito em laço"
+	au.stop_channel(&"sfx")
+	if err.is_empty() and (not au.snapshot().is_empty() or au.channel_node(&"sfx").is_active()):
+		err = "stop para o efeito em laço"
+	_teardown(ctx)
+	return err
+
+
+## Parar o player direto não o liberava: cada voz interrompida deixava um nó no canal.
+func test_som_parado_libera_o_player() -> String:
+	var ctx := _setup()
+	var au: VNRuntimeAudioManager = ctx.au
+	for i in 20:
+		au.stop_sound(au.play("voice/probe_001", &"voice"))
+	var left := au.channel_node(&"voice").players().size()
+	au.stop_sound(null)
+	_teardown(ctx)
+	return "" if left == 0 else "sobraram %d players de voz" % left
+
+
+func test_musica_de_tela_suspende_a_da_historia() -> String:
+	var ctx := _setup("dialogue", true, {"volume.master": 1.0, "volume.music": 1.0})
+	var au: VNRuntimeAudioManager = ctx.au
+	var saves := ctx.m.saves as FakeSaveManager
+	au.run_audio_node({"id": "a", "action": "play", "channel": "music", "asset": "music/loop_a"})
+	var story := au.channel_node(&"music").main_player()
+	var seen := saves.count_calls(&"mark_asset_seen")
+	au.play_screen_music("music/loop_b")
+	au.step(0.5)
+	var screen := au.screen_music_node().main_player()
+	var err := ""
+	if screen == null or not screen.playing or au.screen_music() != "music/loop_b":
+		err = "a música da tela deveria tocar"
+	elif not story.stream_paused or _vol(au, &"music") != 0.0:
+		err = "a música da história fica suspensa sob a da tela"
+	elif au.snapshot().get("music", {}).get("asset", "") != "music/loop_a":
+		err = "o save guarda a música da história, não a da tela: %s" % au.snapshot()
+	elif saves.count_calls(&"mark_asset_seen") != seen:
+		err = "música de tela não desbloqueia a galeria (RT §5.2)"
+	au.play_screen_music("music/loop_b")
+	if err.is_empty() and au.screen_music_node().main_player() != screen:
+		err = "pedir a mesma música de tela não a recomeça"
+	au.stop_screen_music()
+	au.step(0.5)
+	if err.is_empty() and (au.channel_node(&"music").main_player() != story or story.stream_paused or not _approx(_vol(au, &"music"), 1.0)):
+		err = "ao fechar a tela a música da história segue de onde parou"
+	if err.is_empty() and au.screen_music_node().is_active():
+		err = "a música da tela deveria parar"
+	# Carregar um save com a tela aberta: a música do save espera a tela fechar.
+	au.play_screen_music("music/loop_b")
+	au.step(0.5)
+	au.restore({"music": {"asset": "music/loop_a", "loop": true}})
+	if err.is_empty() and not au.channel_node(&"music").main_player().stream_paused:
+		err = "a música do save não toca por baixo da da tela"
+	au.stop_screen_music()
+	au.step(0.5)
+	if err.is_empty() and (au.channel_node(&"music").main_player().stream_paused or not _approx(_vol(au, &"music"), 1.0)):
+		err = "a música do save toca quando a tela fecha"
+	# Faixa sem laço (galeria): avisa quando acaba.
+	var ended := [0]
+	au.screen_music_finished.connect(func() -> void: ended[0] += 1)
+	au.play_screen_music("music/loop_b", false)
+	au.screen_music_node().main_player().finished.emit()
+	if err.is_empty() and (ended[0] != 1 or not au.screen_music().is_empty()):
+		err = "o fim da faixa sem laço deveria sair por screen_music_finished"
+	_teardown(ctx)
+	return err
+
+
+func test_pausa_abaixa_a_musica_e_segura_a_voz() -> String:
+	var ctx := _setup("dialogue", true, {"volume.master": 1.0, "volume.music": 1.0, "volume.ambient": 1.0})
+	var au: VNRuntimeAudioManager = ctx.au
+	au.run_audio_node({"id": "a", "action": "play", "channel": "music", "asset": "music/loop_a"})
+	au.run_audio_node({"id": "b", "action": "play", "channel": "ambient", "asset": "music/loop_b"})
+	au.run_audio_node({"id": "c", "action": "play", "channel": "sfx", "asset": "sfx/chime", "loop": true})
+	var voice := au.play("voice/probe_001", &"voice")
+	var alarm := au.channel_node(&"sfx").main_player()
+	au.set_story_paused(true)
+	au.step(0.5)
+	var click := au.play("sfx/click")
+	var err := ""
+	if not _approx(_vol(au, &"music"), 0.5) or not _approx(_vol(au, &"ambient"), 0.5):
+		err = "na pausa música e ambiente seguem com volume reduzido: %f / %f" % [_vol(au, &"music"), _vol(au, &"ambient")]
+	elif au.channel_node(&"music").main_player().stream_paused:
+		err = "a música não para na pausa"
+	elif not voice.stream_paused or not alarm.stream_paused:
+		err = "a voz e o efeito em laço param na pausa"
+	elif click.stream_paused:
+		err = "o clique do menu toca na pausa"
+	au.set_story_paused(false)
+	au.step(0.5)
+	if err.is_empty() and (voice.stream_paused or alarm.stream_paused or not _approx(_vol(au, &"music"), 1.0)):
+		err = "ao retomar, tudo volta"
+	if err.is_empty() and au.channel_node(&"voice").players() != ([voice] as Array[AudioStreamPlayer]):
+		err = "a voz retoma no mesmo player"
+	_teardown(ctx)
+	return err
+
+
+func test_som_a_espera_do_arquivo() -> String:
+	var ctx := _setup("dialogue", true, {"volume.master": 1.0, "volume.music": 1.0})
+	var au: VNRuntimeAudioManager = ctx.au
+	var fa: FakeAssets = ctx.m.assets
+	var kept := fa.resources.duplicate()
+	fa.resources.clear()
+	var err := ""
+	# O fade de entrada começa quando o arquivo chega.
+	au.run_audio_node({"id": "a", "action": "play", "channel": "music", "asset": "music/loop_a", "fade": 2.0})
+	au.step(1.0)
+	fa.resources["music/loop_a"] = kept["music/loop_a"]
+	fa.asset_ready.emit("music/loop_a")
+	if not _approx(_vol(au, &"music"), 0.0):
+		err = "o fade pedido começa em silêncio quando o arquivo chega"
+	au.step(1.0)
+	if err.is_empty() and not _approx(_vol(au, &"music"), 0.5):
+		err = "meio do fade: %f" % _vol(au, &"music")
+	# A voz de uma fala que já passou não toca depois.
+	var ended := [0]
+	var old := au.play("voice/probe_001", &"voice")
+	au.stop_sound(old)
+	var next := au.play("voice/probe_001", &"voice")
+	fa.resources["voice/probe_001"] = kept["voice/probe_001"]
+	fa.asset_ready.emit("voice/probe_001")
+	if err.is_empty() and (au.channel_node(&"voice").players() != ([next] as Array[AudioStreamPlayer]) or not next.playing):
+		err = "só a voz que ainda vale toca quando o arquivo chega"
+	# O arquivo que falha encerra o som, para o modo automático não esperar para sempre.
+	var broken := au.play("sfx/click")
+	broken.finished.connect(func() -> void: ended[0] += 1)
+	fa.asset_failed.emit("sfx/click", "404")
+	if err.is_empty() and (ended[0] != 1 or au.channel_node(&"sfx").has_sound(broken)):
+		err = "a falha de leitura deveria encerrar o som com finished"
+	_teardown(ctx)
+	return err
+
+
+func test_arquivo_trocado_recomeca() -> String:
+	var ctx := _setup()
+	var au: VNRuntimeAudioManager = ctx.au
+	var fa: FakeAssets = ctx.m.assets
+	au.run_audio_node({"id": "a", "action": "play", "channel": "music", "asset": "music/loop_a"})
+	var before := au.channel_node(&"music").main_player()
+	fa.asset_changed.emit("music/loop_a")
+	var err := ""
+	if au.channel_node(&"music").main_player() != before:
+		err = "sem arquivo novo a música não recomeça"
+	fa.resources["music/loop_a"] = fa.resources["music/loop_b"]
+	fa.asset_changed.emit("music/loop_a")
+	var c := au.channel_node(&"music")
+	if err.is_empty() and (c.main_player() == before or c.source_of(c.main_player()) != fa.resources["music/loop_b"]):
+		err = "o arquivo trocado no Preview toca no lugar do antigo"
+	if err.is_empty() and c.players().size() != 1:
+		err = "o som antigo deveria parar"
+	_teardown(ctx)
+	return err
+
+
+func test_wav_em_laco_sem_pontos() -> String:
+	var ctx := _setup()
+	var au: VNRuntimeAudioManager = ctx.au
+	var fa: FakeAssets = ctx.m.assets
+	var src := (fa.resources["sfx/click"] as AudioStreamWAV).duplicate() as AudioStreamWAV
+	src.loop_mode = AudioStreamWAV.LOOP_DISABLED
+	src.loop_begin = 0
+	src.loop_end = 0
+	fa.resources["music/loop_a"] = src
+	au.run_audio_node({"id": "a", "action": "play", "channel": "music", "asset": "music/loop_a"})
+	var w := au.channel_node(&"music").main_player().stream as AudioStreamWAV
+	var ok := w.loop_mode == AudioStreamWAV.LOOP_FORWARD and w.loop_begin == 0 and w.loop_end == roundi(src.get_length() * src.mix_rate)
+	_teardown(ctx)
+	return "" if ok and src.loop_mode == AudioStreamWAV.LOOP_DISABLED else "WAV sem pontos repete inteiro, sem mexer no original"

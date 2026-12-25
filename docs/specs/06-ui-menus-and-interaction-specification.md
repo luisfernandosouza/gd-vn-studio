@@ -74,7 +74,7 @@ Um preset é um projeto parcial, no mesmo formato e validado pelos mesmos schema
 |---|---|
 | `kind` | `title`, `pause`, `save`, `load`, `settings`, `gallery`, `credits`, `hud` ou `custom` |
 | `set` | Cenário composto ao fundo (§5); ou `background` (um asset só) |
-| `music` | Música da tela; ausente = continua a atual (na pausa, a música da cena segue com volume reduzido) |
+| `music` | Música da tela, em laço; ausente = continua a atual (na pausa, a música da cena segue com volume reduzido). Enquanto ela toca, a da história fica suspensa; ao fechar a tela volta a música da tela de baixo ou, sem nenhuma, a da história, de onde parou. Não entra no save |
 | `transition` | Transição ao abrir e fechar |
 | `modal` | Só telas `custom`: abre por cima da tela atual (padrão `true`) ou a substitui |
 | `focus_start` | Elemento com foco inicial no teclado/gamepad |
@@ -110,7 +110,7 @@ Todo elemento tem `id` (legível, único na tela), `type` e uma **posição**:
 | `toggle` | Liga/desliga ligado a uma configuração | `bind` |
 | `select` | Lista de opções ligada a uma configuração | `bind`, `options` (ausente = opções do próprio `bind`) |
 | `slot_grid` | Grade de slots de save | `mode` (`save`/`load`), `columns`, `rows`, `slot_style`. Com o modo stream ligado, miniaturas `thumbnail_sensitive` aparecem como `content_filter.placeholder` (RT §8.5) |
-| `gallery_grid` | Grade da galeria | `source` (`endings`, `images`, `music`), `columns`, `locked_asset`. A seção de `source` tem de estar em `project.json → gallery.sections` (U012, Data Model §10.5). `endings` lista `project.json → endings`; `images` e `music` listam os assets com `gallery: true` em `assets.json` (`images`: imagens e cenários; `music`: músicas), na ordem de `gallery_order` e depois do id. Itens ainda não vistos (`profile.seen_assets`, RT §5.2) aparecem com `locked_asset` e o texto `runtime/gallery/locked`. Com o modo stream ligado (§8), cada item mostra a substituta de `censored.replace_with`; um item com `censored.hide` aparece com o placeholder e o texto `runtime/content_filter/hidden`. Ver a versão censurada desbloqueia o item (RT §5.2) |
+| `gallery_grid` | Grade da galeria (uma música escolhida toca no lugar da que tocava; escolhida de novo, ou ao sair da tela, para) | `source` (`endings`, `images`, `music`), `columns`, `locked_asset`. A seção de `source` tem de estar em `project.json → gallery.sections` (U012, Data Model §10.5). `endings` lista `project.json → endings`; `images` e `music` listam os assets com `gallery: true` em `assets.json` (`images`: imagens e cenários; `music`: músicas), na ordem de `gallery_order` e depois do id. Itens ainda não vistos (`profile.seen_assets`, RT §5.2) aparecem com `locked_asset` e o texto `runtime/gallery/locked`. Com o modo stream ligado (§8), cada item mostra a substituta de `censored.replace_with`; um item com `censored.hide` aparece com o placeholder e o texto `runtime/content_filter/hidden`. Ver a versão censurada desbloqueia o item (RT §5.2) |
 | `backlog_list` | Histórico de falas | `max_items` |
 | `container` | Agrupa e alinha elementos | `layout` (`row`, `column`, `grid`), `spacing`, `children` |
 | `records_list` | Quadro de recordes de um minijogo (Plugin SDK §9.1) | `board` (`<namespace>.<quadro>`), `max_items`, `empty_text` |

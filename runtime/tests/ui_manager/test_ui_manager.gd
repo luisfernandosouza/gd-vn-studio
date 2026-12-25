@@ -59,7 +59,7 @@ func _initialize() -> void:
 
 func _main() -> void:
 	for t in [
-		"contrato", "titulo_condicoes", "titulo_novo_jogo", "titulo_musica_some_ao_iniciar", "titulo_carregar_mantem_musica_do_save", "titulo_continuar", "titulo_foco_teclado",
+		"contrato", "titulo_condicoes", "titulo_novo_jogo", "titulo_musica_some_ao_iniciar", "titulo_carregar_mantem_musica_do_save", "musica_da_pilha_de_telas", "galeria_uma_faixa_por_vez", "titulo_continuar", "titulo_foco_teclado",
 		"titulo_on_open_set", "titulo_set_composto", "asset_assincrono_refaz_tela", "titulo_sair_confirma", "pilha_e_voltar", "settings_controles",
 		"settings_arquivo_invalido", "settings_sobrevivem_reinicio", "settings_legado_fullscreen",
 		"fps_novel_e_atividade", "settings_traducao", "nome_do_idioma", "rotulo_do_slider_com_contorno", "credits_licencas", "extras_modo_livre",
@@ -233,19 +233,19 @@ func test_titulo_novo_jogo() -> String:
 
 
 func test_titulo_musica_some_ao_iniciar() -> String:
-	# #403: a música do título tem de ser a música rastreada do canal (um novo
-	# nó de música a substitui) e não pode sobrar ao entrar no jogo.
+	# #403: a música do título é música de tela (não toca junto com a da história) e
+	# não pode sobrar ao entrar no jogo.
 	var r := _setup()
 	var m: VNModules = r[0]
 	var a: FakeAudioManager = m.audio
 	_to_title(m)
-	if not a.playing.has(VNAudioManager.MUSIC):
-		return "o título deveria tocar a música no canal rastreado (run_audio_node), não como som avulso"
+	if a.screen_music() != "music/waves" or a.count_calls(&"play") != 0:
+		return "o título deveria tocar a música dele como música de tela: %s" % [a.calls]
 	var e := _click(r[1], "btn_new_game")
 	if not e.is_empty():
 		return e
-	if a.playing.has(VNAudioManager.MUSIC):
-		return "a música do título deveria parar ao iniciar o jogo: %s" % a.playing
+	if not a.screen_music().is_empty():
+		return "a música do título deveria parar ao iniciar o jogo: %s" % a.screen_music()
 	return ""
 
 
@@ -257,7 +257,66 @@ func test_titulo_carregar_mantem_musica_do_save() -> String:
 	_to_title(m)
 	a.restore({"music": {"asset": "bgm/historia", "loop": true}})
 	(m.engine as FakeNarrativeEngine).set_phase(VNPhase.LOAD_GAME)
+	if not a.screen_music().is_empty():
+		return "a música do título deveria parar ao carregar"
 	return "" if a.playing.has(VNAudioManager.MUSIC) else "carregar do título calou a música do save"
+
+
+func test_musica_da_pilha_de_telas() -> String:
+	# UI Spec §3: vale a música da tela mais alta que tem uma; ao fechar, volta a de baixo.
+	var r := _setup({
+		"com": {"id": "com", "kind": "custom", "music": "music/outra", "elements": []},
+		"sem": {"id": "sem", "kind": "custom", "elements": []},
+	})
+	var m: VNModules = r[0]
+	var ui: VNRuntimeUIManager = r[1]
+	var a: FakeAudioManager = m.audio
+	_to_title(m)
+	ui.open_screen("sem")
+	if a.screen_music() != "music/waves":
+		return "tela sem música continua com a atual: %s" % a.screen_music()
+	ui.open_screen("com")
+	if a.screen_music() != "music/outra":
+		return "a tela com música toca a dela: %s" % a.screen_music()
+	ui.close_screen()
+	if a.screen_music() != "music/waves":
+		return "ao fechar a tela a música de baixo deveria voltar: %s" % a.screen_music()
+	# Durante o jogo: fechar a última tela devolve a música da história.
+	ui.close_screen()
+	(m.engine as FakeNarrativeEngine).set_phase(VNPhase.NEW_GAME)
+	(m.engine as FakeNarrativeEngine).set_phase(VNPhase.SCENE_RUNNING)
+	a.run_audio_node({"action": "play", "channel": "music", "asset": "bgm/historia"})
+	ui.open_screen("com")
+	if a.screen_music() != "music/outra" or a.playing[VNAudioManager.MUSIC].asset != "bgm/historia":
+		return "a tela não mexe na música da história: %s" % a.playing
+	ui.close_screen()
+	return "" if a.screen_music().is_empty() else "a música da tela deveria parar ao fechar"
+
+
+func test_galeria_uma_faixa_por_vez() -> String:
+	var r := _setup({"gal": {"id": "gal", "kind": "gallery", "elements": []}})
+	var m: VNModules = r[0]
+	var ui: VNRuntimeUIManager = r[1]
+	var a: FakeAudioManager = m.audio
+	_to_title(m)
+	ui.open_screen("gal")
+	var s := ui.get_screen("gal")
+	for asset in ["bgm/um", "bgm/dois"]:
+		ui.gallery_pressed(s, {"id": asset, "kind": "music", "asset": asset, "unlocked": true})
+		if a.screen_music() != asset:
+			return "a faixa escolhida toca no lugar da anterior: %s" % a.screen_music()
+	if a.count_calls(&"play") != 0:
+		return "a galeria não toca faixas como som avulso, umas por cima das outras"
+	ui.gallery_pressed(s, {"id": "bgm/dois", "kind": "music", "asset": "bgm/dois", "unlocked": true})
+	if a.screen_music() != "music/waves":
+		return "escolher de novo a mesma faixa a para: %s" % a.screen_music()
+	ui.gallery_pressed(s, {"id": "bgm/um", "kind": "music", "asset": "bgm/um", "unlocked": true})
+	a.screen_music_finished.emit()
+	if a.screen_music() != "music/waves":
+		return "no fim da faixa a música da tela volta: %s" % a.screen_music()
+	ui.gallery_pressed(s, {"id": "bgm/um", "kind": "music", "asset": "bgm/um", "unlocked": true})
+	ui.close_screen()
+	return "" if a.screen_music() == "music/waves" else "sair da galeria para a faixa: %s" % a.screen_music()
 
 
 func test_titulo_continuar() -> String:

@@ -19,10 +19,15 @@ extends VNModule
 ## já no idioma atual; vazio apaga. Só com [code]subtitles[/code] ligado.
 signal caption_changed(channel: StringName, text: String)
 
+## A música de tela sem laço chegou ao fim (uma faixa da galeria).
+signal screen_music_finished()
+
 const MUSIC := &"music"
 const AMBIENT := &"ambient"
 const SFX := &"sfx"
 const VOICE := &"voice"
+## Volume geral ([code]volume.master[/code]), aceito por [method set_channel_volume].
+const MASTER := &"master"
 const CHANNELS: Array[StringName] = [MUSIC, AMBIENT, SFX, VOICE]
 
 
@@ -42,7 +47,29 @@ func module_id() -> StringName:
 ## stream) ou um caminho [code]res://vn_plugins/<ns>/…[/code] do plugin. O
 ## volume do canal se aplica por cima de [param volume]. Devolve o player
 ## (o [code]VNSound[/code] do SDK o envolve), ou [code]null[/code] se o som não toca.
+## No painel do Preview o player pode vir antes do arquivo e tocar quando ele chega.
 @abstract func play(asset: String, channel: StringName = SFX, volume: float = 1.0) -> AudioStreamPlayer
+
+## Para um som devolvido por [method play] e libera o player, também se ele
+## ainda espera o arquivo.
+@abstract func stop_sound(player: AudioStreamPlayer, fade: float = 0.0) -> void
+
+## Música de uma tela (UI Spec §3, [code]music[/code]) ou faixa ouvida na
+## galeria. A da história fica suspensa enquanto ela toca e depois segue de onde
+## parou. Não entra no save nem desbloqueia a galeria (RT §5.2). Pedir a que já
+## toca não a recomeça.
+@abstract func play_screen_music(asset: String, loop: bool = true) -> void
+
+## Para a música da tela; a da história volta.
+@abstract func stop_screen_music(fade: float = 0.3) -> void
+
+## O asset da música de tela, ou vazio.
+@abstract func screen_music() -> String
+
+## A história pausou ou retomou ([method VNNarrativeEngine.set_paused]): na
+## pausa a música e o ambiente seguem com volume reduzido (UI Spec §3) e a voz e
+## o efeito em laço param até a volta.
+@abstract func set_story_paused(paused: bool) -> void
 
 ## Para um canal, com fade em segundos.
 @abstract func stop_channel(channel: StringName, fade: float = 0.0) -> void
@@ -50,7 +77,8 @@ func module_id() -> StringName:
 ## Para todos os canais.
 @abstract func stop_all(fade: float = 0.0) -> void
 
-## Volume do canal, linear de 0 a 1 (configurações do jogador).
+## Volume do canal, linear de 0 a 1 (configurações do jogador). Aceita também
+## [constant MASTER], o geral.
 @abstract func set_channel_volume(channel: StringName, volume: float) -> void
 @abstract func get_channel_volume(channel: StringName) -> float
 

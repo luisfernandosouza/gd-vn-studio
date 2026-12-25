@@ -12,7 +12,7 @@ extends VNAudioManager
 ## regra de base do modo stream (RT §5.5). Um [code]play[/code] de
 ## [constant VOICE] sem laço também substitui a voz anterior, mas não vai para o
 ## save. Um [code]play[/code] de [constant SFX] sem laço é avulso: se sobrepõe
-## aos outros efeitos. [code]loop[/code] ausente vale [code]true[/code] em
+## aos outros efeitos e ao efeito em laço, que segue tocando. [code]loop[/code] ausente vale [code]true[/code] em
 ## música e ambiente e [code]false[/code] em efeitos e voz (DM §8);
 ## [code]fade[/code] em [code]stop[/code] é a duração do fade de saída.
 ##
@@ -21,7 +21,17 @@ extends VNAudioManager
 ## lidos do UI Manager ([method VNUIManager.get_setting]) e atualizados na hora
 ## por [signal VNUIManager.setting_changed]. Sem valor do jogador valem os
 ## padrões da UI Spec §8 (0,8; voz 1,0). [method set_channel_volume] também
-## aceita [constant MASTER].
+## aceita [constant MASTER]. O volume geral vai uma vez só, no bus Master, e por
+## isso vale também para os vídeos dos cenários e os players dos plugins; os
+## canais cuidam do resto.
+##
+## [b]Telas e pausa.[/b] A música de uma tela ([method play_screen_music]) toca
+## num player à parte: enquanto ela dura, a música da história fica suspensa e
+## depois segue de onde parou. Ela não entra no save nem em
+## [code]profile.seen_assets[/code] (RT §5.2). Com a história pausada
+## ([method set_story_paused]) música e ambiente ficam em
+## [constant PAUSED_LEVEL] (UI Spec §3), e a voz e o efeito em laço param e
+## retomam do mesmo ponto.
 ##
 ## [b]Legendas.[/b] Com [code]subtitles[/code] ligado, a legenda de um nó
 ## [code]audio[/code] aparece no [VNCaptionView] e sai por
@@ -52,8 +62,8 @@ extends VNAudioManager
 ## Specs: RT §5.2, §5.5, §8.2, §8.3 passo 7; DM §8 (nó [code]audio[/code]), §9,
 ## §10.4; Req §12; UI Spec §4 ([code]play_sfx[/code]), §8; Plugin SDK §5.6.
 
-## Volume geral ([code]volume.master[/code]), aceito por [method set_channel_volume].
-const MASTER := &"master"
+## Nível da música e do ambiente com a história pausada (UI Spec §3).
+const PAUSED_LEVEL := 0.5
 ## Fade curto da troca de modo stream e da restauração de um save (RT §5.5).
 const SHORT_FADE := 0.3
 ## Tempo mínimo na tela da legenda de um som sem laço.
@@ -80,12 +90,14 @@ var _captions: Dictionary = {}           # canal → { path, source, censored, a
 var _shown: Dictionary = {}              # canal → legenda mostrada
 var _ui_connected: VNUIManager = null
 var _assets_connected: Object = null
-## Painel (assets em modo URL): sons pedidos antes de o arquivo chegar (issue #285).
-var _awaiting: Dictionary = {}           # canal → id do som que o canal rastreado espera
-var _awaiting_once: Array = []           # [{ id, channel, volume, fade }] sons avulsos esperando
+## Painel (assets em modo URL): players reservados à espera do arquivo (issue #285).
+var _waiting: Array = []                 # [{ id, channel: VNAudioChannel, player }]
+var _screen_music: Dictionary = {}       # { asset, loop } da tela, ou vazio
+var _story_paused: bool = false
 
 var _root: Node = null
 var _channels: Dictionary = {}           # canal → VNAudioChannel
+var _screen: VNAudioChannel = null       # a música da tela
 var _view: VNCaptionView = null
 
 
@@ -123,14 +135,19 @@ func attach(parent: Node) -> void:
 		c.main_finished.connect(_on_main_finished.bind(ch))
 		_channels[ch] = c
 		_root.add_child(c)
+	_screen = VNAudioChannel.new(&"screen_music")
+	_screen.main_finished.connect(_on_screen_music_finished)
+	_root.add_child(_screen)
 	_view = VNCaptionView.new()
 	_root.add_child(_view)
 	parent.add_child(_root)
 	_connect_assets()
 	_apply_volumes()
 	_playing.clear()
+	_apply_levels(0.0)
 	for ch in _state:
 		_sync_channel(ch, 0.0)
+	_sync_screen_music(0.0)
 	for ch in _shown:
 		_view.set_caption(ch, _shown[ch])
 
@@ -142,10 +159,10 @@ func detach() -> void:
 		_root.free()
 	_root = null
 	_channels.clear()
+	_screen = null
 	_view = null
 	_playing.clear()
-	_awaiting.clear()
-	_awaiting_once.clear()
+	_waiting.clear()
 
 
 ## O [VNAudioChannel] do canal (depois de [method attach]).
@@ -208,18 +225,21 @@ func run_audio_node(node: Dictionary) -> void:
 		_state[ch] = entry
 		_sync_channel(ch, fade, true)
 	else:
-		_state.erase(ch)
-		_playing.erase(ch)
+		if ch != SFX:   # a voz nova toma o canal; o efeito avulso toca por cima do efeito em laço
+			_state.erase(ch)
+			_playing.erase(ch)
 		var c := channel_node(ch)
 		if c != null:
 			var id := _resolve(asset)
 			var stream := _load_stream(id)
-			if stream == null and _is_pending(id):
-				_awaiting_once.append({"id": id, "channel": ch, "volume": volume, "fade": fade})
-			elif ch == SFX:
-				c.play_one_shot(stream, volume)
+			var waiting := stream == null and _is_pending(id)
+			var p: AudioStreamPlayer
+			if ch == SFX:
+				p = c.play_one_shot(stream, volume, waiting)
 			else:
-				c.play_main(stream, false, volume, fade)
+				p = c.play_main(stream, false, volume, fade, waiting)
+			if waiting:
+				_wait_for(id, c, p)
 
 	if (ch == MUSIC or ch == AMBIENT) and _asset_type(asset) == "audio_music":
 		_mark_seen(asset)
@@ -231,6 +251,8 @@ func run_audio_node(node: Dictionary) -> void:
 ## apaga a anterior.
 func _set_caption_from_node(ch: StringName, node: Dictionary, asset: String, tracked: bool) -> void:
 	if not node.has("caption") and not node.has("censored_caption"):
+		if not tracked and _state.has(ch):
+			return   # efeito avulso sem legenda não apaga a do efeito em laço
 		_captions.erase(ch)
 		_refresh_caption(ch)
 		return
@@ -265,18 +287,103 @@ func play(asset: String, channel: StringName = SFX, volume: float = 1.0) -> Audi
 			return null
 		stream = _load_stream(id)
 		if stream == null and _is_pending(id):
-			_awaiting_once.append({"id": id, "channel": channel, "volume": volume, "fade": 0.0})
-			return null
+			var p := c.play_one_shot(null, volume, true)
+			_wait_for(id, c, p)
+			return p
 	if stream == null:
 		push_warning("Audio: som '%s' não encontrado." % asset)
 		return null
 	return c.play_one_shot(stream, volume)
 
 
+func stop_sound(player: AudioStreamPlayer, fade: float = 0.0) -> void:
+	if not is_instance_valid(player):
+		return
+	var c := player.get_parent() as VNAudioChannel
+	if c != null:
+		c.stop_sound(player, fade)
+	else:
+		player.stop()
+
+
+# --- Música das telas -------------------------------------------------------
+
+func play_screen_music(asset: String, loop: bool = true) -> void:
+	if asset.is_empty():
+		stop_screen_music()
+		return
+	if _screen_music.get("asset") == asset and _screen_music.get("loop") == loop:
+		return
+	var over := not _screen_music.is_empty() or _state.has(MUSIC)
+	_screen_music = {"asset": asset, "loop": loop}
+	_apply_levels(SHORT_FADE)
+	_sync_screen_music(SHORT_FADE if over else 0.0)
+
+
+func stop_screen_music(fade: float = SHORT_FADE) -> void:
+	if _screen_music.is_empty():
+		return
+	_screen_music = {}
+	_sync_screen_music(fade)
+	_apply_levels(fade)
+
+
+func screen_music() -> String:
+	return String(_screen_music.get("asset", ""))
+
+
+## O [VNAudioChannel] da música de tela (depois de [method attach]).
+func screen_music_node() -> VNAudioChannel:
+	return _screen
+
+
+func _sync_screen_music(fade: float) -> void:
+	if _screen == null:
+		return
+	var id := _resolve(screen_music())
+	if id.is_empty():
+		_screen.stop_main(fade)
+		return
+	var stream := _load_stream(id)
+	var waiting := stream == null and _is_pending(id)
+	if stream == null and not waiting:
+		push_warning("Audio: som '%s' não encontrado." % id)
+	var p := _screen.play_main(stream, bool(_screen_music.loop), 1.0, fade, waiting)
+	if waiting:
+		_wait_for(id, _screen, p)
+
+
+func _on_screen_music_finished() -> void:
+	if _screen_music.is_empty():
+		return
+	_screen_music = {}
+	_apply_levels(SHORT_FADE)
+	screen_music_finished.emit()
+
+
+# --- Pausa ------------------------------------------------------------------
+
+func set_story_paused(paused: bool) -> void:
+	if paused == _story_paused:
+		return
+	_story_paused = paused
+	_apply_levels(SHORT_FADE)
+	if channel_node(VOICE) != null:
+		channel_node(VOICE).hold(paused)
+		channel_node(SFX).hold(paused, true)
+
+
+## Música da história: suspensa sob a música de uma tela, mais baixa na pausa.
+func _apply_levels(fade: float) -> void:
+	if _channels.is_empty():
+		return
+	var base := PAUSED_LEVEL if _story_paused else 1.0
+	channel_node(MUSIC).set_level(0.0 if not _screen_music.is_empty() else base, fade)
+	channel_node(AMBIENT).set_level(base, fade)
+
+
 func stop_channel(channel: StringName, fade: float = 0.0) -> void:
 	_state.erase(channel)
-	_awaiting.erase(channel)
-	_awaiting_once = _awaiting_once.filter(func(w: Dictionary) -> bool: return w.channel != channel)
 	_playing.erase(channel)
 	var c := channel_node(channel)
 	if c != null:
@@ -334,9 +441,13 @@ func _on_setting_changed(setting: StringName, value: Variant) -> void:
 
 
 func _apply_volumes() -> void:
-	var master := float(_volumes.get(MASTER, 1.0))
 	for ch: StringName in _channels:
-		(_channels[ch] as VNAudioChannel).player_volume = master * float(_volumes.get(ch, 1.0))
+		(_channels[ch] as VNAudioChannel).player_volume = float(_volumes.get(ch, 1.0))
+	if _screen == null:
+		return   # sem attach nada toca, e o bus Master é de quem toca
+	_screen.player_volume = float(_volumes.get(MUSIC, 1.0))
+	var master := float(_volumes.get(MASTER, 1.0))
+	AudioServer.set_bus_volume_db(0, linear_to_db(master) if master > 0.0001 else VNAudioChannel.SILENCE_DB)
 
 
 # --- Save -------------------------------------------------------------------
@@ -355,8 +466,6 @@ func restore(audio: Dictionary) -> void:
 			c.stop_all(0.0)
 	_state.clear()
 	_playing.clear()
-	_awaiting.clear()
-	_awaiting_once.clear()
 	_captions.clear()
 	for key in audio:
 		var ch := StringName(String(key))
@@ -395,6 +504,8 @@ func set_content_filter(enabled: bool) -> void:
 	_content_filter = enabled
 	for ch in _state.keys():
 		_sync_channel(ch, SHORT_FADE)
+	if not _screen_music.is_empty():
+		_sync_screen_music(SHORT_FADE)
 	_refresh_captions()
 
 
@@ -409,6 +520,8 @@ func is_content_filter_enabled() -> bool:
 func step(delta: float) -> void:
 	for c: VNAudioChannel in _channels.values():
 		c.step(delta)
+	if _screen != null:
+		_screen.step(delta)
 	for ch: StringName in _captions.keys():
 		var cap: Dictionary = _captions[ch]
 		if float(cap.remaining) < 0.0:
@@ -444,16 +557,12 @@ func _sync_channel(ch: StringName, fade: float, force: bool = false) -> void:
 		c.stop_main(fade)
 	else:
 		var stream := _load_stream(id)
-		if stream == null:
-			_awaiting.erase(ch)
-			if _is_pending(id):
-				_awaiting[ch] = id   # toca quando o arquivo chegar (asset_ready)
-			else:
-				push_warning("Audio: som '%s' não encontrado." % id)
-			c.stop_main(fade)
-		else:
-			_awaiting.erase(ch)
-			c.play_main(stream, bool(e.loop), float(e.volume), fade)
+		var waiting := stream == null and _is_pending(id)
+		if stream == null and not waiting:
+			push_warning("Audio: som '%s' não encontrado." % id)
+		var p := c.play_main(stream, bool(e.loop), float(e.volume), fade, waiting)
+		if waiting:
+			_wait_for(id, c, p)   # toca quando o arquivo chegar (asset_ready)
 
 
 ## A entrada que vale no modo atual: a do passo, a base (passo [code]censor[/code]
@@ -505,7 +614,12 @@ func _load_stream(asset_id: String) -> AudioStream:
 ## Painel: o Assets em modo URL devolve [code]null[/code] no primeiro pedido e
 ## emite [signal VNAssets.asset_ready] quando o arquivo chega (issue #285).
 func _is_pending(asset_id: String) -> bool:
-	return not asset_id.is_empty() and modules() != null and modules().assets != null and modules().assets.has_asset(asset_id)
+	return not asset_id.is_empty() and modules() != null and modules().assets != null and modules().assets.is_pending(asset_id)
+
+
+func _wait_for(asset_id: String, channel: VNAudioChannel, player: AudioStreamPlayer) -> void:
+	_waiting = _waiting.filter(func(w: Dictionary) -> bool: return w.channel.is_waiting(w.player))
+	_waiting.append({"id": asset_id, "channel": channel, "player": player})
 
 
 func _connect_assets() -> void:
@@ -516,42 +630,56 @@ func _connect_assets() -> void:
 		var old := _assets_connected as VNAssets
 		if old.asset_ready.is_connected(_on_asset_arrived):
 			old.asset_ready.disconnect(_on_asset_arrived)
-		if old.asset_changed.is_connected(_on_asset_arrived):
-			old.asset_changed.disconnect(_on_asset_arrived)
+		if old.asset_changed.is_connected(_on_asset_changed):
+			old.asset_changed.disconnect(_on_asset_changed)
 		if old.asset_failed.is_connected(_on_asset_failed):
 			old.asset_failed.disconnect(_on_asset_failed)
 	_assets_connected = m.assets
 	m.assets.asset_ready.connect(_on_asset_arrived)
-	m.assets.asset_changed.connect(_on_asset_arrived)
+	m.assets.asset_changed.connect(_on_asset_changed)
 	m.assets.asset_failed.connect(_on_asset_failed)
 
 
-## O arquivo chegou (ou foi trocado): toca o que estava esperando por ele.
+## O arquivo chegou: toca quem esperava por ele. Quem foi parado ou substituído
+## enquanto isso já não está no canal e fica de fora.
 func _on_asset_arrived(asset_id: String) -> void:
-	for ch in _awaiting.keys():
-		if _awaiting[ch] == asset_id:
-			_awaiting.erase(ch)
-			_sync_channel(ch, 0.0, true)
-	var waiting := _awaiting_once.filter(func(w: Dictionary) -> bool: return w.id == asset_id)
-	if waiting.is_empty():
-		return
-	_awaiting_once = _awaiting_once.filter(func(w: Dictionary) -> bool: return w.id != asset_id)
-	var stream := _load_stream(asset_id)
-	for w: Dictionary in waiting:
-		var c := channel_node(w.channel)
-		if c == null or stream == null:
-			continue
-		if w.channel == SFX:
-			c.play_one_shot(stream, w.volume)
-		else:
-			c.play_main(stream, false, w.volume, w.fade)
+	_settle(asset_id, _load_stream(asset_id))
 
 
 func _on_asset_failed(asset_id: String, _message: String) -> void:
-	for ch in _awaiting.keys():
-		if _awaiting[ch] == asset_id:
-			_awaiting.erase(ch)
-	_awaiting_once = _awaiting_once.filter(func(w: Dictionary) -> bool: return w.id != asset_id)
+	_settle(asset_id, null)
+
+
+func _settle(asset_id: String, stream: AudioStream) -> void:
+	var due := _waiting.filter(func(w: Dictionary) -> bool: return w.id == asset_id)
+	_waiting = _waiting.filter(func(w: Dictionary) -> bool: return w.id != asset_id)
+	for w: Dictionary in due:
+		if is_instance_valid(w.channel) and is_instance_valid(w.player):
+			(w.channel as VNAudioChannel).fulfill(w.player, stream)
+	if stream == null:
+		return
+	# A legenda de um som sem laço dura o que ele dura, e só agora se sabe quanto.
+	for ch: StringName in _captions:
+		var cap: Dictionary = _captions[ch]
+		if float(cap.remaining) >= 0.0 and not due.is_empty() and _resolve(String(cap.asset)) == asset_id:
+			cap.remaining = maxf(stream.get_length(), CAPTION_MIN_SECONDS)
+
+
+## O autor trocou o arquivo com o jogo aberto no Preview: o som do canal e a
+## música de tela que usam esse asset recomeçam com o arquivo novo. Os avulsos
+## terminam com o antigo.
+func _on_asset_changed(asset_id: String) -> void:
+	var stream := _load_stream(asset_id)
+	for ch: StringName in _state.keys():
+		var e: Variant = _audible_entry(ch)
+		if e != null and _resolve(String(e.asset)) == asset_id and _is_stale(channel_node(ch), stream):
+			_sync_channel(ch, 0.0, true)
+	if _resolve(screen_music()) == asset_id and _is_stale(_screen, stream):
+		_sync_screen_music(0.0)
+
+
+static func _is_stale(c: VNAudioChannel, stream: AudioStream) -> bool:
+	return c != null and (c.main_player() == null or c.source_of(c.main_player()) != stream)
 
 
 func _stream_length(asset_id: String) -> float:

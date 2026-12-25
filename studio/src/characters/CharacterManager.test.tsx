@@ -52,6 +52,26 @@ describe('CharacterManager (M6-08)', () => {
     await closeDocumentSession();
   });
 
+  it('som da fala: lista efeitos e vozes, grava voice.blip e tira', async () => {
+    const { store } = await setup();
+    store.applyEdit(
+      [
+        { op: 'add', path: '/assets/sfx~1fala', value: { path: 'audio/fala.wav', type: 'audio_sfx' } },
+        { op: 'add', path: '/assets/music~1tema', value: { path: 'audio/tema.ogg', type: 'audio_music' } },
+      ],
+      { label: 'sons' },
+    );
+    store.applyEdit(createCharacter.build(store.getState().doc, { name: 'Alice', key: 'alice', id: 'c1' }), { label: 'criar' });
+    cleanup();
+    render(<CharacterManager store={store} initialCharacterId="c1" />);
+    const select = screen.getByLabelText('Som da fala');
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['—', 'sfx/fala']);
+    fireEvent.change(select, { target: { value: 'sfx/fala' } });
+    expect(charactersOf(store.getState().doc)[0]!.voice).toEqual({ blip: 'sfx/fala' });
+    fireEvent.change(screen.getByLabelText('Som da fala'), { target: { value: '' } });
+    expect(charactersOf(store.getState().doc)[0]!.voice).toBeUndefined();
+  });
+
   it('aceite: cria a Alice da demo pelo Studio', async () => {
     const { store } = await setup();
     fireEvent.change(screen.getByLabelText('Nome do personagem'), { target: { value: 'Alice' } });
