@@ -4,6 +4,9 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Studio 1.3.0
+Reúne as entradas abaixo, até a da 1.2.0: o áudio no Studio, no Preview, no jogo e na exportação, e os campos de voz na fala e de som da fala no personagem.
+
 ### Áudio: o que se ouve é o que o autor montou (#445)
 Runtime:
 - O volume geral vale uma vez só. Antes 50% saía como 25%. **Jogos feitos com a versão anterior ficam mais altos com o mesmo ajuste.**
