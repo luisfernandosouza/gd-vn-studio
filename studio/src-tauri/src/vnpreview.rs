@@ -9,6 +9,9 @@
 //! Qualquer outro caminho dá 404, inclusive caminhos absolutos do disco. Cada segmento é
 //! decodificado (RFC 3986, UTF-8) e recusado se for `.`, `..`, vazio ou tiver separador, `:` ou
 //! NUL; depois de resolver links, o arquivo precisa continuar dentro da pasta do prefixo.
+//!
+//! Um pedido com `Range` de um intervalo recebe `206` só com aquele trecho: o player de som do WebKit
+//! (macOS) pede assim e não toca o arquivo de um servidor que devolve tudo.
 
 use std::{
     fs,
@@ -89,7 +92,39 @@ pub fn content_type(path: &Path) -> &'static str {
         Some("ogg") => "audio/ogg",
         Some("mp3") => "audio/mpeg",
         Some("wav") => "audio/wav",
+        Some("ogv") => "video/ogg",
         _ => "application/octet-stream",
+    }
+}
+
+/// O que o cabeçalho `Range` pede de um arquivo de `len` bytes.
+#[derive(Debug, PartialEq)]
+enum Range {
+    /// Sem `Range`, ou num formato que não atendemos (vários intervalos): o arquivo inteiro.
+    Full,
+    /// Do primeiro ao último byte, os dois incluídos.
+    Part(usize, usize),
+    /// Começa depois do fim do arquivo.
+    Unsatisfiable,
+}
+
+fn parse_range(value: Option<&str>, len: usize) -> Range {
+    let Some((first, last)) = value
+        .and_then(|v| v.trim().strip_prefix("bytes="))
+        .filter(|v| !v.contains(','))
+        .and_then(|v| v.split_once('-'))
+    else {
+        return Range::Full;
+    };
+    match (first.trim().parse::<usize>(), last.trim().parse::<usize>()) {
+        (Ok(a), _) if a >= len => Range::Unsatisfiable,
+        (Ok(a), Ok(b)) if a <= b => Range::Part(a, b.min(len - 1)),
+        (Ok(a), Err(_)) if last.trim().is_empty() => Range::Part(a, len - 1),
+        (Err(_), Ok(n)) if first.trim().is_empty() => match n.min(len) {
+            0 => Range::Unsatisfiable,
+            n => Range::Part(len - n, len - 1),
+        },
+        _ => Range::Full,
     }
 }
 
@@ -112,19 +147,38 @@ pub fn handle(roots: &SharedRoots, request: &Request<Vec<u8>>) -> Response<Vec<u
     let Some(file) = resolve(roots, request.uri().path()) else {
         return status(StatusCode::NOT_FOUND);
     };
-    match fs::read(&file) {
-        Ok(bytes) => Response::builder()
-            .status(StatusCode::OK)
-            .header(header::CONTENT_TYPE, content_type(&file))
-            .header(header::CACHE_CONTROL, "no-cache")
-            .body(if request.method() == Method::HEAD {
-                Vec::new()
-            } else {
-                bytes
-            })
-            .expect("resposta"),
-        Err(_) => status(StatusCode::NOT_FOUND),
+    let Ok(mut bytes) = fs::read(&file) else {
+        return status(StatusCode::NOT_FOUND);
+    };
+    let len = bytes.len();
+    let asked = request
+        .headers()
+        .get(header::RANGE)
+        .and_then(|v| v.to_str().ok());
+    let mut response = Response::builder()
+        .header(header::CONTENT_TYPE, content_type(&file))
+        .header(header::CACHE_CONTROL, "no-cache")
+        .header(header::ACCEPT_RANGES, "bytes");
+    response = match parse_range(asked, len) {
+        Range::Full => response.status(StatusCode::OK),
+        Range::Part(first, last) => {
+            bytes.truncate(last + 1);
+            bytes.drain(..first);
+            response
+                .status(StatusCode::PARTIAL_CONTENT)
+                .header(header::CONTENT_RANGE, format!("bytes {first}-{last}/{len}"))
+        }
+        Range::Unsatisfiable => {
+            bytes.clear();
+            response
+                .status(StatusCode::RANGE_NOT_SATISFIABLE)
+                .header(header::CONTENT_RANGE, format!("bytes */{len}"))
+        }
+    };
+    if request.method() == Method::HEAD {
+        bytes.clear();
     }
+    response.body(bytes).expect("resposta")
 }
 
 #[cfg(test)]
@@ -225,6 +279,52 @@ mod tests {
             content_type(Path::new("a/x.pck")),
             "application/octet-stream"
         );
+    }
+
+    #[test]
+    fn range_devolve_so_o_trecho() {
+        let f = fixture("range");
+        fs::write(f.roots.assets.join("som.ogg"), b"0123456789").unwrap();
+        let shared: SharedRoots = Arc::new(RwLock::new(Some(f.roots.clone())));
+        let ask = |range: Option<&str>| {
+            let mut req = Request::builder().uri("vnpreview://localhost/project/assets/som.ogg");
+            if let Some(r) = range {
+                req = req.header(header::RANGE, r);
+            }
+            let res = handle(&shared, &req.body(Vec::new()).unwrap());
+            let content_range = res
+                .headers()
+                .get(header::CONTENT_RANGE)
+                .map(|v| v.to_str().unwrap().to_owned());
+            assert_eq!(res.headers()[header::ACCEPT_RANGES], "bytes");
+            (
+                res.status().as_u16(),
+                content_range,
+                String::from_utf8(res.into_body()).unwrap(),
+            )
+        };
+        let part = |r: &str, b: &str| (206, Some(format!("bytes {r}/10")), b.to_owned());
+        assert_eq!(ask(None), (200, None, "0123456789".into()));
+        assert_eq!(ask(Some("bytes=0-1")), part("0-1", "01"));
+        assert_eq!(ask(Some("bytes=4-")), part("4-9", "456789"));
+        assert_eq!(ask(Some("bytes=8-50")), part("8-9", "89"));
+        assert_eq!(ask(Some("bytes=-3")), part("7-9", "789"));
+        assert_eq!(
+            ask(Some("bytes=10-")),
+            (416, Some("bytes */10".into()), String::new())
+        );
+        for whole in [
+            "bytes=0-1,4-5",
+            "bytes=5-2",
+            "bytes=a-b",
+            "bytes=-",
+            "linhas=0-1",
+        ] {
+            assert_eq!(ask(Some(whole)).0, 200, "{whole}");
+        }
+        fs::write(f.roots.assets.join("som.ogg"), b"").unwrap();
+        assert_eq!(ask(None), (200, None, String::new()));
+        assert_eq!(ask(Some("bytes=0-")).0, 416);
     }
 
     #[test]

@@ -37,6 +37,10 @@ const DEFAULT_PADDING: Array[int] = [32, 24, 32, 24]  # esquerda, cima, direita,
 const PANEL_COLOR := Color(0.05, 0.05, 0.09, 0.82)
 ## Triângulo de "avançar", desenhado em vez de escrito: a fonte padrão do Godot não tem "▼" e, sem as
 ## fontes do sistema (Web e Preview do painel), o caractere vira um quadradinho com o código "25BC".
+## Tempo mínimo entre dois toques do som do personagem, em segundos.
+const BLIP_INTERVAL := 0.07
+## Caracteres que não soam.
+const BLIP_SILENT := " \t\n.,;:!?…-–—()[]\"'“”‘’«»。、！？"
 const INDICATOR_SIZE := Vector2(24.0, 42.0)
 const INDICATOR_POINTS: Array[Vector2] = [Vector2(2, 14), Vector2(22, 14), Vector2(12, 30)]
 
@@ -59,6 +63,9 @@ var _auto_elapsed := 0.0
 var _skip_elapsed := 0.0
 var _voice: AudioStreamPlayer = null
 var _voice_done := true
+var _blip := ""             ## som do personagem enquanto a fala é digitada (DM §8), ou vazio
+var _blip_player: AudioStreamPlayer = null
+var _blip_elapsed := 0.0
 var _blink := 0.0
 
 
@@ -175,7 +182,9 @@ func panel_rect() -> Rect2:
 # --- Fala ---------------------------------------------------------------------
 
 ## Mostra a fala e começa a digitar. [param speaker_name] vazio: narração (sem plaquinha).
-func show_line(line: Dictionary, speaker_name: String, speaker_color: Variant) -> void:
+## [param blip] é o som do personagem ([code]voice.blip[/code]), que toca durante a
+## digitação das falas sem voz gravada.
+func show_line(line: Dictionary, speaker_name: String, speaker_color: Variant, blip: String = "") -> void:
 	_stop_voice()
 	var raw_text: Variant = line.get("text")
 	_script = VNTextScript.parse(raw_text if raw_text is String else "")
@@ -204,6 +213,8 @@ func show_line(line: Dictionary, speaker_name: String, speaker_color: Variant) -
 	_indicator.visible = _complete
 	var voice: Variant = line.get("voice")
 	_play_voice(voice if voice is String else "")
+	_blip = "" if voice is String and not String(voice).is_empty() else blip
+	_blip_elapsed = BLIP_INTERVAL   # a primeira letra já soa
 	visible = true
 
 
@@ -277,7 +288,9 @@ func _process(delta: float) -> void:
 		return
 	if not _complete:
 		_elapsed += delta
+		var before := _text.visible_characters
 		_text.visible_characters = VNTextScript.visible_at(_timeline, _elapsed, _script.length())
+		_tick_blip(delta, before, _text.visible_characters)
 		if _elapsed >= _duration and _text.visible_characters >= _script.length():
 			_complete = true
 			_indicator.visible = true
@@ -378,10 +391,40 @@ func _play_voice(asset: String) -> void:
 
 
 func _stop_voice() -> void:
-	if _voice != null and is_instance_valid(_voice):
-		_voice.stop()
+	_stop_sound(_voice)
 	_voice = null
 	_voice_done = true
+	_stop_sound(_blip_player)
+	_blip_player = null
+
+
+func _stop_sound(player: AudioStreamPlayer) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	# Pelo Audio Manager: ele libera o player, que parado à mão ficaria preso no canal.
+	var s := _stage()
+	if s != null and s.modules() != null and s.modules().audio != null:
+		s.modules().audio.stop_sound(player)
+	else:
+		player.stop()
+
+
+## Som do personagem: um toque a cada [constant BLIP_INTERVAL], enquanto aparecem
+## letras (espaço e pontuação não soam). Um toque novo corta o anterior.
+func _tick_blip(delta: float, from: int, to: int) -> void:
+	_blip_elapsed += delta
+	if _blip.is_empty() or to <= from or _blip_elapsed < BLIP_INTERVAL or _skipping() or _input_blocked():
+		return
+	var shown := _script.plain.substr(from, to - from)
+	var letters := false
+	for i in shown.length():
+		letters = letters or not (shown[i] in BLIP_SILENT)
+	var s := _stage()
+	if not letters or s == null or s.modules() == null or s.modules().audio == null:
+		return
+	_blip_elapsed = 0.0
+	_stop_sound(_blip_player)
+	_blip_player = s.modules().audio.play(_blip, VNAudioManager.VOICE)
 
 
 ## A voz da fala ainda não terminou (sinal [signal AudioStreamPlayer.finished]).

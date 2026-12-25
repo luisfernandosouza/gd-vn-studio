@@ -1,6 +1,7 @@
 import { useT } from '../i18n';
 import { AssetThumb } from '../media';
 import { useEditor } from './context';
+import type { AudioChannel } from './inspector-spec';
 import { VAR_GROUPS } from './logic';
 
 /** Seletores por nome da F3.4 (#296): o autor escolhe em listas do projeto; o valor cru só aparece quando não há lista. */
@@ -9,24 +10,39 @@ const IMAGE = new Set(['image', 'sprite', 'background']);
 export type AssetKinds = 'image' | 'audio' | 'any';
 const matches = (type: string, kinds: AssetKinds): boolean => kinds === 'any' || (kinds === 'image' ? IMAGE.has(type) : type.startsWith('audio'));
 
-/** Asset do projeto com miniatura (imagem) ou botão de ouvir (áudio). Um valor que não está na lista continua visível e marcado. */
-export function AssetPicker({ label, value, kinds, onChange }: { label: string; value: string; kinds: AssetKinds; onChange: (v: string) => void }) {
+/** Tipos de asset próprios de cada canal: os mesmos que o validador aceita sem o aviso W014. */
+const CHANNEL_TYPES: Record<AudioChannel, readonly string[]> = {
+  music: ['audio_music'],
+  ambient: ['audio_music', 'audio_sfx'],
+  sfx: ['audio_sfx'],
+  voice: ['audio_voice'],
+};
+
+/**
+ * Asset do projeto com miniatura (imagem) ou botão de ouvir (áudio). Um valor que não está na lista continua visível e
+ * marcado. Com `channel`, os sons de outro tipo ficam num grupo à parte, no fim.
+ */
+export function AssetPicker({ label, value, kinds, channel, onChange }: { label: string; value: string; kinds: AssetKinds; channel?: AudioChannel; onChange: (v: string) => void }) {
   const t = useT();
   const ctx = useEditor();
   const all = ctx.assetInfo ?? ctx.assets.map((id) => ({ id, type: 'image', path: id }));
   const list = all.filter((a) => matches(a.type, kinds));
   const known = all.find((a) => a.id === value);
   const orphan = value !== '' && !list.some((a) => a.id === value);
+  const own = channel ? CHANNEL_TYPES[channel] : undefined;
+  const others = own ? list.filter((a) => !own.includes(a.type)) : [];
+  const option = (a: { id: string }) => (
+    <option key={a.id} value={a.id}>
+      {a.id}
+    </option>
+  );
   return (
     <span className="se-picker-row">
       <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">—</option>
         {orphan && <option value={value}>{t('studio/scene/picker/missing', { name: value })}</option>}
-        {list.map((a) => (
-          <option key={a.id} value={a.id}>
-            {a.id}
-          </option>
-        ))}
+        {(own ? list.filter((a) => own.includes(a.type)) : list).map(option)}
+        {others.length > 0 && <optgroup label={t('studio/scene/picker/other_sounds')}>{others.map(option)}</optgroup>}
       </select>
       {known && <AssetThumb path={known.path} type={known.type} alt={known.id} size={32} playable />}
     </span>

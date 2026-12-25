@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { closePreviewProject, openPreviewProject } from '../../preview/native';
 import { detectPlatform, type PreviewPlatform } from '../../preview/urls';
+import { joinPath } from '../project-manager/fs';
+import { readNativeBytes } from '../native-bytes';
 import { mediaCache } from './cache';
 import { MediaContext, type MediaService } from './media-context';
-import { assetUrl } from './url';
+import { assetUrl, safeAssetSegments } from './url';
 
 /**
  * Serviço de mídia local (F2.1, #289; decisão D4): aponta o protocolo `vnpreview` (que só serve a pasta do projeto
@@ -29,6 +31,15 @@ export function MediaProvider({ root, platform, children }: { root: string; plat
   useEffect(() => mediaCache.subscribe(() => setTick((n) => n + 1)), []);
   const plat = useMemo(() => platform ?? detectPlatform(), [platform]);
   const ready = openedRoot === root;
-  const service = useMemo<MediaService>(() => ({ urlFor: (path) => (ready ? assetUrl(path, plat, mediaCache.version(path)) : null) }), [ready, plat]);
+  const service = useMemo<MediaService>(
+    () => ({
+      urlFor: (path) => (ready ? assetUrl(path, plat, mediaCache.version(path)) : null),
+      bytesFor: async (path) => {
+        const segs = safeAssetSegments(path);
+        return segs ? readNativeBytes(joinPath(root, 'assets', ...segs)).catch(() => null) : null;
+      },
+    }),
+    [ready, plat, root],
+  );
   return <MediaContext.Provider value={service}>{children}</MediaContext.Provider>;
 }

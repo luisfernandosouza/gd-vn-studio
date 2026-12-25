@@ -114,6 +114,13 @@ const isWavVoiceOrMusic = (type: string, path: string): boolean => (type === 'au
 /** Um plano por asset que vira arquivo no jogo. `convertWav: false` mantém o WAV (sem `ffmpeg`). */
 export function planAssets(bundle: JsonObject, keep: Set<string>, convertWav: boolean): AssetPlan[] {
   const plans: AssetPlan[] = [];
+  // Arquivos que já ocupam um nome no jogo: `tema.wav` convertido não pode cair em cima do `tema.ogg` de outro
+  // asset (um dos dois sumia e o jogo tocava o som errado). Sem diferença de maiúsculas, como no Windows e no macOS.
+  const taken = new Map<string, string>(); // nome no jogo → arquivo de origem
+  for (const id of keep) {
+    const path = String(obj(obj(bundle.assets)[id]).path ?? '');
+    if (path.startsWith(ASSET_ROOT)) taken.set(path.slice(ASSET_ROOT.length).toLowerCase(), path.slice(ASSET_ROOT.length));
+  }
   for (const [id, a] of Object.entries(obj(bundle.assets))) {
     const path = String(obj(a).path ?? '');
     if (!keep.has(id) || !path.startsWith(ASSET_ROOT)) continue;
@@ -122,6 +129,8 @@ export function planAssets(bundle: JsonObject, keep: Set<string>, convertWav: bo
     const plan: AssetPlan = { id, from, to: from, type };
     if (convertWav && isWavVoiceOrMusic(type, from)) {
       plan.to = from.replace(/\.wav$/i, '.ogg');
+      for (let n = 1; (taken.get(plan.to.toLowerCase()) ?? from) !== from; n++) plan.to = `${from}${n > 1 ? `_${n}` : ''}.ogg`;
+      taken.set(plan.to.toLowerCase(), from);
       plan.convert = 'wav-to-ogg';
     }
     plans.push(plan);
@@ -168,7 +177,14 @@ function flatten(v: JsonObject, prefix = ''): ImportParams {
   return out;
 }
 
-/** Configuração de import de um asset, ou `undefined` se o Godot usa o padrão (sfx, vídeo). */
+/** Importador do Godot por extensão, e como cada um liga o laço do arquivo inteiro (o WAV não tem `loop`). */
+const AUDIO_IMPORTERS: Record<string, { importer: string; type: string; loop: ImportParams }> = {
+  ogg: { importer: 'oggvorbisstr', type: 'AudioStreamOggVorbis', loop: { loop: true } },
+  mp3: { importer: 'mp3', type: 'AudioStreamMP3', loop: { loop: true } },
+  wav: { importer: 'wav', type: 'AudioStreamWAV', loop: { 'edit/loop_mode': 2, 'edit/loop_begin': 0, 'edit/loop_end': -1 } },
+};
+
+/** Configuração de import de um asset, ou `undefined` se o Godot usa o padrão (vídeo e sfx sem `import`). */
 export function importFor(type: string, path: string, textures: 'lossless' | 'lossy', override: unknown): { importer: string; type: string; params: ImportParams } | undefined {
   const own = flatten(obj(override));
   let base: { importer: string; type: string; params: ImportParams } | undefined;
@@ -180,13 +196,21 @@ export function importFor(type: string, path: string, textures: 'lossless' | 'lo
     if (textures === 'lossy') params['compress/lossy_quality'] = LOSSY_QUALITY;
     if (/\.svg$/i.test(path)) params['svg/scale'] = 1;
     base = { importer: 'texture', type: 'CompressedTexture2D', params };
-  } else if ((type === 'audio_music' || type === 'audio_voice') && /\.(ogg|wav)$/i.test(path)) {
-    const ogg = /\.ogg$/i.test(path);
-    base = { importer: ogg ? 'oggvorbisstr' : 'wav', type: ogg ? 'AudioStreamOggVorbis' : 'AudioStreamWAV', params: type === 'audio_music' ? { loop: true } : {} };
+  } else if (type.startsWith('audio_')) {
+    const importer = AUDIO_IMPORTERS[(/\.(\w+)$/.exec(path)?.[1] ?? '').toLowerCase()];
+    // Efeito sonoro fica no padrão do Godot (§6.2), a não ser que o asset peça outra coisa no campo `import`.
+    if (importer && (type !== 'audio_sfx' || Object.keys(own).length)) {
+      base = { importer: importer.importer, type: importer.type, params: type === 'audio_music' ? { ...importer.loop } : {} };
+    }
   } else if (type === 'font') {
     base = { importer: 'font_data_dynamic', type: 'FontFile', params: { antialiasing: 1, hinting: 1, multichannel_signed_distance_field: false } };
   }
   if (!base) return undefined;
+  if (base.importer === 'wav' && 'loop' in own) {
+    // `loop` do campo `import` vale para todo formato no Preview; no import do WAV ele se chama `edit/loop_mode`.
+    base.params = own.loop === true ? { ...AUDIO_IMPORTERS.wav!.loop } : {};
+    delete own.loop;
+  }
   return { ...base, params: { ...base.params, ...own } };
 }
 

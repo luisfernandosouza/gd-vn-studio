@@ -206,6 +206,10 @@ func is_loaded(asset_id: String) -> bool:
 	return id.is_empty() or _cache.has(id)
 
 
+func is_pending(asset_id: String) -> bool:
+	return _pending_by_id.has(resolve_id(asset_id))
+
+
 ## Bytes estimados do que está em cache.
 func cache_bytes() -> int:
 	return _cache_bytes

@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closePreviewProject, openPreviewProject } from '../../preview/native';
 import { AssetThumb, MediaCache, MediaProvider, assetUrl, mediaCache, safeAssetSegments } from '.';
+import { MediaContext } from './media-context';
 
 afterEach(cleanup);
 beforeEach(() => mediaCache.clear());
@@ -104,6 +105,88 @@ describe('AssetThumb', () => {
   it('fora do provedor, mostra o aviso em vez de quebrar', () => {
     render(<AssetThumb path="a.png" type="image" alt="a" />);
     expect(screen.getByRole('img', { name: /a/ })).toHaveClass('asset-thumb-missing');
+  });
+});
+
+describe('ouvir um som no Studio', () => {
+  /** Dublê do `<audio>`: quais URLs tocam é o teste que diz. */
+  class FakeAudio {
+    static made: FakeAudio[] = [];
+    static plays: (src: string) => boolean = () => true;
+    src = '';
+    playing = false;
+    onended: (() => void) | null = null;
+    constructor() {
+      FakeAudio.made.push(this);
+    }
+    async play() {
+      if (!FakeAudio.plays(this.src)) throw new Error('NotSupportedError');
+      this.playing = true;
+    }
+    pause() {
+      this.playing = false;
+    }
+  }
+  const sounding = () => FakeAudio.made.filter((a) => a.playing).map((a) => a.src);
+  const url = (p: string) => (p.startsWith('x') ? null : `u:${p}`);
+  const tree = (paths: string[], bytesFor?: (p: string) => Promise<Uint8Array | null>) => (
+    <MediaContext.Provider value={{ urlFor: url, bytesFor }}>
+      {paths.map((p, i) => (
+        <AssetThumb key={i} path={p} type="audio_sfx" alt={p} playable />
+      ))}
+    </MediaContext.Provider>
+  );
+  const click = async (name: string) => {
+    fireEvent.click(screen.getByRole('button', { name }));
+    await act(async () => {});
+  };
+
+  beforeEach(() => {
+    FakeAudio.made = [];
+    FakeAudio.plays = () => true;
+    vi.stubGlobal('Audio', FakeAudio);
+    URL.createObjectURL = () => 'blob:1';
+    URL.revokeObjectURL = vi.fn();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('ouvir outro som para o que tocava', async () => {
+    render(tree(['a.ogg', 'b.ogg']));
+    await click('Play a.ogg');
+    await click('Play b.ogg');
+    expect(sounding()).toEqual(['u:b.ogg']);
+    expect(screen.getByRole('button', { name: 'Play a.ogg' })).toBeInTheDocument();
+    await click('Stop b.ogg');
+    expect(sounding()).toEqual([]);
+  });
+
+  it('trocar o asset escolhido, ou sair da tela, para o som', async () => {
+    const { rerender, unmount } = render(tree(['a.ogg']));
+    await click('Play a.ogg');
+    rerender(tree(['b.ogg']));
+    expect(sounding()).toEqual([]);
+    await click('Play b.ogg');
+    expect(sounding()).toEqual(['u:b.ogg']);
+    unmount();
+    expect(sounding()).toEqual([]);
+  });
+
+  it('webview que não toca pelo protocolo: usa os bytes do arquivo', async () => {
+    FakeAudio.plays = (src) => src.startsWith('blob:');
+    render(tree(['a.ogg'], async () => new Uint8Array([1])));
+    await click('Play a.ogg');
+    expect(sounding()).toEqual(['blob:1']);
+    await click('Stop a.ogg');
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:1');
+  });
+
+  it('som que não toca avisa, e dá para tentar de novo', async () => {
+    FakeAudio.plays = () => false;
+    render(tree(['a.ogg'], async () => null));
+    await click('Play a.ogg');
+    FakeAudio.plays = () => true;
+    await click('Could not play a.ogg. The file may be missing or in a format this computer cannot open.');
+    expect(screen.getByRole('button', { name: 'Stop a.ogg' })).toBeInTheDocument();
   });
 });
 

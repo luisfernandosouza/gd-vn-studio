@@ -321,6 +321,13 @@ static func _stop(p: AudioStreamPlayer, fade: float = 0.0) -> void:
 		p.stop()
 
 
+## O som ainda toca, está em pausa ou espera o arquivo (painel do Preview).
+static func is_sound_alive(p: AudioStreamPlayer) -> bool:
+	if p.get_parent() is VNAudioChannel:
+		return (p.get_parent() as VNAudioChannel).has_sound(p)
+	return p.playing or p.stream_paused
+
+
 ## Pausa os sons do plugin junto com o minijogo.
 func set_sounds_paused(paused: bool) -> void:
 	for item in _sounds:
@@ -486,7 +493,7 @@ func play_sound_player(asset: String, channel: StringName, volume: float) -> Aud
 		return null
 	var p := m.audio.play(asset, channel, volume)
 	if p != null:
-		_sounds = _sounds.filter(func(i): return is_instance_valid(i.player) and (i.player.playing or i.player.stream_paused))
+		_sounds = _sounds.filter(func(i): return is_instance_valid(i.player) and is_sound_alive(i.player))
 		_sounds.append({"player": p, "token": _activity_token()})
 	return p
 

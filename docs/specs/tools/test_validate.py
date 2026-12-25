@@ -149,6 +149,7 @@ CASES = [
     ("W012", "subscribes sem capacidade", lambda w: w.edit("plugin.json", lambda d: d["events"].update(subscribes=["story.*"]), plugin=True), False),
     ("W013", "passo incompleto", lambda w: w.edit(QUIET, lambda d: d["nodes"][0].update(unresolved={"reason": "cenário não encontrado"})), False),
     ("W013", "passo incompleto bloqueia exportação", lambda w: w.edit(QUIET, lambda d: d["nodes"][0].update(unresolved={"reason": "cenário não encontrado"})), True),
+    ("W014", "som da fala com asset de imagem", lambda w: w.edit("characters/alice.json", lambda d: d.update(voice={"blip": "ui/logo"})), False),
     ("W014", "fonte usada como cenário", lambda w: w.edit(BEACH, lambda d: nodes_of(d, "background")[0].update(asset="font/body")), False),
     ("W015", "evento story não declarado", lambda w: w.edit(MASTER, lambda d: nodes_of(d, "emit")[0].update(event="story.outro")), False),
     ("W017", "div gravado em inteiro", lambda w: w.edit(QUIET, lambda d: nodes_of(d, "effects")[0]["effects"].append({"op": "add", "variable": "global.fishing_skill", "value": {"fn": "div", "args": [7, 2]}})), False),

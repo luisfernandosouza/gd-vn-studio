@@ -7,6 +7,8 @@ import type { NodeType } from './nodes';
  */
 export type FieldKind = 'text' | 'textarea' | 'number' | 'bool' | 'enum' | 'character' | 'asset' | 'set' | 'expression' | 'ending' | 'event' | 'cursor' | 'activity' | 'variable' | 'node' | 'params' | 'json' | 'conditions' | 'effects' | 'onresult';
 
+export type AudioChannel = 'music' | 'ambient' | 'sfx' | 'voice';
+
 export interface FieldSpec {
   /** Caminho dentro do nó (ou do item da lista), ex.: `/text`, `/transition/kind`. */
   path: string;
@@ -21,7 +23,9 @@ export interface FieldSpec {
   format?: 'id' | 'varref';
   /** Para `asset`: que tipo de asset a lista oferece (imagem ou áudio). */
   assets?: 'image' | 'audio' | 'any';
-  /** Para `expression`: caminho do campo (no mesmo nó) que guarda o personagem dono da expressão. */
+  /** Para `asset` de áudio: o canal em que o som toca. A lista mostra primeiro os tipos próprios dele (W014). */
+  channel?: AudioChannel;
+  /** Para `expression`, o campo (no mesmo nó) com o personagem dono da expressão; para `asset` de áudio, o do canal. */
   owner?: string;
   /** Tipo de variável aceito, para `record` (só informação). */
   min?: number;
@@ -51,6 +55,7 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
       { path: '/speaker', kind: 'character', optional: true },
       { path: '/text', kind: 'textarea' },
       { path: '/expression', kind: 'expression', optional: true, owner: '/speaker' },
+      { path: '/voice', kind: 'asset', optional: true, assets: 'audio', channel: 'voice' },
       { path: '/censored_text', kind: 'textarea', optional: true },
     ],
   },
@@ -122,7 +127,7 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
     fields: [
       { path: '/action', kind: 'enum', options: ['play', 'stop'] },
       { path: '/channel', kind: 'enum', options: ['music', 'ambient', 'sfx', 'voice'] },
-      { path: '/asset', kind: 'asset', optional: true, assets: 'audio' },
+      { path: '/asset', kind: 'asset', optional: true, assets: 'audio', owner: '/channel' },
       { path: '/loop', kind: 'bool', optional: true },
       { path: '/volume', kind: 'number', optional: true, min: 0, max: 1 },
       { path: '/fade', kind: 'number', optional: true, min: 0 },
@@ -150,3 +155,12 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
 
 /** Tipos que aceitam `censor` (R023): só passos de apresentação (Data Model §8.2). */
 export const CENSORABLE: ReadonlySet<string> = new Set(['line', 'background', 'show', 'audio', 'wait']);
+
+/** Campos de um passo de som que só valem ao tocar: parar um canal só tem canal e fade de saída (Data Model §8). */
+export const PLAY_ONLY_FIELDS: readonly string[] = ['/asset', '/loop', '/volume', '/caption', '/censored_caption', '/censor'];
+
+/** Os campos do tipo que valem para este passo. */
+export function fieldsFor(node: { type: string } & Record<string, unknown>): FieldSpec[] {
+  const fields = NODE_SPECS[node.type as NodeType]?.fields ?? [];
+  return node.type === 'audio' && node.action === 'stop' ? fields.filter((f) => !PLAY_ONLY_FIELDS.includes(f.path)) : fields;
+}

@@ -91,6 +91,13 @@ describe('seleção (BS §6.1)', () => {
 });
 
 describe('conversões (BS §6.2)', () => {
+  it('o WAV convertido não toma o nome do .ogg de outro asset', () => {
+    const at = (type: string, path: string) => ({ type, path: `${R}${path}` });
+    const bundle = { assets: { a: at('audio_music', 'm/tema.wav'), b: at('audio_music', 'm/tema.ogg'), c: at('audio_voice', 'm/TEMA.wav'), d: at('audio_music', 'm/tema.wav') } } as unknown as JsonObject;
+    const to = Object.fromEntries(planAssets(bundle, new Set(['a', 'b', 'c', 'd']), true).map((p) => [p.id, p.to]));
+    expect(to).toEqual({ a: 'm/tema.wav.ogg', b: 'm/tema.ogg', c: 'm/TEMA.wav_2.ogg', d: 'm/tema.wav.ogg' });
+  });
+
   it('WAV de música e voz vira .ogg no plano e no bundle; sfx fica; sem conversor o WAV fica', () => {
     const c = fixture();
     const keep = new Set(['mus/theme', 'voice/line', 'sfx/click']);
@@ -107,6 +114,12 @@ describe('conversões (BS §6.2)', () => {
     expect(importFor('audio_music', 'a.ogg', 'lossless', undefined)!.params).toEqual({ loop: true });
     expect(importFor('audio_voice', 'a.ogg', 'lossless', undefined)!.params).toEqual({});
     expect(importFor('audio_sfx', 'a.wav', 'lossless', undefined)).toBeUndefined();
+    // MP3 e WAV de música repetem no jogo como no Preview (vn_asset_decoder.gd); o import do WAV não tem `loop`.
+    expect(importFor('audio_music', 'a.mp3', 'lossless', { loop_offset: 1.5 })).toEqual({ importer: 'mp3', type: 'AudioStreamMP3', params: { loop: true, loop_offset: 1.5 } });
+    expect(importFor('audio_music', 'a.wav', 'lossless', undefined)!.params).toEqual({ 'edit/loop_mode': 2, 'edit/loop_begin': 0, 'edit/loop_end': -1 });
+    expect(importFor('audio_music', 'a.wav', 'lossless', { loop: false })!.params).toEqual({});
+    // O campo `import` vale também para o efeito sonoro, que sem ele fica no padrão do Godot.
+    expect(importFor('audio_sfx', 'a.wav', 'lossless', { edit: { trim: true } })).toEqual({ importer: 'wav', type: 'AudioStreamWAV', params: { 'edit/trim': true } });
     expect(importFor('video', 'a.ogv', 'lossless', undefined)).toBeUndefined();
     expect(importFor('background', 'a.png', 'lossy', { 'compress/lossy_quality': 0.5, mipmaps: { generate: true } })!.params).toMatchObject({ 'compress/lossy_quality': 0.5, 'mipmaps/generate': true });
     expect(importFileText(importFor('font', 'f.ttf', 'lossless', undefined)!)).toContain('multichannel_signed_distance_field=false');

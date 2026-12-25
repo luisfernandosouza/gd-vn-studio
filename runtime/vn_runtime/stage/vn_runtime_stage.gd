@@ -925,8 +925,10 @@ func show_line(line: Dictionary) -> void:
 	var id: String = speaker if speaker is String else ""
 	var display := ""
 	var color: Variant = null
+	var blip := ""
 	if not id.is_empty():
 		var def: Dictionary = _character_defs.get(id, {})
+		blip = String(def.get("voice", {}).get("blip", ""))
 		display = String(def.get("name", ""))
 		var m := modules()
 		if m != null and m.ui != null and m.ui.has_method(&"text"):
@@ -937,7 +939,7 @@ func show_line(line: Dictionary) -> void:
 	if not line.has("seen"):
 		shown = line.duplicate()
 		shown["seen"] = _text_seen(line.get("text_path"))
-	_dialog.show_line(shown, display, color)
+	_dialog.show_line(shown, display, color, blip)
 
 
 func _text_seen(text_path: Variant) -> bool:

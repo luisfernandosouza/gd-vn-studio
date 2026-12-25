@@ -94,6 +94,7 @@ const ASSET_KEYS: Record<string, Set<string>> = {
 // subárvores do tema/telas em que toda string é asset de um tipo fixo
 const ASSET_CTX: Record<string, Set<string>> = { sounds: S('audio_sfx'), fonts: S('font'), fallbacks: S('font') };
 const CURSORS = S('default', 'look', 'talk', 'use', 'walk');
+const BLIP_TYPES = S('audio_sfx', 'audio_voice');
 const AUDIO_TYPES: Record<string, Set<string>> = {
   music: S('audio_music'), ambient: S('audio_music', 'audio_sfx'), sfx: S('audio_sfx'), voice: S('audio_voice'),
 };
@@ -529,6 +530,7 @@ function run(env: ValidatorEnv, root: string, pluginDirsIn: string[], opts: Pick
     if (truthy(de) && !has(get(c, 'expressions', {}), de)) err('R011', `characters/${cid}`, `default_expression ${pyStr(de)} não existe`);
     const blip = get(get(c, 'voice', {}), 'blip');
     if (truthy(blip) && !has(assets, blip)) err('R004', `characters/${cid}`, `asset ${pyStr(blip)} não registrado (voice.blip)`, { asset: pyStr(blip) });
+    else if (truthy(blip) && !BLIP_TYPES.has(assets[blip].type)) warn('W014', `characters/${cid}`, `voice.blip usa asset ${blip} do tipo ${pyStr(assets[blip].type)} (esperado audio_sfx ou audio_voice)`);
     for (const [e, a] of items(get(c, 'expressions', {}))) {
       if (!has(assets, a)) err('R004', `characters/${cid}`, `asset ${pyStr(a)} não registrado`, { asset: pyStr(a) });
       else if (assets[a].type !== 'sprite') warn('W014', `characters/${cid}`, `expressão ${e} usa asset ${a} do tipo ${pyStr(assets[a].type)} (esperado sprite)`);
