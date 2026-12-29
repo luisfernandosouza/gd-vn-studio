@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 /**
- * Interruptor "Ver como modo stream" (Req §11.2): troca o roteiro, as miniaturas e o Menu Editor pela
+ * Interruptor "Ver como modo stream" (Req §11.2): troca o roteiro, as miniaturas e o Editor de telas pela
  * versão censurada. Só muda o que o Studio mostra; nada no projeto é gravado.
  */
 export interface StreamViewState {

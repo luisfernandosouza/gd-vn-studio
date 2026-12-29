@@ -46,8 +46,8 @@ export function SetEditor({ doc, run, selectedSet, onSelect }: { doc: LogicalDoc
         </ul>
         <fieldset className="ps-section">
           <legend>{t('studio/menu/new_set')}</legend>
-          <Draft label={t('studio/menu/set_name')} value={newId} onCommit={setNewId} />
-          <Draft label={t('studio/menu/set_first_img')} value={newAsset} list="me-assets" onCommit={setNewAsset} />
+          <Draft label={t('studio/menu/set_name')} value={newId} onInput={setNewId} onCommit={setNewId} />
+          <Draft label={t('studio/menu/set_first_img')} value={newAsset} list="me-assets" onInput={setNewAsset} onCommit={setNewAsset} />
           <button type="button" disabled={!newId || !newAsset} onClick={() => run(createSet, { id: newId, firstLayer: { id: 'bg', asset: newAsset } }) && (onSelect(newId), setNewId(''), setNewAsset(''))}>
             {t('studio/menu/create_set')}
           </button>
@@ -111,8 +111,8 @@ function SetForm({ doc, set, run, onDeleted }: { doc: LogicalDocument; set: Json
           );
         })}
         <div className="ps-inline">
-          <Draft label={t('studio/menu/new_layer')} value={layerId} onCommit={setLayerId} />
-          <Draft label={t('studio/menu/new_layer_img')} value={layerAsset} list="me-assets" onCommit={setLayerAsset} />
+          <Draft label={t('studio/menu/new_layer')} value={layerId} onInput={setLayerId} onCommit={setLayerId} />
+          <Draft label={t('studio/menu/new_layer_img')} value={layerAsset} list="me-assets" onInput={setLayerAsset} onCommit={setLayerAsset} />
           <button type="button" disabled={!layerId || !layerAsset} onClick={() => run(addLayer, { setId, layer: { id: layerId, asset: layerAsset } }) && (setLayerId(''), setLayerAsset(''))}>
             {t('studio/menu/add_layer')}
           </button>
@@ -141,7 +141,7 @@ function SetForm({ doc, set, run, onDeleted }: { doc: LogicalDocument; set: Json
           );
         })}
         <div className="ps-inline">
-          <Draft label={t('studio/menu/new_hotspot')} value={spotId} onCommit={setSpotId} />
+          <Draft label={t('studio/menu/new_hotspot')} value={spotId} onInput={setSpotId} onCommit={setSpotId} />
           <button type="button" disabled={!spotId} onClick={() => run(addSetHotspot, { setId, hotspot: { id: spotId, area: layers[0] ? { layer: String(layers[0].id) } : { rect: [0.4, 0.4, 0.2, 0.2] } } }) && setSpotId('')}>
             {t('studio/menu/add_hotspot')}
           </button>
@@ -160,8 +160,8 @@ function NewState({ layerId, onAdd }: { layerId: string; onAdd: (state: string, 
   const [asset, setAsset] = useState('');
   return (
     <div className="ps-inline">
-      <Draft label={t('studio/menu/new_state_of', { id: layerId })} value={state} onCommit={setState} />
-      <Draft label={t('studio/menu/state_img_of', { id: layerId })} value={asset} list="me-assets" onCommit={setAsset} />
+      <Draft label={t('studio/menu/new_state_of', { id: layerId })} value={state} onInput={setState} onCommit={setState} />
+      <Draft label={t('studio/menu/state_img_of', { id: layerId })} value={asset} list="me-assets" onInput={setAsset} onCommit={setAsset} />
       <button type="button" disabled={!state || !asset} onClick={() => onAdd(state, asset) && (setState(''), setAsset(''))}>
         {t('studio/menu/add_state_to', { id: layerId })}
       </button>

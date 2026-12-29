@@ -58,7 +58,7 @@ export function StyleLibrary({ doc, run, state, selectedElement, screenId }: { d
       </ul>
       {!clickable && <small>{t('studio/menu/select_to_style')}</small>}
       <div className="ps-inline">
-        <Draft label={t('studio/menu/new_style')} value={name} error={nameError} onCommit={setName} />
+        <Draft label={t('studio/menu/new_style')} value={name} error={nameError} onInput={setName} onCommit={setName} />
         <SelectField label={t('studio/menu/based_on')} value={base} options={names.map((n) => ({ value: n, label: n }))} onChange={setBase} />
         <button type="button" disabled={!name || !!nameError} onClick={() => run(setThemeStyle, { name, style: { extends: base } }) && (setEditing(name), setName(''))}>
           {t('studio/menu/create_style')}

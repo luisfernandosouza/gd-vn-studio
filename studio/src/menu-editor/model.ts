@@ -4,7 +4,7 @@ import { ID_PATTERN, uniqueName } from '../project-manager/ids';
 import { lab } from '../document/label';
 
 /**
- * Modelo do Menu Editor (M7-01; UI Spec §9, Req §11). Cada ação do autor vira operações JSON Patch
+ * Modelo do Editor de telas (M7-01; UI Spec §9, Req §11). Cada ação do autor vira operações JSON Patch
  * sobre `ui`, `sets` ou `theme` do documento lógico (M6-02): um passo de undo, gravação contínua e o
  * mesmo caminho dos plugins. Elementos, camadas e hotspots são endereçados por `@<id>`; ações não têm
  * id, então usam o índice na lista.
@@ -19,6 +19,7 @@ export type ElementType = (typeof ELEMENT_TYPES)[number];
 
 /** Tipos que o jogador aciona (precisam de nome para teclado e foco alcançável). */
 export const INTERACTIVE_TYPES: readonly string[] = ['button', 'hotspot', 'slider', 'toggle', 'select', 'slot_grid'];
+export const isInteractive = (el: Json): boolean => INTERACTIVE_TYPES.includes(String(el.type));
 
 export const screensOf = (doc: LogicalDocument): Json[] => Object.values(doc.ui);
 export const setsOf = (doc: LogicalDocument): Json[] => Object.values(doc.sets);
@@ -509,3 +510,6 @@ export const removeSetHotspot: Command<{ setId: string; hotspotId: string }> = {
     return spots.length === 1 ? [{ op: 'remove', path: `/sets/${a.setId}/hotspots` }] : [{ op: 'remove', path }];
   },
 };
+
+/** O item selecionado, se ele ainda existe na tela. */
+export const selectedRef = (screen: Json | null, id: string | null): ElementRef | null => (screen && id ? findElement(screen, id) : null);

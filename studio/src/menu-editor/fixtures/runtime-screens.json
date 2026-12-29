@@ -1,0 +1,883 @@
+{
+ "_comment": "Telas da demo (Seaside Story) e uma tela com cada regra de organização, medidas no Godot por scripts/runtime-rects.gd.",
+ "frames": [
+  [
+   1920,
+   1080
+  ],
+  [
+   2520,
+   1080
+  ],
+  [
+   1920,
+   1440
+  ]
+ ],
+ "images": [
+  "ui/logo",
+  "ui/icon_info"
+ ],
+ "theme": {
+  "preset": "classic",
+  "fonts": {
+   "dialogue": "font/body",
+   "ui": "font/body",
+   "dialogue_size": 28,
+   "title": "font/title",
+   "fallbacks": {
+    "ja": [
+     "font/noto_sans_jp"
+    ]
+   }
+  },
+  "styles": {
+   "label": {
+    "outline": {
+     "color": "#000000cc",
+     "size": 6
+    }
+   },
+   "button": {
+    "shape": "rounded",
+    "radius": 12,
+    "fill": {
+     "normal": "#1b2a3acc",
+     "hover": "#2b4a66ee",
+     "pressed": "#10202ecc",
+     "disabled": "#1b2a3a66",
+     "focus": "#2b4a66ee"
+    },
+    "border": {
+     "normal": "#ffffff33",
+     "focus": "#e05a7a"
+    },
+    "border_width": 2,
+    "font_size": 30,
+    "text_color": {
+     "normal": "#ffffff",
+     "disabled": "#ffffff66"
+    },
+    "padding": [
+     24,
+     10,
+     24,
+     10
+    ],
+    "hover": {
+     "scale": 1.04,
+     "duration": 0.1
+    },
+    "press": {
+     "scale": 0.97
+    },
+    "sounds": {
+     "hover": "sfx/hover",
+     "press": "sfx/click"
+    },
+    "auto_shrink": true
+   },
+   "gold": {
+    "extends": "button",
+    "image": {
+     "normal": "ui/btn_gold",
+     "hover": "ui/btn_gold_hover",
+     "pressed": "ui/btn_gold_down",
+     "disabled": "ui/btn_gold_off",
+     "focus": "ui/btn_gold_hover"
+    },
+    "font": "font/title",
+    "font_size": 34,
+    "text_color": {
+     "normal": "#3b2400",
+     "hover": "#000000",
+     "disabled": "#7a6a50"
+    },
+    "hover": {
+     "scale": 1.06,
+     "offset": [
+      0,
+      -2
+     ],
+     "glow": "#ffd76a",
+     "duration": 0.12
+    },
+    "idle": {
+     "kind": "pulse",
+     "amount": 0.02,
+     "duration": 2.4,
+     "loop": true
+    }
+   },
+   "icon_round": {
+    "extends": "button",
+    "shape": "circle",
+    "icon_position": "only",
+    "padding": [
+     12,
+     12,
+     12,
+     12
+    ]
+   }
+  }
+ },
+ "screens": {
+  "title": {
+   "id": "title",
+   "kind": "title",
+   "set": "beach_title",
+   "focus_start": "btn_new_game",
+   "elements": [
+    {
+     "id": "logo",
+     "type": "image",
+     "asset": "ui/logo",
+     "position": [
+      0.27,
+      0.22
+     ]
+    },
+    {
+     "id": "menu",
+     "type": "container",
+     "position": [
+      0.2,
+      0.62
+     ],
+     "layout": "column",
+     "spacing": 14,
+     "children": [
+      {
+       "id": "btn_continue",
+       "type": "button",
+       "text": "Continuar",
+       "style": "gold",
+       "visible_if": [
+        {
+         "variable": "sys.ui.has_save",
+         "operator": "equals",
+         "value": true
+        }
+       ]
+      },
+      {
+       "id": "btn_new_game",
+       "type": "button",
+       "text": "Novo jogo",
+       "style": "gold"
+      },
+      {
+       "id": "btn_load",
+       "type": "button",
+       "text": "Carregar",
+       "enabled_if": [
+        {
+         "variable": "sys.ui.has_save",
+         "operator": "equals",
+         "value": true
+        }
+       ]
+      },
+      {
+       "id": "btn_gallery",
+       "type": "button",
+       "text": "Galeria",
+       "visible_if": [
+        {
+         "variable": "sys.ui.has_gallery",
+         "operator": "equals",
+         "value": true
+        }
+       ]
+      },
+      {
+       "id": "btn_extras",
+       "type": "button",
+       "text": "Minijogos",
+       "visible_if": [
+        {
+         "variable": "sys.endings.festival_ending",
+         "operator": "equals",
+         "value": true
+        }
+       ]
+      },
+      {
+       "id": "btn_settings",
+       "type": "button",
+       "text": "Configurações"
+      },
+      {
+       "id": "btn_quit",
+       "type": "button",
+       "text": "Sair",
+       "visible_if": [
+        {
+         "variable": "sys.ui.platform",
+         "operator": "not_equals",
+         "value": "web"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "btn_credits",
+     "type": "button",
+     "icon": "ui/icon_info",
+     "style": "icon_round",
+     "tooltip": "Créditos",
+     "position": [
+      0.96,
+      0.94
+     ],
+     "anchor": "edge"
+    },
+    {
+     "id": "shell",
+     "type": "hotspot",
+     "area": {
+      "rect": [
+       0.55,
+       0.82,
+       0.05,
+       0.05
+      ]
+     },
+     "cursor": "look",
+     "highlight": "glow",
+     "label": "Concha"
+    }
+   ]
+  },
+  "settings": {
+   "id": "settings",
+   "kind": "settings",
+   "background": "bg/sitting_room",
+   "focus_start": "sl_master",
+   "elements": [
+    {
+     "id": "title",
+     "type": "label",
+     "text": "Configurações",
+     "position": [
+      0.5,
+      0.1
+     ]
+    },
+    {
+     "id": "col_audio",
+     "type": "container",
+     "position": [
+      0.28,
+      0.5
+     ],
+     "layout": "column",
+     "spacing": 18,
+     "children": [
+      {
+       "id": "lbl_audio",
+       "type": "label",
+       "text": "Áudio"
+      },
+      {
+       "id": "sl_master",
+       "type": "slider",
+       "bind": "volume.master",
+       "label": "Volume geral",
+       "min": 0,
+       "max": 1,
+       "step": 0.05
+      },
+      {
+       "id": "sl_music",
+       "type": "slider",
+       "bind": "volume.music",
+       "label": "Música",
+       "min": 0,
+       "max": 1,
+       "step": 0.05
+      },
+      {
+       "id": "sl_sfx",
+       "type": "slider",
+       "bind": "volume.sfx",
+       "label": "Efeitos",
+       "min": 0,
+       "max": 1,
+       "step": 0.05
+      },
+      {
+       "id": "sl_voice",
+       "type": "slider",
+       "bind": "volume.voice",
+       "label": "Vozes",
+       "min": 0,
+       "max": 1,
+       "step": 0.05
+      }
+     ]
+    },
+    {
+     "id": "col_video",
+     "type": "container",
+     "position": [
+      0.72,
+      0.5
+     ],
+     "layout": "column",
+     "spacing": 18,
+     "children": [
+      {
+       "id": "lbl_video",
+       "type": "label",
+       "text": "Vídeo"
+      },
+      {
+       "id": "sel_mode",
+       "type": "select",
+       "bind": "display_mode",
+       "label": "Modo de tela",
+       "visible_if": [
+        {
+         "variable": "sys.ui.platform",
+         "operator": "not_equals",
+         "value": "web"
+        }
+       ]
+      },
+      {
+       "id": "sel_resolution",
+       "type": "select",
+       "bind": "resolution",
+       "label": "Resolução",
+       "visible_if": [
+        {
+         "variable": "sys.ui.platform",
+         "operator": "not_equals",
+         "value": "web"
+        }
+       ]
+      },
+      {
+       "id": "tg_vsync",
+       "type": "toggle",
+       "bind": "vsync",
+       "label": "VSync"
+      },
+      {
+       "id": "sel_fps_vn",
+       "type": "select",
+       "bind": "fps_limit_vn",
+       "label": "FPS na história",
+       "options": [
+        {
+         "value": 30,
+         "text": "30"
+        },
+        {
+         "value": 60,
+         "text": "60"
+        },
+        {
+         "value": 120,
+         "text": "120"
+        },
+        {
+         "value": 144,
+         "text": "144"
+        },
+        {
+         "value": 0,
+         "text": "Sem limite"
+        }
+       ],
+       "visible_if": [
+        {
+         "variable": "sys.ui.platform",
+         "operator": "not_equals",
+         "value": "web"
+        }
+       ]
+      },
+      {
+       "id": "sel_fps_act",
+       "type": "select",
+       "bind": "fps_limit_activity",
+       "label": "FPS nos minijogos",
+       "options": [
+        {
+         "value": 30,
+         "text": "30"
+        },
+        {
+         "value": 60,
+         "text": "60"
+        },
+        {
+         "value": 120,
+         "text": "120"
+        },
+        {
+         "value": 144,
+         "text": "144"
+        },
+        {
+         "value": 0,
+         "text": "Sem limite"
+        }
+       ],
+       "visible_if": [
+        {
+         "variable": "sys.ui.platform",
+         "operator": "not_equals",
+         "value": "web"
+        }
+       ]
+      },
+      {
+       "id": "sel_locale",
+       "type": "select",
+       "bind": "locale",
+       "label": "Idioma"
+      },
+      {
+       "id": "tg_hotspots",
+       "type": "toggle",
+       "bind": "show_hotspots",
+       "label": "Destacar objetos clicáveis"
+      },
+      {
+       "id": "tg_content_filter",
+       "type": "toggle",
+       "bind": "content_filter",
+       "label": "Modo stream (versão censurada)",
+       "tooltip": "Mostra a versão para todas as idades de imagens e falas. A história continua a mesma."
+      }
+     ]
+    },
+    {
+     "id": "btn_back",
+     "type": "button",
+     "text": "Voltar",
+     "position": [
+      0.5,
+      0.92
+     ],
+     "shortcut": "vn_cancel"
+    }
+   ]
+  },
+  "credits": {
+   "id": "credits",
+   "kind": "credits",
+   "background": "bg/train_evening",
+   "focus_start": "btn_back",
+   "elements": [
+    {
+     "id": "text",
+     "type": "label",
+     "text": "Roteiro: Seaside Team",
+     "position": [
+      0.5,
+      0.25
+     ],
+     "align": "center"
+    },
+    {
+     "id": "licenses",
+     "type": "licenses_list",
+     "position": [
+      0.5,
+      0.58
+     ],
+     "size": [
+      1200,
+      420
+     ]
+    },
+    {
+     "id": "btn_back",
+     "type": "button",
+     "text": "Voltar",
+     "position": [
+      0.5,
+      0.9
+     ]
+    }
+   ]
+  },
+  "extras": {
+   "id": "extras",
+   "kind": "custom",
+   "background": "bg/train_evening",
+   "focus_start": "btn_fishing",
+   "elements": [
+    {
+     "id": "title",
+     "type": "label",
+     "text": "Minijogos",
+     "position": [
+      0.5,
+      0.12
+     ],
+     "align": "center"
+    },
+    {
+     "id": "btn_fishing",
+     "type": "button",
+     "text": "Pescaria (modo livre)",
+     "style": "gold",
+     "position": [
+      0.3,
+      0.5
+     ]
+    },
+    {
+     "id": "btn_fishing_hard",
+     "type": "button",
+     "text": "Pescaria difícil",
+     "position": [
+      0.3,
+      0.62
+     ]
+    },
+    {
+     "id": "records",
+     "type": "records_list",
+     "board": "fishing.high_scores",
+     "position": [
+      0.7,
+      0.5
+     ],
+     "size": [
+      520,
+      560
+     ],
+     "max_items": 10,
+     "empty_text": "Nenhum recorde ainda."
+    },
+    {
+     "id": "btn_back",
+     "type": "button",
+     "text": "Voltar",
+     "position": [
+      0.5,
+      0.92
+     ]
+    }
+   ]
+  },
+  "rules": {
+   "id": "rules",
+   "kind": "custom",
+   "elements": [
+    {
+     "id": "row",
+     "type": "container",
+     "layout": "row",
+     "position": [
+      0.5,
+      0.08
+     ],
+     "spacing": 24,
+     "children": [
+      {
+       "id": "r1",
+       "type": "button",
+       "text": "Um"
+      },
+      {
+       "id": "r2",
+       "type": "button",
+       "text": "Dois botões",
+       "style": "gold"
+      },
+      {
+       "id": "r3",
+       "type": "label",
+       "text": "Rótulo"
+      },
+      {
+       "id": "r4",
+       "type": "image",
+       "asset": "ui/icon_info"
+      }
+     ]
+    },
+    {
+     "id": "grid",
+     "type": "container",
+     "layout": "grid",
+     "columns": 3,
+     "spacing": 10,
+     "position": [
+      0.25,
+      0.35
+     ],
+     "children": [
+      {
+       "id": "g1",
+       "type": "button",
+       "text": "A"
+      },
+      {
+       "id": "g2",
+       "type": "button",
+       "text": "Bem mais largo"
+      },
+      {
+       "id": "g3",
+       "type": "button",
+       "text": "C",
+       "size": [
+        200,
+        120
+       ]
+      },
+      {
+       "id": "g4",
+       "type": "button",
+       "text": "D"
+      },
+      {
+       "id": "g5",
+       "type": "toggle",
+       "bind": "vsync"
+      }
+     ]
+    },
+    {
+     "id": "nest",
+     "type": "container",
+     "position": [
+      0.7,
+      0.35
+     ],
+     "children": [
+      {
+       "id": "n1",
+       "type": "label",
+       "text": "Título do grupo"
+      },
+      {
+       "id": "n2",
+       "type": "container",
+       "layout": "row",
+       "children": [
+        {
+         "id": "n3",
+         "type": "button",
+         "text": "Sim"
+        },
+        {
+         "id": "n4",
+         "type": "button",
+         "text": "Não"
+        }
+       ]
+      },
+      {
+       "id": "n5",
+       "type": "select",
+       "bind": "display_mode"
+      },
+      {
+       "id": "n6",
+       "type": "select",
+       "bind": "resolution",
+       "label": "Resolução"
+      },
+      {
+       "id": "n7",
+       "type": "select",
+       "bind": "locale"
+      }
+     ]
+    },
+    {
+     "id": "big",
+     "type": "container",
+     "size": [
+      500,
+      300
+     ],
+     "position": [
+      0.02,
+      0.6
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "children": [
+      {
+       "id": "b1",
+       "type": "button",
+       "text": "Em cima"
+      },
+      {
+       "id": "b2",
+       "type": "button",
+       "text": "Embaixo"
+      }
+     ]
+    },
+    {
+     "id": "wrap",
+     "type": "label",
+     "text": "Um texto [b]comprido[/b] que precisa de várias linhas para caber na caixa",
+     "size": [
+      300,
+      40
+     ],
+     "position": [
+      0.45,
+      0.62
+     ]
+    },
+    {
+     "id": "lines",
+     "type": "label",
+     "text": "Linha um\nLinha dois maior",
+     "position": [
+      0.62,
+      0.62
+     ],
+     "pivot": [
+      0,
+      1
+     ]
+    },
+    {
+     "id": "shrink",
+     "type": "button",
+     "text": "Um texto grande demais para o tamanho deste botão",
+     "size": [
+      320,
+      70
+     ],
+     "position": [
+      0.8,
+      0.62
+     ]
+    },
+    {
+     "id": "grow",
+     "type": "button",
+     "text": "Largura maior",
+     "size": [
+      60,
+      20
+     ],
+     "position": [
+      0.8,
+      0.72
+     ]
+    },
+    {
+     "id": "icon_text",
+     "type": "button",
+     "text": "Com ícone",
+     "icon": "ui/icon_info",
+     "position": [
+      0.6,
+      0.75
+     ]
+    },
+    {
+     "id": "tip",
+     "type": "button",
+     "tooltip": "Só a dica",
+     "position": [
+      0.6,
+      0.85
+     ]
+    },
+    {
+     "id": "photo",
+     "type": "image",
+     "asset": "ui/logo",
+     "size": [
+      400,
+      100
+     ],
+     "position": [
+      0.45,
+      0.8
+     ]
+    },
+    {
+     "id": "slots",
+     "type": "slot_grid",
+     "mode": "load",
+     "columns": 2,
+     "rows": 1,
+     "position": [
+      0.3,
+      0.85
+     ]
+    },
+    {
+     "id": "bare",
+     "type": "slider",
+     "bind": "volume.music",
+     "position": [
+      0.9,
+      0.85
+     ]
+    },
+    {
+     "id": "edge_l",
+     "type": "image",
+     "asset": "ui/icon_info",
+     "position": [
+      0.03,
+      0.05
+     ],
+     "anchor": "edge",
+     "pivot": [
+      0,
+      0
+     ]
+    },
+    {
+     "id": "edge_r",
+     "type": "image",
+     "asset": "ui/icon_info",
+     "position": [
+      0.97,
+      0.95
+     ],
+     "anchor": "edge",
+     "pivot": [
+      1,
+      1
+     ]
+    },
+    {
+     "id": "spot",
+     "type": "hotspot",
+     "area": {
+      "polygon": [
+       [
+        0.1,
+        0.2
+       ],
+       [
+        0.2,
+        0.1
+       ],
+       [
+        0.3,
+        0.25
+       ]
+      ]
+     },
+     "label": "Área"
+    }
+   ]
+  }
+ }
+}

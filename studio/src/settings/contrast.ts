@@ -1,5 +1,5 @@
 /**
- * Contraste de cores (WCAG 2.x), para o aviso do Req §12: "o Menu Editor avisa quando a cor do texto
+ * Contraste de cores (WCAG 2.x), para o aviso do Req §12: "o Editor de telas avisa quando a cor do texto
  * sobre o painel tem contraste abaixo de 4,5:1".
  */
 import type { Theme } from '@vnstudio/plugin-schema';

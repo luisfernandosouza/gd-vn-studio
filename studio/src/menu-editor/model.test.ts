@@ -43,7 +43,7 @@ async function setup(): Promise<DocumentStore> {
   return createDocumentStore({ fs, root: PROJECT_ROOT, doc, disk, saveDelayMs: 1e9 });
 }
 
-describe('comandos do Menu Editor', () => {
+describe('comandos do Editor de telas', () => {
   it('cria uma tela a partir de um modelo e desfaz em um passo', async () => {
     const store = await setup();
     const template = SCREEN_TEMPLATES.find((t) => t.id === 'classic')!.build();
@@ -182,11 +182,11 @@ describe('checagens', () => {
   it('calcula a posição dos filhos de um container e do HUD que gruda na borda', async () => {
     const store = await setup();
     const doc = store.getState().doc;
-    const rects = layoutScreen(doc.ui.title!, frameFor(doc, '16:9'));
+    const rects = layoutScreen(doc, doc.ui.title!, frameFor(doc, '16:9'));
     const a = rects.get('btn_new_game')!;
     const b = rects.get('btn_load')!;
     expect(b.y).toBeGreaterThan(a.y + a.h);
-    const wide = layoutScreen(doc.ui.title!, frameFor(doc, '21:9')).get('btn_credits')!;
+    const wide = layoutScreen(doc, doc.ui.title!, frameFor(doc, '21:9')).get('btn_credits')!;
     const base = rects.get('btn_credits')!;
     // anchor: edge mantém a distância até a borda direita
     expect(frameFor(doc, '21:9').width - (wide.x + wide.w)).toBeCloseTo(frameFor(doc, '16:9').width - (base.x + base.w), 0);

@@ -4,6 +4,14 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Editor de telas, etapa 1: ver e editar sem obstáculos
+A aba "Menu Editor" agora se chama **Editor de telas**. O formato dos projetos não mudou.
+- A prévia mostra a tela como o jogo: fundo e cenário, fontes, estilos, tamanho das imagens e posição dentro dos grupos. A diferença para o Godot é de no máximo 2 px, conferida por teste.
+- Três colunas fixas. A área de edição se ajusta à janela e a página não rola mais.
+- À direita ficam só as propriedades do item selecionado, em seções e com nomes traduzidos. Posição e tamanho em pixels.
+- **Testar no jogo** abre a tela em edição no Preview.
+- Ctrl+Z volta a funcionar com um item em foco, e os botões de criar tela, cenário, camada e estilo liberam enquanto o nome é digitado.
+
 ### Studio 1.3.0
 Reúne as entradas abaixo, até a da 1.2.0: o áudio no Studio, no Preview, no jogo e na exportação, e os campos de voz na fala e de som da fala no personagem.
 

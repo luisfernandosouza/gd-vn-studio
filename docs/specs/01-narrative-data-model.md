@@ -64,9 +64,9 @@ meu-projeto/
 | `locales/<lang>/*.json` | `locale.schema.json` | Studio ou ferramenta de tradução |
 | `plugins.json` | `plugins.schema.json` | Studio (Plugin Manager) |
 | `plugin-lock.json` | `plugin-lock.schema.json` | Dependency Resolver (gerado) |
-| `theme.json` | `theme.schema.json` | Studio (Menu Editor → Estilos) |
-| `ui/*.json` | `ui-screen.schema.json` | Studio (Menu Editor) |
-| `sets/*.json` | `set.schema.json` | Studio (Menu Editor / Scene Editor) |
+| `theme.json` | `theme.schema.json` | Studio (Editor de telas → Estilos) |
+| `ui/*.json` | `ui-screen.schema.json` | Studio (Editor de telas) |
+| `sets/*.json` | `set.schema.json` | Studio (Editor de telas / Scene Editor) |
 
 A pasta de uma cena dentro de `scenes/` é só organização; o vínculo real é o campo `chapter`. Arquivos JSON DEVEM ser gravados em UTF-8, com indentação de 2 espaços e chaves em ordem estável, para diffs legíveis.
 

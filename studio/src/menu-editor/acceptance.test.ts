@@ -31,7 +31,7 @@ useI18n.setState({ locale: 'pt-BR' });
 
 /**
  * Aceite do M7-01: `ui/title.json` e `sets/beach_title.json` da demo, recriados só com os comandos do
- * Menu Editor (o que a artista faz no canvas e nos painéis), dão o mesmo bundle (mesmo `content_hash`).
+ * Editor de telas (o que a artista faz no canvas e nos painéis), dão o mesmo bundle (mesmo `content_hash`).
  */
 describe('aceite do M7-01: recriar o título e o cenário da demo', () => {
   it('dá o mesmo bundle', async () => {

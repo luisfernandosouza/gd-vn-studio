@@ -222,7 +222,7 @@ Saíram de [`../reviews/revisao-specs-2026-11-14.md`](../reviews/revisao-specs-2
 
 | Decisão | Onde |
 |---|---|
-| Telas do jogo são dados editados no **Menu Editor**: cada tela em `ui/<id>.json`, com elementos posicionados livremente (botão, imagem, texto, área clicável, slider, toggle, select, grades de save e galeria, backlog, container) | UI §2–§3, `ui-screen.schema.json` |
+| Telas do jogo são dados editados no **Editor de telas**: cada tela em `ui/<id>.json`, com elementos posicionados livremente (botão, imagem, texto, área clicável, slider, toggle, select, grades de save e galeria, backlog, container) | UI §2–§3, `ui-screen.schema.json` |
 | Botões executam listas de **ações** (novo jogo, carregar, abrir tela, configurações, estados do cenário, sons, animações, `effects`, `emit`, URL, confirmação), com `if`/`else`; ações nunca escolhem cenas | UI §4 |
 | **Estilos de botão** com nome no tema: imagem por estado, formas, fontes, efeitos de hover/press/foco, sons, animações prontas, `auto_shrink` para traduções | UI §7, `theme.schema.json` |
 | **Cenários compostos** (`sets/`): camadas com estados e parallax, objetos clicáveis **cosméticos** no menu e nas cenas | UI §5, `set.schema.json` |

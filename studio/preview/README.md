@@ -6,7 +6,7 @@ O painel (M6-10) fala com o runtime pelo protocolo JSON-RPC da spec 07. Com o ru
 
 ## Dublê do runtime (`double/`, M0-09)
 
-Um runtime falso em TypeScript que fala o JSON-RPC da spec 07, para os testes e para desenvolver o Preview, o painel "por que não apareceu" e o Menu Editor sem o runtime Web.
+Um runtime falso em TypeScript que fala o JSON-RPC da spec 07, para os testes e para desenvolver o Preview, o painel "por que não apareceu" e o Editor de telas sem o runtime Web.
 
 ```ts
 import { FakePreviewRuntime, demoStory, installFakeBridge } from '../preview/double';

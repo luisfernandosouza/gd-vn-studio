@@ -160,6 +160,13 @@ export function PreviewPanel({ fs, root, createTransport, keepSaves: keepSavesPr
     await session.refreshPlugins().catch(() => undefined);
   }, [readInput, session]);
 
+  // "Testar no jogo" e afins pedem daqui para abrir o Preview ou atualizar o que ele mostra
+  const setControls = usePreviewStore((s) => s.setControls);
+  useEffect(() => {
+    setControls({ open: () => open(prefs.developerMode && canWindow), refresh: reloadFromDisk });
+    return () => setControls(null);
+  }, [canWindow, open, prefs.developerMode, reloadFromDisk, setControls]);
+
   const live = snap.status === 'ready';
   const running = snap.runState === 'RUNNING' || snap.runState === 'PAUSED';
   const run = (f: () => Promise<unknown>) => () => void f().catch(() => undefined);

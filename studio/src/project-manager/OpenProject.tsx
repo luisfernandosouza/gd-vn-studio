@@ -227,7 +227,7 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
   const label = tabs.find((tab) => tab.id === view)?.label ?? 'studio/nav/home';
   const toggleDock = (d: 'problems' | 'preview' | 'extensions'): void => setDock((cur) => (cur === d ? null : d));
   const content = (
-    <div id="editor-panel" role="tabpanel" aria-labelledby={`tab-${view}`} className="editor-panel">
+    <div id="editor-panel" role="tabpanel" aria-labelledby={`tab-${view}`} className={view === 'menus' ? 'editor-panel editor-panel-fill' : 'editor-panel'}>
       {view !== 'home' && editor ? (
         <ErrorBoundary scope={t(label)}>{editor}</ErrorBoundary>
       ) : (

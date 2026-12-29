@@ -13,7 +13,7 @@ As palavras **DEVE**, **DEVERIA** e **PODE** seguem a RFC 2119.
 
 ## 1. Princípios
 
-1. **Tudo é dado, editado visualmente.** Uma tela é um arquivo JSON com elementos posicionados; o autor arrasta, solta e ajusta num editor visual (Menu Editor, §9). Nada exige código nem o Godot.
+1. **Tudo é dado, editado visualmente.** Uma tela é um arquivo JSON com elementos posicionados; o autor arrasta, solta e ajusta num editor visual (Editor de telas, §9). Nada exige código nem o Godot.
 2. **Estilo separado do layout.** `theme.json` diz **como** um botão é (imagens, fonte, cores, animações, sons); a tela diz **onde** ele fica e **o que** ele faz. Trocar o estilo muda todos os botões que o usam.
 3. **Interação cosmética × interação narrativa.** Clicar num objeto do cenário para acender uma lâmpada é **cosmético**: não mexe em variáveis e pode acontecer a qualquer momento. Clicar num objeto para investigar e mudar a história é **narrativo**: só acontece num nó `interact` da cena, que funciona como uma escolha espacial. Isso mantém o Scene Scheduler e o Narrative Engine como autoridades sobre a história (ADD §15).
 4. **Funciona sem mouse.** Todo elemento clicável é alcançável por teclado, gamepad e toque, com foco visível (Req §12).
@@ -38,8 +38,8 @@ meu-projeto/
 
 | Arquivo | Schema | Quem escreve |
 |---|---|---|
-| `ui/<id>.json` | `ui-screen.schema.json` | Studio (Menu Editor) |
-| `sets/<id>.json` | `set.schema.json` | Studio (Menu Editor / Scene Editor) |
+| `ui/<id>.json` | `ui-screen.schema.json` | Studio (Editor de telas) |
+| `sets/<id>.json` | `set.schema.json` | Studio (Editor de telas / Scene Editor) |
 
 Tela ausente em `ui/` vem do preset. O id da tela é o nome do arquivo e segue o formato `Id` (`^[a-z][a-z0-9_]{0,63}$`). As telas `title`, `pause`, `save`, `load`, `settings`, `gallery`, `credits` e `hud` têm papel fixo no runtime (§6); qualquer outro id é uma **tela própria**, aberta por uma ação `open_screen`.
 
@@ -335,9 +335,14 @@ O autor escolhe quais controles aparecem e onde; um controle omitido usa o valor
 
 Os mesmos valores estão como `default` em `save.schema.json → PlayerSettings`. O antigo campo `fullscreen` foi removido: o modo de tela é só `display_mode`.
 
-## 9. Menu Editor (Studio)
+## 9. Editor de telas (Studio)
 
-- **Canvas** na resolução base, com guias de área segura, encaixe em grade e nos outros elementos, e alternância de prévia entre 16:9, 16:10, 21:9, 4:3 e retrato.
+Até o Studio 1.3.0 a aba se chamava "Menu Editor". O formato dos arquivos não mudou com o nome.
+
+- **Disposição**: telas e biblioteca de elementos à esquerda, área de edição no centro e propriedades à direita. A página não rola: a tela em edição se ajusta à janela e só os painéis dos lados rolam por dentro.
+- **Área de edição** na resolução base, com guias de área segura, encaixe em grade e nos outros elementos, e alternância de prévia entre 16:9, 16:10, 21:9, 4:3 e retrato. Fundo, cenário, fontes, estilos e imagens são os do projeto, e cada elemento DEVE ficar a no máximo 2 px da posição do runtime na resolução base (`runtime-parity.test.ts`, com o gabarito tirado do Godot por `scripts/runtime-rects.gd`).
+- **Propriedades** só do elemento selecionado, em seções (conteúdo, posição e tamanho, aparência, o que acontece, mais opções); sem seleção, as da tela. Posição e tamanho em pixels da resolução base, contados do canto do elemento. O arquivo continua com `position` em fração e `pivot` (§3).
+- **Testar no jogo** grava a tela, abre o Preview se preciso e a mostra no runtime de verdade (`preview.show_screen`, Preview Protocol §3).
 - **Biblioteca de elementos** (botão, imagem, texto, hotspot, slider…) arrastável; **biblioteca de estilos** do tema, aplicável com um clique.
 - **Construtor de ações em frases**: "Ao clicar: abrir *Configurações*", "Ao passar o mouse: trocar *lâmpada* para *acesa*".
 - **Estados**: o autor alterna entre normal, hover, pressionado, desabilitado e foco para ajustar cada um.

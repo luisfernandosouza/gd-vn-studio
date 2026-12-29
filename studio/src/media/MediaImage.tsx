@@ -4,7 +4,7 @@ import { mediaCache } from './cache';
 import { useMedia } from './media-context';
 
 /**
- * Imagem de um asset que preenche o espaço do pai (F4.6, #311): o canvas do Menu Editor mostra a arte de
+ * Imagem de um asset que preenche o espaço do pai (F4.6, #311): o canvas do Editor de telas mostra a arte de
  * verdade. Sem projeto aberto, sem arquivo ou com erro de leitura, mostra o `fallback` (o nome do asset).
  */
 export function MediaImage({ path, alt, fallback }: { path: string; alt: string; fallback: ReactNode }) {

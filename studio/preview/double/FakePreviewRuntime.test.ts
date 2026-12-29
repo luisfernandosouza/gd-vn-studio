@@ -411,7 +411,7 @@ describe('preview.reload (§3)', () => {
   });
 });
 
-describe('Menu Editor e configurações (§3)', () => {
+describe('Editor de telas e configurações (§3)', () => {
   it('abre telas de ui/ com valores fingidos', async () => {
     const { rt, client } = await loaded();
     expect(await client.ok('preview.show_screen', { screen: 'title', simulate: { has_save: true, endings: ['festival_ending'] } })).toEqual({});
