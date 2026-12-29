@@ -169,7 +169,7 @@ Decisão de 2026-11-14. Há dois conjuntos de idiomas, independentes:
 
 - O inglês é a fonte: todo texto do produto nasce em inglês, e falta de tradução cai no inglês. Uma string só entra numa versão quando existe em inglês.
 - Os idiomas secundários do produto são arquivos de tradução, no mesmo formato de `locales/` (Data Model §9). Acrescentar um idioma ao produto é só acrescentar um arquivo, sem mudar código. A **interface do Studio** em idiomas da direita para a esquerda fica fora do v1, porque exige espelhar os layouts do editor.
-- **Jogo em idioma da direita para a esquerda.** O texto do jogo (falas, opções, botões) em árabe ou hebraico é desenhado na direção certa pelo motor de texto do Godot. O que não é automático no v1 é espelhar as telas: o autor posiciona os elementos no Menu Editor para esse idioma, ou usa o mesmo layout.
+- **Jogo em idioma da direita para a esquerda.** O texto do jogo (falas, opções, botões) em árabe ou hebraico é desenhado na direção certa pelo motor de texto do Godot. O que não é automático no v1 é espelhar as telas: o autor posiciona os elementos no Editor de telas para esse idioma, ou usa o mesmo layout.
 - O Studio abre no idioma do sistema, se estiver na lista; senão em inglês. O jogador escolhe o idioma do jogo em Configurações (`locale`); o jogo começa no idioma do sistema, se o build o tiver, senão em `default_locale`.
 - Textos prontos do runtime vêm traduzidos para os idiomas do jogo que estiverem na lista acima. Para os demais idiomas do jogo, a planilha de tradução (§9) inclui as chaves `runtime/…` com o texto em inglês como fonte, e o autor as traduz como o resto. Chave `runtime/…` sem tradução cai no inglês, e o validador avisa (W021).
 - Números seguem a tabela por idioma do Runtime Spec §12.1. Um idioma do jogo fora da tabela usa o formato do inglês, a menos que o projeto declare o formato dele em `settings.number_formats`.
@@ -198,7 +198,7 @@ O vento sopra do mar.
 
 ## 11. Aparência do jogo
 
-O **Menu Editor** edita `theme.json`, as telas de `ui/` e os cenários de `sets/` (Data Model §10.3), com preview ao vivo de cada tela: título, caixa de diálogo com uma fala de exemplo, escolhas, pausa, salvar/carregar, configurações, galeria, créditos e HUD. A artista parte de um preset, arrasta botões para onde quiser, troca imagens arrastando arquivos, cria estilos de botão e torna objetos do cenário clicáveis. O comportamento completo está na UI Spec ([06-ui-menus-and-interaction-specification.md](06-ui-menus-and-interaction-specification.md)) §9. A galeria é opcional (§11.1); a de finais usa `project.json → endings`.
+O **Editor de telas** edita `theme.json`, as telas de `ui/` e os cenários de `sets/` (Data Model §10.3), com preview ao vivo de cada tela: título, caixa de diálogo com uma fala de exemplo, escolhas, pausa, salvar/carregar, configurações, galeria, créditos e HUD. A artista parte de um preset, arrasta botões para onde quiser, troca imagens arrastando arquivos, cria estilos de botão e torna objetos do cenário clicáveis. O comportamento completo está na UI Spec ([06-ui-menus-and-interaction-specification.md](06-ui-menus-and-interaction-specification.md)) §9. A galeria é opcional (§11.1); a de finais usa `project.json → endings`.
 
 ### 11.1. Galeria (opcional)
 
@@ -206,7 +206,7 @@ Decisão de 2026-11-16: a galeria só existe se o autor quiser (Data Model §10.
 
 - **Configurações do projeto → Galeria.** Um interruptor "Este jogo tem galeria", desligado num projeto novo, e três caixas: "Finais", "Imagens" e "Músicas". Ligar grava `project.json → gallery` com as seções marcadas; desligar apaga o campo. Ao ligar, o Studio sugere marcar os cenários mostrados nas cenas que terminam com um final e as músicas já usadas nas cenas. O que o jogador já viu aparece desbloqueado mesmo que a galeria chegue numa atualização, porque o runtime registra as imagens e músicas vistas com ou sem galeria (Data Model §10.5).
 - **Asset Manager.** Em imagens, cenários e músicas, a caixa "Mostrar na galeria" (`gallery: true`), visível só quando a seção daquele tipo está ligada, e a ordem por arrastar (`gallery_order`). O asset ganha um selo, e o filtro "Na galeria" lista o que já entrou.
-- **Menu Editor.** A tela "Galeria" só aparece na lista quando a galeria está ligada, e o preview mostra só as abas das seções ligadas, com um interruptor "Ver como se tudo estivesse desbloqueado" (`simulate.gallery_unlock_all`, Preview Protocol §3).
+- **Editor de telas.** A tela "Galeria" só aparece na lista quando a galeria está ligada, e o preview mostra só as abas das seções ligadas, com um interruptor "Ver como se tudo estivesse desbloqueado" (`simulate.gallery_unlock_all`, Preview Protocol §3).
 - **Validador.** Os avisos U011, U013 e U014 aparecem com um botão que resolve o caso: ligar a seção, desmarcar o asset ou ligar a galeria.
 
 ### 11.2. Modo stream (versão censurada)
@@ -215,7 +215,7 @@ Decisão de 2026-11-15: o modo stream mostra a mesma cena com outra apresentaç�
 
 - **Asset Manager.** Em cada imagem, sprite ou som, o campo "Versão censurada": arrastar a substituta ou marcar "Esconder no modo stream". O asset ganha um selo, e a substituta é importada com o mesmo tipo e tamanho de tela. Marcar uma vez vale para todas as cenas, telas, galeria e minijogos.
 - **Editor de cenas.** Cada fala, pergunta, opção, legenda de som e rótulo de ponto clicável (hotspot e saída) tem "Adicionar versão censurada", que abre um segundo campo de texto logo abaixo do original. Passos que põem algo na tela ou no som (fala, cenário, mostrar personagem, tocar áudio, pausa) podem ser marcados "Só sem censura" ou "Só com censura", um a um ou vários de uma vez; o passo ganha uma faixa colorida no roteiro e no grafo. Os outros tipos de passo, inclusive esconder personagem e parar áudio, nem mostram a opção, para o autor não precisar conhecer a regra R023. Para esconder uma personagem só no modo stream, o Studio sugere marcar o passo que a mostra.
-- **Painel "Modo stream".** Lista tudo que está marcado (assets, falas, passos), com atalho para cada um, e um interruptor "Ver como modo stream" que troca o roteiro, as miniaturas e o Menu Editor para a versão censurada. O botão "Modo stream" da barra do Preview liga e desliga o modo no jogo em execução (`preview.set_setting`, Preview Protocol §3), e o Menu Editor finge o modo com `simulate.content_filter`.
+- **Painel "Modo stream".** Lista tudo que está marcado (assets, falas, passos), com atalho para cada um, e um interruptor "Ver como modo stream" que troca o roteiro, as miniaturas e o Editor de telas para a versão censurada. O botão "Modo stream" da barra do Preview liga e desliga o modo no jogo em execução (`preview.set_setting`, Preview Protocol §3), e o Editor de telas finge o modo com `simulate.content_filter`.
 - **Validador.** Os avisos W024 e W025 (voz sem versão censurada numa fala censurada) levam ao asset ou à fala; R022 numa tela aponta a ação que depende do modo.
 - **Tradução.** A planilha (§9) traz as versões censuradas como linhas próprias, logo abaixo do original, com a coluna "versão censurada" marcada.
 - **Exportação.** O assistente (§7.1) pergunta a edição: "Completa (o jogador escolhe)" ou "Só a versão censurada" (Build System §5.4), e pode gerar as duas de uma vez.
@@ -226,7 +226,7 @@ Decisão de 2026-11-22: o crédito de arte, música ou som feito por outra pesso
 
 - **Ao importar**, o Asset Manager pergunta "De onde veio?": "Fiz eu / minha equipe" (sem crédito) ou "De outra pessoa ou pacote", que abre os campos Autor, Licença, Link, "Texto que a licença pede" e "Arquivo da licença". Ao importar uma pasta inteira, a resposta vale para todos os arquivos dela, e um `ReadMe.txt`, `LICENSE`, `OFL.txt` ou `CREDITS` na pasta é oferecido como arquivo da licença (`license_file`). Uma fonte importada de um pacote OFL já vem com o `OFL.txt` como arquivo da licença.
 - **No Asset Manager**, um asset com crédito ganha um selo, e o filtro "De terceiros" lista todos, para o autor conferir antes de publicar.
-- **Na tela de créditos**, o Menu Editor e o Preview mostram a `licenses_list` com o aviso do motor e os créditos dos assets usados no jogo, a partir do `licenses.json` que o Studio grava junto com o bundle do Preview. Um asset sem uso não aparece, como no build (Build System §4.5).
+- **Na tela de créditos**, o Editor de telas e o Preview mostram a `licenses_list` com o aviso do motor e os créditos dos assets usados no jogo, a partir do `licenses.json` que o Studio grava junto com o bundle do Preview. Um asset sem uso não aparece, como no build (Build System §4.5).
 - **Validador.** U009 avisa quando a tela de créditos não mostra as licenças, e na exportação vira erro, porque o aviso do motor é obrigatório.
 
 ## 12. Acessibilidade
@@ -242,7 +242,7 @@ Decisão de 2026-11-14: o v1 garante este mínimo no jogo exportado, sem trabalh
 | Menus e escolhas só por teclado ou gamepad | Runtime, ações `vn_*` (Plugin SDK §5.7) | Foco visível em todos os botões; o tema define `colors.focus` |
 | Alto contraste na caixa de diálogo | `PlayerSettings.high_contrast` | Fundo opaco e cor de texto de contraste ≥ 4,5:1 |
 
-O Menu Editor avisa quando a cor do texto sobre o painel tem contraste abaixo de 4,5:1. Leitor de tela fica fora do v1.
+O Editor de telas avisa quando a cor do texto sobre o painel tem contraste abaixo de 4,5:1. Leitor de tela fica fora do v1.
 
 ## 13. Fora de escopo do v1
 

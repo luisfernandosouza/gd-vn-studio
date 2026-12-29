@@ -65,14 +65,14 @@ describe('Project Manager na janela', () => {
     expect(await screen.findByRole('heading', { name: 'Outro Jogo' })).toBeInTheDocument();
   });
 
-  it('chega ao Editor de menus, ao Modo stream e à Exportação pela tela do projeto (app empacotado)', async () => {
+  it('chega ao Editor de telas, ao Modo stream e à Exportação pela tela do projeto (app empacotado)', async () => {
     const fs = new MemoryFs();
     await createProject(fs, { root: '/jogos/nav', title: 'Nav', defaultLocale: 'en' });
     render(<App io={{ fs, pickFolder: async () => '/jogos/nav' }} />);
     fireEvent.click(screen.getByRole('button', { name: 'Open project…' }));
     await screen.findByRole('heading', { name: 'Nav' });
     // qualquer editor abre em um clique na aba, sem passar pelo resumo (F2.3, #290)
-    for (const name of ['Menu Editor', 'Stream mode', 'Export the game', 'Scene editor', 'Home']) {
+    for (const name of ['Screen editor', 'Stream mode', 'Export the game', 'Scene editor', 'Home']) {
       fireEvent.click(await screen.findByRole('tab', { name }));
       expect(await screen.findByRole('tab', { name, selected: true })).toBeInTheDocument();
       expect(document.getElementById('editor-panel')).toBeInTheDocument();
@@ -110,7 +110,7 @@ describe('Project Manager na janela', () => {
     fireEvent.click(preview);
     const panel = screen.getByRole('region', { name: 'Preview' });
     expect(panel).toBeVisible();
-    for (const name of ['Characters', 'Menu Editor', 'Home']) {
+    for (const name of ['Characters', 'Screen editor', 'Home']) {
       fireEvent.click(screen.getByRole('tab', { name }));
       expect(screen.getByRole('region', { name: 'Preview' })).toBe(panel);
       expect(panel).toBeVisible();

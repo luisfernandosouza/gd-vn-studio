@@ -4,7 +4,7 @@ Editor de visual novels: Tauri 2 + React + TypeScript (ADD §2.1, [spec 09 §1](
 
 | Pasta | Conteúdo |
 |---|---|
-| `src/` | Interface (React): Project Manager, configurações, documento (M6-02), editor de cenas (M6-05), gerenciador de capítulos e cenas (M6-04), Menu Editor (M7-01), histórico (M7-07), assistente de exportação (M7-06) |
+| `src/` | Interface (React): Project Manager, configurações, documento (M6-02), editor de cenas (M6-05), gerenciador de capítulos e cenas (M6-04), Editor de telas (M7-01), histórico (M7-07), assistente de exportação (M7-06) |
 | `src-tauri/` | Processo nativo (Rust): arquivos, Godot embutido, Git (`git.rs`) |
 | `preview/` | Painel do Preview: protocolo `vnpreview`, cliente JSON-RPC, recarga incremental e barra com o modo stream ([Preview Protocol §1.1](../docs/specs/07-preview-protocol.md), M6-10) |
 | `scripts/` | Scripts do build (ícones gerados) |
@@ -132,14 +132,17 @@ A workflow [`studio.yml`](../.github/workflows/studio.yml) roda lint, typecheck 
 
 O teste `logic.test.ts` é o aceite do M6-06: toda variável, operador, operação e expressão de condições e efeitos da demo é reconhecida pelo editor.
 
-## Menu Editor (M7-01)
+## Editor de telas (M7-01)
 
 `src/menu-editor/` edita `ui/*.json`, `sets/*.json` e os estilos de `theme.json` sobre o documento do M6-02 (UI Spec §9, Req §11), sem JSON:
 
-- **Canvas** (`Canvas.tsx`, `layout.ts`) na resolução base, com prévia em 16:9, 16:10, 21:9, 4:3 e retrato, área segura, encaixe na grade e nos outros elementos (`snap.ts`), arraste e setas do teclado. Elementos `anchor: edge` mantêm a distância até a borda.
+- **Painéis** (`ScreensPanel.tsx`, `Canvas.tsx`, `Inspector.tsx`): telas e biblioteca, área de edição e propriedades da seleção. A página não rola; a área de edição se ajusta à janela.
+- **Layout** (`layout.ts`, `measure.ts`, `theme-style.ts`): as mesmas contas do runtime, numa função pura que recebe as medidas de texto e imagem. `runtime-parity.test.ts` compara com as posições tiradas do Godot (`fixtures/runtime-rects.json`), com folga de 2 px. Ao mudar o layout no runtime ou as telas do gabarito, gere de novo com `scripts/runtime-rects.gd` (o uso está no começo do arquivo).
+- **Área de edição** (`Canvas.tsx`, `ElementView.tsx`, `Backdrop.tsx`) na resolução base, com prévia em 16:9, 16:10, 21:9, 4:3 e retrato, área segura, encaixe na grade e nos outros elementos (`snap.ts`), arraste e setas do teclado. Elementos `anchor: edge` mantêm a distância até a borda.
 - **Biblioteca de elementos** e **modelos de tela** (`templates.ts`: clássico, barra inferior, menu diegético). **Biblioteca de estilos** (`StyleLibrary.tsx`): aplica com um clique, cria a partir de outro e ajusta cores, forma e hover do estado escolhido (normal, hover, pressionado, desabilitado, foco).
 - **Construtor de ações em frases** (`actions.ts`, `ActionBuilder.tsx`): "Ao clicar: abrir a tela “settings”". Em hotspot de cenário só aparecem as ações cosméticas (U004).
 - **Cenários** (`SetEditor.tsx`): camadas, estados, parallax, animação e hotspots.
+- **Testar no jogo** (`preview/test-screen.ts`): grava, abre o Preview e mostra a tela com `preview.show_screen`.
 - **Prévia ao vivo**: mouse, teclado e gamepad (D-pad, A, B), no idioma escolhido; Enter abre a tela de destino, Esc volta.
 - **Checagens** (`checks.ts`): contraste do texto do estilo (4,5:1), elemento fora da tela em alguma proporção (U007), sem texto nem dica (U008), foco inalcançável e fora da área segura.
 

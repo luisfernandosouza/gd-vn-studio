@@ -1,143 +1,91 @@
-.menu-editor {
-  width: min(1280px, 100%);
-  display: grid;
-  gap: 12px;
-}
+/* Editor de telas: três colunas fixas. Quem rola são os painéis dos lados; a área de edição se ajusta à janela. */
+.menu-editor { display: flex; flex-direction: column; gap: 8px; width: 100%; height: 100%; min-height: 360px; }
+.me-head { display: flex; flex: none; align-items: center; gap: 12px; }
+.me-head h2 { margin: 0; font-size: 1.05rem; }
+.me-tabs { display: flex; gap: 4px; }
+.me-tabs [aria-selected='true'] { background: color-mix(in srgb, currentColor 18%, transparent); font-weight: 600; }
+.me-status { margin: 0; flex: 1; min-width: 0; font-size: 0.9em; }
+.me-status[role='alert'] { color: var(--danger); }
+.me-scroll { flex: 1; min-height: 0; overflow: auto; }
 
-.me-body {
-  display: grid;
-  grid-template-columns: minmax(200px, 1fr) minmax(420px, 3fr) minmax(260px, 1.3fr);
-  gap: 16px;
-  align-items: start;
-}
+.me-columns { display: grid; flex: 1; min-height: 0; grid-template-columns: 220px minmax(0, 1fr) 320px; gap: 12px; }
+.me-side, .me-inspector { min-width: 0; min-height: 0; overflow: auto; font-size: 0.9rem; }
+.me-columns > .me-side { display: flex; flex-direction: column; gap: 12px; padding-right: 4px; }
+.me-side h3, .me-inspector h3 { margin: 0; font-size: 0.95rem; }
+.me-inspector h3 small { font-weight: 400; opacity: 0.75; }
+.me-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.me-side section { display: grid; gap: 8px; }
+.me-screens { margin: 0; }
+.me-library { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.me-library button { padding: 6px 4px; font: inherit; font-size: 0.85em; overflow-wrap: anywhere; }
+@media (max-width: 1150px) { .me-columns { grid-template-columns: 180px minmax(0, 1fr) 270px; } }
 
-.me-sets {
-  grid-template-columns: minmax(200px, 1fr) minmax(420px, 3fr);
-}
+.me-center { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
+.me-empty { margin: auto; }
+.me-toolbar { display: flex; flex: none; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.me-toolbar .ps-field { display: flex; align-items: center; gap: 6px; font-size: 0.85em; }
+.me-toolbar .ps-field select { padding: 2px 4px; }
+.me-test { margin-left: auto; padding: 5px 12px; font: inherit; font-weight: 600; background: #1d4ed8; color: #fff; border: 1px solid #1d4ed8; border-radius: 4px; cursor: pointer; }
+.me-preview-help { flex: none; }
+.me-checks-bar { flex: none; max-height: 30%; overflow: auto; font-size: 0.85em; }
+.me-checks-bar p { margin: 0; }
+.me-checks-bar summary, .me-section > summary { cursor: pointer; }
 
-@media (max-width: 1000px) {
-  .me-body,
-  .me-sets {
-    grid-template-columns: 1fr;
-  }
-}
+/* Propriedades */
+.me-inspector .ps-field input, .me-inspector .ps-field select, .me-inspector .ps-field textarea { padding: 4px 8px; font-size: 0.9rem; }
+.me-inspector [role='group'] { display: grid; gap: 10px; min-width: 0; }
+.me-section { border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent); padding-top: 8px; min-width: 0; }
+.me-section > summary { font-weight: 600; font-size: 0.9rem; }
+.me-section-body { display: grid; gap: 10px; padding-top: 10px; min-width: 0; }
+.me-section-body .ps-section { padding: 8px 10px; min-width: 0; }
+.me-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.me-pair .ps-field { min-width: 0; }
+.me-inspector .ps-field select, .me-inspector .ps-field input[type='text'], .me-inspector .ps-field input[type='number'], .me-inspector .ps-field textarea { min-width: 0; width: 100%; box-sizing: border-box; }
+.me-inspector .ui-picker, .me-inspector .ui-picker-box { display: flex; flex: 1; min-width: 0; }
+.me-inspector .ui-picker-box input { flex: 1; min-width: 0; font: inherit; padding: 4px 8px; box-sizing: border-box; }
+.me-element-actions { display: grid; gap: 6px; }
+.me-danger { color: var(--danger); }
 
-.me-side,
-.me-main,
-.me-inspector {
-  display: grid;
-  gap: 12px;
-  min-width: 0;
-}
+/* Área de edição. O fundo é sempre escuro: é o mesmo em volta da tela nos dois temas do Studio. */
+.me-stage { position: relative; flex: 1; min-height: 160px; overflow: hidden; background: #15171c; border-radius: 6px; user-select: none; touch-action: none; }
+.me-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: #000; color: #fff; overflow: hidden; }
+.me-set { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.me-layer { position: absolute; }
+.me-cover .media-image { object-fit: cover; }
+.me-el { position: absolute; box-sizing: border-box; cursor: move; }
+.me-el:focus-visible { outline: 6px solid #60a5fa; outline-offset: 2px; }
+.me-el-container { min-width: 24px; min-height: 24px; }
+.me-el-hotspot { border: 3px dashed #7dd3fc; background: rgb(125 211 252 / 12%); }
+.me-focused { outline: 6px solid #facc15; outline-offset: 2px; }
+.me-skin { position: absolute; inset: 0; box-sizing: border-box; }
+.me-face { position: relative; display: flex; align-items: center; gap: 4px; width: 100%; height: 100%; box-sizing: border-box; white-space: pre; overflow: hidden; }
+.me-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.me-button-icon { flex: none; display: block; }
+.me-label-text { display: block; }
+.me-control { display: flex; align-items: center; gap: 16px; width: 100%; height: 100%; }
+.me-control-label { flex: none; min-width: 260px; white-space: pre; }
+.me-slider { position: relative; flex: 1; height: 8px; border-radius: 4px; background: var(--me-skin); }
+.me-slider::after { content: ''; position: absolute; left: 60%; top: -4px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }
+.me-switch { flex: none; width: 32px; height: 16px; border-radius: 8px; background: #fff9; }
+.me-select { position: relative; flex: 1; align-self: stretch; }
+.me-arrow { flex: none; }
+.me-cells { display: grid; width: 100%; height: 100%; }
+.me-cell { display: flex; align-items: flex-end; justify-content: center; box-sizing: border-box; padding: 10px; }
+.me-note { position: absolute; left: 0; top: 0; padding: 4px 10px; background: #000a; font-size: 22px; }
+.me-list { display: block; width: 100%; height: 100%; box-sizing: border-box; outline: 2px dashed #fff5; outline-offset: -2px; }
+.me-image { display: block; width: 100%; height: 100%; }
+.me-missing { display: grid; place-items: center; width: 100%; height: 100%; font-size: 24px; background: rgb(255 255 255 / 10%); outline: 2px dashed #fff6; outline-offset: -2px; }
+.me-hotspot-name { position: absolute; left: 6px; top: 2px; font-size: 22px; text-shadow: 0 0 6px #000; white-space: nowrap; }
 
-.me-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  align-items: end;
-}
+/* Por cima da tela, em pixels da janela: não escala com ela. */
+.me-overlay { position: absolute; inset: 0; pointer-events: none; }
+.me-safe { position: absolute; border: 1px dashed #facc15; }
+.me-selection { position: absolute; box-sizing: border-box; outline: 2px solid #3b82f6; outline-offset: 0; box-shadow: 0 0 0 3px rgb(255 255 255 / 55%); }
 
-.me-library {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
+/* Cenários (formulários) */
+.me-body { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(420px, 3fr); gap: 16px; align-items: start; }
+@media (max-width: 1000px) { .me-body { grid-template-columns: 1fr; } }
+.me-body .me-side, .me-main { display: grid; gap: 12px; min-width: 0; }
 
-.me-canvas-wrap {
-  overflow: auto;
-}
-
-.me-canvas {
-  position: relative;
-  width: 100%;
-  max-height: 70vh;
-  background: #1b2a3a;
-  color: #fff;
-  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
-  overflow: hidden;
-  user-select: none;
-  touch-action: none;
-}
-
-.me-set {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(#2b4a66, #0f1a26);
-}
-
-.me-layer {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  font-size: 11px;
-  opacity: 0.5;
-}
-
-.me-safe {
-  position: absolute;
-  border: 1px dashed #facc15;
-  pointer-events: none;
-  z-index: 1000;
-}
-
-.me-el {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  font-size: clamp(9px, 1.6cqw, 22px);
-  overflow: hidden;
-  white-space: nowrap;
-  cursor: move;
-}
-
-.me-el-container {
-  outline: 1px dotted rgba(255, 255, 255, 0.35);
-  overflow: visible;
-}
-
-.me-el-hotspot {
-  border: 1px dashed #7dd3fc;
-  background: rgba(125, 211, 252, 0.1);
-  cursor: default;
-}
-
-.me-el-image {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-}
-
-.me-selected {
-  outline: 2px solid #e05a7a;
-  outline-offset: 1px;
-}
-
-.me-focused {
-  outline: 3px solid #facc15;
-  outline-offset: 2px;
-}
-
-.me-action-list,
-.me-checks,
-.me-styles,
-.me-states {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-}
-
-.me-phrase {
-  margin: 0;
-  font-weight: 600;
-}
-
-.me-inspector .ps-field select,
-.me-inspector .ps-field input[type='text'],
-.me-inspector .ps-field input[type='number'] {
-  min-width: 0;
-  width: 100%;
-  box-sizing: border-box;
-}
-.me-image{display:block;width:100%;height:100%}
+.me-action-list, .me-checks, .me-styles, .me-states { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.me-phrase { margin: 0; font-weight: 600; }

@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { demoMemoryFs, PROJECT_ROOT } from '../../preview/testing';
 import { closeDocumentSession, openDocumentSession } from '../document/session';
+import { handleHistoryKey } from '../document/history-keys';
 import { useReveal } from '../navigation/reveal';
 import { openProject } from '../project-manager/open';
 import { useProjectSession } from '../project-manager/session';
@@ -11,8 +12,7 @@ import { useI18n } from '../i18n';
 
 useI18n.setState({ locale: 'pt-BR' });
 
-async function setup(initialScreenId = 'title') {
-  const fs = demoMemoryFs();
+async function setup(initialScreenId = 'title', fs = demoMemoryFs()) {
   const opened = await openProject(fs, PROJECT_ROOT);
   if (opened.status !== 'opened') throw new Error('não abriu');
   useProjectSession.setState({ current: opened.project });
@@ -46,8 +46,11 @@ describe('MenuEditor (M7-01)', () => {
 
   it('cria uma tela a partir de um modelo e adiciona elementos da biblioteca', async () => {
     const store = await setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Nova tela' }));
+    expect(screen.getByRole('button', { name: 'Criar tela' })).toBeDisabled();
+    // o botão libera enquanto o nome é digitado, sem precisar sair do campo
     fireEvent.change(screen.getByLabelText('Nome da tela'), { target: { value: 'menu_novo' } });
-    fireEvent.blur(screen.getByLabelText('Nome da tela'));
+    expect(screen.getByRole('button', { name: 'Criar tela' })).toBeEnabled();
     fireEvent.change(screen.getByLabelText('Modelo'), { target: { value: 'bottom_bar' } });
     fireEvent.click(screen.getByRole('button', { name: 'Criar tela' }));
     expect(store.getState().doc.ui.menu_novo).toBeTruthy();
@@ -66,10 +69,12 @@ describe('MenuEditor (M7-01)', () => {
     fireEvent.change(text, { target: { value: 'Começar' } });
     fireEvent.blur(text);
     expect(element(store, 'title', 'btn_new_game').text).toBe('Começar');
-    const x = screen.getByLabelText('Posição X');
-    expect(x).toBeInTheDocument();
     store.undo();
     expect(element(store, 'title', 'btn_new_game').text).toBe('Novo jogo');
+    // dentro de um grupo quem define a posição é ele, como no jogo
+    expect(screen.queryByLabelText('Posição X')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Selecionar menu' }));
+    expect(screen.getByLabelText('Posição X')).toBeInTheDocument();
   });
 
   it('move o elemento com as setas do teclado, juntando as teclas num passo de undo', async () => {
@@ -133,10 +138,70 @@ describe('MenuEditor (M7-01)', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Prévia ao vivo (title)');
   });
 
+  it('posição em pixels do canto do item, como no jogo', async () => {
+    const store = await setup();
+    fireEvent.pointerDown(screen.getByLabelText('image logo'));
+    const x = screen.getByLabelText('Posição X');
+    fireEvent.change(x, { target: { value: '300' } });
+    fireEvent.blur(x);
+    expect(screen.getByLabelText('Posição X')).toHaveValue(300);
+    expect(Number.parseFloat(screen.getByLabelText('image logo').style.left)).toBeCloseTo(300, 0);
+    act(() => store.undo());
+    expect(screen.getByLabelText('Posição X')).not.toHaveValue(300);
+  });
+
+  it('mover e desfazer deixa o arquivo idêntico', async () => {
+    const fs = demoMemoryFs();
+    const store = await setup('title', fs);
+    const path = `${PROJECT_ROOT}/ui/title.json`;
+    // a primeira gravação pode normalizar o arquivo; a comparação é entre duas gravações do Studio
+    const logo = screen.getByLabelText('image logo');
+    fireEvent.keyDown(logo, { key: 'ArrowRight' });
+    store.undo();
+    await store.flush();
+    const before = await fs.readText(path);
+    fireEvent.pointerDown(logo, { button: 0, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(logo, { clientX: 160, clientY: 130 });
+    fireEvent.pointerUp(logo, { clientX: 160, clientY: 130 });
+    await store.flush();
+    expect(await fs.readText(path)).not.toBe(before);
+    store.undo();
+    await store.flush();
+    expect(await fs.readText(path)).toBe(before);
+  });
+
+  it('um clique que treme não move o item', async () => {
+    const store = await setup();
+    const before = element(store, 'title', 'logo').position;
+    const logo = screen.getByLabelText('image logo');
+    fireEvent.pointerDown(logo, { button: 0, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(logo, { clientX: 101, clientY: 101 });
+    fireEvent.pointerUp(logo, { clientX: 101, clientY: 101 });
+    expect(element(store, 'title', 'logo').position).toEqual(before);
+  });
+
+  it('Ctrl+Z com um item em foco chega ao desfazer do app', async () => {
+    const store = await setup();
+    const logo = screen.getByLabelText('image logo');
+    const before = element(store, 'title', 'logo').position;
+    fireEvent.keyDown(logo, { key: 'ArrowRight' });
+    const onKey = (e: KeyboardEvent): void => void handleHistoryKey(e, store);
+    window.addEventListener('keydown', onKey);
+    fireEvent.keyDown(logo, { key: 'z', ctrlKey: true });
+    window.removeEventListener('keydown', onKey);
+    expect(element(store, 'title', 'logo').position).toEqual(before);
+  });
+
+  it('sem Preview, Testar no jogo avisa na barra', async () => {
+    await setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Testar no jogo' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+
   it('prévia no idioma do projeto mostra o texto traduzido', async () => {
     await setup();
     fireEvent.change(screen.getByLabelText('Idioma da prévia'), { target: { value: 'en' } });
-    expect(within(screen.getByTestId('canvas')).getByLabelText('button btn_new_game')).toHaveTextContent('Novo jogo');
+    expect(within(screen.getByTestId('canvas')).getByLabelText('button btn_new_game')).toHaveTextContent('New game');
     fireEvent.click(screen.getByLabelText('Prévia ao vivo'));
     expect(within(screen.getByTestId('canvas')).getByLabelText('button btn_new_game')).toHaveTextContent('New game');
   });

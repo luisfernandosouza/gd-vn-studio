@@ -1,7 +1,7 @@
 /**
  * Dublê do runtime do Preview (M0-09): um servidor falso que fala o JSON-RPC da spec 07 com respostas válidas
  * pelo `preview-protocol.schema.json`. Serve aos testes e ao desenvolvimento do Studio (Preview, painel
- * "por que não apareceu", Menu Editor) enquanto o runtime Web não existe (M6-14).
+ * "por que não apareceu", Editor de telas) enquanto o runtime Web não existe (M6-14).
  *
  * O que ele faz de verdade: estados do Preview (§2), autenticação do `hello` (§1.1, §1.2), todos os métodos do §3
  * com os erros do §6, notificações com `seq` e `phase` na ordem do §4.2, `GameState` (§5), dados do jogador no
