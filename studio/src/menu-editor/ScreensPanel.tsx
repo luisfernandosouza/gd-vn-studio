@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { LogicalDocument } from '../document';
 import { useT } from '../i18n';
 import { hasGallery } from '../gallery/model';
@@ -11,11 +11,12 @@ import type { Run } from './use-doc';
 export function ScreensPanel({ doc, screens, screenId, run, onOpen, onAdd }: { doc: LogicalDocument; screens: Json[]; screenId: string | null; run: Run; onOpen: (id: string) => void; onAdd: ((type: ElementType) => void) | null }) {
   const t = useT();
   const [creating, setCreating] = useState(screens.length === 0);
+  const [asked, setAsked] = useState(false);
   return (
     <aside className="me-side" aria-label={t('studio/menu/screens_list')}>
       <div className="me-side-head">
         <h3>{t('studio/menu/tab_screens')}</h3>
-        <button type="button" aria-expanded={creating} onClick={() => setCreating(!creating)}>
+        <button type="button" aria-expanded={creating} onClick={() => (setCreating(!creating), setAsked(true))}>
           {t('studio/menu/new_screen')}
         </button>
       </div>
@@ -23,6 +24,7 @@ export function ScreensPanel({ doc, screens, screenId, run, onOpen, onAdd }: { d
         <NewScreen
           doc={doc}
           run={run}
+          focus={asked}
           onCreated={(id) => {
             setCreating(false);
             onOpen(id);
@@ -57,11 +59,15 @@ export function ScreensPanel({ doc, screens, screenId, run, onOpen, onAdd }: { d
   );
 }
 
-function NewScreen({ doc, run, onCreated }: { doc: LogicalDocument; run: Run; onCreated: (id: string) => void }) {
+function NewScreen({ doc, run, focus, onCreated }: { doc: LogicalDocument; run: Run; /** Aberto por um clique: já dá para digitar o nome. */ focus: boolean; onCreated: (id: string) => void }) {
   const t = useT();
   const [id, setId] = useState('');
   const [kind, setKind] = useState<ScreenKind>('custom');
   const [template, setTemplate] = useState('blank');
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (focus) form.current?.querySelector('input')?.focus();
+  }, [focus]);
   // o nome é conferido a cada letra: "Criar tela" liga assim que ele serve, sem precisar sair do campo
   const error = id ? validateScreenId(doc, id) : null;
   const submit = (e: FormEvent): void => {
@@ -70,7 +76,7 @@ function NewScreen({ doc, run, onCreated }: { doc: LogicalDocument; run: Run; on
     if (run(createScreen, { id, kind, template: templateById(template)?.build() })) onCreated(id);
   };
   return (
-    <form className="ps-section me-new-screen" onSubmit={submit} aria-label={t('studio/menu/new_screen')}>
+    <form ref={form} className="ps-section me-new-screen" onSubmit={submit} aria-label={t('studio/menu/new_screen')}>
       <TextField label={t('studio/menu/screen_name')} value={id} onChange={setId} hint={error ? <span role="alert">{error}</span> : undefined} />
       <SelectField label={t('studio/menu/kind')} value={kind} options={SCREEN_KINDS.map((k) => ({ value: k, label: t(`studio/menu/kind_${k}`) }))} onChange={(v) => setKind(v as ScreenKind)} />
       <SelectField label={t('studio/menu/template')} value={template} hint={templateById(template)?.description} options={SCREEN_TEMPLATES.map((tpl) => ({ value: tpl.id, label: tpl.label }))} onChange={setTemplate} />
