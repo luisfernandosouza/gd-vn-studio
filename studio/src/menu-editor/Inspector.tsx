@@ -5,7 +5,8 @@ import { SelectField } from '../settings/fields';
 import { ActionBuilder } from './ActionBuilder';
 import { SETTINGS } from './actions';
 import { baseFrame, positionFor, type Rect } from './layout';
-import { deleteElement, deleteScreen, duplicateElement, reorderElement, setElementField, setScreenField, setsOf, walkElements, type ElementRef, type Json } from './model';
+import { deleteElement, deleteScreen, reorderElement, setElementField, setScreenField, setsOf, walkElements, type ElementRef, type Json } from './model';
+import type { ScreenActions } from './screen-actions';
 import { AssetField, Draft, DraftNumber } from './shared';
 import { StyleLibrary } from './StyleLibrary';
 import { gameTheme } from './theme-style';
@@ -17,6 +18,9 @@ export interface InspectorProps {
   screen: Json;
   run: Run;
   selected: ElementRef | null;
+  /** Quantos itens estão escolhidos na tela. */
+  count: number;
+  actions: ScreenActions | null;
   /** Retângulos na área base, onde valem os números do inspetor. */
   rects: Map<string, Rect>;
   viewState: ViewState;
@@ -45,8 +49,30 @@ export function Inspector(props: InspectorProps) {
   );
   return (
     <aside className="me-inspector" aria-label={t('studio/menu/properties')}>
-      {props.selected ? <ElementForm key={`${String(props.screen.id)}/${String(props.selected.element.id)}`} {...props} selected={props.selected} section={section} /> : <ScreenForm {...props} section={section} />}
+      {props.count > 1 && props.actions ? <ManyForm count={props.count} actions={props.actions} /> : props.selected ? <ElementForm key={`${String(props.screen.id)}/${String(props.selected.element.id)}`} {...props} selected={props.selected} section={section} /> : <ScreenForm {...props} section={section} />}
     </aside>
+  );
+}
+
+/** Vários itens escolhidos: o que vale para todos. */
+function ManyForm({ count, actions }: { count: number; actions: ScreenActions }) {
+  const t = useT();
+  return (
+    <div className="me-element-actions" role="group" aria-label={t('studio/menu/many', { count })}>
+      <h3>{t('studio/menu/many', { count })}</h3>
+      <p className="ps-desc">{t('studio/menu/many_note')}</p>
+      <button type="button" onClick={actions.duplicate}>
+        {t('studio/scenes/duplicate')}
+      </button>
+      {actions.release && (
+        <button type="button" onClick={actions.release}>
+          {t('studio/menu/take_out')}
+        </button>
+      )}
+      <button type="button" className="me-danger" onClick={actions.remove}>
+        {t('studio/menu/delete')}
+      </button>
+    </div>
   );
 }
 
@@ -98,7 +124,7 @@ const APPEAR = ['fade', 'slide', 'scale', 'pulse'] as const;
 const LAYOUTS = ['column', 'row', 'grid'] as const;
 const ALIGNS = ['left', 'center', 'right'] as const;
 
-function ElementForm({ doc, screen, run, selected, rects, viewState, onSelect, section }: InspectorProps & { selected: ElementRef; section: SectionOf }) {
+function ElementForm({ doc, screen, run, selected, rects, viewState, actions, onSelect, section }: InspectorProps & { selected: ElementRef; section: SectionOf }) {
   const t = useT();
   const { element: e, index, siblings, parent } = selected;
   const screenId = String(screen.id);
@@ -228,7 +254,7 @@ function ElementForm({ doc, screen, run, selected, rects, viewState, onSelect, s
         <button type="button" disabled={index === siblings.length - 1} onClick={() => run(reorderElement, { screenId, elementId: id, toIndex: index + 1 })}>
           {t('studio/menu/move_down', { id })}
         </button>
-        <button type="button" onClick={() => run(duplicateElement, { screenId, elementId: id })}>
+        <button type="button" onClick={() => actions?.duplicate()}>
           {t('studio/menu/duplicate', { id })}
         </button>
         <button type="button" className="me-danger" onClick={() => run(deleteElement, { screenId, elementId: id }) && onSelect(null)}>

@@ -29,7 +29,6 @@ import {
   setThemeStyle,
   type Json,
 } from './model';
-import { snapValue } from './snap';
 import { SCREEN_TEMPLATES } from './templates';
 import { useI18n } from '../i18n';
 
@@ -190,13 +189,5 @@ describe('checagens', () => {
     const base = rects.get('btn_credits')!;
     // anchor: edge mantém a distância até a borda direita
     expect(frameFor(doc, '21:9').width - (wide.x + wide.w)).toBeCloseTo(frameFor(doc, '16:9').width - (base.x + base.w), 0);
-  });
-});
-
-describe('encaixe', () => {
-  it('prefere o alvo próximo, senão a grade', () => {
-    expect(snapValue(0.502, [0.5], true)).toBe(0.5);
-    expect(snapValue(0.31, [], true)).toBeCloseTo(0.3, 5);
-    expect(snapValue(0.31, [], false)).toBe(0.31);
   });
 });

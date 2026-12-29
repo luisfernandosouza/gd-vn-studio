@@ -82,10 +82,10 @@ describe('MenuEditor (M7-01)', () => {
     const logo = screen.getByLabelText('image logo');
     fireEvent.pointerDown(logo);
     const before = element(store, 'title', 'logo').position as number[];
-    fireEvent.keyDown(logo, { key: 'ArrowRight' });
-    fireEvent.keyDown(logo, { key: 'ArrowRight' });
+    for (const shiftKey of [false, false, true]) fireEvent.keyDown(logo, { key: 'ArrowRight', shiftKey });
     const after = element(store, 'title', 'logo').position as number[];
-    expect(after[0]).toBeCloseTo(before[0]! + 0.01, 3);
+    // um pixel por tecla, dez com Shift
+    expect((after[0]! - before[0]!) * 1920).toBeCloseTo(12, 1);
     store.undo();
     expect(element(store, 'title', 'logo').position).toEqual(before);
   });
@@ -224,5 +224,124 @@ describe('MenuEditor (M7-01)', () => {
     expect(options).toContain('toggle_state');
     expect(options).not.toContain('new_game');
     await act(async () => undefined);
+  });
+
+  describe('edição direta na tela', () => {
+    const top = (store: Awaited<ReturnType<typeof setup>>): string[] => (store.getState().doc.ui.title!.elements as Json[]).map((e) => String(e.id));
+    const menu = (store: Awaited<ReturnType<typeof setup>>): string[] => (element(store, 'title', 'menu').children as Json[]).map((e) => String(e.id));
+    const focusAndKey = (el: HTMLElement, init: { key: string; ctrlKey?: boolean; shiftKey?: boolean }): void => {
+      el.focus();
+      fireEvent.keyDown(el, init);
+    };
+    const click = (el: HTMLElement, init: object = {}): void => {
+      fireEvent.pointerDown(el, { button: 0, ...init });
+      fireEvent.pointerUp(el, init);
+    };
+
+    it('seleciona vários com Shift, move todos com as setas e exclui, um passo de undo por vez', async () => {
+      const store = await setup();
+      click(screen.getByLabelText('image logo'));
+      click(screen.getByLabelText('button btn_credits'), { shiftKey: true });
+      expect(screen.getByRole('group', { name: '2 itens escolhidos' })).toBeInTheDocument();
+      const before = ['logo', 'btn_credits'].map((id) => (element(store, 'title', id).position as number[])[0]!);
+      focusAndKey(screen.getByLabelText('image logo'), { key: 'ArrowLeft', shiftKey: true });
+      const after = ['logo', 'btn_credits'].map((id) => (element(store, 'title', id).position as number[])[0]!);
+      after.forEach((v, i) => expect((before[i]! - v) * 1920).toBeCloseTo(10, 1));
+      focusAndKey(screen.getByLabelText('image logo'), { key: 'Delete' });
+      expect(top(store)).not.toContain('logo');
+      expect(top(store)).not.toContain('btn_credits');
+      act(() => store.undo());
+      expect(top(store)).toEqual(expect.arrayContaining(['logo', 'btn_credits']));
+    });
+
+    it('copia, cola e duplica pelo teclado, também em outra tela', async () => {
+      const store = await setup();
+      const logo = screen.getByLabelText('image logo');
+      click(logo);
+      focusAndKey(logo, { key: 'c', ctrlKey: true });
+      focusAndKey(logo, { key: 'v', ctrlKey: true });
+      expect(top(store).filter((id) => id.startsWith('logo'))).toHaveLength(2);
+      focusAndKey(screen.getByLabelText('image logo'), { key: 'd', ctrlKey: true });
+      expect(top(store).filter((id) => id.startsWith('logo'))).toHaveLength(3);
+      const settings = screen.getByRole('button', { name: /^settings/ });
+      fireEvent.click(settings);
+      focusAndKey(settings, { key: 'v', ctrlKey: true });
+      expect((store.getState().doc.ui.settings!.elements as Json[]).map((e) => e.id)).toContain('logo');
+      // onde se digita, os atalhos são do texto
+      const count = (store.getState().doc.ui.settings!.elements as Json[]).length;
+      focusAndKey(screen.getByLabelText('Posição X'), { key: 'v', ctrlKey: true });
+      expect(store.getState().doc.ui.settings!.elements).toHaveLength(count);
+    });
+
+    it('reordena a lista com as setas e tira o item do grupo pelo menu', async () => {
+      const store = await setup();
+      const order = menu(store);
+      const item = screen.getByLabelText('button btn_new_game');
+      click(item);
+      focusAndKey(item, { key: 'ArrowDown' });
+      const at = order.indexOf('btn_new_game');
+      expect(menu(store).indexOf('btn_new_game')).toBe(at + 1);
+      // o foco continua no item, para seguir com o teclado
+      expect(document.activeElement).toBe(screen.getByLabelText('button btn_new_game'));
+      fireEvent.contextMenu(screen.getByLabelText('button btn_new_game'));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Tirar do grupo' }));
+      expect(menu(store)).not.toContain('btn_new_game');
+      expect(top(store)).toContain('btn_new_game');
+      act(() => store.undo());
+      act(() => store.undo());
+      expect(menu(store)).toEqual(order);
+    });
+
+    it('Esc sobe para o grupo e depois limpa a seleção', async () => {
+      await setup();
+      const item = screen.getByLabelText('button btn_new_game');
+      click(item);
+      focusAndKey(item, { key: 'Escape' });
+      expect(screen.getByRole('group', { name: 'Elemento menu' })).toBeInTheDocument();
+      focusAndKey(item, { key: 'Escape' });
+      expect(screen.getByRole('group', { name: 'Tela title' })).toBeInTheDocument();
+    });
+
+    it('escreve o texto na própria tela, no idioma do projeto', async () => {
+      const store = await setup();
+      fireEvent.change(screen.getByLabelText('Idioma da prévia'), { target: { value: 'en' } });
+      fireEvent.doubleClick(screen.getByLabelText('button btn_new_game'));
+      expect(screen.getByLabelText('Idioma da prévia')).toHaveValue('pt-BR');
+      const field = screen.getByLabelText('Texto de btn_new_game');
+      expect(field).toHaveValue('Novo jogo');
+      fireEvent.change(field, { target: { value: 'Começar' } });
+      fireEvent.keyDown(field, { key: 'Enter' });
+      expect(element(store, 'title', 'btn_new_game').text).toBe('Começar');
+      fireEvent.doubleClick(screen.getByLabelText('button btn_new_game'));
+      const again = screen.getByLabelText('Texto de btn_new_game');
+      fireEvent.change(again, { target: { value: 'outra coisa' } });
+      fireEvent.keyDown(again, { key: 'Escape' });
+      expect(element(store, 'title', 'btn_new_game').text).toBe('Começar');
+    });
+
+    it('a alça muda o tamanho num passo só, sem mexer no lado oposto', async () => {
+      const store = await setup();
+      const button = screen.getByLabelText('button btn_credits');
+      click(button);
+      const before = Number.parseFloat(button.style.left);
+      const wide = Number.parseFloat(button.style.width);
+      const handle = document.querySelector('[data-handle="e"]')!;
+      // sem medida da janela o zoom é 0,5: 40 px na janela são 80 na tela
+      fireEvent.pointerDown(handle, { button: 0, clientX: 0, clientY: 0 });
+      fireEvent.pointerMove(handle, { clientX: 40, clientY: 0, altKey: true });
+      fireEvent.pointerUp(handle, { clientX: 40, clientY: 0, altKey: true });
+      expect((element(store, 'title', 'btn_credits').size as number[])[0]).toBeCloseTo(wide + 80, -0.5);
+      expect(Math.abs(Number.parseFloat(screen.getByLabelText('button btn_credits').style.left) - before)).toBeLessThan(1);
+      act(() => store.undo());
+      expect(Number.parseFloat(screen.getByLabelText('button btn_credits').style.width)).toBe(wide);
+    });
+
+    it('com um item de grupo escolhido, o novo entra logo depois dele', async () => {
+      const store = await setup();
+      click(screen.getByLabelText('button btn_new_game'));
+      fireEvent.click(screen.getByRole('button', { name: 'Botão' }));
+      const list = menu(store);
+      expect(list[list.indexOf('btn_new_game') + 1]).toBe('btn');
+    });
   });
 });

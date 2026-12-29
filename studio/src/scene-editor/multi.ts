@@ -10,7 +10,7 @@ import type { Json, NodeType, SceneNode } from './nodes';
  */
 
 /** Aplica `build(cur, item)` a cada item em sequência, cada um sobre o resultado do anterior. */
-function sequence<T>(doc: LogicalDocument, items: readonly T[], build: (cur: LogicalDocument, item: T, i: number) => Operation[]): Operation[] {
+export function sequence<T>(doc: LogicalDocument, items: readonly T[], build: (cur: LogicalDocument, item: T, i: number) => Operation[]): Operation[] {
   let cur = doc;
   const all: Operation[] = [];
   items.forEach((item, i) => {

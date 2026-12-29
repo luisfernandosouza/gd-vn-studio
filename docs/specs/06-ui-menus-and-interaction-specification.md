@@ -342,8 +342,13 @@ Até o Studio 1.3.0 a aba se chamava "Menu Editor". O formato dos arquivos não 
 - **Disposição**: telas e biblioteca de elementos à esquerda, área de edição no centro e propriedades à direita. A página não rola: a tela em edição se ajusta à janela e só os painéis dos lados rolam por dentro.
 - **Área de edição** na resolução base, com guias de área segura, encaixe em grade e nos outros elementos, e alternância de prévia entre 16:9, 16:10, 21:9, 4:3 e retrato. Fundo, cenário, fontes, estilos e imagens são os do projeto, e cada elemento DEVE ficar a no máximo 2 px da posição do runtime na resolução base (`runtime-parity.test.ts`, com o gabarito tirado do Godot por `scripts/runtime-rects.gd`).
 - **Propriedades** só do elemento selecionado, em seções (conteúdo, posição e tamanho, aparência, o que acontece, mais opções); sem seleção, as da tela. Posição e tamanho em pixels da resolução base, contados do canto do elemento. O arquivo continua com `position` em fração e `pivot` (§3).
+- **Edição direta**: arrastar move, as alças redimensionam (o item nunca fica menor que o conteúdo, como no runtime) e o encaixe mostra a linha que o causou, com 6 pixels da janela de alcance e grade de 8 px. Alt desliga o encaixe durante o gesto e Shift trava a direção ou, nos cantos, inverte a proporção. A tela aproxima com Ctrl e a roda.
+- **Grupos**: arrastar um item sobre um `container` mostra onde ele vai entrar; arrastar para fora o solta na raiz, no mesmo lugar da tela. Com Ctrl, o item passa por cima sem entrar. Área clicável não entra em grupo.
+- **Seleção múltipla** com Shift, Ctrl ou uma caixa no vazio. Recortar, copiar (também entre telas), colar, duplicar e excluir pelo teclado e pelo menu de contexto. As cópias ganham ids livres, e `focus` e `target` entre elas acompanham.
+- **Texto na tela**: duplo clique ou Enter escreve no próprio item, sempre no idioma padrão do projeto.
+- **Teclado**: setas movem 1 px (10 com Shift) ou trocam o item de lugar no grupo; Esc escolhe o grupo e depois limpa. Cada gesto é um passo de undo.
 - **Testar no jogo** grava a tela, abre o Preview se preciso e a mostra no runtime de verdade (`preview.show_screen`, Preview Protocol §3).
-- **Biblioteca de elementos** (botão, imagem, texto, hotspot, slider…) arrastável; **biblioteca de estilos** do tema, aplicável com um clique.
+- **Biblioteca de elementos** (botão, imagem, texto, hotspot, slider…), adicionados com um clique; **biblioteca de estilos** do tema, aplicável com um clique.
 - **Construtor de ações em frases**: "Ao clicar: abrir *Configurações*", "Ao passar o mouse: trocar *lâmpada* para *acesa*".
 - **Estados**: o autor alterna entre normal, hover, pressionado, desabilitado e foco para ajustar cada um.
 - **Prévia ao vivo** com mouse, teclado e gamepad, em qualquer idioma do projeto (para ver se o texto traduzido cabe).

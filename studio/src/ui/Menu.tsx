@@ -1,5 +1,5 @@
 import './ui.css';
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 export interface MenuItem {
   id: string;
@@ -135,15 +135,33 @@ export interface ContextMenuProps {
   items: MenuItem[];
   children: ReactNode;
   className?: string;
+  /** Sem menu próprio por enquanto: vale o do sistema. */
+  disabled?: boolean;
 }
 
 /**
  * Menu de contexto (F2.4, #291): botão direito, tecla Menu ou Shift+F10 sobre a área. O mouse abre no ponteiro;
- * o teclado abre no canto da área. Fecha com Esc (foco volta à área) ou clicando fora.
+ * o teclado abre no canto da área. Fecha com Esc (o foco volta a quem o tinha na área) ou clicando fora.
  */
-export function ContextMenu({ label, items, children, className }: ContextMenuProps) {
+export function ContextMenu({ label, items, children, className, disabled }: ContextMenuProps) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const area = useRef<HTMLDivElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
+  /** Quem tinha o foco dentro da área ao abrir: o foco volta para ele. */
+  const origin = useRef<HTMLElement | null>(null);
+  const openAt = (p: { x: number; y: number }): void => {
+    const active = document.activeElement;
+    origin.current = active instanceof HTMLElement && area.current?.contains(active) && !popup.current?.contains(active) ? active : null;
+    setAt(p);
+  };
+  // perto da borda da janela, o menu recua para caber inteiro
+  useLayoutEffect(() => {
+    const box = popup.current?.getBoundingClientRect();
+    if (!at || !box) return;
+    const x = Math.max(0, Math.min(at.x, window.innerWidth - box.width - 4));
+    const y = Math.max(0, Math.min(at.y, window.innerHeight - box.height - 4));
+    if (x !== at.x || y !== at.y) setAt({ x, y });
+  }, [at]);
   useEffect(() => {
     if (!at) return;
     const onDown = (e: MouseEvent): void => {
@@ -158,26 +176,28 @@ export function ContextMenu({ label, items, children, className }: ContextMenuPr
       tabIndex={-1}
       className={['ui-context', className].filter(Boolean).join(' ')}
       onContextMenu={(e) => {
+        if (disabled) return;
         e.preventDefault();
-        setAt({ x: e.clientX, y: e.clientY });
+        openAt({ x: e.clientX, y: e.clientY });
       }}
       onKeyDown={(e) => {
+        if (disabled) return;
         if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
           e.preventDefault();
           const r = area.current?.getBoundingClientRect();
-          setAt({ x: r?.left ?? 0, y: r?.top ?? 0 });
+          openAt({ x: r?.left ?? 0, y: r?.top ?? 0 });
         }
       }}
     >
       {children}
       {at && (
-        <div className="ui-context-popup" style={{ position: 'fixed', left: at.x, top: at.y }}>
+        <div ref={popup} className="ui-context-popup" style={{ position: 'fixed', left: at.x, top: at.y }}>
           <MenuList
             items={items}
             label={label}
             onClose={(restore) => {
               setAt(null);
-              if (restore) area.current?.focus();
+              if (restore) (origin.current?.isConnected ? origin.current : area.current)?.focus();
             }}
           />
         </div>

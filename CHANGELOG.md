@@ -4,6 +4,15 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Editor de telas, etapa 2: editar com o mouse e o teclado
+O formato dos projetos não mudou.
+- Alças para redimensionar, medidas durante o gesto, guias de alinhamento e zoom.
+- Itens de um grupo mudam de ordem, entram e saem dele por arraste.
+- Seleção de vários itens, copiar e colar (também entre telas), duplicar, excluir e menu do botão direito.
+- Texto escrito na própria tela, com duplo clique.
+- Áreas clicáveis movidas e redimensionadas por arraste.
+- As setas movem 1 px, ou 10 com Shift. O encaixe na grade passou de 48 para 8 px.
+
 ### Editor de telas, etapa 1: ver e editar sem obstáculos
 A aba "Menu Editor" agora se chama **Editor de telas**. O formato dos projetos não mudou.
 - A prévia mostra a tela como o jogo: fundo e cenário, fontes, estilos, tamanho das imagens e posição dentro dos grupos. A diferença para o Godot é de no máximo 2 px, conferida por teste.

@@ -47,14 +47,18 @@
 .me-danger { color: var(--danger); }
 
 /* Área de edição. O fundo é sempre escuro: é o mesmo em volta da tela nos dois temas do Studio. */
-.me-stage { position: relative; flex: 1; min-height: 160px; overflow: hidden; background: #15171c; border-radius: 6px; user-select: none; touch-action: none; }
+.me-stage { position: relative; flex: 1; min-height: 160px; overflow: clip; background: #15171c; border-radius: 6px; user-select: none; touch-action: none; }
+.ui-context.me-canvas-area { display: flex; flex: 1; min-height: 160px; }
+.me-canvas-area > .me-stage { flex: 1; }
+.me-panning { cursor: grabbing; }
 .me-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: #000; color: #fff; overflow: hidden; }
 .me-set { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .me-layer { position: absolute; }
 .me-cover .media-image { object-fit: cover; }
 .me-el { position: absolute; box-sizing: border-box; cursor: move; }
 .me-el:focus-visible { outline: 6px solid #60a5fa; outline-offset: 2px; }
-.me-el-container { min-width: 24px; min-height: 24px; }
+.me-floating { z-index: 9999 !important; opacity: 0.75; }
+.me-group-empty { display: grid; place-items: center; width: 100%; height: 100%; font-size: 18px; text-align: center; background: rgb(255 255 255 / 12%); outline: 2px dashed #fff8; outline-offset: -2px; }
 .me-el-hotspot { border: 3px dashed #7dd3fc; background: rgb(125 211 252 / 12%); }
 .me-focused { outline: 6px solid #facc15; outline-offset: 2px; }
 .me-skin { position: absolute; inset: 0; box-sizing: border-box; }
@@ -80,7 +84,24 @@
 /* Por cima da tela, em pixels da janela: não escala com ela. */
 .me-overlay { position: absolute; inset: 0; pointer-events: none; }
 .me-safe { position: absolute; border: 1px dashed #facc15; }
-.me-selection { position: absolute; box-sizing: border-box; outline: 2px solid #3b82f6; outline-offset: 0; box-shadow: 0 0 0 3px rgb(255 255 255 / 55%); }
+.me-selection { position: absolute; box-sizing: border-box; outline: 2px solid #3b82f6; box-shadow: 0 0 0 3px rgb(255 255 255 / 55%); }
+.me-one { outline-width: 1px; box-shadow: none; }
+.me-handle { position: absolute; width: 10px; height: 10px; margin: -6px 0 0 -6px; background: #fff; border: 1px solid #1d4ed8; border-radius: 2px; pointer-events: auto; }
+/* área de toque maior que o desenho */
+.me-handle::after { content: ''; position: absolute; inset: -6px; }
+.me-readout { position: absolute; left: 50%; top: calc(100% + 10px); transform: translateX(-50%); padding: 2px 6px; border-radius: 4px; background: #1d4ed8; color: #fff; font-size: 12px; white-space: nowrap; }
+.me-parent { position: absolute; outline: 1px dashed #93c5fd; outline-offset: 4px; }
+.me-parent-tag { position: absolute; left: -4px; bottom: calc(100% + 6px); padding: 1px 6px; border-radius: 4px; background: #1e3a8a; color: #fff; font-size: 12px; white-space: nowrap; pointer-events: auto; cursor: move; }
+.me-guide { position: absolute; background: #f472b6; }
+.me-guide-x { top: 0; bottom: 0; width: 1px; }
+.me-guide-y { left: 0; right: 0; height: 1px; }
+.me-slot { position: absolute; background: rgb(59 130 246 / 55%); outline: 1px solid #fff; border-radius: 2px; }
+.me-marquee { position: absolute; background: rgb(59 130 246 / 18%); outline: 1px solid #3b82f6; }
+.me-writing { position: absolute; box-sizing: border-box; padding: 2px 6px; resize: none; overflow: hidden; line-height: 1.3; color: #111; background: #fff; border: 2px solid #3b82f6; border-radius: 4px; user-select: text; }
+.me-zoom { position: absolute; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: 6px; background: rgb(0 0 0 / 65%); color: #fff; }
+.me-zoom button { min-width: 26px; padding: 3px 7px; font: inherit; font-size: 0.8rem; background: #2b2f38; color: #fff; border: 1px solid #ffffff55; border-radius: 4px; }
+.me-zoom button:disabled { opacity: 0.5; }
+.me-zoom output { min-width: 42px; text-align: center; font-size: 0.8rem; }
 
 /* Cenários (formulários) */
 .me-body { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(420px, 3fr); gap: 16px; align-items: start; }
