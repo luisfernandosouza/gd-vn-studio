@@ -8,6 +8,7 @@ import type { GalleryView } from './gallery-view';
 import { selectTexts, type LayoutOptions } from './layout';
 import { stripMarkup, type Measure } from './measure';
 import type { Json } from './model';
+import { elementName } from './names';
 import { paddingOf, resolveStyle, styleNameOf, type FontRef } from './theme-style';
 import { useAssetUrl } from './use-asset-url';
 import type { CanvasMeasure } from './use-measure';
@@ -23,6 +24,8 @@ export interface ElementViewProps {
   gallery?: GalleryView;
   text: (e: Json, field: 'text' | 'label' | 'tooltip') => string;
   runtimeText?: LayoutOptions['runtimeText'];
+  /** Estado mostrado de uma camada de cenário. */
+  layerState?: string;
 }
 
 const IMAGE_TYPES = ['image', 'background', 'sprite'];
@@ -31,7 +34,7 @@ const IMAGE_TYPES = ['image', 'background', 'sprite'];
  * O desenho de um elemento, em pixels da resolução base e com o tema do jogo: é a mesma caixa, a mesma fonte e a mesma
  * arte que o runtime usa. O tamanho vem de `layout.ts`; aqui só se pinta dentro dele.
  */
-export function ElementView({ doc, el, state, font, measure, stream, gallery, text, runtimeText }: ElementViewProps) {
+export function ElementView({ doc, el, state, font, measure, stream, gallery, text, runtimeText, layerState }: ElementViewProps) {
   const t = useT();
   const urlFor = useAssetUrl(doc);
   const id = String(el.id);
@@ -78,8 +81,17 @@ export function ElementView({ doc, el, state, font, measure, stream, gallery, te
       );
     case 'image':
       return <AssetImage doc={doc} assetId={String(el.asset || '')} stream={stream} />;
+    case 'layer': {
+      const swap = ((el.states ?? {}) as Record<string, Json>)[layerState ?? ''] ?? {};
+      if (swap.visible === false) return null;
+      return (
+        <span className={`me-image${Array.isArray(el.position) ? '' : ' me-cover'}`} style={{ opacity: Number(swap.opacity ?? el.opacity ?? 1) }}>
+          <AssetImage doc={doc} assetId={String(swap.asset ?? el.asset ?? '')} stream={stream} />
+        </span>
+      );
+    }
     case 'hotspot':
-      return <span className="me-hotspot-name">{stripMarkup(text(el, 'label')) || id}</span>;
+      return <span className="me-hotspot-name">{stripMarkup(text(el, 'label')) || elementName(el, t)}</span>;
     case 'slider': {
       const label = stripMarkup(text(el, 'label'));
       return (

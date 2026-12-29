@@ -4,7 +4,8 @@ import { lab } from '../document/label';
 import { uniqueName } from '../project-manager/ids';
 import { sequence } from '../scene-editor/multi';
 import { hotspotRect, layoutOf, positionFor, type Frame, type LayoutOptions, type Rect } from './layout';
-import { addElement, deleteElement, elementsOf, findElement, setElementField, walkElements, type Json } from './model';
+import { freeName, groupMembers, groupNames, groupOf } from './layers';
+import { addElement, deleteElement, elementsOf, findElement, setElementField, setScreenField, walkElements, type Json } from './model';
 
 /**
  * Edição direta na tela (UI Spec §9): o que um gesto ou atalho muda, sempre como um passo de undo só. As contas de tela
@@ -36,10 +37,12 @@ export function topSelection(screen: Json, ids: readonly string[]): string[] {
   return out;
 }
 
-/** O item pode ser arrastado: área clicável presa a uma camada do cenário não tem posição própria. */
-export const isMovable = (e: Json): boolean => e.type !== 'hotspot' || Array.isArray((e.area as Json | undefined)?.rect) || Array.isArray((e.area as Json | undefined)?.polygon);
+/** Camada de cenário sem posição: cobre a janela toda. */
+export const isCover = (e: Json): boolean => e.type === 'layer' && !Array.isArray(e.position);
+/** O item pode ser arrastado: área presa a uma camada e camada que cobre a tela não têm posição própria. */
+export const isMovable = (e: Json): boolean => !isCover(e) && (e.type !== 'hotspot' || Array.isArray((e.area as Json | undefined)?.rect) || Array.isArray((e.area as Json | undefined)?.polygon));
 /** O item pode mudar de tamanho: área em polígono só se move. */
-export const isResizable = (e: Json): boolean => e.type !== 'hotspot' || Array.isArray((e.area as Json | undefined)?.rect);
+export const isResizable = (e: Json): boolean => !isCover(e) && (e.type !== 'hotspot' || Array.isArray((e.area as Json | undefined)?.rect));
 
 /** Campos que põem um item da raiz com o canto em `x`, `y` da área visível. */
 export function moveFields(e: Json, rect: Rect, frame: Frame): Record<string, unknown> {
@@ -58,8 +61,9 @@ export function moveFields(e: Json, rect: Rect, frame: Frame): Record<string, un
   return { area: { ...area, polygon: (area.polygon as [number, number][]).map(([x, y]) => [precise(x + dx), precise(y + dy)]) } };
 }
 
-/** Campos que dão ao item o retângulo `rect`; dentro de grupo só o tamanho vale. */
-export function resizeFields(e: Json, rect: Rect, frame: Frame, inGroup: boolean): Record<string, unknown> {
+/** Campos que levam o item do retângulo `from` ao `rect`; dentro de lista só o tamanho vale, e camada de cenário muda de escala. */
+export function resizeFields(e: Json, rect: Rect, frame: Frame, inGroup: boolean, from: Rect): Record<string, unknown> {
+  if (e.type === 'layer') return { scale: Number(Math.min(10, Math.max(0.001, (Number(e.scale ?? 1) * rect.w) / from.w)).toFixed(4)), position: positionFor(e, rect, frame).map(precise) };
   if (e.type === 'hotspot') {
     const [ox, oy] = frame.origin;
     const [bw, bh] = frame.base;
@@ -77,7 +81,7 @@ export function naturalSize(doc: LogicalDocument, e: Json, frame: Frame, options
   return r ? [r.w, r.h] : [0, 0];
 }
 export function minimumSize(doc: LogicalDocument, e: Json, width: number, frame: Frame, options: LayoutOptions): [number, number] {
-  if (e.type === 'hotspot') return [8, 8];
+  if (e.type === 'hotspot' || e.type === 'layer') return [8, 8];
   const [w] = naturalSize(doc, { ...e, size: [1, 1] }, frame, options);
   const min = Math.max(8, Math.ceil(w));
   const [, h] = naturalSize(doc, { ...e, size: [Math.max(min, width), 1] }, frame, options);
@@ -85,6 +89,14 @@ export function minimumSize(doc: LogicalDocument, e: Json, width: number, frame:
 }
 
 const name = (ids: readonly string[]): string => (ids.length === 1 ? ids[0]! : String(ids.length));
+
+/** Troca o fundo da tela: um cenário ou uma imagem, nunca os dois. */
+export const setBackground: Command<{ screenId: string; set?: string; image?: string }> = {
+  id: 'menu.screen.background',
+  label: (a) => lab('m_background', { id: a.set ?? a.image ?? '', screen: a.screenId }),
+  build: (doc, { screenId, set, image }) =>
+    sequence(doc, [['background', image], ['set', set]] as const, (cur, [field, value]) => (cur.ui[screenId]?.[field] === value ? [] : setScreenField.build(cur, { screenId, field, value }))),
+};
 
 /** Grava campos de um ou de vários itens num passo só (mover, redimensionar, alinhar). */
 export const changeElements: Command<{ screenId: string; changes: ElementChange[]; resize?: boolean }> = {
@@ -143,10 +155,18 @@ export const transferElements: Command<{ screenId: string; elementIds: string[];
     const start = at - before;
     if (refs.every((r, i) => list.indexOf(r.element) === start + i) && !fields) return [];
     const removed: Operation[] = sequence(doc, ids, (cur, elementId) => deleteElement.build(cur, { screenId, elementId }));
-    const inserted = refs.map((r, i) => ({ element: { ...structuredClone(r.element), ...(fields?.[ids[i]!] ?? {}) }, index: start + i }));
+    const inserted = refs.map((r, i) => ({ element: { ...(target ? withoutGroup(r.element) : structuredClone(r.element)), ...(fields?.[ids[i]!] ?? {}) }, index: start + i }));
     return sequence(doc, [null, ...inserted], (cur, item) => (item ? addElement.build(cur, { screenId, parentId: parentId ?? undefined, ...item }) : removed));
   },
 };
+
+/** Quem entra numa lista deixa o grupo livre: quem organiza é a lista. */
+function withoutGroup(e: Json): Json {
+  const { editor, ...rest } = structuredClone(e);
+  const data = { ...(editor as Json | undefined) };
+  delete data.group;
+  return Object.keys(data).length ? { ...rest, editor: data } : rest;
+}
 
 /** Cópias com ids livres na tela de destino; ligações entre os copiados (foco e alvo de ações) acompanham os ids novos. */
 export function cloneElements(screen: Json, elements: readonly Json[]): Json[] {
@@ -166,8 +186,16 @@ export function cloneElements(screen: Json, elements: readonly Json[]): Json[] {
     return refers && typeof value === 'string' ? (remap.get(value) ?? value) : value;
   };
   const known = new Set(taken);
+  // a cópia de um grupo livre inteiro é outro grupo; a de parte dele continua no mesmo
+  const groups = new Map<string, string>();
+  for (const g of groupNames({ elements })) {
+    const size = groupMembers(screen, g).length;
+    if (size > 0 && elements.filter((e) => groupOf(e) === g).length >= size) groups.set(g, freeName(g, [...groupNames(screen), ...groups.values()]));
+  }
   return elements.map((e) => {
     const copy = walk(structuredClone(e), '', '') as Json;
+    const group = groups.get(groupOf(e) ?? '');
+    if (group) copy.editor = { ...(copy.editor as Json), group };
     walkElements({ id: '', elements: [copy] }, ({ element }) => {
       // vizinho de foco que ficou na outra tela não existe nesta
       const focus = Object.entries((element.focus ?? {}) as Record<string, string>).filter(([, id]) => known.has(id));

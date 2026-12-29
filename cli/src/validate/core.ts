@@ -120,7 +120,8 @@ const GAME_ONLY = S('return_to_title', 'save', 'quick_save', 'toggle_auto', 'tog
 const FIXED_SCREENS = ['title', 'pause', 'save', 'load', 'settings', 'gallery', 'credits', 'hud'];
 const PRESET_SCREENS = ['backlog', 'minigames'];
 const PRODUCT_LOCALES = S('en', 'pt-BR', 'es', 'fr', 'it', 'de', 'ja', 'zh-Hans', 'zh-Hant'); // Req §9.1
-const DEFAULT_STYLES = S('button', 'choice', 'slot', 'slider', 'toggle', 'select', 'hotspot', 'label');
+/** Estilos que o tema do preset traz (UI Spec §2.1): existem no jogo mesmo sem estarem no tema do projeto. */
+const DEFAULT_STYLES = S('button', 'choice', 'slot', 'slider', 'toggle', 'select', 'hotspot', 'label', 'title_label', 'hud_button');
 const SETTING_TYPES: Record<string, string> = {
   'volume.master': 'number', 'volume.music': 'number', 'volume.ambient': 'number', 'volume.sfx': 'number',
   'volume.voice': 'number', display_mode: 'string', resolution: 'list', vsync: 'boolean',
@@ -1083,7 +1084,7 @@ function run(env: ValidatorEnv, root: string, pluginDirsIn: string[], opts: Pick
   const assetRefs = (o: J, where: string, ctx: Set<string> | null = null): void => {
     if (isDict(o)) {
       for (const [k, v] of Object.entries(o)) {
-        if (k === '$schema' || k === 'id' || k === 'description' || k.startsWith('_')) continue;
+        if (k === '$schema' || k === 'id' || k === 'description' || k === 'editor' || k.startsWith('_')) continue;
         let sub: Set<string> | null = ctx ?? ASSET_CTX[k] ?? (k === 'image' && isDict(v) ? IMG : null);
         if (k === 'asset' && get(o, 'do') === 'play_sfx') sub = S('audio_sfx');
         if (isStr(v)) {

@@ -55,6 +55,10 @@ def vnkey(**over):
     return "vnkey.schema.json", doc
 
 
+def screen(editor, **over):
+    return "ui-screen.schema.json", {"id": "shop", "kind": "custom", "elements": [{"id": "btn", "type": "button", "text": "Oi", "editor": editor, **over}]}
+
+
 SCENE = "019a7a00-1388-7f6b-b667-94bbd1305982"
 
 
@@ -127,6 +131,16 @@ CASES = [
     (True, "PP §3: galeria desbloqueada e fim de minijogo simulados",
      *rpc("preview.show_screen", {"screen": "gallery", "simulate": {"gallery_unlock_all": True, "seen_assets": ["bg/train_beach"],
                                                                      "content_filter": True, "last_activity_outcome": "won", "last_record_rank": 1}})),
+    (True, "UI §3.4: item sem dados do editor", "ui-screen.schema.json", {"id": "shop", "kind": "custom", "elements": [{"id": "btn", "type": "button"}]}),
+    (True, "UI §3.4: item com nome, cadeado, olho e grupo", *screen({"name": "Botão da loja", "locked": True, "hidden": True, "group": "Cabeçalho"})),
+    (True, "UI §3.4: campo de editor que esta versão não conhece", *screen({"color": "red"})),
+    (False, "UI §3.4: nome vazio", *screen({"name": ""})),
+    (False, "UI §3.4: cadeado que não é booleano", *screen({"locked": "sim"})),
+    (False, "UI §3.4: campo solto fora de editor", *screen({}, locked=True)),
+    (True, "UI §3.4: tela com nome legível", "ui-screen.schema.json", {"id": "shop", "kind": "custom", "elements": [], "editor": {"name": "Loja da praia"}}),
+    (True, "UI §3.4: cenário, camada e área clicável com dados do editor", "set.schema.json",
+     {"id": "beach", "editor": {"name": "Praia"}, "layers": [{"id": "sky", "asset": "bg/sky", "editor": {"locked": True}}],
+      "hotspots": [{"id": "lamp", "area": {"layer": "sky"}, "editor": {"name": "Lâmpada"}}]}),
     (True, "BS §8.1: .vnkey", *vnkey()),
     (False, "BS §8.1: .vnkey com impressão digital curta", *vnkey(key_id="0a1b")),
     (False, "BS §8.1: .vnkey com KDF desconhecido", *vnkey(kdf={"name": "pbkdf2", "n": 1, "r": 1, "p": 1, "salt": "AA=="})),

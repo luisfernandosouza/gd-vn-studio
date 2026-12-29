@@ -51,7 +51,7 @@ Um preset é um projeto parcial, no mesmo formato e validado pelos mesmos schema
 - **Telas:** uma tela do projeto substitui inteira a do preset com o mesmo id. O `classic` traz `title`, `pause`, `save`, `load`, `settings`, `gallery`, `credits`, `hud`, `backlog` (aberta por `open_backlog`) e `minigames`.
 - **`gallery`:** só entra se o projeto tiver galeria (`project.json → gallery`, Data Model §10.5); sem ela, a tela some (mesmo a do projeto, aviso U014) e `sys.ui.has_gallery` é falso. A tela do preset mostra só as abas das seções ativas (`visible_if` com `sys.ui.gallery_endings`, `sys.ui.gallery_images` e `sys.ui.gallery_music`) e abre na primeira delas; o botão "Galeria" do título tem `visible_if` com `sys.ui.has_gallery`.
 - **`minigames`:** se o projeto não tiver a própria, o compilador a gera a partir das atividades de plugin com `free_play`: um botão `play_activity` por atividade e o quadro de recordes do plugin. Sem nenhuma atividade com `free_play`, a tela some e `sys.ui.has_minigames` é falso.
-- **Textos:** o preset traz as traduções dos seus textos (`ui/<tela>/<elemento>`) e das mensagens do runtime (`runtime/…`) para os idiomas do produto (Req §9.1). As traduções do projeto vencem as do preset. Para um idioma do jogo, o compilador procura a tag exata no preset, depois a tag base (`es-MX` usa `es`) e, na falta das duas, usa o inglês. Nesse último caso, as telas do preset e as mensagens do runtime aparecem em inglês até o projeto traduzi-las, e o validador avisa (W021) quando faltam chaves `runtime/`.
+- **Textos:** o preset traz as traduções dos seus textos (`ui/<tela>/<elemento>`) e das mensagens do runtime (`runtime/…`) para os idiomas do produto (Req §9.1). As traduções do projeto vencem as do preset. No `default_locale`, a tradução `ui/<tela>/…` do preset não vale para uma tela que o projeto tem: ali o texto do arquivo da tela é o que o autor escreveu, mesmo que ele tenha mantido o id de um elemento do preset. Nos outros idiomas ela continua valendo até o projeto traduzir. Para um idioma do jogo, o compilador procura a tag exata no preset, depois a tag base (`es-MX` usa `es`) e, na falta das duas, usa o inglês. Nesse último caso, as telas do preset e as mensagens do runtime aparecem em inglês até o projeto traduzi-las, e o validador avisa (W021) quando faltam chaves `runtime/`.
 - **Título do jogo:** um texto do preset igual a `$project.title` é trocado pelo `title` do projeto.
 - **Fontes:** os ids `preset/font_*` são reservados e apontam para fontes embutidas no runtime (`res://vn_runtime/presets/fonts/…`). Um projeto pode sobrescrever um desses ids em `assets.json`.
 
@@ -81,6 +81,7 @@ Um preset é um projeto parcial, no mesmo formato e validado pelos mesmos schema
 | `elements` | Elementos posicionados (§3.1) |
 | `on_open`, `on_close` | Ações ao abrir e fechar (§4) |
 | `back` | O que `vn_cancel` (Esc, botão B) faz; padrão `close_screen` (no título: nada) |
+| `editor` | Dados do Studio, ignorados pelo runtime (§3.4) |
 
 ### 3.1. Elementos
 
@@ -151,6 +152,22 @@ Textos de telas e sets são escritos no idioma `default_locale` e traduzidos com
 | `prompt`, `label` de hotspot e de `exit` do nó `interact` | `<cena>/<nó>`, `<cena>/<nó>/<hotspot>`, `<cena>/<nó>/exit` | `scenes/<cena>.json` |
 
 `<n>` conta a partir de 1, na ordem em que as ações aparecem (inclusive dentro de `else` e `then`). No título, a interpolação segue a regra de §3.2.
+
+### 3.4. Dados do Studio (`editor`)
+
+A tela, cada elemento dela, o set, cada camada e cada hotspot de set aceitam um campo opcional `editor`, com o que o autor organiza no Editor de telas (§9):
+
+| Campo | Onde | Significado |
+|---|---|---|
+| `name` | Todos | Nome legível, de 1 a 80 caracteres. O `id` não muda |
+| `locked` | Elemento, camada, hotspot | Não se move nem se escolhe na área de edição |
+| `hidden` | Elemento, camada, hotspot | Não aparece na área de edição |
+| `group` | Elemento, camada, hotspot soltos (fora de `container`) | Nome do grupo livre: itens com o mesmo nome são escolhidos e movidos juntos |
+
+- O runtime ignora `editor`. **`hidden` esconde só no Studio**; no jogo quem esconde é `visible_if` (§3.2).
+- Nenhum texto de `editor` é traduzido, conta como referência a asset ou entra em condição.
+- Quem grava DEVE preservar os campos de `editor` que não conhece e PODE tirar o campo quando ele fica vazio.
+- O campo é opcional e não muda o `format_version`. O compilador o mantém no bundle, como o `editor` dos nós de cena.
 
 ## 4. Ações
 
@@ -339,16 +356,21 @@ Os mesmos valores estão como `default` em `save.schema.json → PlayerSettings`
 
 Até o Studio 1.3.0 a aba se chamava "Menu Editor". O formato dos arquivos não mudou com o nome.
 
-- **Disposição**: telas e biblioteca de elementos à esquerda, área de edição no centro e propriedades à direita. A página não rola: a tela em edição se ajusta à janela e só os painéis dos lados rolam por dentro.
+- **Disposição**: à esquerda, a lista de telas ou a biblioteca em cima e as camadas embaixo, sempre à vista; área de edição no centro e propriedades à direita. A página não rola: a tela em edição se ajusta à janela e só os painéis dos lados rolam por dentro.
 - **Área de edição** na resolução base, com guias de área segura, encaixe em grade e nos outros elementos, e alternância de prévia entre 16:9, 16:10, 21:9, 4:3 e retrato. Fundo, cenário, fontes, estilos e imagens são os do projeto, e cada elemento DEVE ficar a no máximo 2 px da posição do runtime na resolução base (`runtime-parity.test.ts`, com o gabarito tirado do Godot por `scripts/runtime-rects.gd`).
 - **Propriedades** só do elemento selecionado, em seções (conteúdo, posição e tamanho, aparência, o que acontece, mais opções); sem seleção, as da tela. Posição e tamanho em pixels da resolução base, contados do canto do elemento. O arquivo continua com `position` em fração e `pivot` (§3).
 - **Edição direta**: arrastar move, as alças redimensionam (o item nunca fica menor que o conteúdo, como no runtime) e o encaixe mostra a linha que o causou, com 6 pixels da janela de alcance e grade de 8 px. Alt desliga o encaixe durante o gesto e Shift trava a direção ou, nos cantos, inverte a proporção. A tela aproxima com Ctrl e a roda.
-- **Grupos**: arrastar um item sobre um `container` mostra onde ele vai entrar; arrastar para fora o solta na raiz, no mesmo lugar da tela. Com Ctrl, o item passa por cima sem entrar. Área clicável não entra em grupo.
+- **Telas do jogo**: a lista mostra, com miniatura, as telas do projeto e as que ainda são as do preset (§2.1). Estas abrem só para ver; **Personalizar** grava no projeto uma cópia com os textos no `default_locale`, e "Voltar à tela padrão do jogo" a apaga. O autor não digita um nome técnico: o `id` de uma tela nova sai do nome que ele escreve.
+- **Camadas**: os elementos na ordem de desenho, com o da frente no topo; dentro de uma lista vale a ordem em que aparecem na tela. Arrastar muda a ordem, põe na lista ou tira dela. Cada linha tem nome, olho e cadeado (§3.4). O fundo fica no fim, travado.
+- **Ordem de desenho**: ao mudar a ordem, o Studio só altera o `z` do item levado, e só quando o dele não cabe entre os vizinhos.
+- **Listas**: `container` se chama "Lista" no Studio. Arrastar um item sobre uma lista mostra onde ele vai entrar; arrastar para fora o solta na raiz, no mesmo lugar da tela. Com Ctrl, o item passa por cima sem entrar. Área clicável não entra em lista.
+- **Grupos livres**: Ctrl+G junta itens soltos sem mudar o lugar deles (`editor.group`); Ctrl+Shift+G desfaz. Um clique escolhe o grupo inteiro e, com ele escolhido, outro clique escolhe o item.
+- **Cenário na mesma área**: "Editar" no fim das camadas abre o set da tela, com os elementos dela apagados por cima. As camadas e os hotspots são movidos, redimensionados, ordenados e copiados como os elementos.
 - **Seleção múltipla** com Shift, Ctrl ou uma caixa no vazio. Recortar, copiar (também entre telas), colar, duplicar e excluir pelo teclado e pelo menu de contexto. As cópias ganham ids livres, e `focus` e `target` entre elas acompanham.
 - **Texto na tela**: duplo clique ou Enter escreve no próprio item, sempre no idioma padrão do projeto.
-- **Teclado**: setas movem 1 px (10 com Shift) ou trocam o item de lugar no grupo; Esc escolhe o grupo e depois limpa. Cada gesto é um passo de undo.
+- **Teclado**: setas movem 1 px (10 com Shift) ou trocam o item de lugar na lista; Esc escolhe a lista e depois limpa. `[` e `]` mandam para trás e para a frente. No painel de camadas, setas andam, F2 renomeia e Alt com as setas muda a ordem. Cada gesto é um passo de undo.
 - **Testar no jogo** grava a tela, abre o Preview se preciso e a mostra no runtime de verdade (`preview.show_screen`, Preview Protocol §3).
-- **Biblioteca de elementos** (botão, imagem, texto, hotspot, slider…), adicionados com um clique; **biblioteca de estilos** do tema, aplicável com um clique.
+- **Biblioteca** em categorias, com busca: elementos (botão, texto, listas, controles…), as imagens do projeto e os fundos. Clique adiciona; arrastar escolhe o lugar, inclusive dentro de uma lista; **biblioteca de estilos** do tema, aplicável com um clique.
 - **Construtor de ações em frases**: "Ao clicar: abrir *Configurações*", "Ao passar o mouse: trocar *lâmpada* para *acesa*".
 - **Estados**: o autor alterna entre normal, hover, pressionado, desabilitado e foco para ajustar cada um.
 - **Prévia ao vivo** com mouse, teclado e gamepad, em qualquer idioma do projeto (para ver se o texto traduzido cabe).

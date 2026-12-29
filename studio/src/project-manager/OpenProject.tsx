@@ -213,7 +213,7 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
       case 'variables':
         return store && <VariablesView key={`${variableKey}/${revealSeq}`} store={store} fs={fs} root={current.root} initialKey={variableKey} />;
       case 'menus':
-        return store && <MenuEditor key={`${screenId}/${revealSeq}`} store={store} initialScreenId={screenId} />;
+        return store && <MenuEditor key={`${screenId}/${revealSeq}`} store={store} initialScreenId={screenId} manifests={manifests} />;
       case 'export':
         return fs && store && <ExportWizard fs={fs} store={store} onClose={() => setView('home')} />;
       case 'stream':

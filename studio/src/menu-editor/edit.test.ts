@@ -21,7 +21,7 @@ const sample = (): LogicalDocument =>
   ]);
 const context = (doc: LogicalDocument): DragContext => {
   const frame = baseFrame(doc);
-  return { doc, screen: doc.ui.t!, frame, options: {}, rects: layoutScreen(doc, doc.ui.t!, frame) };
+  return { doc, screen: doc.ui.t!, frame, options: {}, fixed: new Set(), rects: layoutScreen(doc, doc.ui.t!, frame) };
 };
 
 describe('seleção', () => {
@@ -53,7 +53,7 @@ describe('mover e redimensionar', () => {
     const el = findElement(screen, 'x')!.element;
     for (const h of HANDLES) {
       const { rect } = resizeRect(from, h, h.x * 80, h.y * 40, { ...NO_SNAP, min: minimumSize(doc, el, from.w, frame, {}), keepRatio: false });
-      const next = apply(doc, changeElements.build(doc, { screenId: 't', changes: [{ elementId: 'x', fields: resizeFields(el, rect, frame, false) }], resize: true }));
+      const next = apply(doc, changeElements.build(doc, { screenId: 't', changes: [{ elementId: 'x', fields: resizeFields(el, rect, frame, false, from) }], resize: true }));
       const got = layoutScreen(next, next.ui.t!, frame).get('x')!;
       expect(got.w).toBeCloseTo(from.w + Math.abs(h.x) * 80, -0.5);
       if (h.x >= 0) expect(Math.abs(got.x - from.x)).toBeLessThan(1);
@@ -81,7 +81,7 @@ describe('mover e redimensionar', () => {
     const spot = findElement(screen, 'spot')!.element;
     const r = rects.get('spot')!;
     expect(moveFields(spot, { ...r, x: r.x + 192, y: r.y + 108 }, frame)).toEqual({ area: { rect: [0.2, 0.2, 0.2, 0.2] } });
-    expect(resizeFields(spot, { ...r, w: 192, h: 540 }, frame, false)).toEqual({ area: { rect: [0.1, 0.1, 0.1, 0.5] } });
+    expect(resizeFields(spot, { ...r, w: 192, h: 540 }, frame, false, r)).toEqual({ area: { rect: [0.1, 0.1, 0.1, 0.5] } });
     const poly = findElement(screen, 'poly')!.element;
     const p = rects.get('poly')!;
     expect(moveFields(poly, { ...p, x: p.x + 192 }, frame)).toEqual({ area: { polygon: [[0.6, 0.5], [0.7, 0.5], [0.7, 0.7]] } });

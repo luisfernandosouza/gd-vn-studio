@@ -20,6 +20,7 @@ async function setup(initialScreenId = 'title', fs = demoMemoryFs()) {
   render(<MenuEditor store={store} initialScreenId={initialScreenId} />);
   return store;
 }
+const openLibrary = (): void => void fireEvent.click(screen.getByRole('tab', { name: 'Adicionar' }));
 const element = (store: Awaited<ReturnType<typeof setup>>, screenId: string, id: string): Json => findElement(store.getState().doc.ui[screenId]!, id)!.element;
 
 describe('MenuEditor (M7-01)', () => {
@@ -49,12 +50,15 @@ describe('MenuEditor (M7-01)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Nova tela' }));
     expect(screen.getByRole('button', { name: 'Criar tela' })).toBeDisabled();
     // o botão libera enquanto o nome é digitado, sem precisar sair do campo
-    fireEvent.change(screen.getByLabelText('Nome da tela'), { target: { value: 'menu_novo' } });
+    const form = within(screen.getByRole('form', { name: 'Nova tela' }));
+    fireEvent.change(form.getByLabelText('Nome da tela'), { target: { value: 'Menu novo' } });
     expect(screen.getByRole('button', { name: 'Criar tela' })).toBeEnabled();
     fireEvent.change(screen.getByLabelText('Modelo'), { target: { value: 'bottom_bar' } });
     fireEvent.click(screen.getByRole('button', { name: 'Criar tela' }));
-    expect(store.getState().doc.ui.menu_novo).toBeTruthy();
+    // o nome técnico sai do nome escrito
+    expect(store.getState().doc.ui.menu_novo).toMatchObject({ id: 'menu_novo', editor: { name: 'Menu novo' } });
     expect(findElement(store.getState().doc.ui.menu_novo!, 'btn_quit')).not.toBeNull();
+    openLibrary();
     fireEvent.click(screen.getByRole('button', { name: 'Texto' }));
     expect(findElement(store.getState().doc.ui.menu_novo!, 'txt')).not.toBeNull();
     // desfazer é um passo só
@@ -73,7 +77,7 @@ describe('MenuEditor (M7-01)', () => {
     expect(element(store, 'title', 'btn_new_game').text).toBe('Novo jogo');
     // dentro de um grupo quem define a posição é ele, como no jogo
     expect(screen.queryByLabelText('Posição X')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Selecionar menu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Selecionar Menu' }));
     expect(screen.getByLabelText('Posição X')).toBeInTheDocument();
   });
 
@@ -106,19 +110,19 @@ describe('MenuEditor (M7-01)', () => {
 
   it('lista as checagens e leva até o elemento', async () => {
     const store = await setup();
+    openLibrary();
     fireEvent.click(screen.getByRole('button', { name: 'Texto' }));
     // texto novo cabe; um botão sem texto e sem dica gera aviso de nome
     fireEvent.click(screen.getByRole('button', { name: 'Botão' }));
     const btn = findElement(store.getState().doc.ui.title!, 'btn')!;
-    fireEvent.click(screen.getByLabelText('Texto'));
-    const text = screen.getByLabelText('Texto');
+    const text = within(screen.getByRole('complementary', { name: 'Propriedades' })).getByLabelText('Texto');
     fireEvent.change(text, { target: { value: '' } });
     fireEvent.blur(text);
     expect(btn).toBeTruthy();
     const panel = screen.getByRole('region', { name: 'Checagens da tela' });
     expect(within(panel).getByText(/btn não tem texto nem dica/)).toBeInTheDocument();
-    fireEvent.click(within(panel).getByRole('button', { name: 'Ir até btn' }));
-    expect(screen.getByRole('group', { name: 'Elemento btn' })).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Ir até Botão' }));
+    expect(screen.getByRole('group', { name: 'Elemento Botão' })).toBeInTheDocument();
   });
 
   it('prévia ao vivo: setas movem o foco, Enter abre a outra tela e Esc volta', async () => {
@@ -133,9 +137,9 @@ describe('MenuEditor (M7-01)', () => {
     for (let i = 0; i < 3; i++) fireEvent.keyDown(load, { key: 'ArrowDown' });
     expect(within(canvas).getByLabelText('button btn_settings').className).toContain('me-focused');
     fireEvent.keyDown(load, { key: 'Enter' });
-    expect(screen.getByRole('status')).toHaveTextContent('Prévia ao vivo (settings)');
+    expect(screen.getByRole('status')).toHaveTextContent('Prévia ao vivo (Configurações)');
     fireEvent.keyDown(within(screen.getByTestId('canvas')).getAllByRole('button')[0]!, { key: 'Escape' });
-    expect(screen.getByRole('status')).toHaveTextContent('Prévia ao vivo (title)');
+    expect(screen.getByRole('status')).toHaveTextContent('Prévia ao vivo (Menu inicial)');
   });
 
   it('posição em pixels do canto do item, como no jogo', async () => {
@@ -206,24 +210,130 @@ describe('MenuEditor (M7-01)', () => {
     expect(within(screen.getByTestId('canvas')).getByLabelText('button btn_new_game')).toHaveTextContent('New game');
   });
 
-  it('o editor de cenários cria camada, estado e ação cosmética de hotspot', async () => {
-    const store = await setup();
-    fireEvent.click(screen.getByRole('tab', { name: 'Cenários' }));
-    fireEvent.click(screen.getByRole('button', { name: 'beach_title' }));
-    const novo = screen.getByLabelText('Nova camada');
-    fireEvent.change(novo, { target: { value: 'gaivota' } });
-    fireEvent.blur(novo);
-    const asset = screen.getByLabelText('Imagem da nova camada');
-    fireEvent.change(asset, { target: { value: 'obj/shell' } });
-    fireEvent.blur(asset);
-    fireEvent.click(screen.getByRole('button', { name: 'Adicionar camada' }));
-    expect((store.getState().doc.sets.beach_title!.layers as Json[]).map((l) => l.id)).toContain('gaivota');
-    const spot = screen.getByRole('group', { name: 'Hotspot lamp_click' });
-    // só as ações cosméticas aparecem no hotspot do cenário
-    const options = within(within(spot).getAllByLabelText('Nova ação')[0]!).getAllByRole('option').map((o) => o.getAttribute('value'));
-    expect(options).toContain('toggle_state');
-    expect(options).not.toContain('new_game');
-    await act(async () => undefined);
+  describe('organizar (etapa 3)', () => {
+    type Store = Awaited<ReturnType<typeof setup>>;
+    const layers = (): string[] => screen.getAllByRole('treeitem').map((r) => r.getAttribute('aria-label')!);
+    const row = (name: string): HTMLElement => screen.getByRole('treeitem', { name });
+    const pick = (name: string, init: object = {}): void => {
+      fireEvent.pointerDown(row(name), { button: 0, ...init });
+      fireEvent.pointerUp(row(name), init);
+    };
+    const openGameScreen = (name: string): void => void fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${name}`) }));
+    const editorOf = (store: Store, id: string): unknown => element(store, 'title', id).editor;
+
+    it('personaliza a tela de pausa sem digitar um nome técnico, e volta ao padrão', async () => {
+      const store = await setup();
+      openGameScreen('Pausa');
+      // enquanto é a do jogo, a tela só aparece: nada entra no projeto
+      expect(within(screen.getByTestId('canvas')).getByLabelText('button btn_resume')).toHaveTextContent('Voltar ao jogo');
+      expect(store.getState().doc.ui.pause).toBeUndefined();
+      expect(screen.queryByRole('region', { name: 'Checagens da tela' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Personalizar' }));
+      expect(store.getState().doc.ui.pause).toMatchObject({ id: 'pause', kind: 'pause' });
+      const item = within(screen.getByTestId('canvas')).getByLabelText('button btn_resume');
+      fireEvent.pointerDown(item, { button: 0 });
+      fireEvent.pointerUp(item);
+      const text = screen.getByLabelText('Texto');
+      fireEvent.change(text, { target: { value: 'Continuar lendo' } });
+      fireEvent.blur(text);
+      expect(element(store, 'pause', 'btn_resume').text).toBe('Continuar lendo');
+      fireEvent.keyDown(item, { key: 'Escape' });
+      fireEvent.keyDown(item, { key: 'Escape' });
+      fireEvent.click(screen.getByRole('button', { name: 'Voltar à tela padrão do jogo' }));
+      expect(store.getState().doc.ui.pause).toBeUndefined();
+      expect(screen.getByRole('button', { name: 'Personalizar' })).toBeInTheDocument();
+    });
+
+    it('as camadas mostram a frente no topo e escolhem o item na tela', async () => {
+      await setup();
+      expect(layers().slice(0, 4)).toEqual(['Concha', 'Créditos', 'Menu', 'Continuar']);
+      pick('Carregar');
+      expect(row('Carregar')).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('group', { name: 'Elemento Carregar' })).toBeInTheDocument();
+      fireEvent.keyDown(row('Menu'), { key: 'ArrowLeft' });
+      expect(layers()).not.toContain('Carregar');
+    });
+
+    it('renomeia, bloqueia e oculta sem mudar o que o jogo mostra', async () => {
+      const store = await setup();
+      const before = structuredClone(element(store, 'title', 'logo'));
+      fireEvent.keyDown(row('logo'), { key: 'F2' });
+      const field = screen.getByRole('textbox', { name: 'Nome' });
+      fireEvent.change(field, { target: { value: 'Marca' } });
+      fireEvent.keyDown(field, { key: 'Enter' });
+      fireEvent.click(screen.getByRole('button', { name: 'Bloquear Marca' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Ocultar Marca no editor' }));
+      expect(editorOf(store, 'logo')).toEqual({ name: 'Marca', locked: true, hidden: true });
+      expect({ ...element(store, 'title', 'logo'), editor: undefined }).toEqual({ ...before, editor: undefined });
+      // com o cadeado, Delete não apaga
+      pick('Marca');
+      fireEvent.keyDown(row('Marca'), { key: 'Delete' });
+      expect(element(store, 'title', 'logo')).toBeTruthy();
+      for (let i = 0; i < 3; i++) act(() => store.undo());
+      expect(element(store, 'title', 'logo')).toEqual(before);
+    });
+
+    it('agrupa com Ctrl+G, escolhe o grupo por um item dele e desagrupa', async () => {
+      const store = await setup();
+      pick('logo');
+      pick('Créditos', { ctrlKey: true });
+      fireEvent.keyDown(row('Créditos'), { key: 'g', ctrlKey: true });
+      expect(editorOf(store, 'logo')).toEqual({ group: 'Grupo' });
+      expect(editorOf(store, 'btn_credits')).toEqual({ group: 'Grupo' });
+      const logo = screen.getByLabelText('image logo');
+      fireEvent.keyDown(logo, { key: 'Escape' });
+      fireEvent.pointerDown(logo, { button: 0 });
+      fireEvent.pointerUp(logo);
+      expect(screen.getByRole('group', { name: '2 itens escolhidos' })).toBeInTheDocument();
+      fireEvent.keyDown(logo, { key: 'G', ctrlKey: true, shiftKey: true });
+      expect(editorOf(store, 'logo')).toBeUndefined();
+      expect(editorOf(store, 'btn_credits')).toBeUndefined();
+    });
+
+    it('a biblioteca acha pelo nome e põe a imagem na tela', async () => {
+      const store = await setup();
+      openLibrary();
+      fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'SHELL' } });
+      fireEvent.click(screen.getByRole('button', { name: 'shell' }));
+      expect(element(store, 'title', 'shell_2')).toMatchObject({ type: 'image', asset: 'obj/shell' });
+      fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'nada disso' } });
+      expect(screen.getByText('Nada com esse nome.')).toBeInTheDocument();
+    });
+
+    it('edita o cenário na mesma área, com camadas, estado e ação cosmética, e volta para a tela', async () => {
+      const store = await setup();
+      const set = (): Json => store.getState().doc.sets.beach_title!;
+      const before = structuredClone(set());
+      fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+      expect(layers()).toEqual(['Lâmpada', 'shell', 'lamp off', 'sea', 'sky day']);
+      const shell = within(screen.getByTestId('canvas')).getByLabelText('layer shell');
+      fireEvent.pointerDown(shell, { button: 0 });
+      fireEvent.pointerUp(shell);
+      fireEvent.keyDown(shell, { key: 'ArrowRight', shiftKey: true });
+      const at = (l: Json): number => (l.position as number[])[0]!;
+      const moved = (set().layers as Json[])[3]!;
+      expect((at(moved) - 0.575) * 1920).toBeCloseTo(10, 1);
+      // só a posição muda no arquivo: nada da tela virtual vaza
+      expect({ ...set(), layers: (set().layers as Json[]).map((l) => (l.id === 'shell' ? { ...l, position: [0.575, 0.845] } : l)) }).toEqual(before);
+      expect(Object.keys(store.getState().doc.ui)).not.toContain('$set');
+      act(() => store.undo());
+      expect(set()).toEqual(before);
+
+      openLibrary();
+      fireEvent.click(screen.getByRole('button', { name: 'shell' }));
+      expect((set().layers as Json[]).map((l) => l.id)).toEqual(['sky', 'sea', 'lamp', 'shell', 'shell_2']);
+      act(() => store.undo());
+
+      pick('Lâmpada');
+      const spot = screen.getByRole('group', { name: 'Hotspot Lâmpada' });
+      // só as ações cosméticas aparecem no hotspot do cenário
+      const options = within(within(spot).getAllByLabelText('Nova ação')[0]!).getAllByRole('option').map((o) => o.getAttribute('value'));
+      expect(options).toContain('toggle_state');
+      expect(options).not.toContain('new_game');
+      fireEvent.click(screen.getByRole('button', { name: 'Concluir' }));
+      expect(screen.getByRole('group', { name: 'Tela Menu inicial' })).toBeInTheDocument();
+      await act(async () => undefined);
+    });
   });
 
   describe('edição direta na tela', () => {
@@ -263,7 +373,7 @@ describe('MenuEditor (M7-01)', () => {
       expect(top(store).filter((id) => id.startsWith('logo'))).toHaveLength(2);
       focusAndKey(screen.getByLabelText('image logo'), { key: 'd', ctrlKey: true });
       expect(top(store).filter((id) => id.startsWith('logo'))).toHaveLength(3);
-      const settings = screen.getByRole('button', { name: /^settings/ });
+      const settings = screen.getByRole('button', { name: 'Configurações' });
       fireEvent.click(settings);
       focusAndKey(settings, { key: 'v', ctrlKey: true });
       expect((store.getState().doc.ui.settings!.elements as Json[]).map((e) => e.id)).toContain('logo');
@@ -284,7 +394,7 @@ describe('MenuEditor (M7-01)', () => {
       // o foco continua no item, para seguir com o teclado
       expect(document.activeElement).toBe(screen.getByLabelText('button btn_new_game'));
       fireEvent.contextMenu(screen.getByLabelText('button btn_new_game'));
-      fireEvent.click(screen.getByRole('menuitem', { name: 'Tirar do grupo' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Tirar da lista' }));
       expect(menu(store)).not.toContain('btn_new_game');
       expect(top(store)).toContain('btn_new_game');
       act(() => store.undo());
@@ -297,9 +407,9 @@ describe('MenuEditor (M7-01)', () => {
       const item = screen.getByLabelText('button btn_new_game');
       click(item);
       focusAndKey(item, { key: 'Escape' });
-      expect(screen.getByRole('group', { name: 'Elemento menu' })).toBeInTheDocument();
+      expect(screen.getByRole('group', { name: 'Elemento Menu' })).toBeInTheDocument();
       focusAndKey(item, { key: 'Escape' });
-      expect(screen.getByRole('group', { name: 'Tela title' })).toBeInTheDocument();
+      expect(screen.getByRole('group', { name: 'Tela Menu inicial' })).toBeInTheDocument();
     });
 
     it('escreve o texto na própria tela, no idioma do projeto', async () => {
@@ -339,6 +449,7 @@ describe('MenuEditor (M7-01)', () => {
     it('com um item de grupo escolhido, o novo entra logo depois dele', async () => {
       const store = await setup();
       click(screen.getByLabelText('button btn_new_game'));
+      openLibrary();
       fireEvent.click(screen.getByRole('button', { name: 'Botão' }));
       const list = menu(store);
       expect(list[list.indexOf('btn_new_game') + 1]).toBe('btn');

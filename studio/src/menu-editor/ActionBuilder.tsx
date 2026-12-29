@@ -4,6 +4,8 @@ import { useT } from '../i18n';
 import { SelectField, CheckField } from '../settings/fields';
 import { ACTION_SPECS, SETTINGS, TRIGGER_LABEL, defaultAction, describeAction, screenIds, specOf, targetsOf, type ParamSpec } from './actions';
 import { actionsOf, addAction, moveAction, removeAction, setAction, type ActionList, type ActionOwner, type Json } from './model';
+import { settingName } from './sections';
+import { screenName } from './names';
 import { Draft, DraftNumber } from './shared';
 import type { Run } from './use-doc';
 
@@ -72,14 +74,14 @@ function Param({ spec, action, doc, targets, onChange }: { spec: ParamSpec; acti
   const label = spec.label;
   switch (spec.kind) {
     case 'screen':
-      return <SelectField label={label} value={String(value ?? '')} options={[...new Set([String(value ?? ''), ...screenIds(doc)])].filter(Boolean).map((s) => ({ value: s, label: s }))} onChange={onChange} />;
+      return <SelectField label={label} value={String(value ?? '')} options={[...new Set([String(value ?? ''), ...screenIds(doc)])].filter(Boolean).map((s) => ({ value: s, label: screenName(doc.ui[s] ?? { id: s }, t) }))} onChange={onChange} />;
     case 'target': {
       const known = targets.some((x) => x.value === value);
       const options = [...(known || !value ? [] : [{ value: String(value), label: String(value) }]), ...targets];
       return <SelectField label={label} value={String(value ?? '')} options={[{ value: '', label: t('studio/menu/choose') }, ...options]} onChange={(v) => onChange(v)} />;
     }
     case 'setting':
-      return <SelectField label={label} value={String(value ?? '')} options={SETTINGS.map((s) => ({ value: s, label: s }))} onChange={onChange} />;
+      return <SelectField label={label} value={String(value ?? '')} options={SETTINGS.map((s) => ({ value: s, label: settingName(t, s) }))} onChange={onChange} />;
     case 'asset':
       return <Draft label={label} value={String(value ?? '')} list="me-assets" onCommit={onChange} />;
     case 'boolean':

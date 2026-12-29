@@ -9,7 +9,7 @@ export interface CanvasOverlayProps {
   safeArea: boolean;
   outlines: Rect[];
   /** Grupo do item escolhido: aparece com uma etiqueta que o escolhe e o arrasta. */
-  parent: { id: string; rect: Rect } | null;
+  parent: { id: string; name: string; rect: Rect } | null;
   handles: readonly Handle[];
   guides: readonly Guide[];
   /** Traço de onde o item vai entrar na lista. */
@@ -31,8 +31,8 @@ export function CanvasOverlay({ frame, view, safeArea, outlines, parent, handles
       {safeArea && <div className="me-safe" data-testid="safe-area" style={view.toStage({ x: frame.width * SAFE_AREA, y: frame.height * SAFE_AREA, w: frame.width * (1 - 2 * SAFE_AREA), h: frame.height * (1 - 2 * SAFE_AREA) })} />}
       {parent && (
         <div className="me-parent" style={view.toStage(parent.rect)}>
-          <span className="me-parent-tag" data-parent={parent.id} title={t('studio/menu/select_parent', { id: parent.id })}>
-            {parent.id}
+          <span className="me-parent-tag" data-parent={parent.id} title={t('studio/menu/select_parent', { id: parent.name })}>
+            {parent.name}
           </span>
         </div>
       )}

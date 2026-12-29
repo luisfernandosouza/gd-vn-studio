@@ -63,6 +63,9 @@
     },
     "back": {
       "$ref": "#/$defs/ActionList"
+    },
+    "editor": {
+      "$ref": "common.schema.json#/$defs/EditorData"
     }
   },
   "not": {
@@ -852,6 +855,9 @@
         "during_activity": {
           "type": "boolean",
           "description": "Só na hud: recebe input durante atividades com input.capture."
+        },
+        "editor": {
+          "$ref": "common.schema.json#/$defs/EditorData"
         }
       }
     },

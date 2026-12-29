@@ -438,6 +438,14 @@ Fecha três itens de "A conferir no primeiro protótipo" (seção de 2026-11-15)
 | **O painel usa o template oficial** (decisão do Luis, 2026-11-23). O enxuto não é usado: abre mais rápido, mas tira módulos que um plugin pode usar, então um plugin poderia falhar só no painel, contra o "mesmo resultado" do PP §1.3. Primeira abertura / reabertura (p50) com o oficial e com o enxuto: WebView2 5,8 / 5,5 s e 4,8 / 4,8 s; WKWebView 2,6 / 0,87 s e 0,73 / 0,70 s; WebKitGTK 3,0 / 2,6 s e 1,8 / 2,0 s. Servido por `vnpreview`, o WebView2 compila o WASM de novo a cada abertura | PP §1.1, `spikes/preview-pck/README.md` |
 | **Pendência nova para a M4-05:** `preview.load` e `preview.reload_plugins` ainda não dizem onde está o `.pck` de cada plugin, e o nome muda a cada geração | PP §3 |
 
+## Decisões de 2026-12-29: organizar o Editor de telas
+
+| Decisão | Onde |
+|---|---|
+| **Campo opcional `editor`** em telas, elementos, sets, camadas e hotspots de set: nome legível, cadeado, olho e grupo livre. O runtime o ignora e o `format_version` continua `1.0.0`. Um Studio 1.3.0 ou anterior acusa S000 nos arquivos que têm o campo | UI §3.4, `common.schema.json`, `ui-screen.schema.json`, `set.schema.json` |
+| **O texto da tela do projeto vence no idioma-fonte.** Antes, a tradução do preset com o mesmo caminho cobria o que o autor escreveu | UI §2.1, `compile_bundle.py`, vetores de compilação |
+| **`title_label` e `hud_button` não são mais acusados (U002)** quando o tema do projeto não os repete: eles vêm do preset | UI §2.1, `validate.py` |
+
 ## Desvios em relação ao ADD
 
 1. **Referências de variáveis sempre qualificadas** (`global.player_money`), inclusive nas permissões de plugins. O ADD usa às vezes o nome curto (`player_money`); o Studio pode exibi-lo assim, mas grava o ID completo.

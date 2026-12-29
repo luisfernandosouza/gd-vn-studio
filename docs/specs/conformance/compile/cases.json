@@ -14,7 +14,7 @@
         "content_hash": "sha256-S3bocb0yIA2Veo6e0HSGilZI1Ux/Z4qXfKC4/lfasII=",
         "locales": {
           "en": "sha256-YxuQQXOHnU1AYrITZef+5berTqy8p/Et+3JqjCw7GL8=",
-          "pt-BR": "sha256-pWK8Yad9s8RSEHgsrv51Zu/iZv8vZ9JmcG6Ej1+0PSc="
+          "pt-BR": "sha256-zFcHmfXtWatmUKtuW1d1w2FzdoFYt30y3/m6zWlfyLM="
         },
         "plugins": "sha256-6bbziWicmrjC0stBozX38VsinQV7SUpvd0Z0yFqiQvc=",
         "present": [
@@ -42,7 +42,7 @@
         "content_hash": "sha256-S3bocb0yIA2Veo6e0HSGilZI1Ux/Z4qXfKC4/lfasII=",
         "locales": {
           "en": "sha256-YxuQQXOHnU1AYrITZef+5berTqy8p/Et+3JqjCw7GL8=",
-          "pt-BR": "sha256-pWK8Yad9s8RSEHgsrv51Zu/iZv8vZ9JmcG6Ej1+0PSc="
+          "pt-BR": "sha256-zFcHmfXtWatmUKtuW1d1w2FzdoFYt30y3/m6zWlfyLM="
         },
         "plugins": "sha256-6bbziWicmrjC0stBozX38VsinQV7SUpvd0Z0yFqiQvc=",
         "licenses": "sha256-gm2T+eJ+EW1XSh4Plt44mWXwHkLiLh2mIoAtlFVCEfY="
@@ -56,7 +56,7 @@
         "content_hash": "sha256-LP+z6D9A4L6wwcyNpDuQoceOL7CsNwoJm1JWFY54V+A=",
         "locales": {
           "en": "sha256-QQo5nrbXeXEf3ooofgBo5EiCIi1/7Cc0b+cU4hahpNM=",
-          "pt-BR": "sha256-pWK8Yad9s8RSEHgsrv51Zu/iZv8vZ9JmcG6Ej1+0PSc="
+          "pt-BR": "sha256-zFcHmfXtWatmUKtuW1d1w2FzdoFYt30y3/m6zWlfyLM="
         },
         "plugins": "sha256-6bbziWicmrjC0stBozX38VsinQV7SUpvd0Z0yFqiQvc=",
         "present": [
@@ -78,7 +78,7 @@
         "content_hash": "sha256-MUX7PI+431WAsK9xppzPw4AXqidXAVDfdJIqoxFJSn8=",
         "locales": {
           "en": "sha256-YxuQQXOHnU1AYrITZef+5berTqy8p/Et+3JqjCw7GL8=",
-          "pt-BR": "sha256-pWK8Yad9s8RSEHgsrv51Zu/iZv8vZ9JmcG6Ej1+0PSc="
+          "pt-BR": "sha256-zFcHmfXtWatmUKtuW1d1w2FzdoFYt30y3/m6zWlfyLM="
         },
         "plugins": "sha256-6bbziWicmrjC0stBozX38VsinQV7SUpvd0Z0yFqiQvc=",
         "absent": [
@@ -106,7 +106,7 @@
         "content_hash": "sha256-F0xKzq8nkOfP+sXKfJfns2nIU4zX9eitwQDedDeXtf8=",
         "locales": {
           "en": "sha256-YxuQQXOHnU1AYrITZef+5berTqy8p/Et+3JqjCw7GL8=",
-          "pt-BR": "sha256-pWK8Yad9s8RSEHgsrv51Zu/iZv8vZ9JmcG6Ej1+0PSc="
+          "pt-BR": "sha256-zFcHmfXtWatmUKtuW1d1w2FzdoFYt30y3/m6zWlfyLM="
         },
         "plugins": "sha256-6bbziWicmrjC0stBozX38VsinQV7SUpvd0Z0yFqiQvc=",
         "present": [
@@ -136,7 +136,7 @@
         "content_hash": "sha256-ePS3ZhTjIzwv66Uqj5hqbQuyDNZSKrGFvPCoIi8Nmk4=",
         "locales": {
           "en": "sha256-YxuQQXOHnU1AYrITZef+5berTqy8p/Et+3JqjCw7GL8=",
-          "pt-BR": "sha256-pWK8Yad9s8RSEHgsrv51Zu/iZv8vZ9JmcG6Ej1+0PSc="
+          "pt-BR": "sha256-zFcHmfXtWatmUKtuW1d1w2FzdoFYt30y3/m6zWlfyLM="
         },
         "plugins": "sha256-6bbziWicmrjC0stBozX38VsinQV7SUpvd0Z0yFqiQvc=",
         "present": [
@@ -160,7 +160,7 @@
         "locales": {
           "en": "sha256-YxuQQXOHnU1AYrITZef+5berTqy8p/Et+3JqjCw7GL8=",
           "ko": "sha256-v4k72KytCKdP4mWFBll4wPfJmEm+0+ojKUel7yImkRs=",
-          "pt-BR": "sha256-pWK8Yad9s8RSEHgsrv51Zu/iZv8vZ9JmcG6Ej1+0PSc="
+          "pt-BR": "sha256-zFcHmfXtWatmUKtuW1d1w2FzdoFYt30y3/m6zWlfyLM="
         },
         "plugins": "sha256-6bbziWicmrjC0stBozX38VsinQV7SUpvd0Z0yFqiQvc=",
         "licenses": "sha256-gm2T+eJ+EW1XSh4Plt44mWXwHkLiLh2mIoAtlFVCEfY="
@@ -188,7 +188,7 @@
         "content_hash": "sha256-4kCR+hK8KeKw6Um1EFUriAfjADhPh4yS4R6kk7zy270=",
         "locales": {
           "en": "sha256-QQo5nrbXeXEf3ooofgBo5EiCIi1/7Cc0b+cU4hahpNM=",
-          "pt-BR": "sha256-pWK8Yad9s8RSEHgsrv51Zu/iZv8vZ9JmcG6Ej1+0PSc="
+          "pt-BR": "sha256-zFcHmfXtWatmUKtuW1d1w2FzdoFYt30y3/m6zWlfyLM="
         },
         "plugins": "sha256-6bbziWicmrjC0stBozX38VsinQV7SUpvd0Z0yFqiQvc=",
         "present": [
@@ -234,7 +234,7 @@
         "content_hash": "sha256-S3bocb0yIA2Veo6e0HSGilZI1Ux/Z4qXfKC4/lfasII=",
         "locales": {
           "en": "sha256-YxuQQXOHnU1AYrITZef+5berTqy8p/Et+3JqjCw7GL8=",
-          "pt-BR": "sha256-pWK8Yad9s8RSEHgsrv51Zu/iZv8vZ9JmcG6Ej1+0PSc="
+          "pt-BR": "sha256-zFcHmfXtWatmUKtuW1d1w2FzdoFYt30y3/m6zWlfyLM="
         },
         "plugins": "sha256-6bbziWicmrjC0stBozX38VsinQV7SUpvd0Z0yFqiQvc=",
         "absent": [

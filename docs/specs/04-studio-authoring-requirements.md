@@ -259,7 +259,7 @@ Esta seção descreve a organização da interface que sustenta os requisitos ac
 ### 15.1. Casca do aplicativo
 
 - **Barra superior:** nome do projeto, Desfazer e Refazer (com o nome da ação), a lista de histórico e o menu do aplicativo. O idioma da interface só aparece nas Preferências.
-- **Abas dos editores:** Início, Configurações do projeto, Capítulos, Editor de cenas, Personagens, Variáveis, Asset Manager, Editor de menus, Plugins, Histórico, Tradução, Modo stream e Exportar. Setas, Home e End movem entre as abas. "Ir até lá" (§6) abre o editor certo e seleciona o ponto.
+- **Abas dos editores:** Início, Configurações do projeto, Capítulos, Editor de cenas, Personagens, Variáveis, Asset Manager, Editor de telas, Plugins, Histórico, Tradução, Modo stream e Exportar. Setas, Home e End movem entre as abas. "Ir até lá" (§6) abre o editor certo e seleciona o ponto.
 - **Doca inferior:** Problemas (com a contagem de erros e avisos), Preview e Extensões. A doca vale para qualquer editor, e trocar de aba não desmonta o Preview, que continua rodando.
 - **Rodapé de status:** à direita da doca, a seleção atual do Editor de cenas ("Cena “X” · passo N de M (tipo)") e o estado da gravação ("Tudo salvo", "Salvando…" ou o erro com "Tentar de novo").
 

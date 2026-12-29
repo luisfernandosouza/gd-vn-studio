@@ -32,6 +32,11 @@ Condições (por exemplo "só aparece se tiver 10 moedas") e efeitos ("soma 5 mo
 
 O **Editor de telas** muda o tema (cores, fontes, tamanhos) e as telas: título, pausa, configurações, galeria, créditos, extras. O preset `classic` já vem completo e traduzido. Clique em um item para ver as propriedades dele à direita, arraste para mover, puxe as alças para mudar o tamanho, dê duplo clique para escrever o texto e use **Testar no jogo** para ver a tela no jogo de verdade.
 
+- **Telas do jogo.** A lista já mostra pausa, salvar, carregar e as outras. Abra uma e clique em **Personalizar** para mudá-la. "Voltar à tela padrão do jogo" desfaz a troca.
+- **Adicionar.** Procure um elemento ou uma imagem do projeto e clique, ou arraste até o lugar.
+- **Camadas.** O item do topo fica na frente. Arraste para mudar a ordem, dê duplo clique para renomear, use o cadeado para não mexer sem querer e o olho para esconder enquanto edita (no jogo ele continua aparecendo). Ctrl+G junta itens soltos num grupo.
+- **Cenário.** No fim das camadas, **Editar** abre o cenário de fundo na mesma área. **Concluir** volta para a tela.
+
 ## 6. Tradução
 
 O jogo e o Studio têm textos nos 9 idiomas: en, pt-BR, de, es, fr, it, ja, zh-Hans e zh-Hant. Para traduzir o seu jogo, use **Tradução por planilha**: exporte uma planilha (XLSX ou CSV), entregue ao tradutor e importe de volta. Você também pode **importar um roteiro** em texto ou `.docx` e transformá-lo em cenas.
