@@ -30,7 +30,7 @@ Condições (por exemplo "só aparece se tiver 10 moedas") e efeitos ("soma 5 mo
 
 ## 5. Menus, tema e telas
 
-O **Editor de telas** muda o tema (cores, fontes, tamanhos) e as telas: título, pausa, configurações, galeria, créditos, extras. O preset `classic` já vem completo e traduzido. Clique em um item para ver as propriedades dele à direita, e use **Testar no jogo** para ver a tela no jogo de verdade.
+O **Editor de telas** muda o tema (cores, fontes, tamanhos) e as telas: título, pausa, configurações, galeria, créditos, extras. O preset `classic` já vem completo e traduzido. Clique em um item para ver as propriedades dele à direita, arraste para mover, puxe as alças para mudar o tamanho, dê duplo clique para escrever o texto e use **Testar no jogo** para ver a tela no jogo de verdade.
 
 ## 6. Tradução
 
