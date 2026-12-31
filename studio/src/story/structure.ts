@@ -46,3 +46,6 @@ export function orderedScenes(doc: LogicalDocument): SceneEntry[] {
     .sort((a, b) => at(a) - at(b) || compareScenes(a, b))
     .map((s) => ({ id: String(s.id), title: String(s.title || s.id), chapter: (s.chapter as string | null | undefined) ?? null }));
 }
+
+/** Cenas que `then.scene` pode pedir (R014, Data Model §7): do mesmo capítulo ou sem capítulo; uma sem capítulo só pede outra sem capítulo. */
+export const requestableScenes = <S extends { chapter: string | null }>(scenes: readonly S[], chapter: string | null): S[] => scenes.filter((s) => s.chapter === null || (chapter !== null && s.chapter === chapter));

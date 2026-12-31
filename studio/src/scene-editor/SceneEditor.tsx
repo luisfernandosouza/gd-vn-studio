@@ -38,7 +38,7 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
     [doc],
   );
   const chapters = useMemo(() => orderedChapters(doc), [doc]);
-  const [chosen, setChosen] = useState<string | undefined>(() => initialSceneId ?? storySelection(store).sceneId);
+  const [chosen, setChosen] = useState<string | undefined>(() => initialSceneId ?? storySelection(store).sceneId ?? orderedScenes(store.getState().doc)[0]?.id);
   const [view, setView] = useState<'script' | 'graph'>('script');
   const [selected, setSelected] = useState<string | null>(() => initialNodeId ?? (initialSceneId ? null : (storySelection(store).nodeId ?? null)));
   const [error, setError] = useState<FriendlyError | null>(null);
@@ -133,6 +133,16 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
     ? [...new Set(pendingDrafts(jsonDrafts, sceneId).map((k) => k.slice(sceneId.length + 1).split('/')[0] as string))].filter((id) => id !== selected && nodes.some((n) => n.id === id))
     : [];
 
+  /** O passo recém-criado fica selecionado, à vista e com o cursor no texto (se for uma fala). */
+  const showStep = (id: string): void => {
+    setSelected(id);
+    requestAnimationFrame(() => {
+      const li = document.querySelector(`.se-script [data-node="${id}"]`);
+      li?.scrollIntoView?.({ block: 'nearest' });
+      (li?.querySelector<HTMLElement>('.se-inline textarea') ?? li?.querySelector<HTMLElement>('.se-row'))?.focus();
+    });
+  };
+
   const newScene = (): void =>
     safe(() => {
       const id = uuidv7();
@@ -198,7 +208,7 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
                 ))}
               </div>
               <TestFromButtons sceneId={sceneId} nodeId={selectedNode?.id ?? null} />
-              <AddNodeMenu store={store} sceneId={sceneId} />
+              <AddNodeMenu store={store} sceneId={sceneId} onAdded={showStep} />
             </header>
             <SearchBar
               doc={doc}
@@ -225,7 +235,7 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
             <div className="se-body">
               <div className="se-view">
                 {view === 'script' ? (
-                  <ScriptView nodes={nodes} start={startId} selected={selected} onSelect={setSelected} onError={fail} />
+                  <ScriptView nodes={nodes} start={startId} selected={selected} onSelect={setSelected} onAdded={showStep} onError={fail} />
                 ) : (
                   <GraphView nodes={nodes} start={startId} selected={selected} onSelect={setSelected} onError={fail} />
                 )}

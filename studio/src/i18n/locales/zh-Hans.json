@@ -1995,6 +1995,12 @@
     "studio/logic/empty_group": "空分组：始终成立。请添加条件或移除分组。",
     "studio/scenes/in_chapter": "在章节中查看",
     "studio/scenes/open_editor": "在编辑器中打开",
-    "studio/scenes/open_named": "在编辑器中打开“{title}”"
+    "studio/scenes/open_named": "在编辑器中打开“{title}”",
+    "studio/hist/link_scene": "连接到其他场景",
+    "studio/scene/target/scenes": "其他场景",
+    "studio/scene/target/scene": "转到场景“{scene}”",
+    "studio/scene/target/new": "新建场景",
+    "studio/scene/target/steps": "此场景中的步骤",
+    "studio/scene/target/open": "打开此场景"
   }
 }

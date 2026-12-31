@@ -1995,6 +1995,12 @@
     "studio/logic/empty_group": "Empty group: always met. Add a condition or remove the group.",
     "studio/scenes/in_chapter": "Show in chapter",
     "studio/scenes/open_editor": "Open in editor",
-    "studio/scenes/open_named": "Open “{title}” in the editor"
+    "studio/scenes/open_named": "Open “{title}” in the editor",
+    "studio/hist/link_scene": "Link to another scene",
+    "studio/scene/target/scenes": "Another scene",
+    "studio/scene/target/scene": "Go to the scene “{scene}”",
+    "studio/scene/target/new": "Create a new scene",
+    "studio/scene/target/steps": "Step in this scene",
+    "studio/scene/target/open": "Open this scene"
   }
 }

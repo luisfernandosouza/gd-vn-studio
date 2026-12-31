@@ -27,6 +27,8 @@ export interface FieldSpec {
   channel?: AudioChannel;
   /** Para `expression`, o campo (no mesmo nó) com o personagem dono da expressão; para `asset` de áudio, o do canal. */
   owner?: string;
+  /** Para `node`: também oferece outras cenas do capítulo (cria o "Fim da cena" que as pede). */
+  scenes?: true;
   /** Tipo de variável aceito, para `record` (só informação). */
   min?: number;
   max?: number;
@@ -72,7 +74,7 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
         { path: '/text', kind: 'text' },
         { path: '/censored_text', kind: 'text', optional: true },
         { path: '/value', kind: 'text', optional: true, format: 'id' },
-        { path: '/goto', kind: 'node', optional: true },
+        { path: '/goto', kind: 'node', optional: true, scenes: true },
         { path: '/visible_if', kind: 'conditions', optional: true },
         { path: '/enabled_if', kind: 'conditions', optional: true },
         { path: '/effects', kind: 'effects', optional: true },
@@ -82,8 +84,8 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
   effects: { fields: [{ path: '/effects', kind: 'effects' }, { path: '/on_fail', kind: 'node', optional: true }] },
   branch: {
     fields: [],
-    list: { key: 'cases', fields: [{ path: '/conditions', kind: 'conditions' }, { path: '/goto', kind: 'node' }] },
-    after: [{ path: '/else', kind: 'node', optional: true }],
+    list: { key: 'cases', fields: [{ path: '/conditions', kind: 'conditions' }, { path: '/goto', kind: 'node', scenes: true }] },
+    after: [{ path: '/else', kind: 'node', optional: true, scenes: true }],
   },
   jump: { fields: [{ path: '/goto', kind: 'node' }] },
   background: { fields: [...TRANSITION] },
@@ -102,7 +104,7 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
         { path: '/area', kind: 'json' },
         { path: '/cursor', kind: 'cursor', optional: true },
         { path: '/once', kind: 'bool', optional: true },
-        { path: '/goto', kind: 'node', optional: true },
+        { path: '/goto', kind: 'node', optional: true, scenes: true },
         { path: '/visible_if', kind: 'conditions', optional: true },
         { path: '/enabled_if', kind: 'conditions', optional: true },
         { path: '/effects', kind: 'effects', optional: true },
@@ -111,7 +113,7 @@ export const NODE_SPECS: Record<NodeType, NodeSpec> = {
     after: [
       { path: '/exit/label', kind: 'text', optional: true },
       { path: '/exit/censored_label', kind: 'text', optional: true },
-      { path: '/exit/goto', kind: 'node', optional: true },
+      { path: '/exit/goto', kind: 'node', optional: true, scenes: true },
     ],
   },
   show: {

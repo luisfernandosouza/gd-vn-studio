@@ -12,6 +12,7 @@ import { ConditionsEditor, EffectsEditor } from './LogicEditor';
 import type { AudioChannel, FieldSpec } from './inspector-spec';
 import { ActivityPicker, AssetPicker, CursorPicker, EndingPicker, EventPicker, ExpressionPicker, VariablePicker } from './pickers';
 import type { Json, SceneNode } from './nodes';
+import { TargetField } from './TargetField';
 
 const FORMATS = {
   id: /^[a-z][a-z0-9_]{0,63}$/,
@@ -235,7 +236,12 @@ function FieldBody({ node, spec, base = '', ctx }: { node: SceneNode; spec: Fiel
     case 'variable':
       control = <VariablePicker label={label} value={str} onChange={(v) => write(v)} />;
       break;
-    case 'node':
+    case 'node': {
+      if (spec.scenes) {
+        const owner = base ? (getValue(node, base) as Json | undefined) : undefined;
+        control = <TargetField ctx={ctx as EditorContext} node={node} path={`${base}${spec.path}`} label={label} required={!spec.optional} suggestedTitle={String(owner?.text ?? owner?.label ?? '')} />;
+        break;
+      }
       control = (
         <select aria-label={label} value={str} onChange={(e) => write(e.target.value)}>
           {none}
@@ -249,6 +255,7 @@ function FieldBody({ node, spec, base = '', ctx }: { node: SceneNode; spec: Fiel
         </select>
       );
       break;
+    }
     case 'json':
       control = <JsonField label={label} value={value} draftKey={`${ctx.sceneId}/${node.id}${base}${spec.path}`} onCommit={(v) => write(v)} />;
       break;

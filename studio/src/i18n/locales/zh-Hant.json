@@ -1995,6 +1995,12 @@
     "studio/logic/empty_group": "空群組：永遠成立。請新增條件或移除群組。",
     "studio/scenes/in_chapter": "在章節中檢視",
     "studio/scenes/open_editor": "在編輯器中開啟",
-    "studio/scenes/open_named": "在編輯器中開啟「{title}」"
+    "studio/scenes/open_named": "在編輯器中開啟「{title}」",
+    "studio/hist/link_scene": "連接到其他場景",
+    "studio/scene/target/scenes": "其他場景",
+    "studio/scene/target/scene": "前往場景「{scene}」",
+    "studio/scene/target/new": "建立新場景",
+    "studio/scene/target/steps": "此場景中的步驟",
+    "studio/scene/target/open": "開啟此場景"
   }
 }

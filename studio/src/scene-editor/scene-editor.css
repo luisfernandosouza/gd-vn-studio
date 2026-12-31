@@ -124,3 +124,8 @@
 .mini-area-draft { fill: none; stroke-dasharray: 4 3; stroke: rgb(255 255 255); }
 .mini-stage-help { margin: 0; font-size: 0.85em; opacity: 0.8; }
 .se-chapter { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Textos longos nas listas não alargam o inspetor. */
+.se-side, .se-inspector fieldset { min-width: 0; }
+.se-inspector fieldset { margin: 0; }
+.se-inspector :is(select, input, textarea) { max-width: 100%; box-sizing: border-box; }
+.se-open-target { align-self: flex-start; }

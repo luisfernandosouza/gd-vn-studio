@@ -273,7 +273,7 @@ describe('passo Fim: um só campo "Depois" (F1.4, #264)', () => {
     expect(endNode(store).then).toEqual({ scene: 's2' });
     const target = within(document.querySelector('.se-inspector[data-node="n3"]') as HTMLElement).getByRole('combobox', { name: 'Requested scene' });
     const offered = within(target).getAllByRole('option').map((o) => o.textContent);
-    expect(offered).toEqual(['Praia', 'Farol', 'Sonho']);
+    expect(offered).toEqual(['Praia', 'Farol', 'Sonho', 'Create a new scene']);
     fireEvent.change(within(document.querySelector('.se-inspector[data-node="n3"]') as HTMLElement).getByRole('combobox', { name: 'Then' }), { target: { value: 'end_chapter' } });
     expect(endNode(store).then).toBe('end_chapter');
   });
@@ -290,7 +290,66 @@ describe('passo Fim: um só campo "Depois" (F1.4, #264)', () => {
     });
     const target = within(document.querySelector('.se-inspector[data-node="g1"]') as HTMLElement).getByRole('combobox', { name: 'Requested scene' }) as HTMLSelectElement;
     expect(target.value).toBe('s3');
-    expect(within(target).getAllByRole('option').map((o) => o.textContent)).toEqual(['Sonho', 'Cidade (other chapter: not allowed)']);
+    expect(within(target).getAllByRole('option').map((o) => o.textContent)).toEqual(['Sonho', 'Cidade (other chapter: not allowed)', 'Create a new scene']);
+  });
+});
+
+describe('o passo em edição é o selecionado', () => {
+  it('pôr o cursor no texto de uma fala mostra essa fala no inspetor', () => {
+    const store = makeStore();
+    render(<SceneEditor store={store} initialNodeId="n2" />);
+    expect(document.querySelector('.se-inspector')).toHaveAttribute('data-node', 'n2');
+    fireEvent.focus(within(document.querySelector('li[data-node="n1"]') as HTMLElement).getByLabelText('Text'));
+    expect(document.querySelector('.se-inspector')).toHaveAttribute('data-node', 'n1');
+  });
+
+  it('o passo inserido fica selecionado, com o cursor na fala', async () => {
+    const store = makeStore();
+    render(<SceneEditor store={store} />);
+    fireEvent.click(within(document.querySelector('li[data-node="n1"]') as HTMLElement).getByRole('button', { name: 'Insert step here' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Line' }));
+    const made = nodes(store)[1]!;
+    expect(made.type).toBe('line');
+    expect(document.querySelector('.se-inspector')).toHaveAttribute('data-node', made.id);
+    await waitFor(() => expect(document.activeElement).toBe(document.querySelector(`li[data-node="${made.id}"] textarea`)));
+  });
+});
+
+describe('opção que leva a outra cena', () => {
+  const target = () => within(document.querySelector('.se-inspector [data-item="o1"]') as HTMLElement).getByLabelText('Go to') as HTMLSelectElement;
+  const all = (s: DocumentStore) => s.getState().doc.scenes as unknown as Record<string, { id: string; title: string; chapter: string; scheduling?: unknown }>;
+
+  it('criar na hora: cena no mesmo capítulo, só quando chamada, com o texto da opção no título; um passo de desfazer', () => {
+    const store = makeStore();
+    render(<SceneEditor store={store} initialNodeId="n2" />);
+    fireEvent.change(target(), { target: { value: '__new__' } });
+    const made = Object.values(all(store)).find((s) => s.id !== 's1')!;
+    expect(made).toMatchObject({ title: 'Pescar', chapter: 'c1', scheduling: { mode: 'manual' } });
+    expect(target().selectedOptions[0]!.textContent).toBe('Go to the scene “Pescar”');
+    // n3 já era o fim da cena: só entra o "Fim da cena" que pede a cena nova
+    expect(nodes(store)).toHaveLength(4);
+    expect(nodes(store)[3]).toMatchObject({ type: 'end', then: { scene: made.id } });
+    act(() => void store.undo());
+    expect(Object.keys(all(store))).toEqual(['s1']);
+    expect(nodes(store)).toHaveLength(3);
+    expect(target().value).toBe('n3');
+  });
+
+  it('voltar para um passo desta cena tira o "Fim da cena" que só servia à ligação', () => {
+    const store = makeStore();
+    render(<SceneEditor store={store} initialNodeId="n2" />);
+    fireEvent.change(target(), { target: { value: '__new__' } });
+    fireEvent.change(target(), { target: { value: 'n1' } });
+    expect(nodes(store).map((n) => n.id)).toEqual(['n1', 'n2', 'n3']);
+    expect(target().value).toBe('n1');
+  });
+
+  it('Fim da cena sem outra cena no capítulo oferece criar uma', () => {
+    const store = makeStore();
+    render(<SceneEditor store={store} initialNodeId="n3" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Create a new scene' }));
+    const made = Object.keys(all(store)).find((id) => id !== 's1');
+    expect((nodes(store)[2] as { then?: unknown }).then).toEqual({ scene: made });
   });
 });
 
