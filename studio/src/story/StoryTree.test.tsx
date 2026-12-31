@@ -90,6 +90,14 @@ describe('árvore de capítulos e cenas (Req §15.2)', () => {
     expect(inChapter(store, 'b')).toEqual(['s4']);
   });
 
+  it('depois de um arraste, um clique sem ponteiro (leitor de tela) volta a abrir a cena', async () => {
+    const { onScene } = setup();
+    drag('Noite', 'Chegada', 'top');
+    await new Promise((r) => setTimeout(r));
+    fireEvent.click(row('Farol'));
+    expect(onScene).toHaveBeenCalledWith('s2');
+  });
+
   it('teclado: setas andam, Alt+setas movem e o foco segue o item; F2 renomeia', () => {
     const { store } = setup();
     row('Chegada').focus();

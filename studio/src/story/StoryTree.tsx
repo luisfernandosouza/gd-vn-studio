@@ -252,6 +252,7 @@ export function StoryTree({ store, here, sceneId, chapterId, onScene, onChapter,
     setDrag(null);
     // o clique que o navegador manda ao soltar não é um clique
     dragged.current = drag.moved;
+    if (drag.moved) setTimeout(() => (dragged.current = false));
     if (drag.drop) {
       setActive(drag.row.key);
       drag.drop.run();
