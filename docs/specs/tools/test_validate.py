@@ -241,6 +241,15 @@ def main():
     failures = 0
     if errs or warns:
         print("FALHOU  demo sem alterações deveria passar limpo:", *(errs + warns), sep="\n  "); failures += 1
+    # UI Spec §2.1: estes estilos vêm do tema do preset, mesmo que o projeto não os tenha
+    errs, warns = run_case("", lambda w: (w.edit(EXTRAS, lambda d: d["elements"].extend([
+        {"id": "big", "type": "label", "text": "Extras", "style": "title_label", "position": [0.5, 0.1]},
+        {"id": "small", "type": "button", "text": "Voltar", "style": "hud_button", "position": [0.1, 0.1], "actions": [{"do": "back"}]}])),
+        # UI Spec §3.4: o nome dado no Studio não é referência a asset
+        w.edit(SET, lambda d: (d.update(editor={"name": "Praia"}), d["layers"][0].update(editor={"name": "Céu"}))),
+        w.edit(TITLE, lambda d: (d.update(editor={"name": "Entrada"}), d["elements"][0].update(editor={"name": "Marca", "locked": True, "hidden": True, "group": "Topo"})))), False)
+    if errs or warns:
+        print("FALHOU  estilos do preset e nomes do Studio deveriam passar limpo:", *(errs + warns), sep="\n  "); failures += 1
     for code, desc, mutate, export in CASES:
         errs, warns = run_case(code, mutate, export)
         bucket = errs if (export or not (code.startswith("W") or code in ("U007", "U008", "U009", "U010", "U011", "U013", "U014"))) else warns
@@ -249,7 +258,7 @@ def main():
         if not hit:
             failures += 1
             for m in (errs + warns)[:5]: print("         ", m)
-    print(f"\n{len(CASES) + 1 - failures}/{len(CASES) + 1} casos passaram.")
+    print(f"\n{len(CASES) + 2 - failures}/{len(CASES) + 2} casos passaram.")
     return 1 if failures else 0
 
 

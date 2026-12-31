@@ -541,6 +541,32 @@
       "description": "Forma canônica de um SHA-256 em JSON: 'sha256-' + base64 padrão (formato SRI). Em hexadecimal (build_id, nomes de arquivo) usam-se os mesmos 32 bytes em hex minúsculo; em binário (.vnb), os 32 bytes crus (Build System §5.1).",
       "type": "string",
       "pattern": "^sha256-[A-Za-z0-9+/=]{43,44}$"
+    },
+    "EditorData": {
+      "description": "Dados do Editor de telas do Studio (nome legível, cadeado, olho e grupo). O runtime ignora este campo: `hidden` esconde só na área de edição, nunca no jogo. Campos desconhecidos são preservados. UI Spec §3.4.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Nome que o autor vê no Studio. O nome técnico (`id`) não muda.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "locked": {
+          "description": "Não pode ser movido, redimensionado nem excluído por gesto ou atalho.",
+          "type": "boolean"
+        },
+        "hidden": {
+          "description": "Escondido na área de edição do Studio.",
+          "type": "boolean"
+        },
+        "group": {
+          "description": "Nome do grupo livre: itens da mesma lista com o mesmo valor são escolhidos e movidos juntos, sem mudar o layout.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
     }
   }
 }

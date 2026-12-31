@@ -49,7 +49,7 @@ function walkAssetRefs(value: unknown, path: Path, ctx: boolean, hit: (path: Pat
   if (!value || typeof value !== 'object') return;
   const o = value as Record<string, unknown>;
   for (const [k, v] of Object.entries(o)) {
-    if (k === '$schema' || k === 'id' || k === 'description' || k.startsWith('_')) continue;
+    if (k === '$schema' || k === 'id' || k === 'description' || k === 'editor' || k.startsWith('_')) continue;
     const sub = ctx || ASSET_CTX_KEYS.has(k) || (k === 'image' && typeof v === 'object' && v !== null && !Array.isArray(v)) || (k === 'asset' && o.do === 'play_sfx');
     if (typeof v === 'string') {
       if ((sub || ASSET_KEY_NAMES.has(k)) && v === id) hit([...path, k]);

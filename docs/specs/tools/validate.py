@@ -61,7 +61,7 @@ FIXED_SCREENS = {"title", "pause", "save", "load", "settings", "gallery", "credi
 PRESET_SCREENS = {"backlog", "minigames"}   # telas próprias que o preset traz (UI Spec §2)
 PRODUCT_LOCALES = {"en", "pt-BR", "es", "fr", "it", "de", "ja", "zh-Hans", "zh-Hant"}   # Req §9.1
 PRESETS = Path(__file__).resolve().parent.parent / "presets"
-DEFAULT_STYLES = {"button", "choice", "slot", "slider", "toggle", "select", "hotspot", "label"}
+DEFAULT_STYLES = {"button", "choice", "slot", "slider", "toggle", "select", "hotspot", "label", "title_label", "hud_button"}  # os do preset (UI Spec §2.1)
 SETTING_TYPES = {"volume.master": "number", "volume.music": "number", "volume.ambient": "number", "volume.sfx": "number",
                  "volume.voice": "number", "display_mode": "string", "resolution": "list", "vsync": "boolean",
                  "fps_limit_vn": "integer", "fps_limit_activity": "integer", "text_speed": "number", "auto_delay": "number",
@@ -1104,7 +1104,7 @@ def main(root, plugin_dirs):
         """ctx: tipos aceitos para toda string da subárvore (sounds, fonts, image de estilo)."""
         if isinstance(o, dict):
             for k, v in o.items():
-                if k in ("$schema", "id", "description") or k.startswith("_"): continue
+                if k in ("$schema", "id", "description", "editor") or k.startswith("_"): continue
                 sub = ctx or ASSET_CTX.get(k) or (IMG if k == "image" and isinstance(v, dict) else None)
                 if k == "asset" and o.get("do") == "play_sfx": sub = {"audio_sfx"}
                 if isinstance(v, str):

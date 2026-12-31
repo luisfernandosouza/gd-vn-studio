@@ -1,5 +1,7 @@
 import type { LogicalDocument } from '../document';
 import { t } from '../i18n';
+import { hasGallery } from '../gallery/model';
+import { PRESET_IDS } from './preset-screens';
 import { elementsOf, screensOf, setsOf, type Json } from './model';
 
 /**
@@ -180,4 +182,5 @@ export function targetsOf(doc: LogicalDocument, screen: Json | null, setId?: str
   return out;
 }
 
-export const screenIds = (doc: LogicalDocument): string[] => screensOf(doc).map((s) => String(s.id));
+/** Telas que um botão pode abrir: as do projeto e as que vêm com o jogo. */
+export const screenIds = (doc: LogicalDocument): string[] => [...new Set([...screensOf(doc).map((s) => String(s.id)), ...PRESET_IDS.filter((id) => (id !== 'gallery' || hasGallery(doc)) && id !== 'minigames')])];

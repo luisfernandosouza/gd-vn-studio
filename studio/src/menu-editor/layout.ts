@@ -274,8 +274,10 @@ export function layoutOf(doc: LogicalDocument, screen: Json, frame: Frame, optio
     }
   };
 
+  const layers = setLayersOf(doc, screen);
   for (const e of shown((screen.elements ?? []) as Json[])) {
-    const rect = e.type === 'hotspot' ? (hotspotRect(e, frame) ?? placeRect(e, [160, 64], frame)) : placeRect(e, sizeOf(e), frame);
+    const over = e.type === 'hotspot' ? layers.find((l) => l.id === (e.area as Json | undefined)?.layer) : undefined;
+    const rect = e.type === 'layer' ? layerRect(e, frame, m) : over ? layerRect(over, frame, m) : e.type === 'hotspot' ? (hotspotRect(e, frame) ?? placeRect(e, [160, 64], frame)) : placeRect(e, sizeOf(e), frame);
     rects.set(String(e.id), rect);
     if (e.type === 'container') flow(e, rect);
   }
@@ -301,6 +303,28 @@ function gridOf(kids: Size[], columns: number, gap: number): { size: Size; cells
     return { x: start(cols, c), y: start(rows, r), w: cols[c]!, h: rows[r]! };
   });
   return { size: [Math.max(0, start(cols, cols.length) - gap), Math.max(0, start(rows, rows.length) - gap)], cells };
+}
+
+/** Camadas que uma área clicável da tela pode seguir: as do cenário dela ou, ao editar um cenário, as próprias. */
+const setLayersOf = (doc: LogicalDocument, screen: Json): Json[] => [
+  ...((screen.elements ?? []) as Json[]).filter((e) => e.type === 'layer'),
+  ...(typeof screen.set === 'string' ? ((doc.sets[screen.set]?.layers ?? []) as Json[]) : []),
+];
+
+/**
+ * Lugar de uma camada de cenário, como `vn_set_view.gd`: sem `position` ela cobre a janela com a sobra do parallax; com
+ * ela, fica no tamanho da imagem vezes `scale`.
+ */
+export function layerRect(layer: Json, frame: Frame, m: Measure, asset = String(layer.asset ?? '')): Rect {
+  if (!Array.isArray(layer.position)) {
+    const margin = Number(layer.parallax ?? 0);
+    const x = -margin * frame.base[0];
+    const y = -margin * frame.base[1];
+    return { x, y, w: frame.width - 2 * x, h: frame.height - 2 * y };
+  }
+  const scale = Number(layer.scale ?? 1);
+  const [w, h] = (m.image(asset) ?? UNKNOWN_IMAGE).map((v) => v * scale) as Size;
+  return placeRect({ position: layer.position, pivot: layer.pivot }, [w, h], frame);
 }
 
 const pairOf = (v: unknown, fallback: Size): Size => (Array.isArray(v) ? [Number(v[0]), Number(v[1])] : fallback);

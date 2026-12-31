@@ -4,6 +4,18 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Editor de telas, etapa 3: organizar
+Projetos atuais abrem sem mudança. O formato ganhou um campo opcional, `editor`, com nome, cadeado, olho e grupo dos itens. **Depois de usar esses recursos, abra o projeto só no Studio novo:** o 1.3.0 e os anteriores acusam erro nesse campo.
+- **Camadas**: painel sempre à vista com a ordem, o nome, o olho e o cadeado de cada item. Arraste para mudar a ordem ou para pôr e tirar de uma lista. Ctrl+G agrupa itens soltos.
+- **Telas do jogo na lista**, com miniatura. **Personalizar** traz a tela para o projeto, e dá para voltar à padrão.
+- **Biblioteca** em categorias, com busca e as imagens do projeto. Clique ou arraste até a tela.
+- **Cenários na mesma área de edição**, com a tela apagada por cima.
+- O que se chamava "Grupo" agora é "Lista"; "Grupo" é o de itens soltos.
+
+Correções:
+- No idioma do projeto, o texto escrito numa tela com o mesmo id de um elemento padrão era trocado, no jogo, pelo texto padrão.
+- Os estilos `title_label` e `hud_button`, que vêm com o jogo, não são mais acusados como inexistentes.
+
 ### Editor de telas, etapa 2: editar com o mouse e o teclado
 O formato dos projetos não mudou.
 - Alças para redimensionar, medidas durante o gesto, guias de alinhamento e zoom.

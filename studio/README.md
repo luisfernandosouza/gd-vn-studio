@@ -136,18 +136,20 @@ O teste `logic.test.ts` é o aceite do M6-06: toda variável, operador, operaç�
 
 `src/menu-editor/` edita `ui/*.json`, `sets/*.json` e os estilos de `theme.json` sobre o documento do M6-02 (UI Spec §9, Req §11), sem JSON:
 
-- **Painéis** (`ScreensPanel.tsx`, `Canvas.tsx`, `Inspector.tsx`): telas e biblioteca, área de edição e propriedades da seleção. A página não rola; a área de edição se ajusta à janela.
+- **Painéis** (`ScreensPanel.tsx`, `LibraryPanel.tsx`, `LayersPanel.tsx`, `Canvas.tsx`, `Inspector.tsx`): telas ou biblioteca em cima das camadas, área de edição e propriedades da seleção. A página não rola; a área de edição se ajusta à janela.
+- **Camadas** (`layers.ts`): linhas do painel, lugar de cada arraste, ordem de desenho e o campo `editor` (UI Spec §3.4). Sem React.
+- **Telas do jogo** (`preset-screens.ts`): monta as telas do preset com os textos no idioma do projeto; "Personalizar" as copia para `ui/`.
 - **Layout** (`layout.ts`, `measure.ts`, `theme-style.ts`): as mesmas contas do runtime, numa função pura que recebe as medidas de texto e imagem. `runtime-parity.test.ts` compara com as posições tiradas do Godot (`fixtures/runtime-rects.json`), com folga de 2 px. Ao mudar o layout no runtime ou as telas do gabarito, gere de novo com `scripts/runtime-rects.gd` (o uso está no começo do arquivo).
 - **Área de edição** (`Canvas.tsx`, `ElementView.tsx`, `Backdrop.tsx`) na resolução base, com prévia em 16:9, 16:10, 21:9, 4:3 e retrato, área segura, zoom (`use-view.ts`), alças e encaixe com guias (`snap.ts`). Elementos `anchor: edge` mantêm a distância até a borda.
 - **Edição direta**: `gesture.ts` diz para onde o arraste leva (raiz ou lugar num grupo), `edit.ts` transforma o gesto em campos do arquivo e tem os comandos de vários itens, `screen-actions.ts` tem copiar, colar, duplicar, excluir e ordem. Nenhum deles depende do React.
-- **Biblioteca de elementos** e **modelos de tela** (`templates.ts`: clássico, barra inferior, menu diegético). **Biblioteca de estilos** (`StyleLibrary.tsx`): aplica com um clique, cria a partir de outro e ajusta cores, forma e hover do estado escolhido (normal, hover, pressionado, desabilitado, foco).
+- **Biblioteca** (`library.ts`: categorias e busca) e **modelos de tela** (`templates.ts`: clássico, barra inferior, menu diegético). **Biblioteca de estilos** (`StyleLibrary.tsx`): aplica com um clique, cria a partir de outro e ajusta cores, forma e hover do estado escolhido (normal, hover, pressionado, desabilitado, foco).
 - **Construtor de ações em frases** (`actions.ts`, `ActionBuilder.tsx`): "Ao clicar: abrir a tela “settings”". Em hotspot de cenário só aparecem as ações cosméticas (U004).
-- **Cenários** (`SetEditor.tsx`): camadas, estados, parallax, animação e hotspots.
+- **Cenários** (`set-target.ts`, `SetInspector.tsx`): o set vira uma tela que só existe na memória, os comandos de tela rodam sobre ela e o resultado volta para `sets/<id>.json`, só com os campos que mudaram.
 - **Testar no jogo** (`preview/test-screen.ts`): grava, abre o Preview e mostra a tela com `preview.show_screen`.
 - **Prévia ao vivo**: mouse, teclado e gamepad (D-pad, A, B), no idioma escolhido; Enter abre a tela de destino, Esc volta.
 - **Checagens** (`checks.ts`): contraste do texto do estilo (4,5:1), elemento fora da tela em alguma proporção (U007), sem texto nem dica (U008), foco inalcançável e fora da área segura.
 
-Cada ação é um comando de `model.ts` (JSON Patch, um passo de undo). O teste `acceptance.test.ts` é o aceite do M7-01: apaga `ui/title.json` e `sets/beach_title.json` da demo, recria os dois só com os comandos do editor e confere o mesmo `content_hash` do bundle.
+Cada ação é um comando de `model.ts` (JSON Patch, um passo de undo). O teste `acceptance.test.ts` é o aceite do M7-01: apaga `ui/title.json` e `sets/beach_title.json` da demo, recria os dois só com os comandos do editor e confere o mesmo `content_hash` do bundle. `compat.test.ts` personaliza e organiza todas as telas da demo e de um projeto novo e confere que o validador não acusa nada a mais.
 
 ## Assistente de exportação e relatório de build (M7-06)
 

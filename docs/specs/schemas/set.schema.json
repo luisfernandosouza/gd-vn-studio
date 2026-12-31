@@ -32,6 +32,9 @@
       "items": {
         "$ref": "#/$defs/CosmeticHotspot"
       }
+    },
+    "editor": {
+      "$ref": "common.schema.json#/$defs/EditorData"
     }
   },
   "$defs": {
@@ -117,6 +120,9 @@
               }
             }
           }
+        },
+        "editor": {
+          "$ref": "common.schema.json#/$defs/EditorData"
         }
       }
     },
@@ -241,6 +247,9 @@
         },
         "on_release": {
           "$ref": "ui-screen.schema.json#/$defs/ActionList"
+        },
+        "editor": {
+          "$ref": "common.schema.json#/$defs/EditorData"
         }
       }
     }

@@ -388,13 +388,13 @@ export const deleteThemeStyle: Command<{ name: string }> = {
 
 // ------------------------------------------------------- sets (cenários)
 
-export const createSet: Command<{ id: string; firstLayer: { id: string; asset: string }; description?: string }> = {
+export const createSet: Command<{ id: string; firstLayer: { id: string; asset: string }; description?: string; name?: string }> = {
   id: 'menu.set.create',
   label: (a) => lab('m_set_create', { id: a.id }),
   build(doc, a) {
     if (!ID_PATTERN.test(a.id)) throw new VNError('VALIDATION_FAILED', 'Nome de cenário inválido.');
     if (doc.sets[a.id]) throw new VNError('VALIDATION_FAILED', 'Já existe um cenário com este nome.');
-    const value: Json = { id: a.id, ...(a.description ? { description: a.description } : {}), layers: [{ id: a.firstLayer.id, asset: a.firstLayer.asset }] };
+    const value: Json = { id: a.id, ...(a.description ? { description: a.description } : {}), ...(a.name ? { editor: { name: a.name } } : {}), layers: [{ id: a.firstLayer.id, asset: a.firstLayer.asset }] };
     return [{ op: 'add', path: `/sets/${a.id}`, value: value as never }];
   },
 };

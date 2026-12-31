@@ -1445,6 +1445,32 @@ export interface ElementBase {
    * Só na hud: recebe input durante atividades com input.capture.
    */
   during_activity?: boolean;
+  editor?: EditorData;
+  [k: string]: unknown;
+}
+/**
+ * Dados do Editor de telas do Studio (nome legível, cadeado, olho e grupo). O runtime ignora este campo: `hidden` esconde só na área de edição, nunca no jogo. Campos desconhecidos são preservados. UI Spec §3.4.
+ *
+ * This interface was referenced by `VnStudioSchemas`'s JSON-Schema
+ * via the `definition` "EditorData".
+ */
+export interface EditorData {
+  /**
+   * Nome que o autor vê no Studio. O nome técnico (`id`) não muda.
+   */
+  name?: string;
+  /**
+   * Não pode ser movido, redimensionado nem excluído por gesto ou atalho.
+   */
+  locked?: boolean;
+  /**
+   * Escondido na área de edição do Studio.
+   */
+  hidden?: boolean;
+  /**
+   * Nome do grupo livre: itens da mesma lista com o mesmo valor são escolhidos e movidos juntos, sem mudar o layout.
+   */
+  group?: string;
   [k: string]: unknown;
 }
 export interface BacklogList1 {
@@ -2191,6 +2217,7 @@ export interface CosmeticHotspot {
   on_hover?: ActionList;
   on_press?: ActionList;
   on_release?: ActionList;
+  editor?: EditorData;
 }
 export interface EffectsNode1 {
   type?: 'effects';
@@ -2493,6 +2520,7 @@ export interface Layer {
       animation?: Animation;
     };
   };
+  editor?: EditorData;
 }
 export interface LineNode1 {
   type?: 'line';
@@ -4325,6 +4353,7 @@ export interface SetFile {
    * Áreas clicáveis cosméticas. Só aceitam ações cosméticas (U004).
    */
   hotspots?: CosmeticHotspot[];
+  editor?: EditorData;
 }
 /**
  * This interface was referenced by `VnStudioSchemas`'s JSON-Schema
@@ -4547,6 +4576,7 @@ export interface UiScreen {
   on_open?: ActionList;
   on_close?: ActionList;
   back?: ActionList;
+  editor?: EditorData;
 }
 /**
  * Raiz de variables.schema.json (https://luisfernandosouza.github.io/gd-vn-studio/specs-v1.0.0/variables.schema.json).

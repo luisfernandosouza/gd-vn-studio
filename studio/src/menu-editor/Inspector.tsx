@@ -1,11 +1,16 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { LogicalDocument } from '../document';
 import { useT } from '../i18n';
 import { SelectField } from '../settings/fields';
 import { ActionBuilder } from './ActionBuilder';
 import { SETTINGS } from './actions';
+import { HotspotArea, ItemHead, Section } from './inspector-parts';
+import { settingName, type Sections } from './sections';
+import { setOwnerName } from './layers';
 import { baseFrame, positionFor, type Rect } from './layout';
-import { deleteElement, deleteScreen, reorderElement, setElementField, setScreenField, setsOf, walkElements, type ElementRef, type Json } from './model';
+import { deleteScreen, setElementField, setScreenField, setsOf, walkElements, type ElementRef, type Json } from './model';
+import { elementName, screenName, setName } from './names';
+import { isPresetScreen } from './preset-screens';
 import type { ScreenActions } from './screen-actions';
 import { AssetField, Draft, DraftNumber } from './shared';
 import { StyleLibrary } from './StyleLibrary';
@@ -24,43 +29,44 @@ export interface InspectorProps {
   /** Retângulos na área base, onde valem os números do inspetor. */
   rects: Map<string, Rect>;
   viewState: ViewState;
+  sections: Sections;
+  /** O item escolhido tem cadeado, dele ou da lista em que está. */
+  locked: boolean;
   onSelect: (id: string | null) => void;
   onScreenDeleted: () => void;
 }
 
-/** Uma seção que abre e fecha; o que o autor abriu continua aberto ao trocar de item. */
-function Section({ id, title, open, onToggle, children }: { id: string; title: string; open: Record<string, boolean>; onToggle: (id: string, on: boolean) => void; children: ReactNode }) {
-  return (
-    <details className="me-section" open={open[id] ?? false} onToggle={(e) => e.currentTarget.open !== (open[id] ?? false) && onToggle(id, e.currentTarget.open)}>
-      <summary>{title}</summary>
-      <div className="me-section-body">{children}</div>
-    </details>
-  );
-}
-
 /** Coluna da direita: só as propriedades do que está selecionado, ou as da tela quando não há seleção. */
 export function Inspector(props: InspectorProps) {
-  const t = useT();
-  const [open, setOpen] = useState<Record<string, boolean>>({ content: true, place: true, look: true, actions: true, screen: true });
-  const section = (id: string, title: string, children: ReactNode): ReactNode => (
-    <Section id={id} title={title} open={open} onToggle={(k, on) => setOpen((o) => ({ ...o, [k]: on }))}>
+  const section: SectionOf = (id, title, children, disabled) => (
+    <Section id={id} title={title} sections={props.sections} disabled={disabled}>
       {children}
     </Section>
   );
   return (
-    <aside className="me-inspector" aria-label={t('studio/menu/properties')}>
+    <>
       {props.count > 1 && props.actions ? <ManyForm count={props.count} actions={props.actions} /> : props.selected ? <ElementForm key={`${String(props.screen.id)}/${String(props.selected.element.id)}`} {...props} selected={props.selected} section={section} /> : <ScreenForm {...props} section={section} />}
-    </aside>
+    </>
   );
 }
 
 /** Vários itens escolhidos: o que vale para todos. */
-function ManyForm({ count, actions }: { count: number; actions: ScreenActions }) {
+export function ManyForm({ count, actions }: { count: number; actions: ScreenActions }) {
   const t = useT();
   return (
     <div className="me-element-actions" role="group" aria-label={t('studio/menu/many', { count })}>
       <h3>{t('studio/menu/many', { count })}</h3>
       <p className="ps-desc">{t('studio/menu/many_note')}</p>
+      {actions.group && (
+        <button type="button" onClick={actions.group}>
+          {t('studio/menu/group_do')}
+        </button>
+      )}
+      {actions.ungroup && (
+        <button type="button" onClick={actions.ungroup}>
+          {t('studio/menu/ungroup')}
+        </button>
+      )}
       <button type="button" onClick={actions.duplicate}>
         {t('studio/scenes/duplicate')}
       </button>
@@ -76,19 +82,20 @@ function ManyForm({ count, actions }: { count: number; actions: ScreenActions })
   );
 }
 
-type SectionOf = (id: string, title: string, children: ReactNode) => ReactNode;
+type SectionOf = (id: string, title: string, children: ReactNode, disabled?: boolean) => ReactNode;
 
 function ScreenForm({ doc, screen, run, viewState, onScreenDeleted, section }: InspectorProps & { section: SectionOf }) {
   const t = useT();
   const id = String(screen.id);
-  const sets = setsOf(doc).map((s) => ({ value: String(s.id), label: String(s.id) }));
+  const sets = setsOf(doc).map((s) => ({ value: String(s.id), label: setName(s) }));
   const field = (f: 'set' | 'background' | 'music' | 'focus_start', v: string | undefined) => run(setScreenField, { screenId: id, field: f, value: v || undefined });
   const elements: { value: string; label: string }[] = [];
-  walkElements(screen, ({ element }) => elements.push({ value: String(element.id), label: String(element.id) }));
+  walkElements(screen, ({ element }) => elements.push({ value: String(element.id), label: elementName(element, t) }));
   return (
-    <div role="group" aria-label={t('studio/menu/screen_aria', { id })}>
-      <h3>{t('studio/menu/screen_aria', { id })}</h3>
+    <div role="group" aria-label={t('studio/menu/screen_aria', { id: screenName(screen, t) })}>
+      <h3>{t('studio/menu/screen_aria', { id: screenName(screen, t) })}</h3>
       <p className="ps-desc">{t('studio/menu/nothing_selected')}</p>
+      <Draft label={t('studio/menu/screen_name')} value={screenName(screen, t)} hint={t('studio/menu/file_name', { id })} onCommit={(v) => run(setOwnerName, { section: 'ui', id, name: v.trim().slice(0, 80) || undefined })} />
       {section(
         'screen',
         t('studio/menu/sec_screen'),
@@ -109,8 +116,9 @@ function ScreenForm({ doc, screen, run, viewState, onScreenDeleted, section }: I
       {section('open', t('studio/menu/trg_on_open'), <ActionBuilder doc={doc} owner={{ kind: 'screen', screenId: id }} list="on_open" run={run} screen={screen} />)}
       {section('styles', t('studio/menu/theme_styles'), <StyleLibrary doc={doc} run={run} state={viewState} selectedElement={null} screenId={id} />)}
       <button type="button" className="me-danger" onClick={() => run(deleteScreen, { id }) && onScreenDeleted()}>
-        {t('studio/menu/delete_screen')}
+        {t(isPresetScreen(id) ? 'studio/menu/restore_screen' : 'studio/menu/delete_screen')}
       </button>
+      {isPresetScreen(id) && <small className="ps-desc">{t('studio/menu/restore_note')}</small>}
     </div>
   );
 }
@@ -118,15 +126,14 @@ function ScreenForm({ doc, screen, run, viewState, onScreenDeleted, section }: I
 /** A lista de opções com o valor atual do arquivo, se ele não for uma delas. */
 const known = (options: readonly string[], value: unknown): string[] => (typeof value === 'string' && value && !options.includes(value) ? [value, ...options] : [...options]);
 const nameOf = (t: ReturnType<typeof useT>, prefix: string, value: string, options: readonly string[]): string => (options.includes(value) ? t(`studio/menu/${prefix}_${value}`) : value);
-const settingName = (t: ReturnType<typeof useT>, id: string): string => ((SETTINGS as readonly string[]).includes(id) ? t(`studio/menu/set_${id.replace('.', '_')}`) : id);
 
 const APPEAR = ['fade', 'slide', 'scale', 'pulse'] as const;
 const LAYOUTS = ['column', 'row', 'grid'] as const;
 const ALIGNS = ['left', 'center', 'right'] as const;
 
-function ElementForm({ doc, screen, run, selected, rects, viewState, actions, onSelect, section }: InspectorProps & { selected: ElementRef; section: SectionOf }) {
+function ElementForm({ doc, screen, run, selected, rects, viewState, actions, onSelect, section, locked }: InspectorProps & { selected: ElementRef; section: SectionOf }) {
   const t = useT();
-  const { element: e, index, siblings, parent } = selected;
+  const { element: e, parent } = selected;
   const screenId = String(screen.id);
   const id = String(e.id);
   const type = String(e.type);
@@ -167,10 +174,8 @@ function ElementForm({ doc, screen, run, selected, rects, viewState, actions, on
   if (type === 'slot_grid') content.push(<div key="rows">{number('rows', t('studio/menu/rows'), 2, 1, 33)}</div>);
 
   return (
-    <div className="me-element" role="group" aria-label={t('studio/menu/element_aria', { id })}>
-      <h3>
-        {t(`studio/menu/el_${type}`)} <small>{id}</small>
-      </h3>
+    <div className="me-element" role="group" aria-label={t('studio/menu/element_aria', { id: elementName(e, t) })}>
+      <ItemHead item={e} type={t(`studio/menu/el_${type}`)} actions={actions} locked={locked} />
       {content.length > 0 && section('content', t('studio/menu/sec_content'), content)}
       {section(
         'place',
@@ -178,9 +183,9 @@ function ElementForm({ doc, screen, run, selected, rects, viewState, actions, on
         <>
           {parent ? (
             <p className="ps-desc">
-              {t('studio/menu/in_list', { id: String(parent.id) })}{' '}
+              {t('studio/menu/in_list', { id: elementName(parent, t) })}{' '}
               <button type="button" onClick={() => onSelect(String(parent.id))}>
-                {t('studio/menu/select_parent', { id: String(parent.id) })}
+                {t('studio/menu/select_parent', { id: elementName(parent, t) })}
               </button>
             </p>
           ) : (
@@ -213,6 +218,7 @@ function ElementForm({ doc, screen, run, selected, rects, viewState, actions, on
             <SelectField label={t('studio/menu/anchoring')} value={String(e.anchor ?? 'stretch')} options={[{ value: 'stretch', label: t('studio/menu/anchor_stretch') }, { value: 'edge', label: t('studio/menu/anchor_edge') }]} onChange={(v) => set('anchor', v === 'stretch' ? undefined : v)} />
           )}
         </>,
+        locked,
       )}
       {styled &&
         section(
@@ -248,53 +254,20 @@ function ElementForm({ doc, screen, run, selected, rects, viewState, actions, on
       )}
       {styled && section('styles', t('studio/menu/theme_styles'), <StyleLibrary doc={doc} run={run} state={viewState} selectedElement={e} screenId={screenId} />)}
       <div className="me-element-actions">
-        <button type="button" disabled={index === 0} onClick={() => run(reorderElement, { screenId, elementId: id, toIndex: index - 1 })}>
-          {t('studio/menu/move_up', { id })}
+        <button type="button" disabled={!(parent ? actions?.backward : actions?.forward)} onClick={() => (parent ? actions?.backward : actions?.forward)?.()}>
+          {t(parent ? 'studio/menu/list_before' : 'studio/menu/bring_forward')}
         </button>
-        <button type="button" disabled={index === siblings.length - 1} onClick={() => run(reorderElement, { screenId, elementId: id, toIndex: index + 1 })}>
-          {t('studio/menu/move_down', { id })}
+        <button type="button" disabled={!(parent ? actions?.forward : actions?.backward)} onClick={() => (parent ? actions?.forward : actions?.backward)?.()}>
+          {t(parent ? 'studio/menu/list_after' : 'studio/menu/send_backward')}
         </button>
         <button type="button" onClick={() => actions?.duplicate()}>
-          {t('studio/menu/duplicate', { id })}
+          {t('studio/scenes/duplicate')}
         </button>
-        <button type="button" className="me-danger" onClick={() => run(deleteElement, { screenId, elementId: id }) && onSelect(null)}>
-          {t('studio/menu/delete_el', { id })}
+        <button type="button" className="me-danger" disabled={locked} onClick={() => actions?.remove()}>
+          {t('studio/menu/delete')}
         </button>
       </div>
     </div>
-  );
-}
-
-/** Retângulo de uma área clicável em pixels; polígono e área por camada continuam como estão no arquivo. */
-function HotspotArea({ element, base, onChange }: { element: Json; base: [number, number]; onChange: (area: Json) => void }) {
-  const t = useT();
-  const area = (element.area ?? {}) as Json;
-  if (!Array.isArray(area.rect)) return <p className="ps-desc">{t('studio/menu/area_fixed')}</p>;
-  const px = (area.rect as number[]).map((v, i) => Math.round(v * base[i % 2 === 0 ? 0 : 1]));
-  const field = (i: number, label: string) => (
-    <DraftNumber
-      label={label}
-      value={px[i]}
-      min={i < 2 ? undefined : 1}
-      onCommit={(v) => {
-        if (v === undefined) return;
-        const rect = [...(area.rect as number[])];
-        rect[i] = Number(Math.min(1, Math.max(0, v / base[i % 2 === 0 ? 0 : 1])).toFixed(4));
-        onChange({ ...area, rect });
-      }}
-    />
-  );
-  return (
-    <>
-      <div className="me-pair">
-        {field(0, t('studio/menu/pos_x'))}
-        {field(1, t('studio/menu/pos_y'))}
-      </div>
-      <div className="me-pair">
-        {field(2, t('studio/menu/width_px'))}
-        {field(3, t('studio/menu/height_px'))}
-      </div>
-    </>
   );
 }
 
@@ -316,7 +289,7 @@ function FocusNeighbors({ screen, element, onChange }: { screen: Json; element: 
   const focus = (element.focus ?? {}) as Record<string, string>;
   const options = [{ value: '', label: t('studio/menu/by_position') }];
   walkElements(screen, ({ element: o }) => {
-    if (o.type !== 'container' && o.id !== element.id) options.push({ value: String(o.id), label: String(o.id) });
+    if (o.type !== 'container' && o.id !== element.id) options.push({ value: String(o.id), label: elementName(o, t) });
   });
   if (!['button', 'hotspot', 'slider', 'toggle', 'select'].includes(String(element.type))) return null;
   return (

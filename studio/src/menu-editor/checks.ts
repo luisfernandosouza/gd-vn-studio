@@ -144,7 +144,8 @@ export function checkScreen(doc: LogicalDocument, screen: Json, options?: Layout
   walkElements(screen, ({ element: e }) => {
     const id = String(e.id);
     const type = String(e.type);
-    if (INTERACTIVE_TYPES.includes(type) && !hasName(e)) add('no_label', 'warning', id, `${id} não tem texto nem dica: o teclado e os leitores de tela não sabem dizer o que ele faz.`);
+    // cada save da grade já diz o próprio número e o conteúdo
+    if (INTERACTIVE_TYPES.includes(type) && type !== 'slot_grid' && !hasName(e)) add('no_label', 'warning', id, `${id} não tem texto nem dica: o teclado e os leitores de tela não sabem dizer o que ele faz.`);
     const styleName = (e.style as string | undefined) ?? DEFAULT_STYLE[type];
     if (styleName && (type === 'button' || type === 'label') && !(type === 'button' && !e.text && e.icon)) {
       const bad = styleContrast(doc, styleName).filter((c) => c.ratio < MIN_CONTRAST);

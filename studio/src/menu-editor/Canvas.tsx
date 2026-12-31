@@ -1,16 +1,19 @@
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from 'react';
 import type { LogicalDocument } from '../document';
 import { useT } from '../i18n';
 import { useStreamView } from '../stream-mode/view';
 import { Backdrop } from './Backdrop';
 import { CanvasOverlay } from './CanvasOverlay';
 import { ElementView } from './ElementView';
-import { editRect, isResizable, minimumSize, moveFields, resizeFields, topSelection, type ElementChange } from './edit';
+import { dropSlot, editRect, isCover, isResizable, minimumSize, moveFields, naturalSize, resizeFields, topSelection, type DropSlot, type ElementChange } from './edit';
 import { hiddenByGallery, type GalleryView } from './gallery-view';
-import { dragSource, dragTo, dropFields, type DragContext, type DragResult, type DragSource } from './gesture';
+import { dragSource, dragTo, dropFields, groupAt, type DragContext, type DragResult, type DragSource } from './gesture';
 import { aspectRatio, frameFor, layoutOf, type AspectId, type LayoutOptions, type Rect } from './layout';
+import { groupOf, markedIds, sharedGroup, wholeGroups } from './layers';
 import { findElement, isInteractive, walkElements, type Json } from './model';
 import { HANDLES, NO_SNAP, overlaps, resizeRect, snapLines, type Guide, type Handle, type SnapOptions } from './snap';
+import { elementName } from './names';
+import { StaticScreen } from './StaticScreen';
 import { TextOverlay } from './TextOverlay';
 import { textFieldOf } from './text-field';
 import type { CanvasMeasure } from './use-measure';
@@ -39,12 +42,28 @@ export interface CanvasProps {
   /** Cada valor novo pede para escrever o texto do item escolhido (menu de contexto). */
   writeRequest: number;
   viewState: ViewState;
+  /** Tela que ainda é a do jogo: dá para ver e aproximar, não para mudar. */
+  readOnly?: boolean;
+  /** Tela que usa o cenário em edição: aparece apagada por cima, só para o autor se situar. */
+  over?: Json | null;
+  /** Estado mostrado de cada camada do cenário em edição. */
+  layerStates?: Record<string, string>;
+  ref?: Ref<CanvasHandle>;
   snap: boolean;
   safeArea: boolean;
   /** Galeria: seções ligadas e o interruptor "tudo desbloqueado" (Req §11.1). */
   gallery?: GalleryView;
   /** Prévia ao vivo: o clique executa as ações e as setas movem o foco. */
   preview?: { focus: string | null; states: Record<string, string>; onActivate: (id: string) => void; onKey: (e: ReactKeyboardEvent) => void };
+}
+
+/** O que a biblioteca usa para soltar um item novo na tela; os pontos são da janela. */
+export interface CanvasHandle {
+  /** Mostra onde o item cairia. */
+  hover: (element: Json, x: number, y: number) => boolean;
+  leave: () => void;
+  /** O item com a posição do ponto, e a lista em que entra; `null` fora da área de edição. */
+  place: (element: Json, x: number, y: number) => { element: Json; parentId?: string; index?: number } | null;
 }
 
 /** Abaixo disto, em pixels da janela, o gesto é um clique que tremeu, não um arraste. */
@@ -61,13 +80,14 @@ type Gesture =
   | ({ kind: 'press'; source: DragSource | null; click: string | null } & Start)
   | ({ kind: 'move'; source: DragSource; result: DragResult } & Start)
   | ({ kind: 'resize'; id: string; handle: Handle; from: Rect; min: [number, number]; ratio: boolean; now: { rect: Rect; guides: Guide[] } | null } & Start)
-  | ({ kind: 'marquee'; toX: number; toY: number; add: readonly string[] } & Start)
+  /** `click` é a camada de fundo escolhida se a caixa não chegar a abrir. */
+  | ({ kind: 'marquee'; toX: number; toY: number; add: readonly string[]; click: string | null } & Start)
   | ({ kind: 'pan' } & Start);
 
 const idAt = (target: EventTarget): string | null => (target as Element).closest?.('[data-element]')?.getAttribute('data-element') ?? null;
 
 export function Canvas(props: CanvasProps) {
-  const { doc, screen, aspect, measure, text, runtimeText, conditional, selected, onSelect, onChange, onTransfer, onText, onTextStart, writeRequest, viewState, snap, safeArea, preview, gallery } = props;
+  const { doc, screen, aspect, measure, text, runtimeText, conditional, selected, onSelect, onChange, onTransfer, onText, onTextStart, writeRequest, viewState, snap, safeArea, preview, gallery, readOnly = false, over, layerStates, ref } = props;
   const t = useT();
   const stream = useStreamView((s) => s.on);
   const stage = useRef<HTMLDivElement>(null);
@@ -75,6 +95,7 @@ export function Canvas(props: CanvasProps) {
   const [gesture, setGesture] = useState<Gesture | null>(null);
   const [writing, setWriting] = useState<string | null>(null);
   const keepFocus = useRef(false);
+  const [incoming, setIncoming] = useState<DropSlot | null>(null);
 
   const frame = useMemo(() => frameFor(doc, aspect), [doc, aspect]);
   const view = useCanvasView(stage, frame);
@@ -86,10 +107,15 @@ export function Canvas(props: CanvasProps) {
 
   // durante o redimensionamento a tela é refeita com o tamanho novo: o que se vê é o que vai ser gravado
   const resizing = gesture?.kind === 'resize' && gesture.now ? gesture : null;
-  const shownScreen = useMemo(() => (resizing ? withFields(screen, resizing.id, (e, inGroup) => resizeFields(e, resizing.now!.rect, frame, inGroup)) : screen), [screen, resizing, frame]);
+  const shownScreen = useMemo(() => (resizing ? withFields(screen, resizing.id, (e, inGroup) => resizeFields(e, resizing.now!.rect, frame, inGroup, resizing.from)) : screen), [screen, resizing, frame]);
   const { rects, fonts } = useMemo(() => (shownScreen === screen ? saved : layoutOf(doc, shownScreen, frame, options)), [doc, screen, shownScreen, saved, frame, options]);
 
-  const ctx: DragContext = { doc, screen, rects: saved.rects, frame, options };
+  const locked = useMemo(() => markedIds(screen, 'locked'), [screen]);
+  // o olho só vale na edição: a prévia ao vivo mostra a tela como o jogo
+  const live = preview !== undefined;
+  const concealed = useMemo(() => (live ? new Set<string>() : markedIds(screen, 'hidden')), [screen, live]);
+  const fixed = useMemo(() => new Set([...locked, ...concealed]), [locked, concealed]);
+  const ctx: DragContext = { doc, screen, rects: saved.rects, frame, options, fixed };
   const single = selected.length === 1 ? findElement(screen, selected[0]!) : null;
 
   const snapFor = (moving: ReadonlySet<string>, off: boolean): SnapOptions => {
@@ -103,7 +129,7 @@ export function Canvas(props: CanvasProps) {
   const down = (e: ReactPointerEvent): void => {
     if (preview || (e.target as Element).closest('.me-writing')) return;
     const at = { x: e.clientX, y: e.clientY };
-    if (e.button === 1) {
+    if (e.button === 1 || (e.button === 0 && readOnly)) {
       e.preventDefault();
       e.currentTarget.setPointerCapture?.(e.pointerId);
       setGesture({ kind: 'pan', ...at });
@@ -116,7 +142,7 @@ export function Canvas(props: CanvasProps) {
       e.preventDefault();
       const id = String(single.element.id);
       const from = saved.rects.get(id)!;
-      setGesture({ kind: 'resize', id, handle, from, min: minimumSize(doc, single.element, from.w, frame, options), ratio: single.element.type === 'image', now: null, ...at });
+      setGesture({ kind: 'resize', id, handle, from, min: minimumSize(doc, single.element, from.w, frame, options), ratio: single.element.type === 'image' || single.element.type === 'layer', now: null, ...at });
       return;
     }
     const parentTag = (e.target as Element).closest('[data-parent]')?.getAttribute('data-parent');
@@ -124,17 +150,25 @@ export function Canvas(props: CanvasProps) {
     if (!id) {
       const add = e.shiftKey || e.ctrlKey || e.metaKey ? selected : [];
       if (!add.length) onSelect([]);
-      setGesture({ kind: 'marquee', toX: at.x, toY: at.y, add, ...at });
+      setGesture({ kind: 'marquee', toX: at.x, toY: at.y, add, click: null, ...at });
       return;
     }
+    const whole = parentTag ? [id] : pickWhole(screen, id, selected);
     if (e.shiftKey || e.ctrlKey || e.metaKey) {
-      onSelect(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
+      onSelect(selected.includes(id) ? selected.filter((x) => !whole.includes(x)) : union(selected, whole));
+      return;
+    }
+    const target = findElement(screen, id)?.element;
+    if (target && isCover(target)) {
+      // a camada de fundo ocupa tudo: arrastar em cima dela abre a caixa de seleção
+      if (!selected.includes(id)) onSelect([]);
+      setGesture({ kind: 'marquee', toX: at.x, toY: at.y, add: [], click: id, ...at });
       return;
     }
     // sobre algo já escolhido (ou dentro de um grupo escolhido) o arraste leva a seleção toda; o clique troca a escolha
     const held = !parentTag && isHeld(screen, id, selected);
-    const ids = held ? selected : [id];
-    if (!held) onSelect([id]);
+    const ids = held ? selected : whole;
+    if (!held) onSelect(whole);
     setGesture({ kind: 'press', source: dragSource(ctx, ids), click: held ? id : null, ...at });
   };
 
@@ -155,7 +189,7 @@ export function Canvas(props: CanvasProps) {
       case 'resize': {
         if (!g.now && Math.hypot(px, py) < DRAG_THRESHOLD) return g;
         // imagem mantém a proporção nos cantos; Shift inverte
-        const now = resizeRect(g.from, g.handle, dx, dy, { ...snapFor(new Set([g.id]), e.altKey), min: g.min, keepRatio: g.ratio !== e.shiftKey });
+        const now = resizeRect(g.from, g.handle, dx, dy, { ...snapFor(new Set([g.id]), e.altKey), min: g.min, keepRatio: g.ratio !== (e.shiftKey && findElement(screen, g.id)?.element.type !== 'layer') });
         return { ...g, now };
       }
       case 'marquee':
@@ -175,7 +209,7 @@ export function Canvas(props: CanvasProps) {
     const next = follow(gesture, e);
     // só um arraste de verdade prende o ponteiro: preso desde o começo, o duplo clique perderia o item
     if (next !== gesture) e.currentTarget.setPointerCapture?.(e.pointerId);
-    if (next.kind === 'marquee') onSelect(union(next.add, inMarquee(next)));
+    if (next.kind === 'marquee') onSelect(union(next.add, wholeGroups(screen, inMarquee(next))));
     if (next !== gesture) setGesture(next);
   };
 
@@ -185,6 +219,8 @@ export function Canvas(props: CanvasProps) {
     const g = follow(gesture, e);
     if (g.kind === 'press') {
       if (g.click) onSelect([g.click]);
+    } else if (g.kind === 'marquee') {
+      if (g.click && Math.hypot(g.toX - g.x, g.toY - g.y) < DRAG_THRESHOLD) onSelect([g.click]);
     } else if (g.kind === 'move') {
       const { source, result } = g;
       if (result.slot) onTransfer(source.ids, { parentId: result.slot.parentId, index: result.slot.index });
@@ -195,7 +231,7 @@ export function Canvas(props: CanvasProps) {
       }
     } else if (g.kind === 'resize' && g.now) {
       const ref = findElement(screen, g.id);
-      if (ref) onChange([{ elementId: g.id, fields: resizeFields(ref.element, g.now.rect, frame, ref.parent !== null) }], { resize: true });
+      if (ref) onChange([{ elementId: g.id, fields: resizeFields(ref.element, g.now.rect, frame, ref.parent !== null, g.from) }], { resize: true });
     }
   };
 
@@ -206,14 +242,14 @@ export function Canvas(props: CanvasProps) {
   };
   const inMarquee = (g: { x: number; y: number; toX: number; toY: number }): string[] => {
     const box = marqueeRect(g);
-    return ((screen.elements ?? []) as Json[]).filter((el) => saved.rects.has(String(el.id)) && overlaps(box, editRect(el, saved.rects.get(String(el.id))!))).map((el) => String(el.id));
+    return ((screen.elements ?? []) as Json[]).filter((el) => saved.rects.has(String(el.id)) && !fixed.has(String(el.id)) && !isCover(el) && overlaps(box, editRect(el, saved.rects.get(String(el.id))!))).map((el) => String(el.id));
   };
 
   // ----------------------------------------------------------------- teclado
 
   const write = (id: string): boolean => {
     const ref = findElement(screen, id);
-    if (!ref || !textFieldOf(ref.element) || !saved.rects.has(id)) return false;
+    if (!ref || readOnly || fixed.has(id) || !textFieldOf(ref.element) || !saved.rects.has(id)) return false;
     onSelect([id]);
     onTextStart();
     setWriting(id);
@@ -223,7 +259,7 @@ export function Canvas(props: CanvasProps) {
   const [answered, setAnswered] = useState(writeRequest);
   if (answered !== writeRequest) {
     setAnswered(writeRequest);
-    if (single && textFieldOf(single.element) && saved.rects.has(selected[0]!)) setWriting(selected[0]!);
+    if (single && textFieldOf(single.element) && saved.rects.has(selected[0]!) && !fixed.has(selected[0]!)) setWriting(selected[0]!);
   }
 
   const nudge = (dx: number, dy: number): void => {
@@ -261,7 +297,9 @@ export function Canvas(props: CanvasProps) {
       if (gesture) setGesture(null);
       else {
         const parent = single?.parent;
-        onSelect(parent ? [String(parent.id)] : []);
+        // de um item sozinho para o grupo dele, e dele para nada
+        const group = sharedGroup(screen, selected) === null ? [] : wholeGroups(screen, selected);
+        onSelect(parent ? [String(parent.id)] : group.length > selected.length ? group : []);
       }
     } else if (e.key === 'Enter' || e.key === ' ' || e.key === 'F2') {
       if (e.shiftKey && e.key === ' ') onSelect(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
@@ -292,23 +330,23 @@ export function Canvas(props: CanvasProps) {
       const common = {
         'data-element': id,
         'data-type': type,
-        className: `me-el me-el-${type}${chosen.has(id) ? ' me-selected' : ''}${previewFocus === id ? ' me-focused' : ''}`,
+        className: `me-el me-el-${type}${chosen.has(id) ? ' me-selected' : ''}${previewFocus === id ? ' me-focused' : ''}${!previewing && fixed.has(id) ? ' me-fixed' : ''}${concealed.has(id) ? ' me-concealed' : ''}`,
         style: { left: r.x - (parent?.x ?? 0), top: r.y - (parent?.y ?? 0), width: r.w, height: r.h, zIndex: Number(el.z ?? 0) } as CSSProperties,
       };
       if (type === 'container') {
         const children = (el.children ?? []) as Json[];
         return (
-          <div key={id} {...common} role="group" aria-label={t('studio/menu/group', { id })} tabIndex={previewing ? -1 : 0}>
+          <div key={id} {...common} role="group" aria-label={t('studio/menu/group', { id })} tabIndex={previewing || readOnly || fixed.has(id) ? -1 : 0}>
             {children.length || previewing ? children.map((c) => render(c, r)) : <span className="me-group-empty">{t('studio/menu/group_empty')}</span>}
           </div>
         );
       }
       const interactive = isInteractive(el);
       const state: ViewState = previewing ? (previewFocus === id ? 'focus' : 'normal') : chosen.has(id) ? viewState : 'normal';
-      const focusable = previewing ? interactive : true;
+      const focusable = previewing ? interactive : !readOnly && !fixed.has(id);
       return (
         <div key={id} {...common} role={focusable ? 'button' : undefined} tabIndex={focusable ? 0 : -1} aria-label={`${type} ${id}`} aria-pressed={focusable ? chosen.has(id) : undefined}>
-          <ElementView doc={doc} el={el} state={state} font={fonts.get(id)} measure={measure} stream={stream} gallery={gallery} text={text} runtimeText={runtimeText} />
+          <ElementView doc={doc} el={el} state={state} font={fonts.get(id)} measure={measure} stream={stream} gallery={gallery} text={text} runtimeText={runtimeText} layerState={layerStates?.[id]} />
         </div>
       );
     };
@@ -316,9 +354,14 @@ export function Canvas(props: CanvasProps) {
       <>
         <Backdrop doc={doc} screen={shownScreen} frame={frame} measure={measure} stream={stream} states={previewStates} />
         {((shownScreen.elements ?? []) as Json[]).map((el) => render(el, null))}
+        {over && (
+          <div className="me-over" aria-hidden="true">
+            <StaticScreen doc={doc} screen={over} frame={frame} layout={layoutOf(doc, over, frame, options)} measure={measure} text={text} runtimeText={runtimeText} gallery={gallery} bare />
+          </div>
+        )}
       </>
     );
-  }, [doc, shownScreen, rects, fonts, frame, measure, stream, gallery, text, runtimeText, selected, viewState, previewing, previewFocus, previewStates, t]);
+  }, [doc, shownScreen, rects, fonts, frame, measure, stream, gallery, text, runtimeText, selected, viewState, previewing, previewFocus, previewStates, readOnly, fixed, concealed, over, options, layerStates, t]);
 
   const dragging = gesture?.kind === 'move' ? gesture : null;
   useLayoutEffect(() => {
@@ -350,12 +393,41 @@ export function Canvas(props: CanvasProps) {
     const r = rects.get(id);
     return ref && r ? shift(id, editRect(ref.element, r)) : null;
   };
+  useImperativeHandle(ref, () => {
+    const inside = (x: number, y: number): boolean => {
+      const box = stage.current?.getBoundingClientRect();
+      return !!box && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+    };
+    const slotAt = (element: Json, x: number, y: number): DropSlot | null => {
+      const at = view.toWorld(x, y);
+      const group = element.type === 'hotspot' || element.type === 'layer' ? null : groupAt(ctx, [], new Set(), at[0], at[1]);
+      return group && dropSlot(group, saved.rects, new Set(), at[0], at[1]);
+    };
+    return {
+      hover: (element, x, y) => {
+        const ok = !readOnly && !preview && inside(x, y);
+        setIncoming(ok ? slotAt(element, x, y) : null);
+        return ok;
+      },
+      leave: () => setIncoming(null),
+      place: (element, x, y) => {
+        setIncoming(null);
+        if (readOnly || preview || !inside(x, y)) return null;
+        const slot = slotAt(element, x, y);
+        if (slot) return { element, parentId: slot.parentId, index: slot.index };
+        const [cx, cy] = view.toWorld(x, y);
+        const [w, h] = element.type === 'hotspot' ? (element.area as { rect: number[] }).rect.slice(2).map((v, i) => v * frame.base[i as 0 | 1]) : naturalSize(doc, element, frame, options);
+        return { element: { ...element, ...moveFields(element, { x: cx - w! / 2, y: cy - h! / 2, w: w!, h: h! }, frame) } };
+      },
+    };
+  });
+
   const writingRef = writing ? findElement(screen, writing) : null;
 
   return (
     <div
       ref={stage}
-      className={`me-stage${gesture?.kind === 'pan' ? ' me-panning' : ''}`}
+      className={`me-stage${gesture?.kind === 'pan' ? ' me-panning' : ''}${readOnly ? ' me-readonly' : ''}`}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}
@@ -371,7 +443,7 @@ export function Canvas(props: CanvasProps) {
       }}
       onContextMenu={(e) => {
         const id = !preview && idAt(e.target);
-        if (id && !isHeld(screen, id, selected)) onSelect([id]);
+        if (id && !isHeld(screen, id, selected)) onSelect(pickWhole(screen, id, selected));
         else if (!id && !preview) onSelect([]);
       }}
     >
@@ -388,11 +460,11 @@ export function Canvas(props: CanvasProps) {
         frame={frame}
         view={view}
         safeArea={safeArea}
-        outlines={preview || writing ? [] : selected.map(outline).filter((r) => r !== null)}
-        parent={!preview && !writing && !dragging && single?.parent ? { id: String(single.parent.id), rect: rects.get(String(single.parent.id))! } : null}
-        handles={single && !preview && !writing && !dragging && saved.rects.has(selected[0]!) && isResizable(single.element) ? HANDLES.filter((h) => !single.parent || (h.x >= 0 && h.y >= 0)) : []}
+        outlines={preview || writing || readOnly ? [] : selected.map(outline).filter((r) => r !== null)}
+        parent={!preview && !writing && !dragging && single?.parent ? { id: String(single.parent.id), name: elementName(single.parent, t), rect: rects.get(String(single.parent.id))! } : null}
+        handles={single && !preview && !writing && !dragging && saved.rects.has(selected[0]!) && isResizable(single.element) && !fixed.has(selected[0]!) && !readOnly ? HANDLES.filter((h) => (single.element.type === 'layer' ? h.x !== 0 && h.y !== 0 : !single.parent || (h.x >= 0 && h.y >= 0))) : []}
         guides={dragging?.result.guides ?? resizing?.now?.guides ?? []}
-        slot={dragging?.result.slot?.line ?? null}
+        slot={dragging?.result.slot?.line ?? incoming?.line ?? null}
         marquee={gesture?.kind === 'marquee' && (gesture.toX !== gesture.x || gesture.toY !== gesture.y) ? marqueeRect(gesture) : null}
         readout={dragging && !dragging.result.slot ? 'position' : resizing ? 'size' : null}
       />
@@ -428,6 +500,14 @@ export function Canvas(props: CanvasProps) {
       )}
     </div>
   );
+}
+
+/** O que um clique num item escolhe: o grupo livre inteiro, ou só o item quando a seleção já está dentro do grupo. */
+function pickWhole(screen: Json, id: string, selected: readonly string[]): string[] {
+  const ref = findElement(screen, id);
+  const group = ref && !ref.parent ? groupOf(ref.element) : null;
+  if (group === null || (sharedGroup(screen, selected) === group && wholeGroups(screen, selected).length > selected.length)) return [id];
+  return wholeGroups(screen, [id]);
 }
 
 const union = (a: readonly string[], b: readonly string[]): string[] => [...new Set([...a, ...b])];

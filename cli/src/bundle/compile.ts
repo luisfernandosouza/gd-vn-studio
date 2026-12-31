@@ -582,7 +582,9 @@ export function compileLocale(ctx: CompileContext, lang: string): CompiledLocale
   const strings = new Map<string, Json>();
   const pl = ctx.input.preset.locales;
   const presetDoc = pl[lang] ?? pl[lang.split('-')[0]!] ?? pl.en;
-  if (presetDoc) for (const [k, v] of Object.entries(obj(presetDoc.strings))) strings.set(k, v);
+  // no idioma-fonte, o texto da tela do projeto já é o final: a tradução da tela do preset com o mesmo id não o cobre
+  const fromSource = (k: string): boolean => lang === ctx.input.project.default_locale && k.startsWith('ui/') && ctx.screens.has(k.split('/')[1]!);
+  if (presetDoc) for (const [k, v] of Object.entries(obj(presetDoc.strings))) if (!fromSource(k)) strings.set(k, v);
   const byId = [...ctx.manifests].sort(([a], [b]) => codePointCompare(a, b));
   for (const [pid, m] of byId) {
     if (!has(ctx.input.plugins, pid)) continue;

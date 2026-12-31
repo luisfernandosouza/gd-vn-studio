@@ -296,6 +296,8 @@ def compile_project(root, plugin_dirs=(), edition=None):
         if not pl.exists(): pl = pdir / "locales" / f"{lang.split('-')[0]}.json"
         if not pl.exists(): pl = pdir / "locales" / "en.json"
         if pl.exists(): strings.update({k: v for k, v in load(pl)["strings"].items()})
+        if lang == project["default_locale"]:                # a tela do projeto já está neste idioma: vale o texto dela
+            strings = {k: v for k, v in strings.items() if not (k.startswith("ui/") and k.split("/")[1] in screens)}
         for pid, m in sorted(manifests.items()):
             if pid not in plugins_cfg: continue
             pls = m.get("plugin_locales", {})
