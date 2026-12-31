@@ -1,5 +1,5 @@
 import './shell.css';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useStore } from 'zustand';
 import { MenuEditor } from '../menu-editor/MenuEditor';
 import { ExportWizard } from '../export';
@@ -31,7 +31,7 @@ import { TranslationPanel } from '../translation/TranslationPanel';
 import { ProblemsPanel } from '../validation/ProblemsPanel';
 import { useValidationSession } from '../validation/session';
 import { chapterTitle } from '../story/links';
-import { orderedChapterIds } from '../story/order';
+import { orderedChapterIds } from '../story/structure';
 import { SplitPane } from '../ui';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { ExtensionsDock } from '../extensions/ExtensionsDock';
@@ -195,6 +195,12 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
       setView('chapters');
     }
   }
+  // as abas dividem a mesma área com rolagem: cada editor começa no topo (quem chega a um ponto rola até ele depois)
+  const panel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const pane = panel.current?.closest('.ui-split-pane');
+    if (pane) pane.scrollTop = 0;
+  }, [view, revealSeq]);
   if (!current) return null;
   const { project, entities, newerMinor } = current;
   const tabs = TABS.filter((tab) => tab.needs === 'none' || (tab.needs === 'store' && store) || (tab.needs === 'fs' && fs) || (tab.needs === 'both' && fs && store));
@@ -241,7 +247,7 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
   const label = tabs.find((tab) => tab.id === view)?.label ?? 'studio/nav/home';
   const toggleDock = (d: 'problems' | 'preview' | 'extensions'): void => setDock((cur) => (cur === d ? null : d));
   const content = (
-    <div id="editor-panel" role="tabpanel" aria-labelledby={`tab-${view}`} className={view === 'menus' ? 'editor-panel editor-panel-fill' : 'editor-panel'}>
+    <div ref={panel} id="editor-panel" role="tabpanel" aria-labelledby={`tab-${view}`} className={view === 'menus' ? 'editor-panel editor-panel-fill' : 'editor-panel'}>
       {view !== 'home' && editor ? (
         <ErrorBoundary scope={t(label)}>{editor}</ErrorBoundary>
       ) : (

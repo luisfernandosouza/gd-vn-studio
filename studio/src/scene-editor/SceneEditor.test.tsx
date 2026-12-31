@@ -613,7 +613,7 @@ describe('coluna de cenas por capítulo (F3.11, #303)', () => {
   it('agrupa por capítulo, com as cenas globais à parte, e a busca filtra', () => {
     setup();
     const names = [...document.querySelectorAll('.se-scene-list section')].map((s) => `${s.getAttribute('aria-label')}: ${[...s.querySelectorAll('li')].map((li) => li.textContent?.replace('⋯', '')).join(',')}`);
-    expect(names).toEqual(['Capítulo um: Praia', 'Capítulo dois: Cais', 'Global scenes: Menu']);
+    expect(names).toEqual(['Capítulo um: Praia', 'Capítulo dois: Cais', 'Scenes with no chapter: Menu']);
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search scenes' }), { target: { value: 'CAIS' } });
     expect(document.querySelectorAll('.se-scene-list li')).toHaveLength(1);
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search scenes' }), { target: { value: 'zzz' } });
@@ -648,7 +648,7 @@ describe('coluna de cenas por capítulo (F3.11, #303)', () => {
     const store = setup();
     act('Praia', /Move to chapter: Capítulo dois/);
     expect(scenesOf(store).find((s) => s.id === 's1')?.chapter).toBe('c2');
-    act('Praia', 'Make it a global scene');
+    act('Praia', 'Leave without a chapter');
     expect(scenesOf(store).find((s) => s.id === 's1')?.chapter).toBeNull();
     act('Cais', 'Delete');
     confirmDelete();

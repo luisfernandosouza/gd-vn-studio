@@ -274,7 +274,7 @@ O editor tem três colunas. Em uma janela de 1456×819 o centro ocupa mais de 60
 
 | Coluna | Conteúdo |
 |---|---|
-| Esquerda | Cenas agrupadas por capítulo, mais "Cenas globais"; busca; renomear, duplicar, mover para capítulo, tornar global e apagar |
+| Esquerda | Cenas agrupadas por capítulo, mais "Cenas sem capítulo"; busca; ver no capítulo, renomear, duplicar, mover para capítulo, deixar sem capítulo e apagar |
 | Centro | **Roteiro** ou **Grafo** do mesmo conteúdo, com a busca de texto (nesta cena ou no projeto), "Testar desta cena" e "Testar deste passo" |
 | Direita | Abas **Passo** (inspetor), **Disponibilidade** (com "Abrir Preview") e **Problemas da cena** (com a contagem) |
 
@@ -287,6 +287,8 @@ O editor tem três colunas. Em uma janela de 1456×819 o centro ocupa mais de 60
 **Passo de plugin.** Os parâmetros são um formulário gerado do `params_schema` (rótulo e dica de `title`/`description`, limites validados, formatos `vn-*` como seletores). "Para onde ir" tem um destino por desfecho com o rótulo de `outcome_labels`; o aviso de pular diz para onde a história vai e que os efeitos não acontecem; os `suggested_effects` aparecem como frases e o autor só escolhe a variável. Os textos vêm de `plugin_locales` no idioma da interface, depois no idioma-base do plugin, depois do próprio manifesto (Plugin SDK §4.4).
 
 **Capítulos e cenas.** Quem cria capítulos e cenas em ordem tem uma história que toca inteira, sem abrir painel avançado: o capítulo novo entra depois do último (a não ser que o último já diga o que vem depois ou encerre o jogo), apagar um capítulo do meio liga o anterior ao seguinte, e a primeira cena de um projeto novo volta à seleção de cenas. O que mesmo assim nunca tocaria aparece em Problemas (W026 a W029, §6). Lista de condições vazia diz o que acontece naquele lugar, e grupo de condições vazio avisa que vale sempre.
+
+**As duas abas são um sistema só.** Capítulos aparecem na ordem de `project.chapters` e cenas na de `scheduling.order` e, sem ele, na de criação, em toda lista do Studio. A cena e o capítulo escolhidos acompanham a troca de aba. Capítulos e cenas abre a cena no Editor em um clique, o Editor volta ao agendamento dela em um clique, e o menu da cena é o mesmo nos dois lugares.
 
 **Mover e apagar cenas** funciona igual nas duas abas. Mover uma cena ligada a outras do capítulo mostra as ligações que quebrariam (R014) e oferece levar as cenas juntas, deixar a cena sem capítulo (quando isso resolve) ou desfazer as ligações. Apagar pede confirmação e lista as cenas que levam a ela, que passam a voltar à seleção de cenas, os papéis dela no capítulo e as condições que a citam; as traduções dela saem junto. Cada ação é um passo de desfazer.
 

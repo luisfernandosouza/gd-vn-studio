@@ -4,6 +4,12 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Capítulos e cenas, etapa 2: as duas abas como uma só
+- Capítulos e cenas aparecem na mesma ordem em todas as telas: a dos capítulos do projeto e, dentro deles, a das cenas.
+- **Abrir no Editor** (ou dois cliques na cena) e, no Editor, o nome do capítulo leva de volta ao ponto certo. A cena escolhida acompanha a troca de aba.
+- O menu "⋯" e o botão direito têm as mesmas ações nas duas abas, com Renomear e Duplicar também em Capítulos e cenas.
+- "Cenas globais" agora se chama "Cenas sem capítulo" em todas as telas.
+
 ### Capítulos e cenas, etapa 1: história que toca inteira
 O formato dos projetos não mudou, e projetos existentes abrem iguais.
 - Capítulo novo já vem depois do anterior, e a primeira cena de um projeto novo não encerra mais o jogo. Apagar um capítulo do meio liga o anterior ao seguinte.

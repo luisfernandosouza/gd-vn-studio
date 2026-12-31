@@ -88,7 +88,7 @@ describe('explain', () => {
     const e = env();
     const withNumbers = explainScene(ev({ chosen: S_MASTER }), S_BEACH, e);
     expect(withNumbers.reasons).toEqual(['“The fishing master” has higher priority (500 against 100)']);
-    expect(explainScene(ev(), S_FEST, e)).toMatchObject({ verdict: 'not_candidate', reasons: ['It does not belong to the current chapter (“Beach”) and is not a global scene'] });
+    expect(explainScene(ev(), S_FEST, e)).toMatchObject({ verdict: 'not_candidate', reasons: ['It is not in the current chapter (“Beach”), and it is not a scene with no chapter'] });
     expect(explainScene(ev({ action: 'exit_chapter', chosen: null, reason: 'completion', candidates: [] }), S_BEACH, e)).toMatchObject({ verdict: 'no_candidates' });
   });
 

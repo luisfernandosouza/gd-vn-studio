@@ -19,6 +19,11 @@ function makeStore(): DocumentStore {
   return createDocumentStore({ fs: new MemoryFs(), root: '/p', doc, disk, saveDelayMs: 1e9 });
 }
 const scene = (s: DocumentStore, id: string) => s.getState().doc.scenes[id] as { scheduling?: Record<string, unknown>; chapter: string };
+/** Escolhe uma ação no menu "⋯" da cena. */
+const act = (id: string, item: string) => {
+  fireEvent.click(within(row(id)).getByRole('button', { name: /^Actions/ }));
+  fireEvent.click(screen.getByRole('menuitem', { name: item }));
+};
 const row = (id: string) => document.querySelector(`[data-scene="${id}"]`) as HTMLElement;
 
 describe('ChapterManager', () => {
@@ -100,12 +105,12 @@ describe('ChapterManager', () => {
     const store = makeStore();
     store.applyEdit([{ op: 'add', path: '/scenes/s1/nodes/@n/then', value: { scene: 's2' } }] as never, { label: 'x' });
     render(<ChapterManager store={store} />);
-    fireEvent.click(within(row('s2')).getByRole('button', { name: 'Delete scene' }));
+    act('s2', 'Delete');
     const dialog = screen.getByRole('dialog', { name: 'Delete “Mestre”?' });
     expect(dialog).toHaveTextContent('These scenes lead to it and will go back to scene selection: Chegada.');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(store.getState().doc.scenes.s2).toBeDefined();
-    fireEvent.click(within(row('s2')).getByRole('button', { name: 'Delete scene' }));
+    act('s2', 'Delete');
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete scene' }));
     expect(store.getState().doc.scenes.s2).toBeUndefined();
     expect((store.getState().doc.scenes.s1 as { nodes: { then: unknown }[] }).nodes[0]!.then).toBe('schedule');

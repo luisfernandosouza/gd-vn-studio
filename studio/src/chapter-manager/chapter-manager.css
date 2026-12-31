@@ -9,3 +9,5 @@
 .cm-advanced { margin: .5rem 0 .5rem 1rem; }
 .cm-note { font-size: .85em; opacity: .75; }
 .cm-next li { display: flex; gap: .5rem; align-items: center; margin-bottom: .25rem; }
+.cm-row.ui-context { display: flex; }
+.cm-title[aria-current='true'] { text-decoration: underline; text-underline-offset: 3px; }

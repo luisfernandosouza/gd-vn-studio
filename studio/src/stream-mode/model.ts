@@ -3,6 +3,7 @@ import { VNError } from '../document';
 import { t } from '../i18n';
 import type { RevealTarget } from '../navigation/reveal';
 import { lab } from '../document/label';
+import { orderedScenes } from '../story/structure';
 
 /**
  * Painel "Modo stream" (Req §11.2; Data Model §10.4): tudo o que o autor marcou como versão censurada,
@@ -71,7 +72,7 @@ export function collectMarks(doc: LogicalDocument): StreamMarks {
     return c ? str(c.display_name) || str(c.name) : '';
   };
   const chapterTitle = (id: unknown): string => str(doc.chapters[str(id)]?.title);
-  const scenes = Object.values(doc.scenes).sort((a, b) => (chapterTitle(a.chapter) + str(a.title)).localeCompare(chapterTitle(b.chapter) + str(b.title)));
+  const scenes = orderedScenes(doc).map((s) => doc.scenes[s.id] as Record<string, unknown>);
 
   for (const scene of scenes) {
     const sid = str(scene.id);
