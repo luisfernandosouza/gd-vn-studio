@@ -4,6 +4,14 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Capítulos e cenas, etapa 5: escrever, arrastar e testar
+- **"Testar desta cena" num clique**: o Studio grava, abre o Preview e começa. O jogo aparece inteiro, e cada painel de baixo lembra a sua altura.
+- **Falas compactas**: uma fala curta ocupa uma linha, e o campo cresce com o texto. O inspetor recolhe.
+- **Arraste os passos** pela alça para mudar a ordem, também nas cenas ligadas pelo Grafo. No Grafo, o cartão acompanha o mouse, e Delete também apaga.
+- O número do passo é o mesmo no Roteiro, no Grafo, nas listas de destino e nos Problemas.
+- As opções de censura só aparecem em projetos que usam o modo stream, ou quando você pedir. O passo de cenário mostra primeiro as imagens de cenário.
+- Mensagens mais claras: um passo incompleto dá um aviso só, que diz o que escolher; fala ou opção sem texto avisa; o histórico usa os nomes da tela.
+
 ### Capítulos e cenas, etapa 4: a árvore da história
 - **Uma árvore só, nas duas abas**: capítulos que recolhem, busca, contagem e o papel de cada cena à vista (abre o capítulo, só toca quando chamada, repete, nunca toca). A lista rola separada do roteiro.
 - **Arraste cenas e capítulos** para mudar a ordem ou o capítulo, ou use Alt+↑ e Alt+↓. Numa história em sequência, o que toca acompanha a nova ordem dos capítulos. Com ramificações, só a lista muda, e o Studio avisa.

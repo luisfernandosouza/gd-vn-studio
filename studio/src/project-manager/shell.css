@@ -15,6 +15,7 @@
 .dock-bar { display: flex; gap: 8px; padding: 6px 12px; border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
 .dock-bar button[aria-pressed='true'] { background: color-mix(in srgb, currentColor 15%, transparent); }
 .dock-count { margin-left: 8px; opacity: 0.8; font-size: 0.85em; }
-.dock-panels { padding: 8px 12px; }
+.dock-panels { box-sizing: border-box; height: 100%; padding: 8px 12px; }
+.dock-panels > div:has(> .preview-panel) { height: 100%; }
 .dock-panels [hidden] { display: none; }
 .dock-status { margin-left: auto; display: flex; gap: 1rem; align-items: center; font-size: .85em; }

@@ -450,7 +450,7 @@ Fecha três itens de "A conferir no primeiro protótipo" (seção de 2026-11-15)
 
 | Decisão | Onde |
 |---|---|
-| **Avisos W026 a W029**, só do Studio, para o que a história nunca mostra. São aviso, e não erro, porque o projeto é válido e o runtime o executa | DM §11, Req §6 |
+| **Avisos W026 a W030**, só do Studio, para o que a história nunca mostra. São aviso, e não erro, porque o projeto é válido e o runtime o executa | DM §11, Req §6 |
 | **Capítulo novo é ligado ao anterior** e a primeira cena de um projeto novo termina em `schedule`, não em `end_game`. Vale só para o que for criado daqui em diante; projetos existentes não mudam ao abrir | Req §15.2 |
 | **Mudança externa não é sobrescrita**: o Studio pergunta e guarda a outra versão em `.vnstudio/conflicts/` | Req §8 |
 | **Apagar cena pede confirmação** e leva as traduções; mover confere as ligações | Req §15.2 |

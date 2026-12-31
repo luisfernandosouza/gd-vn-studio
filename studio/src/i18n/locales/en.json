@@ -2030,6 +2030,23 @@
     "studio/chapters/global_help": "Scenes with no chapter can be called by any scene and, if the project settings allow it, take part in every chapter's selection.",
     "studio/chapters/group_empty": "no scenes yet",
     "studio/hist/chapter_move": "Move chapter",
-    "studio/hist/scene_order": "Change the scene order"
+    "studio/hist/scene_order": "Change the scene order",
+    "studio/story/place_step": "step {n} of the scene “{scene}”",
+    "studio/story/incomplete": "Step {n} of the scene “{scene}” is incomplete: {what}",
+    "studio/story/bad_step": "Step {n} of the scene “{scene}” has a value the game does not understand. See the details.",
+    "studio/story/missing_background": "choose the image for this background.",
+    "studio/story/missing_audio": "choose the sound.",
+    "studio/story/missing_character": "choose the character.",
+    "studio/story/missing_jump": "choose where it leads.",
+    "studio/story/missing_event": "choose the event.",
+    "studio/story/missing_activity": "choose the minigame.",
+    "studio/story/w030_line": "Step {n} of the scene “{scene}” is a line with no text: the box shows up empty in the game.",
+    "studio/story/w030_option": "Step {n} of the scene “{scene}” has an option with no text: the button shows up empty in the game.",
+    "studio/scene/test_opening": "Opening the Preview…",
+    "studio/scene/stream_fields": "Show stream mode options",
+    "studio/scene/picker/other_images": "Other images",
+    "studio/scene/drag_step": "Drag to change the order",
+    "studio/scene/side/hide": "Collapse the inspector",
+    "studio/scene/side/show": "Open the inspector"
   }
 }

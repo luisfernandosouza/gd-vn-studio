@@ -8,6 +8,7 @@ import { useDockRequest } from '../navigation/dock';
 import { showInChapter } from '../story/use-scene-menu';
 import { useValidationSession } from '../validation/session';
 import { NodeInspector } from './NodeInspector';
+import { useEditorLayout } from './layout';
 import type { SceneNode } from './nodes';
 
 type Tab = 'step' | 'availability' | 'problems';
@@ -53,6 +54,7 @@ function ProblemList({ controller, sceneId, onGoNode }: { controller: NonNullabl
 export function SidePanel({ store, sceneId, selectedNode, start, onGoNode, onOpenScene, emptyHint }: { store: DocumentStore; sceneId: string; selectedNode: SceneNode | null; start?: string; onGoNode: (id: string | null) => void; onOpenScene: (id: string) => void; emptyHint: string }) {
   const t = useT();
   const [tab, setTab] = useState<Tab>('step');
+  const { inspector, setInspector } = useEditorLayout();
   const count = useSceneProblemCount(sceneId);
   const openPreview = useDockRequest((s) => s.open);
   const labels: Record<Tab, string> = { step: t('studio/scene/side/step'), availability: t('studio/avail/title'), problems: count > 0 ? t('studio/scene/side/problems_n', { count }) : t('studio/scene/side/problems') };
@@ -65,14 +67,28 @@ export function SidePanel({ store, sceneId, selectedNode, start, onGoNode, onOpe
       document.getElementById(`se-side-tab-${tabs[next]}`)?.focus();
     }
   };
+  if (!inspector) {
+    return (
+      <div className="se-side se-side-closed">
+        <button type="button" className="se-side-toggle" aria-expanded={false} aria-label={t('studio/scene/side/show')} title={t('studio/scene/side/show')} onClick={() => setInspector(true)}>
+          «
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="se-side">
+      <div className="se-side-head">
       <div role="tablist" aria-label={t('studio/scene/side/label')} className="se-side-tabs">
         {(['step', 'availability', 'problems'] as const).map((k, i) => (
           <button key={k} id={`se-side-tab-${k}`} type="button" role="tab" aria-selected={tab === k} aria-controls="se-side-panel" tabIndex={tab === k ? 0 : -1} onClick={() => setTab(k)} onKeyDown={(e) => onKey(e, i)}>
             {labels[k]}
           </button>
         ))}
+      </div>
+        <button type="button" className="se-side-toggle" aria-expanded aria-label={t('studio/scene/side/hide')} title={t('studio/scene/side/hide')} onClick={() => setInspector(false)}>
+          »
+        </button>
       </div>
       <div id="se-side-panel" role="tabpanel" aria-labelledby={`se-side-tab-${tab}`}>
         {tab === 'step' && (selectedNode ? <NodeInspector key={selectedNode.id} node={selectedNode} start={start} /> : <p>{emptyHint}</p>)}

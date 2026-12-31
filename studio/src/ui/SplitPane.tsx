@@ -8,7 +8,7 @@ export interface SplitPaneProps {
   second: ReactNode;
   /** Nome do divisor para o leitor de tela (já traduzido). */
   label: string;
-  /** Fração do primeiro painel (0 a 1). Padrão 0,5. */
+  /** Fração do primeiro painel (0 a 1). Padrão 0,5. Um valor novo reposiciona o divisor. */
   initial?: number;
   min?: number;
   max?: number;
@@ -48,6 +48,12 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
  */
 export function SplitPane({ direction = 'horizontal', first, second, label, initial = 0.5, min = 0.15, max = 0.85, onChange, collapseSecond = false, className }: SplitPaneProps) {
   const [fraction, setFraction] = useState(clamp(initial, min, max));
+  // outro ponto de partida (o painel de baixo trocou): segue ele
+  const [from, setFrom] = useState(initial);
+  if (from !== initial) {
+    setFrom(initial);
+    setFraction(clamp(initial, min, max));
+  }
   const box = useRef<HTMLDivElement>(null);
   const horizontal = direction === 'horizontal';
   const set = (next: number): void => {

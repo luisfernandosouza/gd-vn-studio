@@ -11,7 +11,7 @@ interface InterpVar {
  * Campo de texto com `{variável}` (F5.8, #322): digitar `{` abre a lista de variáveis e a escolha insere `{id}`; abaixo, uma
  * prévia mostra cada `{variável}` como pastilha com o nome legível (e em alerta quando a variável não existe, R019).
  */
-export function InterpolatedTextarea({ label, value, variables, onChange }: { label: string; value: string; variables: InterpVar[]; onChange: (v: string, typing?: boolean) => void }) {
+export function InterpolatedTextarea({ label, value, variables, onChange, rows = 3 }: { /** Altura mínima, em linhas; o campo cresce com o texto. */ rows?: number; label: string; value: string; variables: InterpVar[]; onChange: (v: string, typing?: boolean) => void }) {
   const t = useT();
   const ref = useRef<HTMLTextAreaElement>(null);
   const [caret, setCaret] = useState(0);
@@ -61,13 +61,14 @@ export function InterpolatedTextarea({ label, value, variables, onChange }: { la
 
   return (
     <>
+      <span className="se-grow" data-text={value}>
       <textarea
         ref={ref}
         aria-label={label}
         aria-controls={shown ? `${uid}-list` : undefined}
         aria-activedescendant={shown ? optionId(current) : undefined}
         onKeyDown={onKeyDown}
-        rows={3}
+        rows={rows}
         value={value}
         onChange={(e) => {
           setCaret(e.target.selectionStart);
@@ -79,6 +80,7 @@ export function InterpolatedTextarea({ label, value, variables, onChange }: { la
         onClick={(e) => setCaret(e.currentTarget.selectionStart)}
         onBlur={() => setCaret(0)}
       />
+      </span>
       {shown && (
         <ul id={`${uid}-list`} role="listbox" aria-label={t('studio/scene/interp/pick')} className="interp-list">
           {options.map((v, i) => (

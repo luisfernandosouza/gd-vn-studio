@@ -4,6 +4,10 @@ import { testFrom } from '../../preview/test-from';
 import { useStore } from 'zustand';
 import { type DocumentStore } from '../document';
 import { useI18n, useT } from '../i18n';
+import { useDockRequest } from '../navigation/dock';
+import { stepNumbers } from './flow';
+import { usesStreamMode } from '../stream-mode/model';
+import { useStreamView } from '../stream-mode/view';
 import { useReveal } from '../navigation/reveal';
 import { useSelectionInfo } from '../navigation/selection-info';
 import { localizeParams, pluginText } from '../plugin-manager/locale';
@@ -58,14 +62,19 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
   // Passo em que a cena começa: `start` quando existe e aponta para um passo real; senão o primeiro (Data Model §8.1).
   const startId = nodes.find((n) => n.id === scene?.start)?.id ?? nodes[0]?.id;
   const characters = useMemo(() => entries(doc.characters).map((c) => ({ id: String(c.id), name: String(c.name ?? c.id) })), [doc.characters]);
+  const streamView = useStreamView((s) => s.on);
+  const streamFields = useStreamView((s) => s.fields);
   const ctx = useMemo<EditorContext | null>(() => {
     if (!sceneId) return null;
     const name = (id: string): string => characters.find((c) => c.id === id)?.name ?? id;
     const activities = [...(manifests ?? new Map<string, PluginManifest>()).values()].flatMap((m) => (m.activities ?? []).map((a) => ({ value: `${m.namespace}.${a.id}`, label: pluginText(m, locale, `activity/${a.id}/name`, a.name || a.id), plugin: m.name || m.id })));
     const labels: Record<string, string> = {};
-    nodes.forEach((n, i) => {
-      const s = summarizeNode(n, name, { t, sceneTitle: (id) => scenes.find((x) => x.id === id)?.title ?? id, activityName: (id) => activities.find((a) => a.value === id)?.label ?? id, stepName: (id) => `${nodes.findIndex((x) => x.id === id) + 1}. ${t(`studio/scene/node/${nodes.find((x) => x.id === id)?.type ?? 'line'}`)}` });
-      labels[n.id] = `${i + 1}. ${t(`studio/scene/node/${n.type}`)}${s ? ` — ${s.slice(0, 40)}` : ''}`;
+    // o número do passo é o do Roteiro, em toda lista
+    const numbers = stepNumbers(nodes, startId);
+    const ordered = [...nodes].sort((a, b) => (numbers.get(a.id) ?? 0) - (numbers.get(b.id) ?? 0));
+    ordered.forEach((n) => {
+      const s = summarizeNode(n, name, { t, sceneTitle: (id) => scenes.find((x) => x.id === id)?.title ?? id, activityName: (id) => activities.find((a) => a.value === id)?.label ?? id, stepName: (id) => `${numbers.get(id) ?? 0}. ${t(`studio/scene/node/${nodes.find((x) => x.id === id)?.type ?? 'line'}`)}` });
+      labels[n.id] = `${numbers.get(n.id) ?? 0}. ${t(`studio/scene/node/${n.type}`)}${s ? ` — ${s.slice(0, 40)}` : ''}`;
     });
     const variables = [
       ...buildCatalog(doc, sceneId, (id) => id.replace(/^sys\./, '')),
@@ -82,7 +91,8 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
       }),
     );
     return {
-      store, sceneId, nodeIds: nodes.map((n) => n.id), nodeLabels: labels, characters, assets: Object.keys(doc.assets), sets: Object.keys(doc.sets), scenes, chapters, variables,
+      stream: streamView || streamFields || usesStreamMode(doc),
+      store, sceneId, nodeIds: ordered.map((n) => n.id), nodeLabels: labels, characters, assets: Object.keys(doc.assets), sets: Object.keys(doc.sets), scenes, chapters, variables,
       assetInfo: Object.entries(doc.assets).map(([id, a]) => ({ id, type: String((a as Json).type ?? ''), path: String((a as Json).path ?? '') })),
       characterLooks,
       endings: (((doc.project as Json).endings ?? []) as Json[]).map((e) => ({ id: String(e.id), title: String(e.title ?? e.id) })),
@@ -106,18 +116,19 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
       ),
       pluginEvents: [...(manifests ?? new Map<string, PluginManifest>()).values()].flatMap((m) => (m.events?.emits ?? []).map((e) => ({ name: e.name, plugin: m.name || m.id }))),
     };
-  }, [store, sceneId, nodes, characters, doc, scenes, chapters, t, manifests, locale]);
+  }, [store, sceneId, nodes, startId, characters, doc, scenes, chapters, t, manifests, locale, streamView, streamFields]);
 
   // rodapé de status (F5.7)
   const publishSelection = useSelectionInfo((x) => x.set);
   const selTitle = String(scene?.title ?? '');
   const selIndex = nodes.findIndex((n) => n.id === selected);
+  const selNumber = selIndex >= 0 ? (stepNumbers(nodes, startId).get(nodes[selIndex]!.id) ?? 0) : 0;
   const selId = selIndex >= 0 ? nodes[selIndex]!.id : '';
   const selType = selIndex >= 0 ? nodes[selIndex]!.type : '';
   useEffect(() => {
     if (!sceneId) return publishSelection(null);
-    publishSelection({ scene: selTitle, sceneId, step: selIndex >= 0 ? { id: selId, n: selIndex + 1, total: nodes.length, type: selType } : null });
-  }, [sceneId, selTitle, selIndex, selId, selType, nodes.length, publishSelection]);
+    publishSelection({ scene: selTitle, sceneId, step: selIndex >= 0 ? { id: selId, n: selNumber, total: nodes.length, type: selType } : null });
+  }, [sceneId, selTitle, selIndex, selNumber, selId, selType, nodes.length, publishSelection]);
   useEffect(() => () => publishSelection(null), [publishSelection]);
   const fail = (e: unknown): void => setError(friendlyError(e));
   const safe = (fn: () => void): void => {
@@ -197,7 +208,7 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
                   </button>
                 ))}
               </div>
-              <TestFromButtons sceneId={sceneId} nodeId={selectedNode?.id ?? null} />
+              <TestFromButtons store={store} sceneId={sceneId} nodeId={selectedNode?.id ?? null} />
               <AddNodeMenu store={store} sceneId={sceneId} onAdded={showStep} />
             </header>
             <SearchBar
@@ -242,14 +253,17 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
 }
 
 /**
- * "Testar desta cena" (F5) e "Testar deste passo" (Shift+F5) (F4.7, #312): começam o Preview na cena ou no nó
- * selecionado. O F5 é tomado aqui para o webview não recarregar a página.
+ * "Testar desta cena" (F5) e "Testar deste passo" (Shift+F5) (F4.7, #312): abrem o Preview, se preciso, e começam na
+ * cena ou no nó selecionado. O F5 é tomado aqui para o webview não recarregar a página.
  */
-function TestFromButtons({ sceneId, nodeId }: { sceneId: string; nodeId: string | null }) {
+function TestFromButtons({ store, sceneId, nodeId }: { store: DocumentStore; sceneId: string; nodeId: string | null }) {
   const t = useT();
   const [note, setNote] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
   const run = async (withNode: boolean): Promise<void> => {
-    const r = await testFrom({ scene: sceneId, node: withNode ? nodeId : null });
+    // o jogo aparece no painel de baixo; na primeira vez, ele ainda precisa abrir
+    useDockRequest.getState().open('preview');
+    setNote({ tone: 'info', text: t('studio/scene/test_opening') });
+    const r = await testFrom({ scene: sceneId, node: withNode ? nodeId : null }, store);
     setNote(
       r.result === 'started'
         ? null

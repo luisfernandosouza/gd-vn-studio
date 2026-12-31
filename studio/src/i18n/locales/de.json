@@ -2030,6 +2030,23 @@
     "studio/chapters/global_help": "Szenen ohne Kapitel können von jeder Szene aufgerufen werden und nehmen, wenn die Projekteinstellungen es erlauben, an der Auswahl aller Kapitel teil.",
     "studio/chapters/group_empty": "noch keine Szenen",
     "studio/hist/chapter_move": "Kapitel verschieben",
-    "studio/hist/scene_order": "Szenenreihenfolge ändern"
+    "studio/hist/scene_order": "Szenenreihenfolge ändern",
+    "studio/story/place_step": "Schritt {n} der Szene „{scene}“",
+    "studio/story/incomplete": "Schritt {n} der Szene „{scene}“ ist unvollständig: {what}",
+    "studio/story/bad_step": "Schritt {n} der Szene „{scene}“ enthält einen Wert, den das Spiel nicht versteht. Siehe Details.",
+    "studio/story/missing_background": "wähle das Bild für diesen Hintergrund.",
+    "studio/story/missing_audio": "wähle den Ton.",
+    "studio/story/missing_character": "wähle die Figur.",
+    "studio/story/missing_jump": "wähle, wohin er führt.",
+    "studio/story/missing_event": "wähle das Ereignis.",
+    "studio/story/missing_activity": "wähle das Minispiel.",
+    "studio/story/w030_line": "Schritt {n} der Szene „{scene}“ ist eine Zeile ohne Text: Das Textfeld erscheint im Spiel leer.",
+    "studio/story/w030_option": "Schritt {n} der Szene „{scene}“ hat eine Option ohne Text: Die Schaltfläche erscheint im Spiel leer.",
+    "studio/scene/test_opening": "Vorschau wird geöffnet…",
+    "studio/scene/stream_fields": "Optionen für den Stream-Modus anzeigen",
+    "studio/scene/picker/other_images": "Andere Bilder",
+    "studio/scene/drag_step": "Ziehen, um die Reihenfolge zu ändern",
+    "studio/scene/side/hide": "Inspektor einklappen",
+    "studio/scene/side/show": "Inspektor öffnen"
   }
 }

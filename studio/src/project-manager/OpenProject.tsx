@@ -151,6 +151,8 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
   const [seenReveal, setSeenReveal] = useState(revealSeq);
   const [variableKey, setVariableKey] = useState<string | undefined>(undefined);
   const [dock, setDock] = useState<Dock>(null);
+  // cada painel de baixo lembra a sua altura; o jogo começa com mais espaço que uma lista
+  const [split, setSplit] = useState({ problems: 0.65, preview: 0.42, extensions: 0.6 });
   // a aba Disponibilidade do editor de cena pede "Abrir Preview" (F3.2)
   const dockSeq = useDockRequest((r) => r.seq);
   const [seenDock, setSeenDock] = useState(dockSeq);
@@ -311,7 +313,7 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
       {fs && store && <ConflictDialog store={store} fs={fs} root={current.root} />}
       <CommandSource name="project" getCommands={paletteCommands} />
       <EditorTabs view={view} onSelect={select} tabs={tabs} />
-      <SplitPane direction="vertical" label={t('studio/dock/resize')} first={content} second={dockPanels} initial={0.6} collapseSecond={dock === null} className="project-split" />
+      <SplitPane direction="vertical" label={t('studio/dock/resize')} first={content} second={dockPanels} initial={split[dock ?? 'problems']} onChange={(v) => dock && setSplit((s) => ({ ...s, [dock]: v }))} collapseSecond={dock === null} className="project-split" />
       <DockBar store={store} dock={dock} onToggle={toggleDock} hasPreview={Boolean(fs)} hasExtensions={Boolean(fs && store && manifests.size > 0)} />
     </section>
   );

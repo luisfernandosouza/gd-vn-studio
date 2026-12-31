@@ -156,3 +156,20 @@ export function viewAsset(doc: LogicalDocument, on: boolean, id: string): AssetV
   }
   return { id, changed: false };
 }
+
+const sceneUse = new WeakMap<object, boolean>();
+const CENSOR_KEYS = new Set(['censor', 'censored_text', 'censored_prompt', 'censored_label', 'censored_caption']);
+const marked = (v: unknown): boolean => (Array.isArray(v) ? v.some(marked) : isObj(v) && Object.entries(v).some(([k, x]) => CENSOR_KEYS.has(k) || marked(x)));
+
+/** O projeto usa o modo stream? Basta uma marca em qualquer cena ou asset. Cada cena só é lida de novo quando muda. */
+export function usesStreamMode(doc: LogicalDocument): boolean {
+  if (Object.values(doc.assets ?? {}).some((a) => isObj(a) && isObj(a.censored))) return true;
+  return Object.values(doc.scenes).some((scene) => {
+    let used = sceneUse.get(scene);
+    if (used === undefined) {
+      used = marked((scene as Json).nodes);
+      sceneUse.set(scene, used);
+    }
+    return used;
+  });
+}
