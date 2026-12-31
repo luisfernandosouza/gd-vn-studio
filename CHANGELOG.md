@@ -4,6 +4,10 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Capítulos e cenas, etapa 3: escrever e ligar
+- **Uma opção leva direto a outra cena**: em "Ir para", escolha a cena ou crie uma na hora, já com o texto da opção no título. O Studio cria e limpa sozinho o "Fim da cena" que faz a ligação. Vale também para áreas clicáveis, casos do Desvio e a saída.
+- Pôr o cursor numa fala mostra essa fala no inspetor, e o passo inserido já fica selecionado e pronto para escrever.
+
 ### Capítulos e cenas, etapa 2: as duas abas como uma só
 - Capítulos e cenas aparecem na mesma ordem em todas as telas: a dos capítulos do projeto e, dentro deles, a das cenas.
 - **Abrir no Editor** (ou dois cliques na cena) e, no Editor, o nome do capítulo leva de volta ao ponto certo. A cena escolhida acompanha a troca de aba.

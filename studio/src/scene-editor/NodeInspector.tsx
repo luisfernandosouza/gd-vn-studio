@@ -5,7 +5,10 @@ import { addItem, removeItem, runCommand, setBackgroundSource, setField, setScen
 import { useEditor } from './context';
 import { Field } from './fields';
 import { MiniStage } from './MiniStage';
+import { requestableScenes } from '../story/structure';
+import { openInEditor } from '../story/use-scene-menu';
 import { AssetPicker } from './pickers';
+import { createThenScene } from './scene-target';
 import { canCensor } from '../stream-mode/model';
 import { fieldsFor, NODE_SPECS, type FieldSpec } from './inspector-spec';
 import { TERMINAL_TYPES, type Json, type NodeType, type SceneNode } from './nodes';
@@ -55,15 +58,8 @@ function BackgroundSource({ node }: { node: SceneNode }) {
   );
 }
 
+const NEW_SCENE = '__new__';
 const THEN_OPTIONS = ['schedule', 'scene', 'end_chapter', 'end_game'] as const;
-
-/**
- * Cenas que `then.scene` pode pedir (spec 01 §7, R014): do mesmo capítulo ou globais; uma cena global só
- * pede outra global.
- */
-function requestableScenes<S extends { id: string; chapter: string | null }>(scenes: readonly S[], chapter: string | null): S[] {
-  return scenes.filter((s) => s.chapter === null || (chapter !== null && s.chapter === chapter));
-}
 
 /** O campo "Depois" do passo Fim (F1.4, #264): um só campo, e a cena pedida vem do mesmo capítulo. */
 function EndThen({ node }: { node: SceneNode }) {
@@ -82,6 +78,7 @@ function EndThen({ node }: { node: SceneNode }) {
     if (option !== 'scene') set(option);
     else if (firstTarget) set({ scene: firstTarget.id });
   };
+  const create = (): void => runCommand(ctx.store, createThenScene, { sceneId: ctx.sceneId, nodeId: node.id, target: uuidv7(), firstNodeId: uuidv7(), title: t('studio/scene/default_title') });
   const sceneTitle = (id: string): string => ctx.scenes.find((s) => s.id === id)?.title ?? id;
   return (
     <>
@@ -96,11 +93,18 @@ function EndThen({ node }: { node: SceneNode }) {
           {!THEN_OPTIONS.includes(current as (typeof THEN_OPTIONS)[number]) && <option value={current}>{current}</option>}
         </select>
       </label>
-      {!firstTarget && current !== 'scene' && <small className="se-hint">{t('studio/scene/then/no_scene')}</small>}
+      {!allowed.some((s) => s.id !== ctx.sceneId) && current !== 'scene' && (
+        <small className="se-hint">
+          {t('studio/scene/then/no_scene')}{' '}
+          <button type="button" onClick={create}>
+            {t('studio/scene/target/new')}
+          </button>
+        </small>
+      )}
       {scene !== null && (
         <label className="se-field">
           <span>{t('studio/scene/f/then_scene')}</span>
-          <select aria-label={t('studio/scene/f/then_scene')} value={scene} onChange={(e) => set({ scene: e.target.value })}>
+          <select aria-label={t('studio/scene/f/then_scene')} value={scene} onChange={(e) => (e.target.value === NEW_SCENE ? create() : set({ scene: e.target.value }))}>
             {scene === '' && <option value="">—</option>}
             {allowed.map((s) => (
               <option key={s.id} value={s.id}>
@@ -108,7 +112,13 @@ function EndThen({ node }: { node: SceneNode }) {
               </option>
             ))}
             {outside !== null && <option value={outside}>{t('studio/scene/then/other_chapter', { scene: sceneTitle(outside) })}</option>}
+            <option value={NEW_SCENE}>{t('studio/scene/target/new')}</option>
           </select>
+          {ctx.scenes.some((s) => s.id === scene) && scene !== ctx.sceneId && (
+            <button type="button" className="se-open-target" onClick={() => openInEditor(scene)}>
+              {t('studio/scene/target/open')}
+            </button>
+          )}
         </label>
       )}
     </>

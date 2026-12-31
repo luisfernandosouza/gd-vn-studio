@@ -1995,6 +1995,12 @@
     "studio/logic/empty_group": "Leere Gruppe: gilt immer. Füge eine Bedingung hinzu oder entferne die Gruppe.",
     "studio/scenes/in_chapter": "Im Kapitel anzeigen",
     "studio/scenes/open_editor": "Im Editor öffnen",
-    "studio/scenes/open_named": "„{title}“ im Editor öffnen"
+    "studio/scenes/open_named": "„{title}“ im Editor öffnen",
+    "studio/hist/link_scene": "Mit anderer Szene verbinden",
+    "studio/scene/target/scenes": "Andere Szene",
+    "studio/scene/target/scene": "Zur Szene „{scene}“",
+    "studio/scene/target/new": "Neue Szene erstellen",
+    "studio/scene/target/steps": "Schritt in dieser Szene",
+    "studio/scene/target/open": "Diese Szene öffnen"
   }
 }

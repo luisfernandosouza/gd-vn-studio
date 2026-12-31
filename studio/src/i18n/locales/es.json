@@ -1995,6 +1995,12 @@
     "studio/logic/empty_group": "Grupo vacío: siempre se cumple. Añade una condición o quita el grupo.",
     "studio/scenes/in_chapter": "Ver en el capítulo",
     "studio/scenes/open_editor": "Abrir en el editor",
-    "studio/scenes/open_named": "Abrir “{title}” en el editor"
+    "studio/scenes/open_named": "Abrir “{title}” en el editor",
+    "studio/hist/link_scene": "Enlazar con otra escena",
+    "studio/scene/target/scenes": "Otra escena",
+    "studio/scene/target/scene": "Ir a la escena “{scene}”",
+    "studio/scene/target/new": "Crear una escena nueva",
+    "studio/scene/target/steps": "Paso de esta escena",
+    "studio/scene/target/open": "Abrir esta escena"
   }
 }

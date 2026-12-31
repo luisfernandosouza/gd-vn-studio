@@ -1995,6 +1995,12 @@
     "studio/logic/empty_group": "空のグループ：常に成り立ちます。条件を追加するか、グループを削除してください。",
     "studio/scenes/in_chapter": "章で表示",
     "studio/scenes/open_editor": "エディターで開く",
-    "studio/scenes/open_named": "「{title}」をエディターで開く"
+    "studio/scenes/open_named": "「{title}」をエディターで開く",
+    "studio/hist/link_scene": "別のシーンにつなげる",
+    "studio/scene/target/scenes": "別のシーン",
+    "studio/scene/target/scene": "シーン「{scene}」へ",
+    "studio/scene/target/new": "新しいシーンを作成",
+    "studio/scene/target/steps": "このシーンのステップ",
+    "studio/scene/target/open": "このシーンを開く"
   }
 }

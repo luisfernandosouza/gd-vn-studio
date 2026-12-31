@@ -19,19 +19,23 @@ import { canCensor, stepView, viewText } from '../stream-mode/model';
 import { useStreamView } from '../stream-mode/view';
 
 /** "＋ Inserir passo". Recebe `store` e `sceneId` por props e é `memo`: não redesenha o seletor de cada linha a cada tecla (F6.2, #328). */
-export const AddNodeMenu = memo(function AddNodeMenu({ store, sceneId, afterId, label }: { store: DocumentStore; sceneId: string; afterId?: string; label?: string }) {
+export const AddNodeMenu = memo(function AddNodeMenu({ store, sceneId, afterId, label, onAdded }: { store: DocumentStore; sceneId: string; afterId?: string; label?: string; /** O passo novo fica selecionado e pronto para editar. */ onAdded: (id: string) => void }) {
   const t = useT();
   return (
     <StepPicker
       label={label ?? t('studio/scene/add_step')}
       compact={afterId !== undefined}
-      onPick={(type) => runCommand(store, addNode, { sceneId, type, id: uuidv7(), itemId: uuidv7(), companionId: uuidv7(), afterId, beforeFinalEnd: afterId === undefined })}
+      onPick={(type) => {
+        const id = uuidv7();
+        runCommand(store, addNode, { sceneId, type, id, itemId: uuidv7(), companionId: uuidv7(), afterId, beforeFinalEnd: afterId === undefined });
+        onAdded(id);
+      }}
     />
   );
 });
 
 /** Vista de roteiro: os passos na ordem em que a história é jogada (F3.9), com a fala editável na própria linha. */
-export function ScriptView({ nodes, start, selected, onSelect, onError }: { nodes: SceneNode[]; start?: string; selected: string | null; onSelect: (id: string) => void; onError: (e: unknown) => void }) {
+export function ScriptView({ nodes, start, selected, onSelect, onAdded, onError }: { nodes: SceneNode[]; start?: string; selected: string | null; onSelect: (id: string) => void; onAdded: (id: string) => void; onError: (e: unknown) => void }) {
   const t = useT();
   const ctx = useEditor();
   const stream = useStreamView((s) => s.on);
@@ -223,11 +227,13 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
   // Objeto estável: as linhas (memo) chamam sempre a versão mais recente das funções sem receber funções novas a cada tecla.
   const latest = useRef<RowHandlers | null>(null);
   useEffect(() => {
-    latest.current = { onSelect, onPick: pick, onRowKey, onTextKey, move: (id, to) => move(id, to)(), remove: (nodeId) => act(() => runCommand(ctx.store, removeNode, { sceneId: ctx.sceneId, nodeId }))() };
+    latest.current = { onSelect, onText: (id) => id !== selected && (setExtra([]), onSelect(id)), onAdded, onPick: pick, onRowKey, onTextKey, move: (id, to) => move(id, to)(), remove: (nodeId) => act(() => runCommand(ctx.store, removeNode, { sceneId: ctx.sceneId, nodeId }))() };
   });
   const handlers = useMemo<RowHandlers>(
     () => ({
       onSelect: (id) => latest.current?.onSelect(id),
+      onText: (id) => latest.current?.onText(id),
+      onAdded: (id) => latest.current?.onAdded(id),
       onPick: (id, e) => latest.current?.onPick(id, e),
       onRowKey: (e, r) => latest.current?.onRowKey(e, r),
       onTextKey: (e, r) => latest.current?.onTextKey(e, r),
@@ -314,6 +320,9 @@ export function ScriptView({ nodes, start, selected, onSelect, onError }: { node
 
 interface RowHandlers {
   onSelect: (id: string) => void;
+  /** O cursor entrou no texto ou na personagem da fala: o inspetor acompanha. */
+  onText: (id: string) => void;
+  onAdded: (id: string) => void;
   onPick: (id: string, e: MouseEvent) => void;
   onRowKey: (e: KeyboardEvent<HTMLElement>, r: number) => void;
   onTextKey: (e: KeyboardEvent<HTMLElement>, r: number) => void;
@@ -377,7 +386,7 @@ const ScriptRow = memo(function ScriptRow(p: ScriptRowProps) {
             {p.skipped && ` ${t('studio/scene/stream_skipped')}`}
           </span>
         ) : node.type === 'line' ? (
-          <span className="se-inline" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => handlers.onTextKey(e, r)}>
+          <span className="se-inline" onClick={(e) => e.stopPropagation()} onFocus={() => handlers.onText(node.id)} onKeyDown={(e) => handlers.onTextKey(e, r)}>
             <Field node={node} spec={NODE_SPECS.line.fields[0]!} />
             <Field node={node} spec={NODE_SPECS.line.fields[1]!} />
           </span>
@@ -401,7 +410,7 @@ const ScriptRow = memo(function ScriptRow(p: ScriptRowProps) {
           {noteText}
         </p>
       )}
-      <AddNodeMenu store={p.store} sceneId={p.sceneId} afterId={node.id} label={t('studio/scene/insert_after')} />
+      <AddNodeMenu store={p.store} sceneId={p.sceneId} afterId={node.id} label={t('studio/scene/insert_after')} onAdded={handlers.onAdded} />
     </li>
   );
 });
