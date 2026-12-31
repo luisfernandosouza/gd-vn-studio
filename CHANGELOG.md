@@ -4,6 +4,9 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Studio 1.4.0
+Reúne as entradas abaixo, até a da 1.3.0: as três etapas do novo Editor de telas.
+
 ### Editor de telas, etapa 3: organizar
 Projetos atuais abrem sem mudança. O formato ganhou um campo opcional, `editor`, com nome, cadeado, olho e grupo dos itens. **Depois de usar esses recursos, abra o projeto só no Studio novo:** o 1.3.0 e os anteriores acusam erro nesse campo.
 - **Camadas**: painel sempre à vista com a ordem, o nome, o olho e o cadeado de cada item. Arraste para mudar a ordem ou para pôr e tirar de uma lista. Ctrl+G agrupa itens soltos.
