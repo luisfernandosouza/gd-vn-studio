@@ -9,7 +9,7 @@ import { create } from 'zustand';
  * telas, cenários, elementos e hotspots). Nunca nomes de arquivo.
  */
 export type RevealTarget =
-  | { kind: 'scene'; sceneId: string; nodeId?: string }
+  | { kind: 'scene'; sceneId: string; nodeId?: string; /** O agendamento da cena, que se edita em Capítulos e cenas. */ part?: 'scheduling' }
   | { kind: 'chapter'; chapterId: string }
   | { kind: 'character'; characterId: string }
   | { kind: 'ui'; screenId: string; elementId?: string }

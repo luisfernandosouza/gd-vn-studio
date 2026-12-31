@@ -1,21 +1,23 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useStore } from 'zustand';
-import { VNError, type DocumentStore } from '../document';
+import type { DocumentStore } from '../document';
 import { useT } from '../i18n';
 import { uuidv7 } from '../project-manager/ids';
 import { createScene, runCommand as runSceneCommand } from '../scene-editor/commands';
+import { friendlyError, type FriendlyError } from '../scene-editor/friendly-error';
 import { EditorProvider, type EditorContext } from '../scene-editor/context';
 import { ConditionsEditor } from '../scene-editor/LogicEditor';
 import { buildCatalog, entitySysVars } from '../scene-editor/logic';
 import type { Json } from '../scene-editor/nodes';
+import { ErrorNotice } from '../story/ErrorNotice';
+import { orderedChapterIds } from '../story/order';
+import { useSceneActions, type SceneActions } from '../story/use-scene-actions';
 import {
   addChapterGroup,
   applyPreset,
   chaptersPointingTo,
   createChapter,
   deleteChapter,
-  deleteScene,
-  moveScene,
   removeChapterGroup,
   scenesOfChapter,
   setChapterField,
@@ -33,19 +35,14 @@ const list = (o: Record<string, Json>): Json[] => Object.values(o);
 const titleOf = (e: Json): string => String(e.title ?? e.id);
 
 /** Gerenciador de capítulos e cenas (M6-04): metadados de agendamento sem ver JSON (Req §3.2, Data Model §7 e §8.1). */
-export function ChapterManager({ store, initialChapterId }: { store: DocumentStore; initialChapterId?: string }) {
+export function ChapterManager({ store, initialChapterId, initialSceneId }: { store: DocumentStore; initialChapterId?: string; /** Abre o agendamento desta cena ("Ir até lá"). */ initialSceneId?: string }) {
   const t = useT();
   const doc = useStore(store, (s) => s.doc);
-  const chapters = useMemo<Entity[]>(() => {
-    const order = ((doc.project as Json).chapters as string[] | undefined) ?? [];
-    const all = list(doc.chapters).map((c) => ({ id: String(c.id), title: titleOf(c) }));
-    const rank = (id: string): number => (order.includes(id) ? order.indexOf(id) : order.length);
-    return all.sort((a, b) => rank(a.id) - rank(b.id));
-  }, [doc.chapters, doc.project]);
+  const chapters = useMemo<Entity[]>(() => orderedChapterIds(doc).map((id) => ({ id, title: titleOf(doc.chapters[id] as Json) })), [doc]);
   const scenes = useMemo(() => list(doc.scenes).map((s) => ({ id: String(s.id), title: titleOf(s), chapter: (s.chapter as string | null | undefined) ?? null })), [doc.scenes]);
-  const [chosen, setChosen] = useState<string | undefined>(initialChapterId);
-  const [openScene, setOpenScene] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<string | undefined>(() => (initialSceneId && doc.scenes[initialSceneId] ? (((doc.scenes[initialSceneId] as Json).chapter as string | null) ?? GLOBAL) : initialChapterId));
+  const [openScene, setOpenScene] = useState<string | null>(initialSceneId ?? null);
+  const [error, setError] = useState<FriendlyError | null>(null);
   const current = chosen === GLOBAL ? GLOBAL : chosen && doc.chapters[chosen] ? chosen : chapters[0]?.id;
   const chapter = current && current !== GLOBAL ? (doc.chapters[current] as Json | undefined) : undefined;
   const chapterScenes = scenes.filter((s) => s.chapter === (current === GLOBAL ? null : (current ?? null)));
@@ -57,9 +54,14 @@ export function ChapterManager({ store, initialChapterId }: { store: DocumentSto
     try {
       fn();
     } catch (e) {
-      setError(e instanceof VNError || e instanceof Error ? e.message : String(e));
+      setError(friendlyError(e));
     }
   };
+  const actions = useSceneActions(store, safe);
+  // quem chegou por "Ir até lá" vê a cena pedida, mesmo no fim da lista
+  useEffect(() => {
+    if (initialSceneId) document.querySelector(`.cm-scenes [data-scene="${initialSceneId}"]`)?.scrollIntoView?.({ block: 'center' });
+  }, [initialSceneId]);
   const set = (path: string, value: unknown, coalesce = false): void =>
     safe(() => current && runSceneCommand(store, setChapterField, { chapterId: current, path, value }, coalesce ? `${current}${path}` : undefined));
 
@@ -106,7 +108,8 @@ export function ChapterManager({ store, initialChapterId }: { store: DocumentSto
         <button type="button" onClick={newChapter}>{t('studio/chapters/new_chapter')}</button>
       </aside>
       <div className="cm-main">
-        {error && <p role="alert">{error}</p>}
+        {error && <ErrorNotice error={error} onClose={() => setError(null)} className="cm-error" />}
+        {actions.dialog}
         {chapter && current && (
           <fieldset className="cm-chapter">
             <legend>{titleOf(chapter)}</legend>
@@ -147,7 +150,7 @@ export function ChapterManager({ store, initialChapterId }: { store: DocumentSto
             <LogicScope store={store} chapterId={current}>
               <fieldset className="cm-logic">
                 <legend>{t('studio/chapters/completion_conditions')}</legend>
-                <ConditionsEditor value={completion.conditions} onChange={(v, typing) => set('/completion/conditions', emptyToUndefined(v), typing)} />
+                <ConditionsEditor emptyText={t('studio/logic/empty_completion')} value={completion.conditions} onChange={(v, typing) => set('/completion/conditions', emptyToUndefined(v), typing)} />
               </fieldset>
             </LogicScope>
 
@@ -166,7 +169,7 @@ export function ChapterManager({ store, initialChapterId }: { store: DocumentSto
                   </label>
                   <small>{levelText(t, n.priority ?? 100)}</small>
                   <LogicScope store={store} chapterId={current}>
-                    <ConditionsEditor value={n.conditions} onChange={(v, typing) => set(`/next/${i}/conditions`, emptyToUndefined(v), typing)} />
+                    <ConditionsEditor emptyText={t('studio/logic/empty_next')} value={n.conditions} onChange={(v, typing) => set(`/next/${i}/conditions`, emptyToUndefined(v), typing)} />
                   </LogicScope>
                   <button type="button" onClick={() => safe(() => store.applyEdit([{ op: 'remove', path: `/chapters/${current}/next/${i}` }], { label: lab('chapter_remove_next'), autoTest: true }))}>
                     {t('studio/chapters/remove')}
@@ -220,6 +223,7 @@ export function ChapterManager({ store, initialChapterId }: { store: DocumentSto
               chapters={chapters}
               groups={groups}
               safe={safe}
+              actions={actions}
               store={store}
             />
           ))}
@@ -266,7 +270,7 @@ function GroupList({ groups, members, onAdd, onRemove }: { groups: { id: string;
   );
 }
 
-function SceneRow({ scene, open, toggle, chapters, groups, safe, store }: { scene: Json; open: boolean; toggle: () => void; chapters: Entity[]; groups: { id: string }[]; safe: (fn: () => void) => void; store: DocumentStore }) {
+function SceneRow({ scene, open, toggle, chapters, groups, safe, store, actions }: { scene: Json; open: boolean; toggle: () => void; chapters: Entity[]; groups: { id: string }[]; safe: (fn: () => void) => void; store: DocumentStore; actions: SceneActions }) {
   const t = useT();
   const id = String(scene.id);
   const sched = scene.scheduling as Scheduling | undefined;
@@ -292,7 +296,7 @@ function SceneRow({ scene, open, toggle, chapters, groups, safe, store }: { scen
           </select>
         </label>
         {r.mode === 'scheduled' && <small>{levelText(t, r.priority)}</small>}
-        <button type="button" className="cm-delete" onClick={() => run(deleteScene, { sceneId: id })}>{t('studio/chapters/scene_delete')}</button>
+        <button type="button" className="cm-delete" onClick={() => actions.remove(id)}>{t('studio/chapters/scene_delete')}</button>
       </div>
       {open && (
         <details open className="cm-advanced">
@@ -343,7 +347,7 @@ function SceneRow({ scene, open, toggle, chapters, groups, safe, store }: { scen
           <LogicScope store={store} sceneId={id} withoutSceneVars>
             <fieldset className="cm-logic">
               <legend>{t('studio/chapters/conditions')}</legend>
-              <ConditionsEditor value={sched?.conditions} onChange={(v, typing) => field('conditions', emptyToUndefined(v), typing)} />
+              <ConditionsEditor emptyText={t('studio/logic/empty_schedule')} value={sched?.conditions} onChange={(v, typing) => field('conditions', emptyToUndefined(v), typing)} />
             </fieldset>
           </LogicScope>
           {groups.length > 0 && (
@@ -359,7 +363,7 @@ function SceneRow({ scene, open, toggle, chapters, groups, safe, store }: { scen
           )}
           <label className="cm-field">
             {t('studio/chapters/chapter')}
-            <select value={String(scene.chapter ?? GLOBAL)} onChange={(e) => run(moveScene, { sceneId: id, chapter: e.target.value === GLOBAL ? null : e.target.value })}>
+            <select value={String(scene.chapter ?? GLOBAL)} onChange={(e) => actions.move(id, e.target.value === GLOBAL ? null : e.target.value)}>
               <option value={GLOBAL}>{t('studio/chapters/global')}</option>
               {chapters.map((c) => (
                 <option key={c.id} value={c.id}>{c.title}</option>

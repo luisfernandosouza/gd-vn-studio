@@ -6,7 +6,7 @@ import { type DocumentStore } from '../document';
 import { useI18n, useT } from '../i18n';
 import { useSelectionInfo } from '../navigation/selection-info';
 import { localizeParams, pluginText } from '../plugin-manager/locale';
-import { Notice } from '../ui';
+import { ErrorNotice } from '../story/ErrorNotice';
 import { uuidv7 } from '../project-manager/ids';
 import { ImportScript } from '../script-import/ImportScript';
 import { createScene, runCommand, setSceneField } from './commands';
@@ -201,13 +201,7 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
               }}
             />
             {error && (
-              <Notice tone="error" closeLabel={t('studio/scene/err/close')} onClose={() => setError(null)}>
-                <p>{t(error.key)}</p>
-                <details>
-                  <summary>{t('studio/scene/err/details')}</summary>
-                  <code>{error.detail}</code>
-                </details>
-              </Notice>
+              <ErrorNotice error={error} onClose={() => setError(null)} />
             )}
             {pendingJson.length > 0 && (
               <div className="se-draft-notice" role="status">

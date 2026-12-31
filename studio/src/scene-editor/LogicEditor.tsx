@@ -297,6 +297,7 @@ function ConditionNode({ value, onChange, onRemove }: { value: Json; onChange: C
         {remove}
       </div>
       <div className="lg-children">
+        {kind !== 'not' && kids.length === 0 && <p className="lg-empty-group">{t('studio/logic/empty_group')}</p>}
         {kids.map((child, i) => (
           <ConditionNode
             key={i}
@@ -311,14 +312,17 @@ function ConditionNode({ value, onChange, onRemove }: { value: Json; onChange: C
   );
 }
 
-/** Lista de condições (`conditions`, `visible_if`, `enabled_if`): "todas estas são verdadeiras" (Data Model §5). */
-export function ConditionsEditor({ value, onChange }: { value: unknown; onChange: Change<Json[] | Json> }) {
+/**
+ * Lista de condições (`conditions`, `visible_if`, `enabled_if`): "todas estas são verdadeiras" (Data Model §5).
+ * `emptyText` diz o que a lista vazia faz onde ela é usada (o padrão fala de opções e pontos clicáveis).
+ */
+export function ConditionsEditor({ value, onChange, emptyText }: { value: unknown; onChange: Change<Json[] | Json>; emptyText?: string }) {
   const t = useT();
   const items = toItems(value);
   const set = (next: Json[], typing?: boolean): void => onChange(fromItems(value, next), typing);
   return (
     <div className="lg-conditions">
-      {items.length === 0 && <p className="lg-always">{t('studio/logic/always')}</p>}
+      {items.length === 0 && <p className="lg-always">{emptyText ?? t('studio/logic/always')}</p>}
       {items.map((c, i) => (
         <ConditionNode key={i} value={c} onChange={(n, typing) => set(items.map((x, j) => (j === i ? n : x)), typing)} onRemove={() => set(items.filter((_, j) => j !== i))} />
       ))}

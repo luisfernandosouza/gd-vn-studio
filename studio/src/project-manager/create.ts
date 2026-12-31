@@ -94,7 +94,8 @@ export async function createProject(fs: ProjectFs, options: NewProjectOptions): 
     scheduling: { mode: 'manual' },
     nodes: [
       { id: newId(), type: 'line', text: texts.line },
-      { id: newId(), type: 'end', then: 'end_game' },
+      // volta à seleção de cenas: com `end_game`, nada que o autor criasse depois tocaria
+      { id: newId(), type: 'end', then: 'schedule' },
     ],
   };
 

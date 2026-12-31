@@ -17,6 +17,7 @@ import { usePluginManifests } from '../plugin-manager/use-manifests';
 import { SceneEditor } from '../scene-editor/SceneEditor';
 import { useT } from '../i18n';
 import type { DocumentStore } from '../document';
+import { ConflictDialog } from '../document/ConflictDialog';
 import { SaveIndicator } from '../document/DocumentBar';
 import { useSelectionInfo } from '../navigation/selection-info';
 import { useDockRequest } from '../navigation/dock';
@@ -29,6 +30,8 @@ import { VariablesView } from '../variables/VariablesView';
 import { TranslationPanel } from '../translation/TranslationPanel';
 import { ProblemsPanel } from '../validation/ProblemsPanel';
 import { useValidationSession } from '../validation/session';
+import { chapterTitle } from '../story/links';
+import { orderedChapterIds } from '../story/order';
 import { SplitPane } from '../ui';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { ExtensionsDock } from '../extensions/ExtensionsDock';
@@ -158,6 +161,7 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
   }
   const [characterId, setCharacterId] = useState<string | undefined>();
   const [screenId, setScreenId] = useState<string | undefined>();
+  const [chapterTarget, setChapterTarget] = useState<{ chapterId?: string; sceneId?: string } | null>(null);
   const [sceneTarget, setSceneTarget] = useState<{ sceneId: string; nodeId?: string } | null>(null);
   // "Ir até lá": o que já tem editor abre nele; os demais editores (M6-04 em diante) observam `useReveal`
   if (seenReveal !== revealSeq) {
@@ -178,8 +182,17 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
       setView('menus');
     }
     if (target?.kind === 'scene' && store?.getState().doc.scenes[target.sceneId]) {
-      setSceneTarget({ sceneId: target.sceneId, nodeId: target.nodeId });
-      setView('scenes');
+      if (target.part === 'scheduling') {
+        setChapterTarget({ sceneId: target.sceneId });
+        setView('chapters');
+      } else {
+        setSceneTarget({ sceneId: target.sceneId, nodeId: target.nodeId });
+        setView('scenes');
+      }
+    }
+    if (target?.kind === 'chapter' && store?.getState().doc.chapters[target.chapterId]) {
+      setChapterTarget({ chapterId: target.chapterId });
+      setView('chapters');
     }
   }
   if (!current) return null;
@@ -189,6 +202,7 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
     if (next === view) return;
     // abrir um editor pela aba começa sem alvo ("Ir até lá" é que escolhe cena, personagem, variável ou tela)
     if (next === 'scenes') setSceneTarget(null);
+    if (next === 'chapters') setChapterTarget(null);
     if (next === 'characters') setCharacterId(undefined);
     if (next === 'variables') setVariableKey(undefined);
     if (next === 'menus') setScreenId(undefined);
@@ -219,7 +233,7 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
       case 'stream':
         return store && <StreamModePanel store={store} />;
       case 'chapters':
-        return store && <ChapterManager store={store} />;
+        return store && <ChapterManager key={`${chapterTarget?.chapterId}/${chapterTarget?.sceneId}/${revealSeq}`} store={store} initialChapterId={chapterTarget?.chapterId} initialSceneId={chapterTarget?.sceneId} />;
       default:
         return null;
     }
@@ -279,11 +293,16 @@ export function OpenProjectSummary({ fs, pickFolder, pickFiles }: { fs?: Project
       for (const s of Object.values(store.getState().doc.scenes) as { id: string; title?: string }[]) {
         out.push({ id: `scene:${s.id}`, label: String(s.title ?? s.id), group: t('studio/palette/group_scene'), run: () => useReveal.getState().reveal({ kind: 'scene', sceneId: s.id }) });
       }
+      const doc = store.getState().doc;
+      for (const id of orderedChapterIds(doc)) {
+        out.push({ id: `chapter:${id}`, label: chapterTitle(doc, id), group: t('studio/chapters/chapter'), run: () => useReveal.getState().reveal({ kind: 'chapter', chapterId: id }) });
+      }
     }
     return out;
   };
   return (
     <section className="project-shell" aria-label={project.title}>
+      {fs && store && <ConflictDialog store={store} fs={fs} root={current.root} />}
       <CommandSource name="project" getCommands={paletteCommands} />
       <EditorTabs view={view} onSelect={select} tabs={tabs} />
       <SplitPane direction="vertical" label={t('studio/dock/resize')} first={content} second={dockPanels} initial={0.6} collapseSecond={dock === null} className="project-split" />

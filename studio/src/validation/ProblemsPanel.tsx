@@ -5,6 +5,7 @@ import { useReveal } from '../navigation/reveal';
 import type { Problem } from './engine';
 import { galleryFixes } from '../gallery/model';
 import { describePlace } from './locate';
+import { storyFixes } from './story';
 import { useValidationSession } from './session';
 import './problems.css';
 
@@ -57,7 +58,7 @@ function Panel({ controller, t }: { controller: NonNullable<ReturnType<typeof us
 
 function ProblemItem({ problem, t, onGo }: { problem: Problem; t: ReturnType<typeof useT>; onGo: () => void }) {
   const docStore = useDocumentSession((s) => s.store);
-  const fixes = docStore ? galleryFixes(problem.code, problem.where ?? '', problem.detail, docStore.getState().doc) : [];
+  const fixes = docStore ? [...galleryFixes(problem.code, problem.where ?? '', problem.detail, docStore.getState().doc), ...storyFixes(problem, docStore.getState().doc)] : [];
   const kind = problem.severity === 'error' ? t('studio/validation/error') : t('studio/validation/warning');
   return (
     <li className="problem" data-severity={problem.severity} data-code={problem.code}>

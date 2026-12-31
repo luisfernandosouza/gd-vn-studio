@@ -446,6 +446,15 @@ Fecha três itens de "A conferir no primeiro protótipo" (seção de 2026-11-15)
 | **O texto da tela do projeto vence no idioma-fonte.** Antes, a tradução do preset com o mesmo caminho cobria o que o autor escreveu | UI §2.1, `compile_bundle.py`, vetores de compilação |
 | **`title_label` e `hud_button` não são mais acusados (U002)** quando o tema do projeto não os repete: eles vêm do preset | UI §2.1, `validate.py` |
 
+## Decisões de 2026-12-31: Editor de cenas e Capítulos e cenas
+
+| Decisão | Onde |
+|---|---|
+| **Avisos W026 a W029**, só do Studio, para o que a história nunca mostra. São aviso, e não erro, porque o projeto é válido e o runtime o executa | DM §11, Req §6 |
+| **Capítulo novo é ligado ao anterior** e a primeira cena de um projeto novo termina em `schedule`, não em `end_game`. Vale só para o que for criado daqui em diante; projetos existentes não mudam ao abrir | Req §15.2 |
+| **Mudança externa não é sobrescrita**: o Studio pergunta e guarda a outra versão em `.vnstudio/conflicts/` | Req §8 |
+| **Apagar cena pede confirmação** e leva as traduções; mover confere as ligações | Req §15.2 |
+
 ## Desvios em relação ao ADD
 
 1. **Referências de variáveis sempre qualificadas** (`global.player_money`), inclusive nas permissões de plugins. O ADD usa às vezes o nome curto (`player_money`); o Studio pode exibi-lo assim, mas grava o ID completo.

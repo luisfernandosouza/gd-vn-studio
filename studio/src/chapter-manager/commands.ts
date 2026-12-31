@@ -3,6 +3,8 @@ import { VNError } from '../document';
 import type { Json } from '../scene-editor/nodes';
 import { PRESETS, type PresetId, type Scheduling } from './model';
 import { fieldLab, lab } from '../document/label';
+import { linksBrokenByMove, linksTo, localeOps, sceneTitle, unlinkOps } from '../story/links';
+import { orderedChapterIds } from '../story/order';
 
 /**
  * Comandos do gerenciador de capítulos e cenas (M6-04). Como os do editor de cenas, devolvem JSON Patch
@@ -27,12 +29,33 @@ function setKey(base: string, target: unknown, key: string, value: unknown): Ope
   return [{ op: present ? 'replace' : 'add', path: `${base}/${key}`, value }];
 }
 
+/** O capítulo ainda não diz o que vem depois e não encerra o jogo de propósito. */
+export function canLinkNext(doc: LogicalDocument, chapterId: string): boolean {
+  const c = doc.chapters[chapterId] as Json | undefined;
+  return !!c && ((c.next ?? []) as unknown[]).length === 0 && (c.completion as Json | undefined)?.on_exhausted !== 'end_game';
+}
+const linkNextOps = (doc: LogicalDocument, from: string, to: string): Operation[] => setKey(`/chapters/${from}`, doc.chapters[from], 'next', [{ chapter: to, priority: 100 }]);
+
+/** Põe `to` como o capítulo seguinte de `from` (conserto do aviso "o jogo nunca chega neste capítulo"). */
+export const linkChapter: Command<{ from: string; to: string }> = {
+  id: 'chapter.link',
+  label: lab('chapter_add_next'),
+  build(doc, { from, to }) {
+    chapterOf(doc, from);
+    chapterOf(doc, to);
+    return canLinkNext(doc, from) ? linkNextOps(doc, from, to) : [];
+  },
+};
+
 export interface CreateChapterArgs {
   id: string;
   title: string;
 }
 
-/** Cria um capítulo vazio e o põe no fim da ordem de autoria de `project.json`. */
+/**
+ * Cria um capítulo vazio no fim da ordem de autoria e o liga ao anterior: sem `next` o jogo acabaria no capítulo de
+ * antes e o novo nunca tocaria. Não mexe em quem já tem próximo capítulo ou encerra o jogo de propósito.
+ */
 export const createChapter: Command<CreateChapterArgs> = {
   id: 'chapter.create',
   label: lab('chapter_create'),
@@ -40,6 +63,8 @@ export const createChapter: Command<CreateChapterArgs> = {
     const ops: Operation[] = [{ op: 'add', path: `/chapters/${a.id}`, value: { id: a.id, title: a.title } }];
     const order = (doc.project as Json).chapters;
     if (Array.isArray(order)) ops.push({ op: 'add', path: '/project/chapters/-', value: a.id });
+    const last = orderedChapterIds(doc).at(-1);
+    if (last && canLinkNext(doc, last)) ops.push(...linkNextOps(doc, last, a.id));
     return ops;
   },
 };
@@ -121,34 +146,54 @@ export interface MoveSceneArgs {
   chapter: string | null;
 }
 
+/** Tira a cena do capítulo antigo (abertura, reserva e grupos dele) e a põe no novo. */
+function moveOps(doc: LogicalDocument, sceneId: string, chapter: string | null): Operation[] {
+  const scene = sceneOf(doc, sceneId);
+  if (chapter !== null) chapterOf(doc, chapter);
+  const from = (scene.chapter as string | null | undefined) ?? null;
+  if (from === chapter) return [];
+  const ops: Operation[] = [];
+  if (from !== null && doc.chapters[from]) {
+    const c = doc.chapters[from] as Json;
+    if (c.entry_scene === sceneId) ops.push({ op: 'remove', path: `/chapters/${from}/entry_scene` });
+    const comp = c.completion as Json | undefined;
+    if (comp?.fallback_scene === sceneId) {
+      ops.push({ op: 'remove', path: `/chapters/${from}/completion/fallback_scene` });
+      if (comp.on_exhausted === 'scene') ops.push({ op: 'replace', path: `/chapters/${from}/completion/on_exhausted`, value: 'advance' });
+    }
+  }
+  // grupos do capítulo antigo não valem mais para a cena (R008)
+  const groups = (((scene.scheduling as Scheduling | undefined)?.exclusive_groups ?? []) as string[]);
+  const old = ((from && (doc.chapters[from] as Json | undefined)?.exclusive_groups) || []) as { id: string }[];
+  const oldIds = new Set(old.map((g) => g.id));
+  const kept = groups.filter((g) => !oldIds.has(g));
+  if (kept.length !== groups.length) ops.push(...setKey(`/scenes/${sceneId}/scheduling`, scene.scheduling, 'exclusive_groups', kept.length ? kept : undefined));
+  ops.push({ op: 'replace', path: `/scenes/${sceneId}/chapter`, value: chapter });
+  return ops;
+}
+
 /** Muda a cena de capítulo. Se ela era `entry_scene` ou `fallback_scene` do capítulo antigo, o vínculo é desfeito. */
 export const moveScene: Command<MoveSceneArgs> = {
   id: 'scene.move',
   label: lab('move_scene'),
-  build(doc, { sceneId, chapter }) {
-    const scene = sceneOf(doc, sceneId);
-    if (chapter !== null) chapterOf(doc, chapter);
-    const from = (scene.chapter as string | null | undefined) ?? null;
-    if (from === chapter) return [];
-    const ops: Operation[] = [];
-    if (from !== null && doc.chapters[from]) {
-      const c = doc.chapters[from] as Json;
-      if (c.entry_scene === sceneId) ops.push({ op: 'remove', path: `/chapters/${from}/entry_scene` });
-      const comp = c.completion as Json | undefined;
-      if (comp?.fallback_scene === sceneId) {
-        ops.push({ op: 'remove', path: `/chapters/${from}/completion/fallback_scene` });
-        if (comp.on_exhausted === 'scene') ops.push({ op: 'replace', path: `/chapters/${from}/completion/on_exhausted`, value: 'advance' });
-      }
-    }
-    // grupos do capítulo antigo não valem mais para a cena (R008)
-    const groups = (((scene.scheduling as Scheduling | undefined)?.exclusive_groups ?? []) as string[]);
-    const old = ((from && (doc.chapters[from] as Json | undefined)?.exclusive_groups) || []) as { id: string }[];
-    const oldIds = new Set(old.map((g) => g.id));
-    const kept = groups.filter((g) => !oldIds.has(g));
-    if (kept.length !== groups.length) ops.push(...setKey(`/scenes/${sceneId}/scheduling`, scene.scheduling, 'exclusive_groups', kept.length ? kept : undefined));
-    ops.push({ op: 'replace', path: `/scenes/${sceneId}/chapter`, value: chapter });
-    return ops;
-  },
+  build: (doc, { sceneId, chapter }) => moveOps(doc, sceneId, chapter),
+};
+
+export interface MoveScenesArgs {
+  sceneIds: string[];
+  chapter: string | null;
+  /** Ligações que deixariam de valer (R014) voltam à seleção de cenas em vez de ficarem quebradas. */
+  unlink?: boolean;
+}
+
+/** Muda várias cenas de capítulo num passo só de desfazer. */
+export const moveScenes: Command<MoveScenesArgs> = {
+  id: 'scenes.move',
+  label: lab('move_scene'),
+  build: (doc, { sceneIds, chapter, unlink }) => [
+    ...(unlink ? unlinkOps(linksBrokenByMove(doc, new Set(sceneIds), chapter)) : []),
+    ...sceneIds.flatMap((id) => moveOps(doc, id, chapter)),
+  ],
 };
 
 export interface DuplicateSceneArgs {
@@ -198,32 +243,19 @@ export const duplicateScene: Command<DuplicateSceneArgs> = {
   },
 };
 
-/** Nós `end` de outras cenas que mandam para a cena (`then: { scene }`). */
-function endsPointingTo(doc: LogicalDocument, sceneId: string): string[] {
-  const found: string[] = [];
-  for (const s of Object.values(doc.scenes)) {
-    if (s.id === sceneId) continue;
-    for (const n of ((s.nodes ?? []) as Json[])) {
-      const then = n.then as Json | undefined;
-      if (n.type === 'end' && then && typeof then === 'object' && then.scene === sceneId) found.push(String(s.id));
-    }
-  }
-  return found;
-}
-
 /**
  * Apaga a cena (o arquivo some no próximo salvamento). Se ela era `entry_scene` ou `fallback_scene` do
- * capítulo, o vínculo é desfeito (senão seria R006). Se outra cena termina mandando para ela, recusa:
- * quem escreve precisa decidir para onde essa cena vai agora.
+ * capítulo, o vínculo é desfeito (senão seria R006), e as traduções dela vão junto. Se outra cena termina mandando
+ * para ela, recusa: quem escreve precisa decidir. Com `unlink` (o autor confirmou), essas cenas voltam à seleção de cenas.
  */
-export const deleteScene: Command<{ sceneId: string }> = {
+export const deleteScene: Command<{ sceneId: string; unlink?: boolean }> = {
   id: 'scene.delete',
   label: lab('delete_scene'),
-  build(doc, { sceneId }) {
+  build(doc, { sceneId, unlink }) {
     sceneOf(doc, sceneId);
-    const from = endsPointingTo(doc, sceneId);
-    if (from.length > 0) throw new VNError('VALIDATION_FAILED', `Outras cenas terminam indo para esta (${from.join(', ')}). Mude o destino delas antes de apagar.`);
-    const ops: Operation[] = [];
+    const links = linksTo(doc, sceneId);
+    if (links.length > 0 && !unlink) throw new VNError('VALIDATION_FAILED', `Outras cenas terminam indo para esta (${links.map((l) => sceneTitle(doc, l.from)).join(', ')}). Mude o destino delas antes de apagar.`);
+    const ops: Operation[] = [...unlinkOps(links), ...localeOps(doc, sceneId)];
     for (const [cid, c] of Object.entries(doc.chapters)) {
       if (c.entry_scene === sceneId) ops.push({ op: 'remove', path: `/chapters/${cid}/entry_scene` });
       const comp = c.completion as Json | undefined;
@@ -270,10 +302,10 @@ export const deleteChapter: Command<DeleteChapterArgs> = {
     if (scenes === 'delete') {
       const going = new Set(mine);
       for (const id of mine) {
-        const from = endsPointingTo(doc, id).filter((sid) => !going.has(sid));
-        if (from.length > 0) throw new VNError('VALIDATION_FAILED', `Outras cenas terminam indo para "${titleOfScene(doc, id)}" (${from.join(', ')}). Mude o destino delas antes de apagar o capítulo.`);
+        const from = linksTo(doc, id).filter((l) => !going.has(l.from));
+        if (from.length > 0) throw new VNError('VALIDATION_FAILED', `Outras cenas terminam indo para "${sceneTitle(doc, id)}" (${from.map((l) => sceneTitle(doc, l.from)).join(', ')}). Mude o destino delas antes de apagar o capítulo.`);
       }
-      for (const id of mine) ops.push({ op: 'remove', path: `/scenes/${id}` });
+      for (const id of mine) ops.push(...localeOps(doc, id), { op: 'remove', path: `/scenes/${id}` });
     } else {
       const groupIds = new Set((((doc.chapters[chapterId] as Json).exclusive_groups ?? []) as { id: string }[]).map((g) => g.id));
       for (const id of mine) {
@@ -284,11 +316,14 @@ export const deleteChapter: Command<DeleteChapterArgs> = {
         ops.push({ op: 'replace', path: `/scenes/${id}/chapter`, value: null });
       }
     }
-    // `next` de outros capítulos (do último índice para o primeiro, para os índices não andarem)
+    // `next` de outros capítulos (do último índice para o primeiro, para os índices não andarem). Quem só seguia para este
+    // passa a seguir para onde ele seguia: apagar o capítulo do meio não corta a história.
+    const heirs = (((doc.chapters[chapterId] as Json).next ?? []) as { chapter?: string }[]).filter((n) => n.chapter !== chapterId);
     for (const cid of others) {
       const next = ((doc.chapters[cid] as Json).next ?? []) as { chapter?: string }[];
       const idx = next.map((n, i) => (n.chapter === chapterId ? i : -1)).filter((i) => i >= 0);
-      if (idx.length === next.length && idx.length > 0) ops.push({ op: 'remove', path: `/chapters/${cid}/next` });
+      const inherited = heirs.filter((n) => n.chapter !== cid);
+      if (idx.length === next.length && idx.length > 0) ops.push(inherited.length > 0 && next.length === 1 ? { op: 'replace', path: `/chapters/${cid}/next`, value: inherited } : { op: 'remove', path: `/chapters/${cid}/next` });
       else for (const i of idx.reverse()) ops.push({ op: 'remove', path: `/chapters/${cid}/next/${i}` });
     }
     const project = doc.project as Json;
@@ -303,8 +338,6 @@ export const deleteChapter: Command<DeleteChapterArgs> = {
     return ops;
   },
 };
-
-const titleOfScene = (doc: LogicalDocument, id: string): string => String((doc.scenes[id] as Json | undefined)?.title ?? id);
 
 export interface ChapterGroupArgs {
   chapterId: string;

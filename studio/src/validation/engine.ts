@@ -41,7 +41,9 @@ export function validateDocument(specs: ValidatorSpecs, input: ValidationInput):
   const result = validateWithEnv({ fs: memoryBackend(files), schemas: specs.schemas, presets: PRESETS_DIR }, root, manifestDirs(root, input.external), { export: input.export });
   const seen = new Map<string, number>();
   const make = (d: Diagnostic): Problem => {
-    const target = locate(d.where, root, index, input.doc);
+    const at = locate(d.where, root, index, input.doc);
+    // o validador cita só o arquivo da cena quando o problema está no agendamento (e no valor inicial de variável da cena)
+    const target: RevealTarget = at.kind === 'scene' && !at.nodeId && /^(R005|R007|R008|T\d+)$/.test(d.code) && !d.detail.includes('default de') ? { ...at, part: 'scheduling' } : at;
     const place = describePlace(target, input.doc);
     const base = `${d.code}|${d.where}|${d.detail}`;
     const n = seen.get(base) ?? 0;

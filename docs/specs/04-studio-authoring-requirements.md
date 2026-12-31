@@ -105,9 +105,13 @@ Todo código do Content Validator (Data Model §11) DEVE ter uma mensagem modelo
 | U003 | O botão *{elemento}* do menu inicial depende de *{variável}*, que só existe durante uma partida. Use uma variável de perfil ou de finais. |
 | U004 | O objeto *{hotspot}* do cenário faz *{ação}*, mas objetos do cenário só podem mudar a aparência do cenário e tocar sons. Para mudar a história, use um passo "Clicar no cenário" na cena. |
 | U006 | O menu inicial não tem botão de "Novo jogo". O jogador não conseguiria começar. |
+| W026 | O jogo nunca chega no capítulo *{capítulo}*: nenhum outro capítulo segue para ele. |
+| W027 | A cena *{cena}* nunca toca: ela só toca quando outra cena chamar, e nenhuma chama. |
+| W028 | A cena de abertura *{cena}* sempre encerra o jogo, então o resto do capítulo *{capítulo}* nunca toca. |
+| W029 | O capítulo *{capítulo}* termina logo depois da abertura: a condição de fim dele está vazia, e uma condição vazia vale sempre. |
 | W017 | *{variável}* guarda números inteiros; o resultado da conta será cortado (ex.: 3,7 vira 3). Use "arredondar" para deixar claro. |
 
-Os demais códigos seguem o mesmo padrão. O texto técnico original fica disponível em "Detalhes".
+W026, W028 e W029 oferecem o conserto num clique quando ele não troca uma escolha do autor. Os demais códigos seguem o mesmo padrão. O texto técnico original fica disponível em "Detalhes".
 
 ## 7. Exportação
 
@@ -141,6 +145,7 @@ O Build Reporter DEVE produzir, para cada plataforma: sucesso ou falha, tamanho 
 ## 8. Histórico, backup e colaboração
 
 - **Salvamento contínuo:** toda edição é gravada em disco em até 2 s. Não existe botão "Salvar".
+- **Arquivo mudado por outro programa** (Git, sincronização, outro editor) entre a última leitura e a gravação: o Studio não sobrescreve. Ele mostra quais arquivos mudaram, pergunta qual versão fica e guarda a outra em `.vnstudio/conflicts/`. Diferença só de formatação ou de fim de linha não conta.
 - **Recuperação:** após travamento, o Studio reabre o projeto no último estado gravado e oferece o histórico.
 - **Histórico de versões** dentro do Studio: pontos automáticos (a cada sessão e antes de migrações, instalações de plugin e builds) e pontos nomeados pelo autor ("Versão enviada para revisão"). Restaurar cria um novo ponto; nada é apagado pelo autor.
 - **Onde fica:** `.vnstudio/history/`, fora do Git, com armazenamento por conteúdo (cada arquivo guardado uma vez por hash), então pontos seguidos custam pouco. Retenção: pontos nomeados e pontos de build ficam para sempre; os automáticos ficam 30 dias, e depois só um por semana. O espaço usado aparece nas preferências do projeto.
@@ -280,6 +285,10 @@ O editor tem três colunas. Em uma janela de 1456×819 o centro ocupa mais de 60
 **Inspetor (aba Passo).** Referências são sempre listas pelo nome: personagem, expressão (as da personagem), asset (com miniatura ou botão de ouvir), cena, final e evento (os declarados em `project.json`), cursor, variável e atividade de plugin (agrupada por plugin). Texto que o schema só aceita num formato fica no campo com o aviso até valer, e nunca vai para o documento inválido. Um erro de edição nunca altera nada e diz isso ("nada foi alterado"), com os detalhes técnicos recolhidos.
 
 **Passo de plugin.** Os parâmetros são um formulário gerado do `params_schema` (rótulo e dica de `title`/`description`, limites validados, formatos `vn-*` como seletores). "Para onde ir" tem um destino por desfecho com o rótulo de `outcome_labels`; o aviso de pular diz para onde a história vai e que os efeitos não acontecem; os `suggested_effects` aparecem como frases e o autor só escolhe a variável. Os textos vêm de `plugin_locales` no idioma da interface, depois no idioma-base do plugin, depois do próprio manifesto (Plugin SDK §4.4).
+
+**Capítulos e cenas.** Quem cria capítulos e cenas em ordem tem uma história que toca inteira, sem abrir painel avançado: o capítulo novo entra depois do último (a não ser que o último já diga o que vem depois ou encerre o jogo), apagar um capítulo do meio liga o anterior ao seguinte, e a primeira cena de um projeto novo volta à seleção de cenas. O que mesmo assim nunca tocaria aparece em Problemas (W026 a W029, §6). Lista de condições vazia diz o que acontece naquele lugar, e grupo de condições vazio avisa que vale sempre.
+
+**Mover e apagar cenas** funciona igual nas duas abas. Mover uma cena ligada a outras do capítulo mostra as ligações que quebrariam (R014) e oferece levar as cenas juntas, deixar a cena sem capítulo (quando isso resolve) ou desfazer as ligações. Apagar pede confirmação e lista as cenas que levam a ela, que passam a voltar à seleção de cenas, os papéis dela no capítulo e as condições que a citam; as traduções dela saem junto. Cada ação é um passo de desfazer.
 
 ### 15.3. Acessibilidade da interface
 
