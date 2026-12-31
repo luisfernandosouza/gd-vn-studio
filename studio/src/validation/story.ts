@@ -6,7 +6,7 @@ import type { RevealTarget } from '../navigation/reveal';
 import { sceneEdges } from '../scene-editor/graph';
 import type { SceneNode } from '../scene-editor/nodes';
 import { chapterTitle, sceneTitle } from '../story/links';
-import { orderedChapterIds } from '../story/order';
+import { orderedChapterIds } from '../story/structure';
 import type { Problem } from './engine';
 
 type Json = Record<string, unknown>;

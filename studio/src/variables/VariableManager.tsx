@@ -6,6 +6,7 @@ import { VNError, type DocumentStore, type LogicalDocument } from '../document';
 import { useT } from '../i18n';
 import { useReveal, type RevealTarget } from '../navigation/reveal';
 import { runCommand } from '../scene-editor/commands';
+import { orderedChapterIds, orderedScenes } from '../story/structure';
 import { CheckField, LinesField, NumberField, SelectField, TextField } from '../settings/fields';
 import {
   checkKey,
@@ -188,8 +189,8 @@ export function VariableManager({ store, plugins = [], initialKey }: { store: Do
 // ---- criar -------------------------------------------------------------------------------------------
 
 function NewVariable({ doc, t, onCreate, onCancel }: { doc: LogicalDocument; t: T; onCreate: (scope: EditableScope, ownerId: string | undefined, def: Json) => void; onCancel: () => void }) {
-  const chapters = Object.values(doc.chapters) as Json[];
-  const scenes = Object.values(doc.scenes) as Json[];
+  const chapters = orderedChapterIds(doc).map((id) => doc.chapters[id] as Json);
+  const scenes = orderedScenes(doc).map((s) => doc.scenes[s.id] as Json);
   const [scope, setScope] = useState<EditableScope>('global');
   const [owner, setOwner] = useState('');
   const [name, setName] = useState('');

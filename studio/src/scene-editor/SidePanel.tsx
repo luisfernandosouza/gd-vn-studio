@@ -5,6 +5,7 @@ import { ConnectedAvailabilityPanel } from '../availability/AvailabilityPanel';
 import type { DocumentStore } from '../document';
 import { useT } from '../i18n';
 import { useDockRequest } from '../navigation/dock';
+import { showInChapter } from '../story/use-scene-menu';
 import { useValidationSession } from '../validation/session';
 import { NodeInspector } from './NodeInspector';
 import type { SceneNode } from './nodes';
@@ -35,6 +36,11 @@ function ProblemList({ controller, sceneId, onGoNode }: { controller: NonNullabl
           {p.target.kind === 'scene' && p.target.nodeId && (
             <button type="button" onClick={() => onGoNode(p.target.kind === 'scene' ? (p.target.nodeId ?? null) : null)}>
               {t('studio/validation/go')}
+            </button>
+          )}
+          {p.target.kind === 'scene' && p.target.part === 'scheduling' && (
+            <button type="button" onClick={() => showInChapter(sceneId)}>
+              {t('studio/scenes/in_chapter')}
             </button>
           )}
         </li>

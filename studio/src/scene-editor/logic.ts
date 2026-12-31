@@ -1,4 +1,5 @@
 import type { LogicalDocument } from '../document';
+import { orderedChapters, orderedScenes } from '../story/structure';
 import type { Json } from './nodes';
 
 /**
@@ -104,10 +105,10 @@ export function entitySysVars(
   label: { scenePlays: (title: string) => string; chapterDone: (title: string) => string; ending: (name: string) => string },
 ): VarInfo[] {
   const out: VarInfo[] = [];
-  const scenes = Object.values(doc.scenes) as { id: string; title?: string; nodes?: Json[] }[];
-  for (const s of scenes) out.push({ id: `sys.scenes.${s.id}.plays`, label: label.scenePlays(s.title ?? s.id), group: 'sys', type: 'integer', min: 0, writable: false });
-  for (const c of Object.values(doc.chapters) as { id: string; title?: string }[])
-    out.push({ id: `sys.chapters.${c.id}.completed`, label: label.chapterDone(c.title ?? c.id), group: 'sys', type: 'boolean', writable: false });
+  const scenes = Object.values(doc.scenes) as { nodes?: Json[] }[];
+  for (const s of orderedScenes(doc)) out.push({ id: `sys.scenes.${s.id}.plays`, label: label.scenePlays(s.title), group: 'sys', type: 'integer', min: 0, writable: false });
+  for (const c of orderedChapters(doc))
+    out.push({ id: `sys.chapters.${c.id}.completed`, label: label.chapterDone(c.title), group: 'sys', type: 'boolean', writable: false });
   const endings = new Set<string>();
   for (const s of scenes) for (const n of s.nodes ?? []) if (n.type === 'end' && typeof n.ending === 'string' && n.ending) endings.add(n.ending);
   for (const e of [...endings].sort()) out.push({ id: `sys.endings.${e}`, label: label.ending(e), group: 'sys', type: 'boolean', writable: false });

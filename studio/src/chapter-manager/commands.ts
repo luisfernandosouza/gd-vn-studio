@@ -4,7 +4,7 @@ import type { Json } from '../scene-editor/nodes';
 import { PRESETS, type PresetId, type Scheduling } from './model';
 import { fieldLab, lab } from '../document/label';
 import { linksBrokenByMove, linksTo, localeOps, sceneTitle, unlinkOps } from '../story/links';
-import { orderedChapterIds } from '../story/order';
+import { orderedChapterIds } from '../story/structure';
 
 /**
  * Comandos do gerenciador de capítulos e cenas (M6-04). Como os do editor de cenas, devolvem JSON Patch

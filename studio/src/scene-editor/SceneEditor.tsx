@@ -7,6 +7,9 @@ import { useI18n, useT } from '../i18n';
 import { useSelectionInfo } from '../navigation/selection-info';
 import { localizeParams, pluginText } from '../plugin-manager/locale';
 import { ErrorNotice } from '../story/ErrorNotice';
+import { rememberSelection, storySelection } from '../story/selection';
+import { orderedChapters, orderedScenes } from '../story/structure';
+import { showInChapter } from '../story/use-scene-menu';
 import { uuidv7 } from '../project-manager/ids';
 import { ImportScript } from '../script-import/ImportScript';
 import { createScene, runCommand, setSceneField } from './commands';
@@ -23,9 +26,6 @@ import { AddNodeMenu, ScriptView } from './ScriptView';
 import { summarizeNode, type Json, type SceneNode } from './nodes';
 import './scene-editor.css';
 
-/** Cena e passo abertos em cada projeto: trocar de aba e voltar continua de onde o autor estava (#402). */
-const lastOpen = new WeakMap<DocumentStore, { sceneId: string | undefined; nodeId: string | null }>();
-
 const entries = (o: Record<string, Json> | undefined): Json[] => Object.values(o ?? {});
 
 /** Editor de cenas (M6-05): roteiro e grafo sobre o mesmo documento, com undo/redo do M6-02. */
@@ -34,18 +34,25 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
   const locale = useI18n((x) => x.locale);
   const doc = useStore(store, (s) => s.doc);
   const scenes = useMemo(
-    () => entries(doc.scenes).map((s) => ({ id: String(s.id), title: String(s.title ?? s.id), chapter: (s.chapter as string | null) ?? null })),
-    [doc.scenes],
+    () => orderedScenes(doc),
+    [doc],
   );
-  const [chosen, setChosen] = useState<string | undefined>(() => initialSceneId ?? lastOpen.get(store)?.sceneId);
+  const chapters = useMemo(() => orderedChapters(doc), [doc]);
+  const [chosen, setChosen] = useState<string | undefined>(() => initialSceneId ?? storySelection(store).sceneId);
   const [view, setView] = useState<'script' | 'graph'>('script');
-  const [selected, setSelected] = useState<string | null>(() => initialNodeId ?? (initialSceneId ? null : (lastOpen.get(store)?.nodeId ?? null)));
+  const [selected, setSelected] = useState<string | null>(() => initialNodeId ?? (initialSceneId ? null : (storySelection(store).nodeId ?? null)));
   const [error, setError] = useState<FriendlyError | null>(null);
   const [showImport, setShowImport] = useState(false);
   const jsonDrafts = useJsonDrafts((s) => s.drafts);
   const sceneId = chosen && doc.scenes[chosen] ? chosen : scenes[0]?.id;
   const scene = sceneId ? doc.scenes[sceneId] : undefined;
-  useEffect(() => void lastOpen.set(store, { sceneId, nodeId: selected }), [store, sceneId, selected]);
+  const chapterId = scenes.find((s) => s.id === sceneId)?.chapter ?? null;
+  useEffect(() => rememberSelection(store, { sceneId, nodeId: selected, ...(sceneId && { chapterId }) }), [store, sceneId, selected, chapterId]);
+  // chegar por "Ir até lá" ou voltar à aba mostra o passo, mesmo no fim de uma cena longa
+  const [arrival] = useState(selected);
+  useEffect(() => {
+    if (arrival) document.querySelector(`[data-node="${arrival}"]`)?.scrollIntoView?.({ block: 'center' });
+  }, [arrival]);
   const nodes = useMemo(() => (scene?.nodes ?? []) as SceneNode[], [scene]);
   // Passo em que a cena começa: `start` quando existe e aponta para um passo real; senão o primeiro (Data Model §8.1).
   const startId = nodes.find((n) => n.id === scene?.start)?.id ?? nodes[0]?.id;
@@ -59,7 +66,6 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
       const s = summarizeNode(n, name, { t, sceneTitle: (id) => scenes.find((x) => x.id === id)?.title ?? id, activityName: (id) => activities.find((a) => a.value === id)?.label ?? id, stepName: (id) => `${nodes.findIndex((x) => x.id === id) + 1}. ${t(`studio/scene/node/${nodes.find((x) => x.id === id)?.type ?? 'line'}`)}` });
       labels[n.id] = `${i + 1}. ${t(`studio/scene/node/${n.type}`)}${s ? ` — ${s.slice(0, 40)}` : ''}`;
     });
-    const chapters = entries(doc.chapters).map((c) => ({ id: String(c.id), title: String(c.title ?? c.id) }));
     const variables = [
       ...buildCatalog(doc, sceneId, (id) => id.replace(/^sys\./, '')),
       ...entitySysVars(doc, {
@@ -99,7 +105,7 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
       ),
       pluginEvents: [...(manifests ?? new Map<string, PluginManifest>()).values()].flatMap((m) => (m.events?.emits ?? []).map((e) => ({ name: e.name, plugin: m.name || m.id }))),
     };
-  }, [store, sceneId, nodes, characters, doc, scenes, t, manifests, locale]);
+  }, [store, sceneId, nodes, characters, doc, scenes, chapters, t, manifests, locale]);
 
   // rodapé de status (F5.7)
   const publishSelection = useSelectionInfo((x) => x.set);
@@ -130,7 +136,7 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
   const newScene = (): void =>
     safe(() => {
       const id = uuidv7();
-      const chapter = scenes.find((s) => s.id === sceneId)?.chapter ?? (entries(doc.chapters)[0]?.id as string | undefined) ?? null;
+      const chapter = chapterId ?? chapters[0]?.id ?? null;
       runCommand(store, createScene, { id, chapter, title: t('studio/scene/default_title'), firstNodeId: uuidv7() });
       setChosen(id);
       setSelected(null);
@@ -146,7 +152,7 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
         <SceneList
           store={store}
           scenes={scenes}
-          chapters={entries(doc.chapters).map((c) => ({ id: String(c.id), title: String(c.title ?? c.id) }))}
+          chapters={chapters}
           current={sceneId}
           onChoose={(id) => {
             setChosen(id);
@@ -176,6 +182,9 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
         {ctx && sceneId && scene ? (
           <EditorProvider value={ctx}>
             <header className="se-toolbar">
+              <button type="button" className="se-chapter" title={t('studio/scenes/in_chapter')} aria-label={`${t('studio/scenes/in_chapter')}: ${chapters.find((c) => c.id === chapterId)?.title ?? t('studio/scenes/global')}`} onClick={() => showInChapter(sceneId)}>
+                {chapters.find((c) => c.id === chapterId)?.title ?? t('studio/scenes/global')} ›
+              </button>
               <input
                 aria-label={t('studio/scene/f/title')}
                 value={String(scene.title ?? '')}

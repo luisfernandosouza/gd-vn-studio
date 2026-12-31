@@ -1,30 +1,23 @@
 import { useMemo, useState } from 'react';
-import { duplicateScene } from '../chapter-manager/commands';
-import { useT } from '../i18n';
-import { uuidv7 } from '../project-manager/ids';
-import { useSceneActions } from '../story/use-scene-actions';
-import { ContextMenu, Menu, type MenuItem } from '../ui';
-import { runCommand, setSceneField } from './commands';
 import type { DocumentStore } from '../document';
-
-export interface SceneEntry {
-  id: string;
-  title: string;
-  chapter: string | null;
-}
+import { useT } from '../i18n';
+import { SceneNameInput } from '../story/SceneNameInput';
+import type { ChapterEntry, SceneEntry } from '../story/structure';
+import { useSceneMenu } from '../story/use-scene-menu';
+import { ContextMenu, Menu } from '../ui';
 
 const fold = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /**
  * Coluna de cenas do editor (F3.11, #303): agrupada por capítulo (cenas globais à parte), com busca e as ações
  * Renomear, Duplicar, Mover de capítulo e Apagar — no botão "⋯" de cada cena e no menu de contexto. Mover e Apagar
- * perguntam antes quando outras cenas são afetadas (`useSceneActions`); cada ação é um passo de desfazer.
+ * perguntam antes quando outras cenas são afetadas (`useSceneMenu`, o mesmo de Capítulos e cenas); cada ação é um passo de desfazer.
  */
-export function SceneList({ store, scenes, chapters, current, onChoose, run }: { store: DocumentStore; scenes: SceneEntry[]; chapters: { id: string; title: string }[]; current: string | undefined; onChoose: (id: string) => void; run: (fn: () => void) => void }) {
+export function SceneList({ store, scenes, chapters, current, onChoose, run }: { store: DocumentStore; scenes: SceneEntry[]; chapters: ChapterEntry[]; current: string | undefined; onChoose: (id: string) => void; run: (fn: () => void) => void }) {
   const t = useT();
   const [query, setQuery] = useState('');
   const [renaming, setRenaming] = useState<string | null>(null);
-  const actions = useSceneActions(store, run);
+  const { itemsFor, dialog } = useSceneMenu({ store, chapters, here: 'editor', run, onRename: setRenaming, onDuplicated: onChoose });
 
   const groups = useMemo(() => {
     const q = fold(query.trim());
@@ -34,32 +27,9 @@ export function SceneList({ store, scenes, chapters, current, onChoose, run }: {
     return list.filter((g) => g.scenes.length > 0);
   }, [query, scenes, chapters, t]);
 
-  const itemsFor = (scene: SceneEntry): MenuItem[] => [
-    { id: 'rename', label: t('studio/scenes/rename'), onSelect: () => setRenaming(scene.id) },
-    {
-      id: 'duplicate',
-      label: t('studio/scenes/duplicate'),
-      onSelect: () =>
-        run(() => {
-          const newId = uuidv7();
-          runCommand(store, duplicateScene, { sceneId: scene.id, newId, title: t('studio/scenes/copy_title', { title: scene.title }), makeId: uuidv7 });
-          onChoose(newId);
-        }),
-    },
-    ...chapters.filter((c) => c.id !== scene.chapter).map((c, i) => ({ id: `to-${c.id}`, label: t('studio/scenes/move_to', { chapter: c.title }), separatorBefore: i === 0, onSelect: () => actions.move(scene.id, c.id) })),
-    ...(scene.chapter !== null ? [{ id: 'to-global', label: t('studio/scenes/move_global'), onSelect: () => actions.move(scene.id, null) }] : []),
-    { id: 'delete', label: t('studio/scenes/delete'), danger: true, separatorBefore: true, onSelect: () => actions.remove(scene.id) },
-  ];
-
-  const commitRename = (scene: SceneEntry, value: string): void => {
-    setRenaming(null);
-    const title = value.trim();
-    if (title && title !== scene.title) run(() => runCommand(store, setSceneField, { sceneId: scene.id, path: '/title', value: title }));
-  };
-
   return (
     <div className="se-scene-list">
-      {actions.dialog}
+      {dialog}
       <input type="search" aria-label={t('studio/scenes/search')} placeholder={t('studio/scenes/search')} value={query} onChange={(e) => setQuery(e.target.value)} />
       {groups.length === 0 && <p className="se-scene-none">{t('studio/scenes/none')}</p>}
       {groups.map((g) => (
@@ -70,16 +40,7 @@ export function SceneList({ store, scenes, chapters, current, onChoose, run }: {
               <li key={s.id} data-scene={s.id}>
                 <ContextMenu label={t('studio/scenes/actions', { title: s.title })} items={itemsFor(s)}>
                   {renaming === s.id ? (
-                    <input
-                      autoFocus
-                      aria-label={t('studio/scenes/rename_label')}
-                      defaultValue={s.title}
-                      onBlur={(e) => commitRename(s, e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') commitRename(s, e.currentTarget.value);
-                        else if (e.key === 'Escape') setRenaming(null);
-                      }}
-                    />
+                    <SceneNameInput store={store} scene={s} run={run} onDone={() => setRenaming(null)} />
                   ) : (
                     <span className="se-scene-row">
                       <button type="button" aria-current={s.id === current} onClick={() => onChoose(s.id)}>

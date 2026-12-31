@@ -10,8 +10,11 @@ import { ConditionsEditor } from '../scene-editor/LogicEditor';
 import { buildCatalog, entitySysVars } from '../scene-editor/logic';
 import type { Json } from '../scene-editor/nodes';
 import { ErrorNotice } from '../story/ErrorNotice';
-import { orderedChapterIds } from '../story/order';
-import { useSceneActions, type SceneActions } from '../story/use-scene-actions';
+import { SceneNameInput } from '../story/SceneNameInput';
+import { rememberSelection, storySelection } from '../story/selection';
+import { orderedChapters, orderedScenes, type SceneEntry } from '../story/structure';
+import { openInEditor, useSceneMenu } from '../story/use-scene-menu';
+import { ContextMenu, Menu } from '../ui';
 import {
   addChapterGroup,
   applyPreset,
@@ -38,14 +41,29 @@ const titleOf = (e: Json): string => String(e.title ?? e.id);
 export function ChapterManager({ store, initialChapterId, initialSceneId }: { store: DocumentStore; initialChapterId?: string; /** Abre o agendamento desta cena ("Ir até lá"). */ initialSceneId?: string }) {
   const t = useT();
   const doc = useStore(store, (s) => s.doc);
-  const chapters = useMemo<Entity[]>(() => orderedChapterIds(doc).map((id) => ({ id, title: titleOf(doc.chapters[id] as Json) })), [doc]);
-  const scenes = useMemo(() => list(doc.scenes).map((s) => ({ id: String(s.id), title: titleOf(s), chapter: (s.chapter as string | null | undefined) ?? null })), [doc.scenes]);
-  const [chosen, setChosen] = useState<string | undefined>(() => (initialSceneId && doc.scenes[initialSceneId] ? (((doc.scenes[initialSceneId] as Json).chapter as string | null) ?? GLOBAL) : initialChapterId));
+  const chapters = useMemo(() => orderedChapters(doc), [doc]);
+  const scenes = useMemo(() => orderedScenes(doc), [doc]);
+  const [chosen, setChosen] = useState<string | undefined>(() => {
+    if (initialSceneId && doc.scenes[initialSceneId]) return ((doc.scenes[initialSceneId] as Json).chapter as string | null) ?? GLOBAL;
+    if (initialChapterId) return initialChapterId;
+    const { chapterId } = storySelection(store);
+    return chapterId === null ? GLOBAL : chapterId;
+  });
   const [openScene, setOpenScene] = useState<string | null>(initialSceneId ?? null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  /** Cena em que o autor está nas duas abas; aqui só fica marcada. */
+  const [here, setHere] = useState<string | undefined>(() => initialSceneId ?? (initialChapterId ? undefined : storySelection(store).sceneId));
   const [error, setError] = useState<FriendlyError | null>(null);
   const current = chosen === GLOBAL ? GLOBAL : chosen && doc.chapters[chosen] ? chosen : chapters[0]?.id;
   const chapter = current && current !== GLOBAL ? (doc.chapters[current] as Json | undefined) : undefined;
   const chapterScenes = scenes.filter((s) => s.chapter === (current === GLOBAL ? null : (current ?? null)));
+  useEffect(() => {
+    if (current) rememberSelection(store, { chapterId: current === GLOBAL ? null : current });
+  }, [store, current]);
+  const pickScene = (id: string): void => {
+    setHere(id);
+    rememberSelection(store, { sceneId: id, nodeId: storySelection(store).sceneId === id ? storySelection(store).nodeId : null });
+  };
   // entry/fallback só podem apontar para cena do capítulo ou global (R014)
   const eligible = scenes.filter((s) => s.chapter === null || s.chapter === current);
 
@@ -57,10 +75,10 @@ export function ChapterManager({ store, initialChapterId, initialSceneId }: { st
       setError(friendlyError(e));
     }
   };
-  const actions = useSceneActions(store, safe);
-  // quem chegou por "Ir até lá" vê a cena pedida, mesmo no fim da lista
+  const menu = useSceneMenu({ store, chapters, here: 'chapters', run: safe, onRename: setRenaming, onDuplicated: pickScene });
+  // quem chega vê a cena em que estava, mesmo no fim da lista
   useEffect(() => {
-    if (initialSceneId) document.querySelector(`.cm-scenes [data-scene="${initialSceneId}"]`)?.scrollIntoView?.({ block: 'center' });
+    document.querySelector('.cm-scenes [aria-current="true"]')?.scrollIntoView?.({ block: initialSceneId ? 'center' : 'nearest' });
   }, [initialSceneId]);
   const set = (path: string, value: unknown, coalesce = false): void =>
     safe(() => current && runSceneCommand(store, setChapterField, { chapterId: current, path, value }, coalesce ? `${current}${path}` : undefined));
@@ -76,6 +94,7 @@ export function ChapterManager({ store, initialChapterId, initialSceneId }: { st
       const id = uuidv7();
       runSceneCommand(store, createScene, { id, chapter: current === GLOBAL ? null : (current ?? null), title: t('studio/scene/default_title'), firstNodeId: uuidv7() });
       setOpenScene(id);
+      pickScene(id);
     });
 
   const completion = (chapter?.completion ?? {}) as Json;
@@ -109,7 +128,7 @@ export function ChapterManager({ store, initialChapterId, initialSceneId }: { st
       </aside>
       <div className="cm-main">
         {error && <ErrorNotice error={error} onClose={() => setError(null)} className="cm-error" />}
-        {actions.dialog}
+        {menu.dialog}
         {chapter && current && (
           <fieldset className="cm-chapter">
             <legend>{titleOf(chapter)}</legend>
@@ -217,13 +236,20 @@ export function ChapterManager({ store, initialChapterId, initialSceneId }: { st
           {chapterScenes.map((s) => (
             <SceneRow
               key={s.id}
+              entry={s}
               scene={doc.scenes[s.id] as Json}
+              here={here === s.id}
               open={openScene === s.id}
-              toggle={() => setOpenScene(openScene === s.id ? null : s.id)}
+              toggle={() => {
+                setOpenScene(openScene === s.id ? null : s.id);
+                pickScene(s.id);
+              }}
+              renaming={renaming === s.id}
+              doneRenaming={() => setRenaming(null)}
               chapters={chapters}
               groups={groups}
               safe={safe}
-              actions={actions}
+              menu={menu}
               store={store}
             />
           ))}
@@ -270,7 +296,7 @@ function GroupList({ groups, members, onAdd, onRemove }: { groups: { id: string;
   );
 }
 
-function SceneRow({ scene, open, toggle, chapters, groups, safe, store, actions }: { scene: Json; open: boolean; toggle: () => void; chapters: Entity[]; groups: { id: string }[]; safe: (fn: () => void) => void; store: DocumentStore; actions: SceneActions }) {
+function SceneRow({ entry, scene, here, open, toggle, renaming, doneRenaming, chapters, groups, safe, store, menu }: { entry: SceneEntry; scene: Json; here: boolean; open: boolean; toggle: () => void; renaming: boolean; doneRenaming: () => void; chapters: Entity[]; groups: { id: string }[]; safe: (fn: () => void) => void; store: DocumentStore; menu: ReturnType<typeof useSceneMenu> }) {
   const t = useT();
   const id = String(scene.id);
   const sched = scene.scheduling as Scheduling | undefined;
@@ -281,8 +307,13 @@ function SceneRow({ scene, open, toggle, chapters, groups, safe, store, actions 
   const inGroup = new Set(sched?.exclusive_groups ?? []);
   return (
     <li data-scene={id} className={open ? 'open' : undefined}>
-      <div className="cm-row">
-        <button type="button" className="cm-title" aria-expanded={open} onClick={toggle}>{titleOf(scene)}</button>
+      <ContextMenu label={t('studio/scenes/actions', { title: entry.title })} items={menu.itemsFor(entry)} className="cm-row">
+        {renaming ? (
+          <SceneNameInput store={store} scene={entry} run={safe} onDone={doneRenaming} />
+        ) : (
+          <button type="button" className="cm-title" aria-expanded={open} aria-current={here || undefined} onClick={toggle} onDoubleClick={() => openInEditor(id)}>{entry.title}</button>
+        )}
+        <button type="button" className="cm-open" aria-label={t('studio/scenes/open_named', { title: entry.title })} onClick={() => openInEditor(id)}>{t('studio/scenes/open_editor')}</button>
         <label>
           {t('studio/chapters/schedule')}
           <select
@@ -296,8 +327,8 @@ function SceneRow({ scene, open, toggle, chapters, groups, safe, store, actions 
           </select>
         </label>
         {r.mode === 'scheduled' && <small>{levelText(t, r.priority)}</small>}
-        <button type="button" className="cm-delete" onClick={() => actions.remove(id)}>{t('studio/chapters/scene_delete')}</button>
-      </div>
+        <Menu label="⋯" ariaLabel={t('studio/scenes/actions', { title: entry.title })} items={menu.itemsFor(entry)} align="end" />
+      </ContextMenu>
       {open && (
         <details open className="cm-advanced">
           <summary>{t('studio/chapters/advanced')}</summary>
@@ -363,7 +394,7 @@ function SceneRow({ scene, open, toggle, chapters, groups, safe, store, actions 
           )}
           <label className="cm-field">
             {t('studio/chapters/chapter')}
-            <select value={String(scene.chapter ?? GLOBAL)} onChange={(e) => actions.move(id, e.target.value === GLOBAL ? null : e.target.value)}>
+            <select value={String(scene.chapter ?? GLOBAL)} onChange={(e) => menu.move(id, e.target.value === GLOBAL ? null : e.target.value)}>
               <option value={GLOBAL}>{t('studio/chapters/global')}</option>
               {chapters.map((c) => (
                 <option key={c.id} value={c.id}>{c.title}</option>
@@ -404,8 +435,8 @@ function LogicScope({ store, sceneId, chapterId, withoutSceneVars, children }: {
       characters: list(doc.characters).map((c) => ({ id: String(c.id), name: String(c.name ?? c.id) })),
       assets: [],
       sets: [],
-      scenes: list(doc.scenes).map((s) => ({ id: String(s.id), title: titleOf(s), chapter: (s.chapter as string | null | undefined) ?? null })),
-      chapters: list(doc.chapters).map((c) => ({ id: String(c.id), title: titleOf(c) })),
+      scenes: orderedScenes(doc),
+      chapters: orderedChapters(doc),
       variables,
     };
   }, [doc, store, sceneId, chapterId, withoutSceneVars, t]);
