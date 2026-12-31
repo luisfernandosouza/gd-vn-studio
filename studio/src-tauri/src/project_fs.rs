@@ -83,6 +83,11 @@ pub fn remove_file(path: &Path) -> Result<(), String> {
     }
 }
 
+/// Apaga a pasta só se estiver vazia. Com algo dentro (ou ausente), fica como está: nunca leva arquivo junto.
+pub fn remove_empty_dir(path: &Path) {
+    let _ = fs::remove_dir(path);
+}
+
 pub fn copy_file(from: &Path, to: &Path) -> Result<(), String> {
     if let Some(parent) = to.parent() {
         fs::create_dir_all(parent).map_err(|e| message(parent, e))?;
@@ -118,6 +123,11 @@ pub fn pm_read_dir(path: String) -> Result<Vec<DirEntry>, String> {
 #[tauri::command]
 pub fn pm_remove_file(path: String) -> Result<(), String> {
     remove_file(Path::new(&path))
+}
+
+#[tauri::command]
+pub fn pm_remove_empty_dir(path: String) {
+    remove_empty_dir(Path::new(&path));
 }
 
 #[tauri::command]
@@ -194,6 +204,12 @@ mod tests {
         remove_file(&dir.join("project.json")).unwrap();
         remove_file(&dir.join("project.json")).unwrap();
         assert!(!exists(&dir.join("project.json")));
+        // a pasta só some quando não sobra nada dentro
+        remove_empty_dir(&dir.join(".vnstudio/backups/x"));
+        assert!(exists(&dir.join(".vnstudio/backups/x/project.json")));
+        remove_file(&dir.join(".vnstudio/backups/x/project.json")).unwrap();
+        remove_empty_dir(&dir.join(".vnstudio/backups/x"));
+        assert!(!exists(&dir.join(".vnstudio/backups/x")));
         fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -12,5 +12,6 @@ export const tauriFs: ProjectFs = {
       (e): DirEntry => ({ name: e.name, isDir: e.is_dir }),
     ),
   removeFile: (path) => invoke<void>('pm_remove_file', { path }),
+  removeEmptyDir: (path) => invoke<void>('pm_remove_empty_dir', { path }),
   copyFile: (from, to) => invoke<void>('pm_copy_file', { from, to }),
 };

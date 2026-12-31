@@ -4,17 +4,18 @@ import { testFrom } from '../../preview/test-from';
 import { useStore } from 'zustand';
 import { type DocumentStore } from '../document';
 import { useI18n, useT } from '../i18n';
+import { useReveal } from '../navigation/reveal';
 import { useSelectionInfo } from '../navigation/selection-info';
 import { localizeParams, pluginText } from '../plugin-manager/locale';
 import { ErrorNotice } from '../story/ErrorNotice';
 import { rememberSelection, storySelection } from '../story/selection';
 import { orderedChapters, orderedScenes } from '../story/structure';
 import { showInChapter } from '../story/use-scene-menu';
-import { uuidv7 } from '../project-manager/ids';
 import { ImportScript } from '../script-import/ImportScript';
-import { createScene, runCommand, setSceneField } from './commands';
+import { runCommand, setSceneField } from './commands';
 import { EditorProvider, type ActivityDef, type EditorContext } from './context';
-import { SceneList } from './SceneList';
+import { StoryTree } from '../story/StoryTree';
+import { TitleInput } from '../story/NameInput';
 import { friendlyError, type FriendlyError } from './friendly-error';
 import { buildCatalog, entitySysVars } from './logic';
 import type { FormSchema } from '../ui/SchemaForm';
@@ -143,36 +144,24 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
     });
   };
 
-  const newScene = (): void =>
-    safe(() => {
-      const id = uuidv7();
-      const chapter = chapterId ?? chapters[0]?.id ?? null;
-      runCommand(store, createScene, { id, chapter, title: t('studio/scene/default_title'), firstNodeId: uuidv7() });
-      setChosen(id);
-      setSelected(null);
-    });
-
   return (
     <section
       className="scene-editor"
       aria-label={t('studio/scene/title')}
     >
       <aside className="se-scenes">
-        <h2>{t('studio/scene/title')}</h2>
-        <SceneList
+        <StoryTree
           store={store}
-          scenes={scenes}
-          chapters={chapters}
-          current={sceneId}
-          onChoose={(id) => {
+          here="editor"
+          sceneId={sceneId}
+          onScene={(id) => {
+            if (id === sceneId) return;
             setChosen(id);
             setSelected(null);
           }}
+          onChapter={(id) => id !== null && useReveal.getState().reveal({ kind: 'chapter', chapterId: id })}
           run={safe}
         />
-        <button type="button" onClick={newScene}>
-          {t('studio/scene/new')}
-        </button>
         <button type="button" aria-pressed={showImport} onClick={() => setShowImport((v) => !v)}>
           {t('studio/import/open')}
         </button>
@@ -195,10 +184,11 @@ export function SceneEditor({ store, initialSceneId, initialNodeId, manifests }:
               <button type="button" className="se-chapter" title={t('studio/scenes/in_chapter')} aria-label={`${t('studio/scenes/in_chapter')}: ${chapters.find((c) => c.id === chapterId)?.title ?? t('studio/scenes/global')}`} onClick={() => showInChapter(sceneId)}>
                 {chapters.find((c) => c.id === chapterId)?.title ?? t('studio/scenes/global')} ›
               </button>
-              <input
-                aria-label={t('studio/scene/f/title')}
+              <TitleInput
+                key={sceneId}
+                label={t('studio/scene/f/title')}
                 value={String(scene.title ?? '')}
-                onChange={(e) => safe(() => runCommand(store, setSceneField, { sceneId, path: '/title', value: e.target.value }, `${sceneId}/title`))}
+                onWrite={(value) => safe(() => runCommand(store, setSceneField, { sceneId, path: '/title', value }, `${sceneId}/title`))}
               />
               <div role="tablist">
                 {(['script', 'graph'] as const).map((v) => (

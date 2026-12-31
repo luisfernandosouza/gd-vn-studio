@@ -18,6 +18,8 @@ export interface ProjectFs {
   readDir(path: string): Promise<DirEntry[]>;
   /** Apaga um arquivo; arquivo ausente não é erro. */
   removeFile(path: string): Promise<void>;
+  /** Apaga a pasta só se estiver vazia; com algo dentro, ou ausente, não faz nada. */
+  removeEmptyDir?(path: string): Promise<void>;
   copyFile(from: string, to: string): Promise<void>;
 }
 

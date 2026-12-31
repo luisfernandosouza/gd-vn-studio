@@ -44,42 +44,43 @@ afterEach(async () => {
 
 const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
 const text = (el: Element) => el.textContent ?? '';
+const row = (title: string) => screen.getByText(title, { selector: '.st-name' }).closest('[role=treeitem]') as HTMLElement;
 const editorScene = () => (screen.getByRole('textbox', { name: 'Scene title' }) as HTMLInputElement).value;
 const menu = (scene: string, item: string) => {
-  fireEvent.click(screen.getByRole('button', { name: `Actions for ${scene}` }));
+  fireEvent.click(within(row(scene)).getByRole('button', { name: `Actions for ${scene}` }));
   fireEvent.click(screen.getByRole('menuitem', { name: item }));
 };
 
 describe('as duas abas são o mesmo sistema', () => {
   it('capítulos e cenas na mesma ordem nas duas', () => {
     tab('Chapters and scenes');
-    const chapters = [...document.querySelectorAll('.cm-chapters li button')].map(text);
-    fireEvent.click(screen.getByRole('button', { name: 'Alpha' }));
+    const rows = () => [...document.querySelectorAll('[role=treeitem] .st-name')].map(text);
+    const inChapters = rows();
+    fireEvent.click(row('Alpha'));
     expect([...document.querySelectorAll('.cm-title')].map(text)).toEqual(['Goes first', 'First made']);
     tab('Scene editor');
-    const headings = [...document.querySelectorAll('.se-scene-list h3')].map(text);
-    expect(headings).toEqual(chapters.filter((c) => headings.includes(c)));
-    expect(headings[0]).toBe('Zero');
-    expect([...document.querySelectorAll('.se-scene-list section:last-child .se-scene-row > button:first-child')].map(text)).toEqual(['Goes first', 'First made']);
+    expect(rows()).toEqual(inChapters);
+    expect(inChapters[0]).toBe('Zero');
+    expect(inChapters.slice(-3)).toEqual(['Alpha', 'Goes first', 'First made']);
   });
 
   it('abrir no Editor leva em um clique; "Ver no capítulo" volta para o mesmo ponto', () => {
     tab('Chapters and scenes');
-    fireEvent.click(screen.getByRole('button', { name: 'Alpha' }));
+    fireEvent.click(row('Alpha'));
     fireEvent.click(screen.getByRole('button', { name: 'Open “First made” in the editor' }));
     expect(screen.getByRole('tab', { name: 'Scene editor' })).toHaveAttribute('aria-selected', 'true');
     expect(editorScene()).toBe('First made');
     fireEvent.click(screen.getByRole('button', { name: 'Show in chapter: Alpha' }));
-    expect(screen.getByRole('button', { name: 'Alpha' })).toHaveAttribute('aria-current', 'true');
+    expect(row('Alpha')).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('button', { name: 'First made' })).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('a cena escolhida acompanha a troca de aba, nos dois sentidos', () => {
     tab('Scene editor');
     expect(editorScene()).toBe('Opening');
-    fireEvent.click(screen.getByRole('button', { name: 'Goes first' }));
+    fireEvent.click(row('Goes first'));
     tab('Chapters and scenes');
-    expect(screen.getByRole('button', { name: 'Goes first' })).toHaveAttribute('aria-current', 'true');
+    expect(row('Goes first')).toHaveAttribute('aria-selected', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'First made' }));
     tab('Scene editor');
     expect(editorScene()).toBe('First made');
@@ -87,7 +88,7 @@ describe('as duas abas são o mesmo sistema', () => {
 
   it('o menu da cena é o mesmo; renomear e duplicar aparecem nas duas', () => {
     tab('Chapters and scenes');
-    fireEvent.click(screen.getByRole('button', { name: 'Zero' }));
+    fireEvent.click(row('Zero'));
     menu('Opening', 'Rename');
     const box = screen.getByRole('textbox', { name: 'New scene name' });
     fireEvent.change(box, { target: { value: 'Dawn' } });
@@ -96,19 +97,19 @@ describe('as duas abas são o mesmo sistema', () => {
     tab('Scene editor');
     // a cópia é a cena em que o autor estava
     expect(editorScene()).toBe('Dawn (copy)');
-    fireEvent.click(screen.getByRole('button', { name: 'Actions for Dawn' }));
+    fireEvent.click(within(row('Dawn')).getByRole('button', { name: 'Actions for Dawn' }));
     const items = within(screen.getByRole('menu')).getAllByRole('menuitem').map(text);
-    expect(items).toEqual(expect.arrayContaining(['Show in chapter', 'Rename', 'Duplicate', 'Move to chapter: Alpha', 'Leave without a chapter', 'Delete']));
+    expect(items).toEqual(expect.arrayContaining(['Show in chapter', 'Rename', 'Duplicate', 'Move to…', 'Delete']));
   });
 
   it('desfazer feito numa aba vale para a outra', () => {
     tab('Chapters and scenes');
-    fireEvent.click(screen.getByRole('button', { name: 'Zero' }));
+    fireEvent.click(row('Zero'));
     menu('Opening', 'Delete');
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete scene' }));
     tab('Scene editor');
-    expect(screen.queryByRole('button', { name: 'Opening' })).toBeNull();
+    expect(screen.queryByText('Opening', { selector: '.st-name' })).toBeNull();
     act(() => void useDocumentSession.getState().store!.undo());
-    expect(screen.getByRole('button', { name: 'Opening' })).toBeVisible();
+    expect(row('Opening')).toBeVisible();
   });
 });

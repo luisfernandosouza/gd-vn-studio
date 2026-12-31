@@ -52,6 +52,11 @@ export class MemoryFs implements ProjectFs {
     this.files.delete(this.norm(path));
   }
 
+  async removeEmptyDir(path: string): Promise<void> {
+    const prefix = `${this.norm(path)}/`;
+    if (![...this.files.keys(), ...this.dirs].some((p) => p.startsWith(prefix))) this.dirs.delete(this.norm(path));
+  }
+
   async copyFile(from: string, to: string): Promise<void> {
     await this.writeText(to, await this.readText(from));
   }

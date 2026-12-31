@@ -59,12 +59,12 @@ describe('ChapterManager', () => {
   it('cria grupo e capítulo, e liga a cena ao grupo', () => {
     const store = makeStore();
     render(<ChapterManager store={store} />);
-    fireEvent.change(screen.getByLabelText('Group name'), { target: { value: 'evening_event' } });
+    fireEvent.change(screen.getByLabelText('Group name'), { target: { value: 'Evento da noite' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create scene group' }));
     fireEvent.click(within(row('s2')).getByRole('button', { name: 'Mestre' }));
-    fireEvent.click(within(row('s2')).getByLabelText('evening_event'));
-    expect(scene(store, 's2').scheduling?.exclusive_groups).toEqual(['evening_event']);
-    expect(document.querySelector('[data-group="evening_event"]')?.textContent).toContain('Mestre');
+    fireEvent.click(within(row('s2')).getByLabelText('Evento da noite'));
+    expect(scene(store, 's2').scheduling?.exclusive_groups).toEqual(['evento_da_noite']);
+    expect(document.querySelector('[data-group="evento_da_noite"]')?.textContent).toContain('Evento da noite (Mestre)');
     fireEvent.click(screen.getAllByRole('button', { name: 'New chapter' })[0]!);
     expect(Object.keys(store.getState().doc.chapters)).toHaveLength(3);
   });
@@ -94,6 +94,7 @@ describe('ChapterManager', () => {
   it('condição vazia diz o que acontece em cada lugar, e grupo vazio avisa que vale sempre', () => {
     const store = makeStore();
     render(<ChapterManager store={store} initialSceneId="s2" />);
+    fireEvent.click(screen.getByText('Chapter rules'));
     expect(screen.getByText('No condition: the chapter ends when its scenes run out.')).toBeVisible();
     // chegou por "Ir até lá": o agendamento da cena já está aberto
     expect(within(row('s2')).getByText('No condition: the scene can play when its turn comes.')).toBeVisible();

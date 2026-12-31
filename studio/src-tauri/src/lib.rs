@@ -185,6 +185,7 @@ pub fn run() {
             project_fs::pm_create_dir,
             project_fs::pm_read_dir,
             project_fs::pm_remove_file,
+            project_fs::pm_remove_empty_dir,
             project_fs::pm_copy_file,
             sheet_io::sheet_read_bytes,
             sheet_io::sheet_write_bytes,

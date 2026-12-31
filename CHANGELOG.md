@@ -4,6 +4,13 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Capítulos e cenas, etapa 4: a árvore da história
+- **Uma árvore só, nas duas abas**: capítulos que recolhem, busca, contagem e o papel de cada cena à vista (abre o capítulo, só toca quando chamada, repete, nunca toca). A lista rola separada do roteiro.
+- **Arraste cenas e capítulos** para mudar a ordem ou o capítulo, ou use Alt+↑ e Alt+↓. Numa história em sequência, o que toca acompanha a nova ordem dos capítulos. Com ramificações, só a lista muda, e o Studio avisa.
+- Capítulos e cenas mostra primeiro as cenas e, em uma frase, como o capítulo abre, termina e o que vem depois. As regras do capítulo e os números do agendamento ficam em seções que abrem quando você quiser.
+- O grupo "Só uma destas cenas pode acontecer" aceita qualquer nome. Título apagado volta ao anterior, em vez de ficar vazio.
+- Apagar ou mover a última cena de uma pasta de `scenes/` apaga também a pasta vazia.
+
 ### Capítulos e cenas, etapa 3: escrever e ligar
 - **Uma opção leva direto a outra cena**: em "Ir para", escolha a cena ou crie uma na hora, já com o texto da opção no título. O Studio cria e limpa sozinho o "Fim da cena" que faz a ligação. Vale também para áreas clicáveis, casos do Desvio e a saída.
 - Pôr o cursor numa fala mostra essa fala no inspetor, e o passo inserido já fica selecionado e pronto para escrever.
