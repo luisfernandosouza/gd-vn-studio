@@ -642,21 +642,27 @@ describe('coluna de cenas por capítulo (F3.11, #303)', () => {
     expect(scenesOf(store)).toHaveLength(3);
   });
 
-  it('move entre capítulos e para global; apaga; e avisa em linguagem simples quando outra cena aponta para ela', () => {
+  const confirmDelete = () => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete scene' }));
+
+  it('move entre capítulos e para global; apagar confirma e diz quem leva à cena', () => {
     const store = setup();
     act('Praia', /Move to chapter: Capítulo dois/);
     expect(scenesOf(store).find((s) => s.id === 's1')?.chapter).toBe('c2');
     act('Praia', 'Make it a global scene');
     expect(scenesOf(store).find((s) => s.id === 's1')?.chapter).toBeNull();
     act('Cais', 'Delete');
+    confirmDelete();
     expect(scenesOf(store).map((s) => s.id).sort()).toEqual(['s1', 's3']);
     store.undo();
     expect(scenesOf(store)).toHaveLength(3);
-    // uma cena que termina indo para s3 impede apagá-la
+    // uma cena que termina indo para s3 aparece no aviso e volta à seleção de cenas
     store.applyEdit([{ op: 'replace', path: '/scenes/s2/nodes/@m1/then', value: { scene: 's3' } }].map((o) => ({ ...o, op: 'add' }) as never), { label: 'x', autoTest: true });
     act('Menu', 'Delete');
-    expect(screen.getByRole('alert')).toHaveTextContent('Other scenes end by going to this one. Change where they go before deleting it.');
+    expect(screen.getByRole('dialog')).toHaveTextContent('These scenes lead to it and will go back to scene selection: Cais.');
     expect(scenesOf(store)).toHaveLength(3);
+    confirmDelete();
+    expect(scenesOf(store)).toHaveLength(2);
+    expect(store.getState().doc.scenes.s2).toMatchObject({ nodes: [{ then: 'schedule' }] });
   });
 });
 

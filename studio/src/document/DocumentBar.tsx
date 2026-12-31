@@ -47,6 +47,7 @@ export function SaveIndicator({ store }: { store: DocumentStore }) {
   const t = useT();
   const status = useStore(store, (s) => s.saveStatus);
   const error = useStore(store, (s) => s.saveError);
+  const conflict = useStore(store, (s) => s.conflict !== null);
   const [retrying, setRetrying] = useState(false);
   const retry = async () => {
     setRetrying(true);
@@ -56,6 +57,14 @@ export function SaveIndicator({ store }: { store: DocumentStore }) {
       setRetrying(false);
     }
   };
+  // a gravação espera a resposta do ConflictDialog: tentar de novo não adianta
+  if (status === 'error' && conflict) {
+    return (
+      <span className="save-indicator" data-status="error">
+        {error}
+      </span>
+    );
+  }
   if (status === 'error') {
     return (
       <span className="save-indicator" data-status="error" role="alert">

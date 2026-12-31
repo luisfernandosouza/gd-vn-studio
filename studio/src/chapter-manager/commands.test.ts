@@ -3,7 +3,7 @@ import { createDocumentStore, type DocumentStore, type LogicalDocument } from '.
 import { planSave } from '../document/logical-document';
 import { MemoryFs } from '../project-manager/memory-fs';
 import { runCommand } from '../scene-editor/commands';
-import { addChapterGroup, deleteChapter, applyPreset, createChapter, deleteScene, duplicateScene, moveScene, removeChapterGroup, setChapterField, setOnExhausted, setSceneGroup, setSchedulingField } from './commands';
+import { addChapterGroup, moveScenes, deleteChapter, applyPreset, createChapter, deleteScene, duplicateScene, moveScene, removeChapterGroup, setChapterField, setOnExhausted, setSceneGroup, setSchedulingField } from './commands';
 import { detectPreset, priorityLevel, PRESETS } from './model';
 
 function makeStore(): DocumentStore {
@@ -124,6 +124,48 @@ describe('apagar cena', () => {
     const s = makeStore();
     s.applyEdit([{ op: 'add', path: '/scenes/s1/nodes/0/then', value: { scene: 's2' } }] as never);
     expect(() => runCommand(s, deleteScene, { sceneId: 's2' })).toThrow(/terminam indo/);
+  });
+});
+
+describe('a história continua ligada', () => {
+  const next = (s: DocumentStore, id: string) => (s.getState().doc.chapters[id] as { next?: unknown }).next;
+
+  it('capítulo novo entra depois do último; quem já segue ou encerra de propósito não muda', () => {
+    const s = makeStore();
+    runCommand(s, createChapter, { id: 'c3', title: 'Três' });
+    expect(next(s, 'c2')).toEqual([{ chapter: 'c3', priority: 100 }]);
+    expect(next(s, 'c1')).toBeUndefined();
+    s.undo();
+    expect([next(s, 'c2'), s.getState().doc.chapters.c3]).toEqual([undefined, undefined]);
+    runCommand(s, setOnExhausted, { chapterId: 'c2', value: 'end_game' });
+    runCommand(s, createChapter, { id: 'c4', title: 'Quatro' });
+    expect(next(s, 'c2')).toBeUndefined();
+  });
+
+  it('apagar o capítulo do meio liga o anterior ao seguinte', () => {
+    const s = makeStore();
+    runCommand(s, createChapter, { id: 'c3', title: 'Três' });
+    s.applyEdit([{ op: 'add', path: '/chapters/c1/next', value: [{ chapter: 'c2', priority: 100 }] }], { label: 'x' });
+    runCommand(s, deleteChapter, { chapterId: 'c2', scenes: 'delete' });
+    expect(next(s, 'c1')).toEqual([{ chapter: 'c3', priority: 100 }]);
+  });
+
+  it('mover sem levar a cena que chama desfaz só as ligações que quebrariam', () => {
+    const s = makeStore();
+    s.applyEdit([{ op: 'add', path: '/scenes/s1/nodes/@n/then', value: { scene: 's2' } }] as never, { label: 'x' });
+    runCommand(s, moveScenes, { sceneIds: ['s2'], chapter: 'c2', unlink: true });
+    expect(s.getState().doc.scenes.s1).toMatchObject({ nodes: [{ then: 'schedule' }] });
+    expect(s.getState().doc.scenes.s2).toMatchObject({ chapter: 'c2' });
+    expect(s.getState().undoStack).toHaveLength(2);
+  });
+
+  it('apagar a cena leva as traduções dela', () => {
+    const s = makeStore();
+    s.applyEdit([{ op: 'add', path: '/locales/en', value: { 's2/n': 'Hi', 's1/n': 'Stay' } }] as never, { label: 'x' });
+    runCommand(s, deleteScene, { sceneId: 's2' });
+    expect(s.getState().doc.locales.en).toEqual({ 's1/n': 'Stay' });
+    s.undo();
+    expect(s.getState().doc.locales.en).toEqual({ 's1/n': 'Stay', 's2/n': 'Hi' });
   });
 });
 

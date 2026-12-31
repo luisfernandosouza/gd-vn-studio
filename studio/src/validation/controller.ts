@@ -2,6 +2,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { DocumentGuard, DocumentStore, LogicalDocument } from '../document';
 import type { ProjectFs } from '../project-manager/fs';
 import { checkChapterScenes } from './approx';
+import { checkStory } from './story';
 import { validateDocument, type Problem } from './engine';
 import { normalizeRoot } from './files';
 import { checkFontCoverage, fontCheckKey } from './fonts';
@@ -88,7 +89,7 @@ export function createValidationController(options: ValidationOptions): Validati
 
   const compute = (doc: LogicalDocument): Problem[] => {
     if (cache?.doc === doc) return cache.problems;
-    const problems = [...validateDocument(specs!, { doc, root, external }), ...checkChapterScenes(doc), ...fontProblems.problems];
+    const problems = [...validateDocument(specs!, { doc, root, external }), ...checkChapterScenes(doc), ...checkStory(doc), ...fontProblems.problems];
     cache = { doc, problems };
     return problems;
   };

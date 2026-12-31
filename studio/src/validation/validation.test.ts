@@ -52,6 +52,15 @@ describe('validação do documento em memória', () => {
     expect(codes(memory.filter((p) => p.severity === 'warning'))).toEqual(codes(disk.warnings));
   });
 
+  it('problema de agendamento leva ao agendamento da cena, não ao roteiro', async () => {
+    const { fs, doc } = await openDemo();
+    const specs = await loadValidatorSpecs();
+    const [id, scene] = Object.entries(doc.scenes)[0]!;
+    const broken = { ...doc, scenes: { ...doc.scenes, [id]: { ...scene, scheduling: { conditions: [{ variable: 'global.nao_existe', operator: 'equals', value: 1 }] } } } };
+    const problems = validateDocument(specs, { doc: broken as typeof doc, root: ROOT, external: await readExternalFiles(fs, ROOT, doc) });
+    expect(problems.find((p) => p.code === 'R005')?.target).toEqual({ kind: 'scene', sceneId: id, part: 'scheduling' });
+  });
+
   it('cada problema leva ao ponto exato, com títulos e nomes na mensagem', async () => {
     const { fs, doc } = await openDemo();
     const specs = await loadValidatorSpecs();

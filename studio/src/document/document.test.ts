@@ -458,6 +458,38 @@ describe('undo/redo e autosave', () => {
     expect(fs.files.get('/demo/project.json')).toContain('Última');
   });
 
+  it('arquivo mudado por outro programa: não sobrescreve, pergunta e guarda a versão não escolhida', async () => {
+    const { fs, doc, disk } = await demo();
+    const store = createDocumentStore({ fs, root: '/demo', doc, disk, saveDelayMs: 1e9 });
+    const original = fs.files.get('/demo/project.json')!;
+    // só o fim de linha mudou (Git no Windows): não é conflito
+    fs.files.set('/demo/project.json', original.replace(/\n/g, '\r\n'));
+    store.applyEdit([{ op: 'add', path: '/project/title', value: 'Um' }]);
+    await store.flush();
+    expect(store.getState().saveStatus).toBe('saved');
+
+    const outside = original.replace(/"title": "[^"]*"/, '"title": "De fora"');
+    fs.files.set('/demo/project.json', outside);
+    store.applyEdit([{ op: 'add', path: '/project/title', value: 'Dois' }]);
+    await store.flush();
+    expect(fs.files.get('/demo/project.json')).toBe(outside);
+    expect(store.getState()).toMatchObject({ saveStatus: 'error', conflict: { files: [{ rel: 'project.json' }] } });
+
+    const dir = await store.resolveConflict('studio');
+    expect(store.getState()).toMatchObject({ saveStatus: 'saved', conflict: null });
+    expect(fs.files.get('/demo/project.json')).toContain('"Dois"');
+    expect(fs.files.get(`/demo/${dir}/project.json`)).toBe(outside);
+
+    fs.files.set('/demo/project.json', outside);
+    store.applyEdit([{ op: 'add', path: '/project/title', value: 'Três' }]);
+    await store.flush();
+    const kept = await store.resolveConflict('disk');
+    expect(fs.files.get('/demo/project.json')).toBe(outside);
+    expect(fs.files.get(`/demo/${kept}/project.json`)).toContain('"Três"');
+    await store.dispose();
+    expect(fs.files.get('/demo/project.json')).toBe(outside);
+  });
+
   it('gravação que nunca responde vira erro com "Tentar de novo" e o autosave volta sozinho (#282)', async () => {
     const { fs, doc, disk } = await demo();
     const store = createDocumentStore({ fs, root: '/demo', doc, disk, saveTimeoutMs: 5000 });

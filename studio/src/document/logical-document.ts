@@ -296,6 +296,49 @@ export function planSave(doc: LogicalDocument, disk: DiskState): SavePlan {
   return { writes, deletes: [...new Set(deletes)].filter((rel) => !live.has(rel)) };
 }
 
+/** Mesmo conteúdo, sem ligar para formatação nem fim de linha (o Git no Windows troca `\n` por `\r\n`). */
+function sameContent(a: string, b: string): boolean {
+  if (a === b || a.replace(/\r\n/g, '\n') === b.replace(/\r\n/g, '\n')) return true;
+  try {
+    return JSON.stringify(JSON.parse(a)) === JSON.stringify(JSON.parse(b));
+  } catch {
+    return false;
+  }
+}
+
+/** Um arquivo que o lote ia gravar ou apagar e que outro programa mudou desde a última leitura do Studio. */
+export interface ExternalChange {
+  rel: string;
+  /** O que está no disco agora. */
+  text: string;
+}
+
+/**
+ * Compara com o disco os arquivos que o plano vai tocar (Req §8: nada se perde). `ours` guarda textos que o próprio
+ * Studio pode ter gravado numa tentativa que falhou no meio: esses não são mudança de fora.
+ */
+export async function findExternalChanges(fs: ProjectFs, root: string, plan: SavePlan, disk: DiskState, ours: ReadonlyMap<string, ReadonlySet<string>>): Promise<ExternalChange[]> {
+  const found: ExternalChange[] = [];
+  for (const rel of new Set([...plan.writes.keys(), ...plan.deletes])) {
+    const path = joinPath(root, rel);
+    if (!(await fs.exists(path))) continue; // apagado por fora: gravar de novo não perde nada
+    const text = await fs.readText(path);
+    const known = disk.savedTexts.get(rel);
+    const next = plan.writes.get(rel);
+    if ((known !== undefined && sameContent(text, known)) || (next !== undefined && sameContent(text, next))) continue;
+    if ([...(ours.get(rel) ?? [])].some((o) => sameContent(text, o))) continue;
+    found.push({ rel, text });
+  }
+  return found;
+}
+
+/** Guarda cópias em `.vnstudio/conflicts/<quando>/<lado>/`, fora do Git, e devolve a pasta (relativa à raiz). */
+export async function backupConflict(fs: ProjectFs, root: string, side: 'studio' | 'disk', files: Iterable<readonly [string, string]>, at: number): Promise<string> {
+  const dir = `${EDITOR_DIR}/conflicts/${new Date(at).toISOString().replace(/[:.]/g, '-')}/${side}`;
+  for (const [rel, text] of files) await fs.writeText(joinPath(root, dir, rel), text);
+  return dir;
+}
+
 /** Grava o plano: primeiro o diário (o lote inteiro, atômico), depois os arquivos, por fim apaga o diário. */
 export async function commitSave(fs: ProjectFs, root: string, plan: SavePlan, disk: DiskState): Promise<void> {
   if (plan.writes.size === 0 && plan.deletes.length === 0) return;

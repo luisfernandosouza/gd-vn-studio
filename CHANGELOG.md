@@ -4,6 +4,15 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Capítulos e cenas, etapa 1: história que toca inteira
+O formato dos projetos não mudou, e projetos existentes abrem iguais.
+- Capítulo novo já vem depois do anterior, e a primeira cena de um projeto novo não encerra mais o jogo. Apagar um capítulo do meio liga o anterior ao seguinte.
+- **Problemas** avisa o que o jogador nunca veria: capítulo sem caminho, cena que espera um chamado que não existe, abertura que sempre encerra o jogo e capítulo com condição de fim vazia. A maioria se conserta num clique.
+- Mover uma cena ligada a outras mostra o que quebraria e oferece levar todas juntas. Apagar mostra quem é afetado e confirma.
+- **Arquivo mudado por outro programa não é mais sobrescrito**: o Studio pergunta qual versão fica e guarda a outra em `.vnstudio/conflicts/`.
+- "Ir até lá" abre o capítulo ou o agendamento da cena, e a busca de comandos (Ctrl+K) lista os capítulos.
+- Os textos de condição vazia dizem o que acontece em cada lugar.
+
 ### Studio 1.4.0
 Reúne as entradas abaixo, até a da 1.3.0: as três etapas do novo Editor de telas.
 

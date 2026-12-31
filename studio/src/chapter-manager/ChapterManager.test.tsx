@@ -55,7 +55,7 @@ describe('ChapterManager', () => {
     const store = makeStore();
     render(<ChapterManager store={store} />);
     fireEvent.change(screen.getByLabelText('Group name'), { target: { value: 'evening_event' } });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Add group' }).at(-1)!);
+    fireEvent.click(screen.getByRole('button', { name: 'Create scene group' }));
     fireEvent.click(within(row('s2')).getByRole('button', { name: 'Mestre' }));
     fireEvent.click(within(row('s2')).getByLabelText('evening_event'));
     expect(scene(store, 's2').scheduling?.exclusive_groups).toEqual(['evening_event']);
@@ -79,11 +79,51 @@ describe('ChapterManager', () => {
     (doc as unknown as { variables: unknown }).variables = { global: [{ key: 'skill', name: 'Habilidade', type: 'integer', default: 0 }] };
     render(<ChapterManager store={store} />);
     fireEvent.click(within(row('s1')).getByRole('button', { name: 'Chegada' }));
-    fireEvent.click(within(row('s1')).getByRole('button', { name: /Add condition/ }));
+    fireEvent.click(within(row('s1')).getByRole('button', { name: 'Add condition' }));
     expect((scene(store, 's1').scheduling?.conditions as { variable: string }[])[0]?.variable).toBe('global.skill');
     const legend = screen.getByText('The chapter ends when');
-    fireEvent.click(within(legend.closest('fieldset') as HTMLElement).getByRole('button', { name: /Add condition/ }));
+    fireEvent.click(within(legend.closest('fieldset') as HTMLElement).getByRole('button', { name: 'Add condition' }));
     expect(store.getState().doc.chapters.c1).toMatchObject({ completion: { conditions: [{ variable: 'global.skill' }] } });
+  });
+
+  it('condição vazia diz o que acontece em cada lugar, e grupo vazio avisa que vale sempre', () => {
+    const store = makeStore();
+    render(<ChapterManager store={store} initialSceneId="s2" />);
+    expect(screen.getByText('No condition: the chapter ends when its scenes run out.')).toBeVisible();
+    // chegou por "Ir até lá": o agendamento da cena já está aberto
+    expect(within(row('s2')).getByText('No condition: the scene can play when its turn comes.')).toBeVisible();
+    fireEvent.click(within(row('s2')).getByRole('button', { name: 'Add condition group' }));
+    expect(within(row('s2')).getByText(/Empty group: always met/)).toBeVisible();
+  });
+
+  it('apagar cena confirma, diz quem leva a ela e desfaz a ligação num passo só', () => {
+    const store = makeStore();
+    store.applyEdit([{ op: 'add', path: '/scenes/s1/nodes/@n/then', value: { scene: 's2' } }] as never, { label: 'x' });
+    render(<ChapterManager store={store} />);
+    fireEvent.click(within(row('s2')).getByRole('button', { name: 'Delete scene' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete “Mestre”?' });
+    expect(dialog).toHaveTextContent('These scenes lead to it and will go back to scene selection: Chegada.');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(store.getState().doc.scenes.s2).toBeDefined();
+    fireEvent.click(within(row('s2')).getByRole('button', { name: 'Delete scene' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete scene' }));
+    expect(store.getState().doc.scenes.s2).toBeUndefined();
+    expect((store.getState().doc.scenes.s1 as { nodes: { then: unknown }[] }).nodes[0]!.then).toBe('schedule');
+    store.undo();
+    expect((store.getState().doc.scenes.s1 as { nodes: { then: unknown }[] }).nodes[0]!.then).toEqual({ scene: 's2' });
+  });
+
+  it('mover cena chamada por outra pergunta; "juntas" leva as duas', () => {
+    const store = makeStore();
+    store.applyEdit([{ op: 'add', path: '/scenes/s1/nodes/@n/then', value: { scene: 's2' } }] as never, { label: 'x' });
+    render(<ChapterManager store={store} initialSceneId="s2" />);
+    fireEvent.change(within(row('s2')).getByLabelText('Chapter'), { target: { value: 'c2' } });
+    const dialog = screen.getByRole('dialog', { name: 'Move “Mestre”?' });
+    expect(dialog).toHaveTextContent('“Chegada” leads to “Mestre”');
+    expect(scene(store, 's2').chapter).toBe('c1');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Move the 2 scenes together' }));
+    expect([scene(store, 's1').chapter, scene(store, 's2').chapter]).toEqual(['c2', 'c2']);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('apagar capítulo: pede confirmação, avisa e deixa as cenas como globais ou apaga junto (F4.2)', () => {

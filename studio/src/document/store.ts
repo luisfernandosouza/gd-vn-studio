@@ -3,7 +3,7 @@ import type { ProjectFs } from '../project-manager/fs';
 import { t } from '../i18n';
 import { VNError } from './errors';
 import { applyPatch, withTests, type EditSource, type Operation } from './patch';
-import { cloneDiskState, commitSave, planSave, type DiskState, type LogicalDocument } from './logical-document';
+import { backupConflict, cloneDiskState, commitSave, findExternalChanges, planSave, type DiskState, type ExternalChange, type LogicalDocument, type SavePlan } from './logical-document';
 import { getValue, parsePointer } from './pointer';
 import { lab, type Label } from './label';
 
@@ -19,12 +19,19 @@ export interface HistoryEntry {
 
 export type SaveStatus = 'saved' | 'dirty' | 'saving' | 'error';
 
+/** Arquivos que outro programa mudou e que a gravação ia sobrescrever: o autor escolhe qual versão fica. */
+export interface SaveConflict {
+  files: { rel: string; title: string }[];
+}
+
 export interface DocumentState {
   doc: LogicalDocument;
   undoStack: readonly HistoryEntry[];
   redoStack: readonly HistoryEntry[];
   saveStatus: SaveStatus;
   saveError: string | null;
+  /** Preenchido quando a gravação parou para perguntar (`saveStatus` fica `error` até a resposta). */
+  conflict: SaveConflict | null;
   /** Sobe a cada mudança do documento (edição, undo, redo ou recarga). */
   revision: number;
 }
@@ -79,6 +86,11 @@ export interface DocumentStore extends StoreApi<DocumentState> {
   getDocument(pointer?: string, source?: EditSource): unknown;
   /** Grava o que estiver pendente agora e espera terminar. */
   flush(): Promise<void>;
+  /**
+   * Resposta ao `conflict`. `studio` grava a versão do Studio; `disk` desiste do que não foi gravado (quem chama recarrega
+   * o projeto). A versão que perde vai antes para `.vnstudio/conflicts/`; devolve essa pasta.
+   */
+  resolveConflict(keep: 'studio' | 'disk'): Promise<string | null>;
   /** Troca o documento (recarga do disco ou restauração de versão); zera o histórico. */
   replaceDocument(doc: LogicalDocument, disk: DiskState): void;
   /** Grava o que falta e para os timers. */
@@ -103,6 +115,15 @@ function redact(pointer: string, value: unknown): unknown {
   return copy;
 }
 
+/** Título da entidade que mora no arquivo, para o autor reconhecer; sem entidade, o próprio caminho. */
+function titleOfFile(doc: LogicalDocument, disk: DiskState, rel: string): string {
+  const key = [...disk.entityFiles].find(([, file]) => file === rel)?.[0];
+  if (!key) return rel;
+  const [kind = '', id = ''] = key.split('/');
+  const entity = (doc as unknown as Record<string, Record<string, Record<string, unknown>>>)[kind]?.[id];
+  return String(entity?.title ?? entity?.name ?? id);
+}
+
 const STALE = Symbol('stale');
 /** Esquece o que se sabe do disco: o próximo `planSave` regrava todas as seções, entidades e traduções. */
 function forgetDisk(disk: DiskState): void {
@@ -125,6 +146,9 @@ export function createDocumentStore(options: DocumentStoreOptions): DocumentStor
   let disposed = false;
   /** Uma gravação que estourou o tempo terminou depois: o que se sabe do disco não vale mais e tudo é regravado (#282). */
   let needsFullRewrite = false;
+  /** Textos de gravações que falharam no meio: podem estar no disco sem constar em `disk`. */
+  const attempted = new Map<string, Set<string>>();
+  let pendingConflict: { plan: SavePlan; changes: ExternalChange[] } | null = null;
 
   const store = createStore<DocumentState>()(() => ({
     doc: options.doc,
@@ -132,6 +156,7 @@ export function createDocumentStore(options: DocumentStoreOptions): DocumentStor
     redoStack: [],
     saveStatus: 'saved',
     saveError: null,
+    conflict: null,
     revision: 0,
   }));
 
@@ -181,6 +206,7 @@ export function createDocumentStore(options: DocumentStoreOptions): DocumentStor
   /** Grava em laço até alcançar a revisão atual; uma gravação por vez. */
   const save = (): Promise<void> => {
     if (inFlight) return inFlight;
+    if (pendingConflict && store.getState().conflict) return Promise.resolve(); // espera o autor escolher
     // Sem nada pendente o laço abaixo não espera por nada: o `finally` rodaria antes da atribuição, e `inFlight`
     // guardaria para sempre uma gravação já terminada, desligando o autosave até reabrir o projeto.
     if (savedRevision === store.getState().revision) return Promise.resolve();
@@ -195,7 +221,18 @@ export function createDocumentStore(options: DocumentStoreOptions): DocumentStor
           try {
             trial = cloneDiskState(disk);
             if (full) forgetDisk(trial);
-            await withTimeout(commitSave(fs, root, planSave(doc, trial), trial));
+            const plan = planSave(doc, trial);
+            // numa regravação completa não se sabe o que estava no disco: não há com o que comparar
+            const changes = full ? [] : await withTimeout(findExternalChanges(fs, root, plan, disk, attempted));
+            if (changes.length > 0) {
+              pendingConflict = { plan, changes };
+              const files = changes.map(({ rel }) => ({ rel, title: titleOfFile(doc, disk, rel) }));
+              store.setState({ saveStatus: 'error', saveError: t('studio/conflict/status'), conflict: { files } });
+              return;
+            }
+            for (const [rel, text] of plan.writes) (attempted.get(rel) ?? attempted.set(rel, new Set()).get(rel)!).add(text);
+            await withTimeout(commitSave(fs, root, plan, trial));
+            attempted.clear();
           } catch (e) {
             // A volta falhou: a regravação completa continua pendente para a próxima tentativa.
             needsFullRewrite ||= full;
@@ -206,7 +243,8 @@ export function createDocumentStore(options: DocumentStoreOptions): DocumentStor
           disk = trial;
           // Uma gravação abandonada terminou durante esta: mais uma volta, regravando tudo.
           savedRevision = needsFullRewrite ? -1 : revision;
-          store.setState({ saveStatus: savedRevision === store.getState().revision ? 'saved' : 'dirty', saveError: null });
+          pendingConflict = null;
+          store.setState({ saveStatus: savedRevision === store.getState().revision ? 'saved' : 'dirty', saveError: null, conflict: null });
         }
       } finally {
         inFlight = null;
@@ -289,9 +327,26 @@ export function createDocumentStore(options: DocumentStoreOptions): DocumentStor
       await save();
       if (inFlight) await inFlight;
     },
+    async resolveConflict(keep: 'studio' | 'disk') {
+      const current = pendingConflict;
+      if (!current) return null;
+      const lost: Iterable<readonly [string, string]> = keep === 'studio' ? current.changes.map((c) => [c.rel, c.text] as const) : planSave(store.getState().doc, cloneDiskState(disk)).writes;
+      const dir = await backupConflict(fs, root, keep === 'studio' ? 'disk' : 'studio', lost, now());
+      pendingConflict = null;
+      if (keep === 'disk') {
+        savedRevision = store.getState().revision;
+        store.setState({ saveStatus: 'saved', saveError: null, conflict: null });
+        return dir;
+      }
+      for (const c of current.changes) disk.savedTexts.set(c.rel, c.text);
+      store.setState({ saveStatus: 'dirty', saveError: null, conflict: null });
+      await save();
+      return dir;
+    },
     replaceDocument(doc: LogicalDocument, nextDisk: DiskState) {
       disk = nextDisk;
-      store.setState((s) => ({ doc, undoStack: [], redoStack: [], revision: s.revision + 1, saveStatus: 'saved', saveError: null }));
+      pendingConflict = null;
+      store.setState((s) => ({ doc, undoStack: [], redoStack: [], revision: s.revision + 1, saveStatus: 'saved', saveError: null, conflict: null }));
       savedRevision = store.getState().revision;
     },
     async dispose() {
@@ -300,6 +355,8 @@ export function createDocumentStore(options: DocumentStoreOptions): DocumentStor
         timer = null;
       }
       await save();
+      // fechou sem responder: a versão do disco fica, e a do Studio não some
+      if (pendingConflict) await backupConflict(fs, root, 'studio', planSave(store.getState().doc, cloneDiskState(disk)).writes, now()).catch(() => undefined);
       disposed = true;
     },
   } satisfies Omit<DocumentStore, keyof StoreApi<DocumentState>>);
