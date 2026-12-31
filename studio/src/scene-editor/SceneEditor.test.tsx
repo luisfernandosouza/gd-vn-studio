@@ -246,7 +246,7 @@ describe('SceneEditor', () => {
     render(<SceneEditor store={store} />);
     fireEvent.click(screen.getByRole('button', { name: 'New scene' }));
     expect(Object.keys(store.getState().doc.scenes)).toHaveLength(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Praia' }));
+    fireEvent.click(screen.getByRole('treeitem', { name: /^Praia/ }));
     act(() => fireEvent.click(screen.getByRole('tab', { name: 'Graph' })));
     expect(document.querySelectorAll('.se-card')).toHaveLength(3);
   });
@@ -671,12 +671,12 @@ describe('coluna de cenas por capítulo (F3.11, #303)', () => {
 
   it('agrupa por capítulo, com as cenas globais à parte, e a busca filtra', () => {
     setup();
-    const names = [...document.querySelectorAll('.se-scene-list section')].map((s) => `${s.getAttribute('aria-label')}: ${[...s.querySelectorAll('li')].map((li) => li.textContent?.replace('⋯', '')).join(',')}`);
-    expect(names).toEqual(['Capítulo um: Praia', 'Capítulo dois: Cais', 'Scenes with no chapter: Menu']);
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search scenes' }), { target: { value: 'CAIS' } });
-    expect(document.querySelectorAll('.se-scene-list li')).toHaveLength(1);
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search scenes' }), { target: { value: 'zzz' } });
-    expect(screen.getByText('No scene matches.')).toBeVisible();
+    const names = () => screen.queryAllByRole('treeitem').map((r) => `${r.getAttribute('aria-level')} ${r.querySelector('.st-name')?.textContent}`);
+    expect(names()).toEqual(['1 Capítulo um', '2 Praia', '1 Capítulo dois', '2 Cais', '1 Scenes with no chapter', '2 Menu']);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search chapters and scenes' }), { target: { value: 'CAIS' } });
+    expect(names()).toEqual(['1 Capítulo dois', '2 Cais']);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search chapters and scenes' }), { target: { value: 'zzz' } });
+    expect(screen.getByText('Nothing matches the search.')).toBeVisible();
   });
 
   it('renomeia pelo menu: Enter grava, Esc cancela', () => {
@@ -696,7 +696,7 @@ describe('coluna de cenas por capítulo (F3.11, #303)', () => {
     act('Praia', 'Duplicate');
     const copy = scenesOf(store).find((s) => s.title === 'Praia (copy)');
     expect(copy).toMatchObject({ chapter: 'c1' });
-    expect(document.querySelector(`.se-scene-list li[data-scene="${copy!.id}"] button[aria-current="true"]`)).not.toBeNull();
+    expect(document.querySelector(`[data-row="s:${copy!.id}"]`)).toHaveAttribute('aria-selected', 'true');
     store.undo();
     expect(scenesOf(store)).toHaveLength(3);
   });
@@ -705,9 +705,11 @@ describe('coluna de cenas por capítulo (F3.11, #303)', () => {
 
   it('move entre capítulos e para global; apagar confirma e diz quem leva à cena', () => {
     const store = setup();
-    act('Praia', /Move to chapter: Capítulo dois/);
+    act('Praia', 'Move to…');
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Move “Praia” to…' })).getByRole('button', { name: 'Capítulo dois' }));
     expect(scenesOf(store).find((s) => s.id === 's1')?.chapter).toBe('c2');
-    act('Praia', 'Leave without a chapter');
+    act('Praia', 'Move to…');
+    fireEvent.click(screen.getByRole('button', { name: 'Leave without a chapter' }));
     expect(scenesOf(store).find((s) => s.id === 's1')?.chapter).toBeNull();
     act('Cais', 'Delete');
     confirmDelete();

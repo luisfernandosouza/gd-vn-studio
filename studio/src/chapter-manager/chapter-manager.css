@@ -1,10 +1,19 @@
-.chapter-manager { display: grid; grid-template-columns: 14rem 1fr; gap: 1rem; text-align: left; }
-.cm-chapters ul, .cm-scenes, .cm-next, .cm-groups { list-style: none; padding: 0; margin: 0 0 .5rem; }
-.cm-chapters button[aria-current='true'] { font-weight: 700; }
+.chapter-manager { display: grid; grid-template-columns: 17rem minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 1rem; height: 100%; text-align: left; }
+.cm-chapters { min-height: 0; }
+.cm-main { min-height: 0; overflow: auto; padding: 0 4px 1rem; }
+.cm-scenes, .cm-next, .cm-groups { list-style: none; padding: 0; margin: 0 0 .5rem; }
+.cm-head .cm-field { max-width: 30rem; }
+.cm-summary { margin: .25rem 0 .5rem; }
+.cm-chapter { margin-top: 1rem; padding: .5rem .75rem; border: 1px solid #8884; border-radius: 6px; }
+.cm-chapter > summary, .cm-numbers > summary { cursor: pointer; font-weight: 600; }
+.cm-error { position: sticky; top: 0; z-index: 5; background: var(--bg); }
+.cm-delete-chapter, .cm-confirm { margin-top: 1rem; }
+.cm-advanced :is(input[type='number'], select), .cm-chapter > .cm-field { max-width: 24rem; }
 .cm-toolbar { display: flex; gap: .5rem; margin-bottom: .5rem; }
 .cm-field { display: flex; flex-direction: column; gap: .15rem; margin-bottom: .5rem; font-size: .9em; }
 .cm-row { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
-.cm-title { font-weight: 600; }
+.cm-title { min-width: 12rem; font-weight: 600; text-align: left; }
+.cm-row label { display: inline-flex; align-items: center; gap: 6px; }
 .cm-scenes > li { border-bottom: 1px solid #8884; padding: .4rem 0; }
 .cm-advanced { margin: .5rem 0 .5rem 1rem; }
 .cm-note { font-size: .85em; opacity: .75; }

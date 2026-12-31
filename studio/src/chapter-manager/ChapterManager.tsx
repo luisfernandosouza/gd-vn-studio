@@ -10,16 +10,18 @@ import { ConditionsEditor } from '../scene-editor/LogicEditor';
 import { buildCatalog, entitySysVars } from '../scene-editor/logic';
 import type { Json } from '../scene-editor/nodes';
 import { ErrorNotice } from '../story/ErrorNotice';
-import { SceneNameInput } from '../story/SceneNameInput';
+import { ChapterSummary } from '../story/ChapterSummary';
+import { SceneNameInput, TitleInput } from '../story/NameInput';
 import { rememberSelection, storySelection } from '../story/selection';
 import { orderedChapters, orderedScenes, type SceneEntry } from '../story/structure';
+import { StoryTree } from '../story/StoryTree';
 import { openInEditor, useSceneMenu } from '../story/use-scene-menu';
 import { ContextMenu, Menu } from '../ui';
 import {
   addChapterGroup,
+  groupIdFor,
   applyPreset,
   chaptersPointingTo,
-  createChapter,
   deleteChapter,
   removeChapterGroup,
   scenesOfChapter,
@@ -54,6 +56,12 @@ export function ChapterManager({ store, initialChapterId, initialSceneId }: { st
   /** Cena em que o autor está nas duas abas; aqui só fica marcada. */
   const [here, setHere] = useState<string | undefined>(() => initialSceneId ?? (initialChapterId ? undefined : storySelection(store).sceneId));
   const [error, setError] = useState<FriendlyError | null>(null);
+  // quem veio de "Ir até lá" para o capítulo veio por causa das regras dele
+  const [rulesOpen, setRulesOpen] = useState(() => (initialChapterId !== undefined && !initialSceneId) || storySelection(store).rulesOpen === true);
+  const showRules = (open: boolean): void => {
+    setRulesOpen(open);
+    rememberSelection(store, { rulesOpen: open });
+  };
   const current = chosen === GLOBAL ? GLOBAL : chosen && doc.chapters[chosen] ? chosen : chapters[0]?.id;
   const chapter = current && current !== GLOBAL ? (doc.chapters[current] as Json | undefined) : undefined;
   const chapterScenes = scenes.filter((s) => s.chapter === (current === GLOBAL ? null : (current ?? null)));
@@ -83,12 +91,6 @@ export function ChapterManager({ store, initialChapterId, initialSceneId }: { st
   const set = (path: string, value: unknown, coalesce = false): void =>
     safe(() => current && runSceneCommand(store, setChapterField, { chapterId: current, path, value }, coalesce ? `${current}${path}` : undefined));
 
-  const newChapter = (): void =>
-    safe(() => {
-      const id = uuidv7();
-      runSceneCommand(store, createChapter, { id, title: t('studio/chapters/default_title') });
-      setChosen(id);
-    });
   const newScene = (): void =>
     safe(() => {
       const id = uuidv7();
@@ -108,34 +110,66 @@ export function ChapterManager({ store, initialChapterId, initialSceneId }: { st
       aria-label={t('studio/chapters/title')}
     >
       <aside className="cm-chapters">
-        <h2>{t('studio/chapters/chapters')}</h2>
-        {chapters.length === 0 && <p>{t('studio/chapters/empty')}</p>}
-        <ul>
-          {chapters.map((c) => (
-            <li key={c.id}>
-              <button type="button" aria-current={c.id === current} onClick={() => { setChosen(c.id); setOpenScene(null); }}>
-                {c.title}
-              </button>
-            </li>
-          ))}
-          <li>
-            <button type="button" aria-current={current === GLOBAL} onClick={() => { setChosen(GLOBAL); setOpenScene(null); }}>
-              {t('studio/chapters/global')}
-            </button>
-          </li>
-        </ul>
-        <button type="button" onClick={newChapter}>{t('studio/chapters/new_chapter')}</button>
+        <StoryTree
+          store={store}
+          here="chapters"
+          sceneId={here}
+          chapterId={current === GLOBAL ? null : current}
+          onScene={(id) => {
+            setChosen(((store.getState().doc.scenes[id] as Json).chapter as string | null) ?? GLOBAL);
+            setOpenScene(id);
+            pickScene(id);
+          }}
+          onChapter={(id) => {
+            setChosen(id ?? GLOBAL);
+            setOpenScene(null);
+            setHere(undefined);
+          }}
+          run={safe}
+        />
       </aside>
       <div className="cm-main">
         {error && <ErrorNotice error={error} onClose={() => setError(null)} className="cm-error" />}
         {menu.dialog}
-        {chapter && current && (
-          <fieldset className="cm-chapter">
-            <legend>{titleOf(chapter)}</legend>
+        <header className="cm-head">
+          {chapter && current ? (
             <label className="cm-field">
               {t('studio/chapters/f_title')}
-              <input value={String(chapter.title ?? '')} onChange={(e) => set('/title', e.target.value, true)} />
+              <TitleInput key={current} value={String(chapter.title ?? '')} onWrite={(v) => set('/title', v, true)} />
             </label>
+          ) : (
+            <h2>{t('studio/chapters/global')}</h2>
+          )}
+          <p className="cm-summary">{chapter && current ? <ChapterSummary doc={doc} chapterId={current} /> : t('studio/chapters/global_help')}</p>
+        </header>
+        <h3>{t('studio/chapters/scenes')}</h3>
+        {chapterScenes.length === 0 && <p className="cm-note">{t('studio/chapters/no_scenes')}</p>}
+        <ul className="cm-scenes">
+          {chapterScenes.map((s) => (
+            <SceneRow
+              key={s.id}
+              entry={s}
+              scene={doc.scenes[s.id] as Json}
+              here={here === s.id}
+              open={openScene === s.id}
+              toggle={() => {
+                setOpenScene(openScene === s.id ? null : s.id);
+                pickScene(s.id);
+              }}
+              renaming={renaming === s.id}
+              doneRenaming={() => setRenaming(null)}
+              chapters={chapters}
+              groups={groups}
+              safe={safe}
+              menu={menu}
+              store={store}
+            />
+          ))}
+        </ul>
+        <button type="button" onClick={newScene}>{t('studio/chapters/scene_new')}</button>
+        {chapter && current && (
+          <details className="cm-chapter" open={rulesOpen} onToggle={(e) => showRules(e.currentTarget.open)}>
+            <summary>{t('studio/chapters/rules')}</summary>
             <label className="cm-field">
               {t('studio/chapters/entry')}
               <select value={String(chapter.entry_scene ?? '')} onChange={(e) => set('/entry_scene', e.target.value || undefined)}>
@@ -217,44 +251,22 @@ export function ChapterManager({ store, initialChapterId, initialSceneId }: { st
             <GroupList
               groups={groups}
               members={(id) => chapterScenes.filter((s) => ((doc.scenes[s.id] as Json).scheduling as Scheduling | undefined)?.exclusive_groups?.includes(id))}
-              onAdd={(id) => safe(() => runSceneCommand(store, addChapterGroup, { chapterId: current, id }))}
+              onAdd={(name) => safe(() => runSceneCommand(store, addChapterGroup, { chapterId: current, id: groupIdFor(doc, current, name), description: name }))}
               onRemove={(id) => safe(() => runSceneCommand(store, removeChapterGroup, { chapterId: current, id }))}
             />
-            <DeleteChapter
-              key={current}
-              title={titleOf(chapter)}
-              sceneCount={scenesOfChapter(doc, current).length}
-              pointedBy={chaptersPointingTo(doc, current).length}
-              last={chapters.length <= 1}
-              onDelete={(mode) => safe(() => runSceneCommand(store, deleteChapter, { chapterId: current, scenes: mode }))}
-            />
-          </fieldset>
+          </details>
+        )}
+        {chapter && current && (
+          <DeleteChapter
+            key={current}
+            title={titleOf(chapter)}
+            sceneCount={scenesOfChapter(doc, current).length}
+            pointedBy={chaptersPointingTo(doc, current).length}
+            last={chapters.length <= 1}
+            onDelete={(mode) => safe(() => runSceneCommand(store, deleteChapter, { chapterId: current, scenes: mode }))}
+          />
         )}
 
-        <h3>{t('studio/chapters/scenes')}</h3>
-        <ul className="cm-scenes">
-          {chapterScenes.map((s) => (
-            <SceneRow
-              key={s.id}
-              entry={s}
-              scene={doc.scenes[s.id] as Json}
-              here={here === s.id}
-              open={openScene === s.id}
-              toggle={() => {
-                setOpenScene(openScene === s.id ? null : s.id);
-                pickScene(s.id);
-              }}
-              renaming={renaming === s.id}
-              doneRenaming={() => setRenaming(null)}
-              chapters={chapters}
-              groups={groups}
-              safe={safe}
-              menu={menu}
-              store={store}
-            />
-          ))}
-        </ul>
-        <button type="button" onClick={newScene}>{t('studio/chapters/scene_new')}</button>
       </div>
     </section>
   );
@@ -280,7 +292,7 @@ function GroupList({ groups, members, onAdd, onRemove }: { groups: { id: string;
       <ul className="cm-groups">
         {groups.map((g) => (
           <li key={g.id} data-group={g.id}>
-            <strong>{g.id}</strong>: {members(g.id).map((s) => s.title).join(', ')}
+            <strong title={g.id}>{g.description || g.id}</strong> <span>({members(g.id).map((s) => s.title).join(', ') || t('studio/chapters/group_empty')})</span> 
             <button type="button" onClick={() => onRemove(g.id)}>{t('studio/chapters/remove')}</button>
           </li>
         ))}
@@ -296,12 +308,14 @@ function GroupList({ groups, members, onAdd, onRemove }: { groups: { id: string;
   );
 }
 
-function SceneRow({ entry, scene, here, open, toggle, renaming, doneRenaming, chapters, groups, safe, store, menu }: { entry: SceneEntry; scene: Json; here: boolean; open: boolean; toggle: () => void; renaming: boolean; doneRenaming: () => void; chapters: Entity[]; groups: { id: string }[]; safe: (fn: () => void) => void; store: DocumentStore; menu: ReturnType<typeof useSceneMenu> }) {
+function SceneRow({ entry, scene, here, open, toggle, renaming, doneRenaming, chapters, groups, safe, store, menu }: { entry: SceneEntry; scene: Json; here: boolean; open: boolean; toggle: () => void; renaming: boolean; doneRenaming: () => void; chapters: Entity[]; groups: { id: string; description?: string }[]; safe: (fn: () => void) => void; store: DocumentStore; menu: ReturnType<typeof useSceneMenu> }) {
   const t = useT();
   const id = String(scene.id);
   const sched = scene.scheduling as Scheduling | undefined;
   const r = resolveScheduling(sched);
   const preset = detectPreset(sched);
+  // já aberto quando nenhuma predefinição descreve a cena; depois disso, só o autor abre e fecha
+  const [numbersOpen] = useState(preset === null);
   const run = <A,>(cmd: Parameters<typeof runSceneCommand<A>>[1], args: A, coalesce?: string): void => safe(() => runSceneCommand(store, cmd, args, coalesce));
   const field = (f: keyof Scheduling, value: unknown, coalesce = false): void => run(setSchedulingField, { sceneId: id, field: f, value }, coalesce ? `${id}/${f}` : undefined);
   const inGroup = new Set(sched?.exclusive_groups ?? []);
@@ -330,7 +344,34 @@ function SceneRow({ entry, scene, here, open, toggle, renaming, doneRenaming, ch
         <Menu label="⋯" ariaLabel={t('studio/scenes/actions', { title: entry.title })} items={menu.itemsFor(entry)} align="end" />
       </ContextMenu>
       {open && (
-        <details open className="cm-advanced">
+        <div className="cm-advanced">
+          <LogicScope store={store} sceneId={id} withoutSceneVars>
+            <fieldset className="cm-logic">
+              <legend>{t('studio/chapters/conditions')}</legend>
+              <ConditionsEditor emptyText={t('studio/logic/empty_schedule')} value={sched?.conditions} onChange={(v, typing) => field('conditions', emptyToUndefined(v), typing)} />
+            </fieldset>
+          </LogicScope>
+          {groups.length > 0 && (
+            <fieldset>
+              <legend>{t('studio/chapters/groups')}</legend>
+              {groups.map((g) => (
+                <label key={g.id}>
+                  <input type="checkbox" checked={inGroup.has(g.id)} onChange={(e) => run(setSceneGroup, { sceneId: id, group: g.id, member: e.target.checked })} />
+                  {g.description || g.id}
+                </label>
+              ))}
+            </fieldset>
+          )}
+          <label className="cm-field">
+            {t('studio/chapters/chapter')}
+            <select value={String(scene.chapter ?? GLOBAL)} onChange={(e) => menu.move(id, e.target.value === GLOBAL ? null : e.target.value)}>
+              <option value={GLOBAL}>{t('studio/chapters/global')}</option>
+              {chapters.map((c) => (
+                <option key={c.id} value={c.id}>{c.title}</option>
+              ))}
+            </select>
+          </label>
+          <details className="cm-numbers" open={numbersOpen}>
           <summary>{t('studio/chapters/advanced')}</summary>
           <label className="cm-field">
             {t('studio/chapters/mode')}
@@ -375,33 +416,8 @@ function SceneRow({ entry, scene, here, open, toggle, renaming, doneRenaming, ch
             {t('studio/chapters/order')}
             <input type="number" value={sched?.order ?? ''} onChange={(e) => field('order', e.target.value === '' ? undefined : clampInt(e.target.value, -1e9, 1e9, 0), true)} />
           </label>
-          <LogicScope store={store} sceneId={id} withoutSceneVars>
-            <fieldset className="cm-logic">
-              <legend>{t('studio/chapters/conditions')}</legend>
-              <ConditionsEditor emptyText={t('studio/logic/empty_schedule')} value={sched?.conditions} onChange={(v, typing) => field('conditions', emptyToUndefined(v), typing)} />
-            </fieldset>
-          </LogicScope>
-          {groups.length > 0 && (
-            <fieldset>
-              <legend>{t('studio/chapters/groups')}</legend>
-              {groups.map((g) => (
-                <label key={g.id}>
-                  <input type="checkbox" checked={inGroup.has(g.id)} onChange={(e) => run(setSceneGroup, { sceneId: id, group: g.id, member: e.target.checked })} />
-                  {g.id}
-                </label>
-              ))}
-            </fieldset>
-          )}
-          <label className="cm-field">
-            {t('studio/chapters/chapter')}
-            <select value={String(scene.chapter ?? GLOBAL)} onChange={(e) => menu.move(id, e.target.value === GLOBAL ? null : e.target.value)}>
-              <option value={GLOBAL}>{t('studio/chapters/global')}</option>
-              {chapters.map((c) => (
-                <option key={c.id} value={c.id}>{c.title}</option>
-              ))}
-            </select>
-          </label>
-        </details>
+          </details>
+        </div>
       )}
     </li>
   );

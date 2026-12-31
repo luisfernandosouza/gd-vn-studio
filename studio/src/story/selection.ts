@@ -6,6 +6,10 @@ export interface StorySelection {
   nodeId?: string | null;
   /** Capítulo à vista em Capítulos e cenas; `null` = cenas sem capítulo. */
   chapterId?: string | null;
+  /** Capítulos recolhidos na árvore. */
+  closed?: ReadonlySet<string>;
+  /** "Regras do capítulo" abertas. */
+  rulesOpen?: boolean;
 }
 
 const byStore = new WeakMap<DocumentStore, StorySelection>();

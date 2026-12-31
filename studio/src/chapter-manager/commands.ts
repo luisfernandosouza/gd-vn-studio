@@ -4,7 +4,8 @@ import type { Json } from '../scene-editor/nodes';
 import { PRESETS, type PresetId, type Scheduling } from './model';
 import { fieldLab, lab } from '../document/label';
 import { linksBrokenByMove, linksTo, localeOps, sceneTitle, unlinkOps } from '../story/links';
-import { orderedChapterIds } from '../story/structure';
+import { applyPatch, withTests } from '../document/patch';
+import { compareScenes, orderedChapterIds } from '../story/structure';
 
 /**
  * Comandos do gerenciador de capítulos e cenas (M6-04). Como os do editor de cenas, devolvem JSON Patch
@@ -196,6 +197,97 @@ export const moveScenes: Command<MoveScenesArgs> = {
   ],
 };
 
+const byId = (doc: LogicalDocument, ids: string[]): Json[] => ids.map((id) => doc.scenes[id] as Json);
+const inOrder = (scenes: Json[]): boolean => scenes.every((s, i) => i === 0 || compareScenes(scenes[i - 1] as Json, s) < 0);
+const orderOf = (s: Json | undefined): number | undefined => (s?.scheduling as Scheduling | undefined)?.order;
+const withOrder = (s: Json, order: number): Json => ({ ...s, scheduling: { ...(s.scheduling as Json | undefined), order } });
+
+/**
+ * Operações para as cenas ficarem nesta ordem mexendo no menor número delas: só a que mudou de lugar, quando cabe um
+ * número entre as vizinhas; senão, as que vêm até ela (as seguintes já ficam por último, pela criação).
+ */
+function orderOps(doc: LogicalDocument, ids: string[], movedId: string): Operation[] {
+  const scenes = byId(doc, ids);
+  if (inOrder(scenes)) return [];
+  const at = ids.indexOf(movedId);
+  const set = (s: Json, order: number): Operation[] => (s.scheduling === undefined ? [{ op: 'add', path: `/scenes/${String(s.id)}/scheduling`, value: { order } }] : setKey(`/scenes/${String(s.id)}/scheduling`, s.scheduling, 'order', order));
+  const before = at === 0 ? undefined : orderOf(scenes[at - 1]);
+  const after = orderOf(scenes[at + 1]);
+  if (at === 0 || before !== undefined) {
+    const low = before ?? (after ?? 20) - 20;
+    const guess = after === undefined ? low + 10 : Math.floor((low + after) / 2);
+    const tried = scenes.map((s, i) => (i === at ? withOrder(s, guess) : s));
+    if (inOrder(tried)) return set(scenes[at] as Json, guess);
+  }
+  let last = ids.length - 1;
+  while (last > at && orderOf(scenes[last]) === undefined && inOrder(scenes.slice(last))) last--;
+  return scenes.slice(0, last + 1).flatMap((s, i) => (orderOf(s) === (i + 1) * 10 ? [] : set(s, (i + 1) * 10)));
+}
+
+export interface PlaceSceneArgs {
+  sceneId: string;
+  chapter: string | null;
+  /** Fica antes desta cena; `null` = no fim do capítulo. */
+  beforeId: string | null;
+  /** Só muda a ordem dentro do capítulo (para o nome no histórico). */
+  sameChapter?: boolean;
+}
+
+/** Põe a cena num ponto da ordem de um capítulo (`scheduling.order`, o desempate do agendador), num passo de desfazer. */
+export const placeScene: Command<PlaceSceneArgs> = {
+  id: 'scene.place',
+  label: ({ sameChapter }) => lab(sameChapter ? 'scene_order' : 'move_scene'),
+  build(doc, { sceneId, chapter, beforeId }) {
+    const move = moveOps(doc, sceneId, chapter);
+    const next = move.length > 0 ? applyPatch(doc, withTests(doc, move)).doc : doc;
+    const ids = (Object.values(next.scenes) as Json[])
+      .filter((s) => ((s.chapter as string | null | undefined) ?? null) === chapter && s.id !== sceneId)
+      .sort(compareScenes)
+      .map((s) => String(s.id));
+    const at = beforeId === null ? -1 : ids.indexOf(beforeId);
+    ids.splice(at < 0 ? ids.length : at, 0, sceneId);
+    return [...move, ...orderOps(next, ids, sceneId)];
+  },
+};
+
+const plainNext = (doc: LogicalDocument, id: string): string[] | null => {
+  const next = ((doc.chapters[id] as Json).next ?? []) as { chapter: string; conditions?: Json[] }[];
+  return next.some((n) => (n.conditions ?? []).length > 0) ? null : next.map((n) => n.chapter);
+};
+
+/** A história é uma sequência simples: começa no primeiro capítulo da lista e cada um segue para o de baixo, sem condição. */
+export function linearStory(doc: LogicalDocument): boolean {
+  const ids = orderedChapterIds(doc);
+  // um "fim do jogo" escolhido pelo autor fica preso ao capítulo dele: mudar a ordem poria o fim no meio
+  const endsHere = (id: string): boolean => ((doc.chapters[id] as Json).completion as Json | undefined)?.on_exhausted === 'end_game';
+  return (doc.project as Json).start_chapter === ids[0] && ids.every((id, i) => plainNext(doc, id)?.join() === (ids[i + 1] ?? '') && !endsHere(id));
+}
+
+/**
+ * Muda o lugar do capítulo na lista. Se a história é uma sequência simples (`linearStory`), o que toca acompanha a lista:
+ * capítulo inicial e `next` são refeitos. Senão, só a ordem da lista muda, porque as ligações são escolhas do autor.
+ */
+export const moveChapter: Command<{ chapterId: string; toIndex: number }> = {
+  id: 'chapter.move',
+  label: lab('chapter_move'),
+  build(doc, { chapterId, toIndex }) {
+    chapterOf(doc, chapterId);
+    const ids = orderedChapterIds(doc);
+    const rest = ids.filter((id) => id !== chapterId);
+    const order = [...rest.slice(0, toIndex), chapterId, ...rest.slice(toIndex)];
+    if (order.join() === ids.join()) return [];
+    const ops: Operation[] = [{ op: (doc.project as Json).chapters === undefined ? 'add' : 'replace', path: '/project/chapters', value: order }];
+    if (!linearStory(doc)) return ops;
+    if (order[0] !== ids[0]) ops.push({ op: 'replace', path: '/project/start_chapter', value: order[0] });
+    order.forEach((id, i) => {
+      const to = order[i + 1];
+      if (plainNext(doc, id)?.join() === (to ?? '')) return;
+      ops.push(...setKey(`/chapters/${id}`, doc.chapters[id], 'next', to ? [{ chapter: to, priority: 100 }] : undefined));
+    });
+    return ops;
+  },
+};
+
 export interface DuplicateSceneArgs {
   sceneId: string;
   /** Id da cópia. */
@@ -343,6 +435,15 @@ export interface ChapterGroupArgs {
   chapterId: string;
   id: string;
   description?: string;
+}
+
+/** Id de grupo a partir do nome que o autor escreveu ("Evento da noite" → `evento_da_noite`), sem repetir outro (R015). */
+export function groupIdFor(doc: LogicalDocument, chapterId: string, name: string): string {
+  const taken = new Set([...(((doc.project as Json).exclusive_groups ?? []) as { id: string }[]), ...(((doc.chapters[chapterId] as Json | undefined)?.exclusive_groups ?? []) as { id: string }[])].map((g) => g.id));
+  const slug = name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^[^a-z]+|_+$/g, '').slice(0, 56) || 'grupo';
+  let id = slug;
+  for (let n = 2; taken.has(id); n++) id = `${slug}_${n}`;
+  return id;
 }
 
 /** Cria um grupo de exclusividade do capítulo (Data Model §7). O id é único no capítulo e no projeto (R015). */

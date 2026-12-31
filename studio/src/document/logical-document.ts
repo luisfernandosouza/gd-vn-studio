@@ -346,6 +346,9 @@ export async function commitSave(fs: ProjectFs, root: string, plan: SavePlan, di
   await fs.writeText(joinPath(root, JOURNAL), journal);
   for (const [rel, text] of plan.writes) await fs.writeText(joinPath(root, rel), text);
   for (const rel of plan.deletes) await fs.removeFile(joinPath(root, rel));
+  // apagar ou mover a última cena de `scenes/ch01/` não deixa a pasta vazia para trás (a `scenes/` fica)
+  const dirs = new Set(plan.deletes.map((rel) => rel.slice(0, rel.lastIndexOf('/'))).filter((dir) => dir.startsWith('scenes/')));
+  for (const dir of dirs) await fs.removeEmptyDir?.(joinPath(root, dir)).catch(() => undefined);
   await fs.removeFile(joinPath(root, JOURNAL));
   for (const [rel, text] of plan.writes) disk.savedTexts.set(rel, text);
   for (const rel of plan.deletes) disk.savedTexts.delete(rel);
