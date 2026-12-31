@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDocumentStore, type LogicalDocument } from '../document';
+import { createDocumentStore, type Command, type LogicalDocument } from '../document';
 import { MemoryFs } from '../project-manager/memory-fs';
 import { checkStory, storyFixes } from './story';
 
@@ -19,7 +19,7 @@ function fixFirst(doc: LogicalDocument): LogicalDocument {
   const disk = { entityFiles: new Map(), savedRefs: new Map(), savedTexts: new Map(), localeFiles: new Map(), localeFileList: new Map() };
   const store = createDocumentStore({ fs: new MemoryFs(), root: '/p', doc, disk, saveDelayMs: 1e9 });
   const [fix] = storyFixes(checkStory(doc)[0]!, doc);
-  store.run(fix!.command, fix!.args as never);
+  store.run(fix!.command as unknown as Command<unknown>, fix!.args);
   return store.getState().doc;
 }
 
