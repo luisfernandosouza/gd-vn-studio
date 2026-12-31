@@ -4,6 +4,9 @@ Cada componente tem SemVer próprio e uma tag com prefixo (spec 09 §1). Este ar
 
 ## Próxima
 
+### Studio 1.5.0
+Reúne as entradas abaixo, até a da 1.4.0: o Editor de cenas e Capítulos e cenas revistos em cinco etapas. O formato dos projetos não mudou.
+
 ### Capítulos e cenas, etapa 5: escrever, arrastar e testar
 - **"Testar desta cena" num clique**: o Studio grava, abre o Preview e começa. O jogo aparece inteiro, e cada painel de baixo lembra a sua altura.
 - **Falas compactas**: uma fala curta ocupa uma linha, e o campo cresce com o texto. O inspetor recolhe.
