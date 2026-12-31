@@ -109,7 +109,7 @@ export interface SetSchedulingArgs {
 /** Edita um campo de `scheduling` (painel "Avançado"). */
 export const setSchedulingField: Command<SetSchedulingArgs> = {
   id: 'scene.scheduling.set',
-  label: ({ field }) => lab('schedule_field', { field }),
+  label: ({ field }) => lab('schedule_field', { field: { key: `studio/chapters/${field === 'exclusive_groups' ? 'groups' : field}` } }),
   build(doc, { sceneId, field, value }) {
     const scene = sceneOf(doc, sceneId);
     if (!has(scene, 'scheduling')) {
@@ -131,7 +131,7 @@ export interface ApplyPresetArgs {
  */
 export const applyPreset: Command<ApplyPresetArgs> = {
   id: 'scene.scheduling.preset',
-  label: ({ preset }) => lab('schedule_preset', { preset }),
+  label: ({ preset }) => lab('schedule_preset', { preset: { key: `studio/chapters/preset_${preset}` } }),
   build(doc, { sceneId, preset }) {
     const scene = sceneOf(doc, sceneId);
     const base = `/scenes/${sceneId}/scheduling`;

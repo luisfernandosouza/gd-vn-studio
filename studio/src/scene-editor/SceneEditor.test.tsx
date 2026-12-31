@@ -5,12 +5,13 @@ import { resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { nodeHandles } from './graph';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { useI18n } from '../i18n';
 import { createDocumentStore, type DocumentStore, type LogicalDocument } from '../document';
 import { MemoryFs } from '../project-manager/memory-fs';
 import { DocumentBar } from '../document/DocumentBar';
 import { SceneEditor } from './SceneEditor';
+import { useStreamView } from '../stream-mode/view';
 import { usePreviewStore } from '../../preview/store';
 import type { PreviewSession } from '../../preview/session';
 
@@ -25,7 +26,10 @@ beforeAll(() => {
     m22 = 1;
   } as never;
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  useStreamView.setState({ on: false, fields: false });
+});
 
 function makeStore(): DocumentStore {
   const doc = {
@@ -66,6 +70,9 @@ describe('SceneEditor', () => {
     const store = makeStore();
     render(<SceneEditor store={store} initialNodeId="n2" />);
     const side = within(document.querySelector('.se-side') as HTMLElement);
+    // projeto sem modo stream: os campos de censura só aparecem quando o autor pede
+    expect(side.queryByLabelText('Censored question')).toBeNull();
+    fireEvent.click(side.getByRole('button', { name: 'Show stream mode options' }));
     fireEvent.change(side.getByLabelText('Censored question'), { target: { value: 'O que fazer?' } });
     const item = document.querySelector('[data-item="o1"]') as HTMLElement;
     fireEvent.change(within(item).getByLabelText('Censored text'), { target: { value: 'Abraçar' } });
@@ -1002,6 +1009,7 @@ describe('seleção de vários passos (F5.1, #315)', () => {
   it('marca vários passos para o modo stream de uma vez', () => {
     const store = setup();
     fireEvent.click(row('a'));
+    fireEvent.click(screen.getByRole('button', { name: 'Show stream mode options' }));
     fireEvent.click(row('b'), { shiftKey: true });
     fireEvent.click(within(screen.getByRole('toolbar', { name: 'Selected steps' })).getByRole('button', { name: 'Only censored' }));
     const nodes2 = store.getState().doc.scenes.s1!.nodes as { censor?: string }[];
@@ -1191,5 +1199,80 @@ describe('mini-palco e área desenhada (F5.5/F5.6, #319, #320)', () => {
       expect(Number(frame.style.getPropertyValue('--stage-aspect'))).toBeCloseTo(expected);
       cleanup();
     }
+  });
+});
+
+describe('linha do Roteiro, números e inspetor (avaliação de 31/12)', () => {
+  /** Ligada fora da ordem do arquivo: toca a, c, b, e. */
+  const setup = () => {
+    const store = makeStore();
+    (store.getState().doc.scenes.s1 as { nodes: unknown[] }).nodes = [
+      { id: 'a', type: 'line', text: 'A', next: 'c' },
+      { id: 'b', type: 'line', text: 'B', next: 'e' },
+      { id: 'c', type: 'line', text: 'C', next: 'b' },
+      { id: 'e', type: 'end' },
+    ];
+    render(<SceneEditor store={store} initialSceneId="s1" initialNodeId="a" />);
+    return store;
+  };
+  const played = () => [...document.querySelectorAll('.se-script > li')].map((li) => `${li.querySelector('.se-number')?.textContent}${li.getAttribute('data-node')}`);
+
+  it('o número do passo é o mesmo no Roteiro e nas listas de destino', () => {
+    setup();
+    expect(played()).toEqual(['1a', '2c', '3b', '4e']);
+    const next = within(document.querySelector('.se-inspector') as HTMLElement).getByLabelText('Next step') as HTMLSelectElement;
+    expect([...next.options].map((o) => o.textContent)).toEqual(['—', '2. Line — C', '3. Line — B', expect.stringMatching(/^4\. /)]);
+  });
+
+  it('arrastar pela alça encaixa o passo no lugar mostrado; Esc desiste; um passo de desfazer', () => {
+    const store = setup();
+    const li = (id: string) => document.querySelector(`li[data-node="${id}"]`) as HTMLElement;
+    const at = (id: string) => {
+      document.elementFromPoint = () => li(id);
+      vi.spyOn(li(id), 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 20, height: 20 } as DOMRect);
+    };
+    const grab = (id: string) => fireEvent.pointerDown(li(id).querySelector('.se-grip')!, { button: 0 });
+    grab('a');
+    at('c');
+    fireEvent.pointerMove(window, { clientY: 15 });
+    expect(li('c')).toHaveClass('se-drop-after');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.pointerUp(window);
+    expect(played()).toEqual(['1a', '2c', '3b', '4e']);
+    grab('c');
+    at('b');
+    fireEvent.pointerMove(window, { clientY: 15 });
+    fireEvent.pointerUp(window);
+    expect(played()).toEqual(['1a', '2b', '3c', '4e']);
+    // depois do "Fim da cena" nada toca: ali não solta
+    grab('a');
+    at('e');
+    fireEvent.pointerMove(window, { clientY: 15 });
+    expect(document.querySelector('.se-drop-after')).toBeNull();
+    fireEvent.pointerUp(window);
+    act(() => void store.undo());
+    expect(played()).toEqual(['1a', '2c', '3b', '4e']);
+  });
+
+  it('o inspetor recolhe e a escolha fica lembrada', () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse the inspector' }));
+    expect(document.querySelector('.se-inspector')).toBeNull();
+    cleanup();
+    setup();
+    expect(document.querySelector('.se-inspector')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Open the inspector' }));
+    expect(document.querySelector('.se-inspector')).not.toBeNull();
+  });
+
+  it('o cenário oferece primeiro as imagens de cenário', () => {
+    const store = makeStore();
+    const doc = store.getState().doc as unknown as { assets: unknown; scenes: { s1: { nodes: unknown[] } } };
+    doc.assets = { 'a/alice': { type: 'sprite', path: 'a.png' }, 'bg/beach': { type: 'background', path: 'b.png' } };
+    doc.scenes.s1.nodes[0] = { id: 'n1', type: 'background', asset: '' };
+    render(<SceneEditor store={store} initialSceneId="s1" initialNodeId="n1" />);
+    const box = within(document.querySelector('.se-inspector') as HTMLElement).getAllByRole('combobox')[1] as HTMLSelectElement;
+    expect([...box.options].map((o) => o.value)).toEqual(['', 'bg/beach', 'a/alice']);
+    expect(box.querySelector('optgroup')).toHaveAttribute('label', 'Other images');
   });
 });

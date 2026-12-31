@@ -2030,6 +2030,23 @@
     "studio/chapters/global_help": "無章節的場景可由任何場景呼叫；若專案設定允許，還會參與所有章節的選擇。",
     "studio/chapters/group_empty": "還沒有場景",
     "studio/hist/chapter_move": "移動章節",
-    "studio/hist/scene_order": "變更場景順序"
+    "studio/hist/scene_order": "變更場景順序",
+    "studio/story/place_step": "場景「{scene}」的第 {n} 步",
+    "studio/story/incomplete": "場景「{scene}」的第 {n} 步不完整：{what}",
+    "studio/story/bad_step": "場景「{scene}」的第 {n} 步包含遊戲無法辨識的值。請查看詳細資訊。",
+    "studio/story/missing_background": "請選擇此背景的圖片。",
+    "studio/story/missing_audio": "請選擇聲音。",
+    "studio/story/missing_character": "請選擇角色。",
+    "studio/story/missing_jump": "請選擇它通往哪裡。",
+    "studio/story/missing_event": "請選擇事件。",
+    "studio/story/missing_activity": "請選擇小遊戲。",
+    "studio/story/w030_line": "場景「{scene}」的第 {n} 步是沒有文字的台詞：遊戲中會顯示空白對話框。",
+    "studio/story/w030_option": "場景「{scene}」的第 {n} 步有沒有文字的選項：遊戲中會顯示空白按鈕。",
+    "studio/scene/test_opening": "正在開啟預覽…",
+    "studio/scene/stream_fields": "顯示直播模式選項",
+    "studio/scene/picker/other_images": "其他圖片",
+    "studio/scene/drag_step": "拖曳以變更順序",
+    "studio/scene/side/hide": "收合檢查器",
+    "studio/scene/side/show": "開啟檢查器"
   }
 }

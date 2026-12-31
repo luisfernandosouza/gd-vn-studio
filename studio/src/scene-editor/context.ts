@@ -40,6 +40,8 @@ export interface EditorContext {
   activityDefs?: Record<string, ActivityDef>;
   /** Variáveis que condições e efeitos desta cena podem citar (Condition Editor, M6-06). */
   variables: VarInfo[];
+  /** Mostrar os campos de censura: o projeto usa o modo stream, ou o autor pediu. Ausente = mostrar. */
+  stream?: boolean;
 }
 
 export const EditorCtx = createContext<EditorContext | null>(null);

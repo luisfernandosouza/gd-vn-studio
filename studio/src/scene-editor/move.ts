@@ -1,5 +1,5 @@
 import type { LogicalDocument, Operation } from '../document';
-import { VNError } from '../document';
+import { applyPatch, VNError, withTests } from '../document';
 import { followingNode, sceneEdges } from './graph';
 import { TERMINAL_TYPES, type Json, type SceneNode } from './nodes';
 
@@ -101,4 +101,73 @@ export function planMoveNode(doc: LogicalDocument, { sceneId, nodeId, toIndex }:
   const now = reachable(final, start);
   warnings.unreachable = before.filter((n) => was.has(n.id) && !now.has(n.id)).map((n) => n.id);
   return { ops, warnings };
+}
+
+export interface PlaceNodeArgs {
+  sceneId: string;
+  nodeId: string;
+  /** Passo que fica logo antes; `null` põe no começo da cena. */
+  afterId: string | null;
+}
+
+/** Soltar aqui faz sentido? Depois de "Ir para" ou "Fim da cena" nada toca, e o começo escolhido pelo autor não muda por arraste. */
+export function canPlaceAfter(nodes: readonly SceneNode[], start: string | undefined, nodeId: string, afterId: string | null): boolean {
+  if (afterId === null) return !start && nodes[0]?.id !== nodeId;
+  const above = nodes.find((n) => n.id === afterId);
+  return above !== undefined && above.id !== nodeId && !TERMINAL_TYPES.has(above.type);
+}
+
+/**
+ * Arrastar um passo no Roteiro: recorta-o de onde está (quem seguia para ele passa a seguir para o que vinha depois) e o
+ * encaixa entre `afterId` e o que esse passo seguia, também quando a ligação é explícita (`next`). Opções, casos e outros
+ * desvios que levam ao passo continuam levando, e voltam em `warnings`.
+ */
+export function planPlaceNode(doc: LogicalDocument, { sceneId, nodeId, afterId }: PlaceNodeArgs): MovePlan {
+  const base = `/scenes/${sceneId}/nodes`;
+  const scene = doc.scenes[sceneId] as Json | undefined;
+  const before = (scene?.nodes ?? []) as SceneNode[];
+  const index = before.findIndex((n) => n.id === nodeId);
+  const moved = before[index];
+  if (!moved) throw new VNError('NOT_FOUND', `${base}/@${nodeId}: nó não existe.`);
+  const oldStart = str(scene?.start);
+  const none: MovePlan = { ops: [], warnings: { rerouted: [], unreachable: [] } };
+  if (!canPlaceAfter(before, oldStart, nodeId, afterId)) return none;
+
+  const nextOf = (id: string): string | undefined => followingNode(before, before.findIndex((n) => n.id === id))?.id;
+  const oldNext = TERMINAL_TYPES.has(moved.type) ? undefined : nextOf(nodeId);
+  const above = afterId === null ? undefined : before.find((n) => n.id === afterId);
+  if (above && nextOf(above.id) === nodeId) return none;
+  /** O que passa a vir depois do passo no lugar novo. */
+  const successor = above ? nextOf(above.id) : before[0]?.id;
+
+  const ops: Operation[] = [];
+  const nodesNow = (): SceneNode[] => {
+    const now = ops.length > 0 ? applyPatch(doc, withTests(doc, ops)).doc : doc;
+    return (now.scenes[sceneId] as Json).nodes as SceneNode[];
+  };
+  // quem segue para o passo por `next` explícito passa a seguir para o que vinha depois dele
+  for (const n of before) {
+    if (n.id !== nodeId && n.id !== afterId && n.next === nodeId && oldNext && oldNext !== n.id) ops.push({ op: 'replace', path: `${base}/@${n.id}/next`, value: oldNext });
+  }
+  if (above && str(above.next)) ops.push({ op: 'remove', path: `${base}/@${above.id}/next` });
+  const rest = before.filter((n) => n.id !== nodeId);
+  const toIndex = afterId === null ? 0 : rest.findIndex((n) => n.id === afterId) + 1;
+  const mid = ops.length > 0 ? applyPatch(doc, withTests(doc, ops)).doc : doc;
+  ops.push(...planMoveNode(mid, { sceneId, nodeId, toIndex }).ops);
+  if (!TERMINAL_TYPES.has(moved.type)) {
+    const now = nodesNow();
+    const at = now.findIndex((n) => n.id === nodeId);
+    const own = str(now[at]?.next);
+    const implicit = now[at + 1]?.id;
+    if (successor && implicit !== successor) {
+      if (own !== successor) ops.push({ op: own ? 'replace' : 'add', path: `${base}/@${nodeId}/next`, value: successor });
+    } else if (own) ops.push({ op: 'remove', path: `${base}/@${nodeId}/next` });
+  }
+
+  const final = nodesNow();
+  const start = ops.find((o) => o.path === `/scenes/${sceneId}/start`) as { value?: unknown } | undefined;
+  const was = reachable(before, oldStart);
+  const now = reachable(final, start ? str(start.value) : oldStart);
+  const referrers = sceneEdges(before).filter((e) => e.target === nodeId && e.handle !== 'next').map((e) => e.source);
+  return { ops, warnings: { rerouted: [...new Set(referrers)], unreachable: before.filter((n) => was.has(n.id) && !now.has(n.id)).map((n) => n.id) } };
 }

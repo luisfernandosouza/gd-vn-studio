@@ -1,3 +1,4 @@
+import { stepNumbers } from './flow';
 import type { LogicalDocument } from '../document';
 import type { Json, SceneNode } from './nodes';
 
@@ -52,7 +53,7 @@ export function searchSteps(doc: LogicalDocument, query: string, sceneId?: strin
   const scenes = Object.values(doc.scenes as Record<string, Json>).filter((s) => sceneId === undefined || s.id === sceneId);
   for (const scene of scenes) {
     const nodes = (scene.nodes ?? []) as SceneNode[];
-    for (const [i, node] of nodes.entries()) {
+    for (const node of nodes) {
       let found: { text: string; from: number; to: number } | undefined;
       for (const text of stepTexts(node)) {
         const { folded, start, end } = foldWithMap(text);
@@ -66,7 +67,7 @@ export function searchSteps(doc: LogicalDocument, query: string, sceneId?: strin
       const { text } = found;
       const from = Math.max(0, found.from - 20);
       const to = Math.min(text.length, found.to + 40);
-      hits.push({ sceneId: String(scene.id), sceneTitle: String(scene.title ?? scene.id), nodeId: node.id, step: i + 1, snippet: `${from > 0 ? '…' : ''}${text.slice(from, to)}${to < text.length ? '…' : ''}` });
+      hits.push({ sceneId: String(scene.id), sceneTitle: String(scene.title ?? scene.id), nodeId: node.id, step: stepNumbers(nodes, scene.start as string | undefined).get(node.id) ?? 0, snippet: `${from > 0 ? '…' : ''}${text.slice(from, to)}${to < text.length ? '…' : ''}` });
       if (hits.length >= limit) return hits;
     }
   }

@@ -10,6 +10,7 @@ import { openInEditor } from '../story/use-scene-menu';
 import { AssetPicker } from './pickers';
 import { createThenScene } from './scene-target';
 import { canCensor } from '../stream-mode/model';
+import { useStreamView } from '../stream-mode/view';
 import { fieldsFor, NODE_SPECS, type FieldSpec } from './inspector-spec';
 import { TERMINAL_TYPES, type Json, type NodeType, type SceneNode } from './nodes';
 
@@ -42,7 +43,7 @@ function BackgroundSource({ node }: { node: SceneNode }) {
       <label className="se-field">
         <span>{t(`studio/scene/f/${source}`)}</span>
         {source === 'asset' ? (
-          <AssetPicker label={t('studio/scene/f/asset')} value={value} kinds="image" onChange={(v) => change('asset', v)} />
+          <AssetPicker label={t('studio/scene/f/asset')} value={value} kinds="image" first="background" onChange={(v) => change('asset', v)} />
         ) : (
           <select aria-label={t('studio/scene/f/set')} value={value} onChange={(e) => change('set', e.target.value)}>
             <option value="">—</option>
@@ -130,7 +131,7 @@ function StartControl({ node, start }: { node: SceneNode; start?: string }) {
   const t = useT();
   const ctx = useEditor();
   if (node.id === start) return <span className="se-start">{t('studio/scene/start_badge')}</span>;
-  const first = ctx.nodeIds[0];
+  const first = ((ctx.store.getState().doc.scenes[ctx.sceneId] as Json | undefined)?.nodes as SceneNode[] | undefined)?.[0]?.id;
   return (
     <button type="button" className="se-start-btn" onClick={() => runCommand(ctx.store, setSceneField, { sceneId: ctx.sceneId, path: '/start', value: node.id === first ? undefined : node.id })}>
       {t('studio/scene/start_here')}
@@ -145,7 +146,9 @@ export function NodeInspector({ node, start }: { node: SceneNode; start?: string
   const spec = NODE_SPECS[node.type as NodeType];
   if (!spec) return null;
   const items = (getValue(node, `/${spec.list?.key ?? 'none'}`) as (Json & { id: string })[] | undefined) ?? [];
-  const fallbackTarget = ctx.nodeIds.find((id) => id !== node.id) ?? node.id;
+  const fallbackTarget = ctx.nodeIds[ctx.nodeIds.indexOf(node.id) + 1] ?? ctx.nodeIds.find((id) => id !== node.id) ?? node.id;
+  const shown = (list: readonly FieldSpec[]): FieldSpec[] => (ctx.stream === false ? list.filter((f) => !f.path.includes('censored_')) : [...list]);
+  const hidesStream = ctx.stream === false && (canCensor(node) || [...spec.fields, ...(spec.list?.fields ?? []), ...(spec.after ?? [])].some((f) => f.path.includes('censored_')));
   const itemTitle = (item: Json, i: number): string => String(item.text ?? item.label ?? '') || `${i + 1}`;
   return (
     <div className="se-inspector" data-node={node.id}>
@@ -153,7 +156,7 @@ export function NodeInspector({ node, start }: { node: SceneNode; start?: string
       <StartControl node={node} start={start} />
       <MiniStage node={node} />
       {node.type === 'background' && <BackgroundSource node={node} />}
-      {fieldsFor(node).map((f) => (
+      {shown(fieldsFor(node)).map((f) => (
         <Field key={f.path} node={node} spec={f} />
       ))}
       {spec.list && (
@@ -162,7 +165,7 @@ export function NodeInspector({ node, start }: { node: SceneNode; start?: string
           {items.map((item, i) => (
             <div key={item.id} className="se-item" data-item={item.id}>
               <strong>{itemTitle(item, i)}</strong>
-              {spec.list!.fields.map((f) => (
+              {shown(spec.list!.fields).map((f) => (
                 <Field key={f.path} node={node} spec={f} base={`/${spec.list!.key}/@${item.id}`} />
               ))}
               <button type="button" onClick={() => runCommand(ctx.store, removeItem, { sceneId: ctx.sceneId, nodeId: node.id, list: spec.list!.key, itemId: item.id })}>
@@ -175,14 +178,19 @@ export function NodeInspector({ node, start }: { node: SceneNode; start?: string
           </button>
         </fieldset>
       )}
-      {spec.after?.map((f) => (
+      {shown(spec.after ?? []).map((f) => (
         <Field key={f.path} node={node} spec={f} />
       ))}
       {node.type === 'end' && <EndThen node={node} />}
       {!TERMINAL_TYPES.has(node.type) && <Field node={node} spec={NEXT} />}
-      {canCensor(node) && <Field node={node} spec={CENSOR} />}
+      {canCensor(node) && ctx.stream !== false && <Field node={node} spec={CENSOR} />}
       {node.type === 'hide' && <small className="se-hint">{t('studio/nav/hide_hint')}</small>}
       <Field node={node} spec={NOTE} />
+      {hidesStream && (
+        <button type="button" className="se-stream-more" onClick={() => useStreamView.getState().showFields()}>
+          {t('studio/scene/stream_fields')}
+        </button>
+      )}
     </div>
   );
 }

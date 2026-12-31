@@ -9,7 +9,8 @@ import { MemoryFs } from '../project-manager/memory-fs';
 import { openProject } from '../project-manager/open';
 import { moveNode, runCommand } from './commands';
 import { followingNode, sceneEdges } from './graph';
-import { planMoveNode } from './move';
+import { flowOrder } from './flow';
+import { planMoveNode, planPlaceNode } from './move';
 import type { SceneNode } from './nodes';
 
 function docWith(nodes: SceneNode[], start?: string): LogicalDocument {
@@ -143,5 +144,66 @@ describe('aceite: mover qualquer passo da demo não muda o grafo sem aviso', () 
       });
     }
     expect(moves).toBeGreaterThan(20);
+  });
+});
+
+describe('arrastar passo no Roteiro (encaixar depois de outro)', () => {
+  const place = (nodes: SceneNode[], nodeId: string, afterId: string | null, start?: string) => {
+    const doc = docWith(nodes, start);
+    const plan = planPlaceNode(doc, { sceneId: 's', nodeId, afterId });
+    const next = applyPatch(doc, withTests(doc, plan.ops)).doc;
+    const scene = next.scenes.s as { nodes: SceneNode[]; start?: string };
+    return { plan, nodes: scene.nodes, order: flowOrder(scene.nodes, scene.start).map((r) => (r.unreachable ? `(${r.node.id})` : r.node.id)).join(' ') };
+  };
+  const end: SceneNode = { id: 'e', type: 'end' };
+
+  it('sequência simples: só a ordem muda, sem gravar next', () => {
+    const { order, nodes } = place([line('a'), line('b'), line('c'), line('d'), end], 'a', 'c');
+    expect(order).toBe('b c a d e');
+    expect(nodes.some((n) => 'next' in n)).toBe(false);
+    expect(place([line('a'), line('b'), line('c'), end], 'c', null).order).toBe('c a b e');
+  });
+
+  it('com next explícito (cena ligada no Grafo), o passo entra na corrente nova e a antiga se fecha', () => {
+    // a → c → b → e, fora da ordem do arquivo
+    const nodes = [line('a', { next: 'c' }), line('b', { next: 'e' }), line('c', { next: 'b' }), end];
+    expect(place(nodes, 'c', 'b').order).toBe('a b c e');
+    expect(place(nodes, 'b', 'a').order).toBe('a b c e');
+    expect(place(nodes, 'c', 'b').plan.warnings).toEqual({ rerouted: [], unreachable: [] });
+  });
+
+  it('nada se perde: em toda sequência de 5 passos, ligada pelo arquivo, por next ou misturada, a ordem vira a pedida', () => {
+    const ids = ['a', 'b', 'c', 'd', 'f'];
+    for (const file of [ids, ['c', 'a', 'f', 'b', 'd'], ['f', 'd', 'c', 'b', 'a']]) {
+      for (const explicit of [true, false]) {
+        const nodes = [
+          ...file.map((id) => {
+            const want = ids[ids.indexOf(id) + 1] ?? 'e';
+            const implicit = [...file, 'e'][file.indexOf(id) + 1];
+            return explicit || want !== implicit ? line(id, { next: want }) : line(id);
+          }),
+          end,
+        ];
+        const start = file[0] === 'a' ? undefined : 'a';
+        for (const moved of ids) {
+          for (const target of ids) {
+            if (moved === target || (start && moved === 'a')) continue;
+            const rest = ids.filter((x) => x !== moved);
+            rest.splice(rest.indexOf(target) + 1, 0, moved);
+            const { order, plan } = place(nodes, moved, target, start);
+            expect(order, `${file.join('')} ${moved}>${target}`).toBe([...rest, 'e'].join(' '));
+            expect(plan.warnings.unreachable).toEqual([]);
+          }
+        }
+      }
+    }
+  });
+
+  it('não solta depois do fim nem antes de um começo escolhido; opção que leva ao passo continua levando, com aviso', () => {
+    expect(place([line('a'), line('b'), end], 'a', 'e').plan.ops).toEqual([]);
+    expect(place([line('a'), line('b'), end], 'b', null, 'a').plan.ops).toEqual([]);
+    const { plan, nodes } = place([{ id: 'q', type: 'choice', options: [{ id: 'o', text: '1', goto: 'b' }] }, line('a'), line('b'), line('c'), end], 'b', 'c');
+    expect(plan.warnings.rerouted).toEqual(['q']);
+    expect((nodes[0] as { options?: { goto: string }[] }).options?.[0]?.goto).toBe('b');
   });
 });

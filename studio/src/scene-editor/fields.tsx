@@ -115,26 +115,34 @@ function JsonField({ value, onCommit, label, draftKey }: { value: unknown; onCom
 }
 
 /** Um campo do inspetor, ligado a um comando do documento (cada edição vira passo de undo). */
-export function Field(props: { node: SceneNode; spec: FieldSpec; base?: string }) {
+/** `compact`: na linha do Roteiro, sem rótulo à vista e com a altura do texto. */
+export function Field(props: FieldProps) {
   return LIGHT_KINDS.has(props.spec.kind) ? <LightField {...props} /> : <FullField {...props} />;
 }
 
 /** Campos que só precisam do documento e das personagens: não se redesenham a cada edição em outro passo (F6.2, #328). */
 const LIGHT_KINDS = new Set<FieldSpec['kind']>(['text', 'textarea', 'number', 'bool', 'enum', 'character']);
 
-function LightField(props: { node: SceneNode; spec: FieldSpec; base?: string }) {
+interface FieldProps {
+  node: SceneNode;
+  spec: FieldSpec;
+  base?: string;
+  compact?: boolean;
+}
+
+function LightField(props: FieldProps) {
   const lite = useEditorLite();
   return <FieldBody {...props} ctx={lite as FieldCtx} />;
 }
 
-function FullField(props: { node: SceneNode; spec: FieldSpec; base?: string }) {
+function FullField(props: FieldProps) {
   const ctx = useEditor();
   return <FieldBody {...props} ctx={{ ...ctx, interpVars: ctx.variables }} />;
 }
 
 type FieldCtx = EditorLiteContext & Partial<Omit<EditorContext, keyof EditorLiteContext>>;
 
-function FieldBody({ node, spec, base = '', ctx }: { node: SceneNode; spec: FieldSpec; base?: string; ctx: FieldCtx }) {
+function FieldBody({ node, spec, base = '', compact, ctx }: FieldProps & { ctx: FieldCtx }) {
   const t = useT();
   const { value, write } = useWrite(ctx, node, base, spec);
   const label = t(labelKey(spec.path));
@@ -150,7 +158,7 @@ function FieldBody({ node, spec, base = '', ctx }: { node: SceneNode; spec: Fiel
       );
       break;
     case 'textarea':
-      control = <InterpolatedTextarea label={label} value={str} variables={ctx.interpVars} onChange={write} />;
+      control = <InterpolatedTextarea label={label} value={str} variables={ctx.interpVars} onChange={write} rows={compact ? 1 : 3} />;
       break;
     case 'number':
       control = (
@@ -339,7 +347,7 @@ function FieldBody({ node, spec, base = '', ctx }: { node: SceneNode; spec: Fiel
     );
   return (
     <label className="se-field">
-      <span>{label}</span>
+      {!compact && <span>{label}</span>}
       {control}
     </label>
   );

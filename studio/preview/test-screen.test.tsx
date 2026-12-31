@@ -6,6 +6,7 @@ import { setScreenField } from '../src/menu-editor/model';
 import { openProject } from '../src/project-manager/open';
 import { PreviewPanel } from './PreviewPanel';
 import { usePreviewStore } from './store';
+import { testFrom } from './test-from';
 import { testScreen } from './test-screen';
 import { demoMemoryFs, PROJECT_ROOT } from './testing';
 import { doubleTransport } from './transport';
@@ -53,5 +54,19 @@ describe('testScreen', () => {
   it('sem painel de Preview avisa em vez de esperar para sempre', async () => {
     const { store } = await setup(false);
     expect(await testScreen(store, 'title')).toEqual({ result: 'no_preview' });
+  });
+});
+
+describe('testFrom com o Preview fechado', () => {
+  it('um clique grava, abre o Preview, espera e começa na cena; sem painel, avisa', async () => {
+    const { store } = await setup();
+    const scene = Object.keys(store.getState().doc.scenes)[0]!;
+    let result;
+    await act(async () => void (result = await testFrom({ scene }, store)));
+    expect(result).toEqual({ result: 'started' });
+    expect(usePreviewStore.getState().session?.getSnapshot().runState).toBe('RUNNING');
+    cleanup();
+    usePreviewStore.setState({ session: null });
+    expect(await testFrom({ scene }, store)).toEqual({ result: 'no_preview' });
   });
 });

@@ -1,13 +1,13 @@
-import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { useT } from '../i18n';
 import { uuidv7 } from '../project-manager/ids';
-import { addNode, moveNode, removeNode, runCommand, setField } from './commands';
+import { addNode, moveNode, placeNode, removeNode, runCommand, setField } from './commands';
 import { pasteNodes, removeNodes, setCensorMany, stepClipboard } from './multi';
 import type { DocumentStore } from '../document/store';
 import { useEditor } from './context';
 import { canMoveInFlow, flowOrder } from './flow';
 import { sceneEdges } from './graph';
-import { planMoveNode } from './move';
+import { canPlaceAfter, planMoveNode, planPlaceNode, type MoveWarnings } from './move';
 import { Field } from './fields';
 import { stepIcon, stepStyle } from './step-style';
 import { rowRenders } from './render-probe';
@@ -67,13 +67,16 @@ export function ScriptView({ nodes, start, selected, onSelect, onAdded, onError 
     act(() => {
       const { warnings } = planMoveNode(ctx.store.getState().doc, { sceneId: ctx.sceneId, nodeId, toIndex });
       runCommand(ctx.store, moveNode, { sceneId: ctx.sceneId, nodeId, toIndex });
+      notice(nodeId, warnings);
+    });
+  const notice = (nodeId: string, warnings: MoveWarnings): void => {
       const label = (id: string): string => (ctx.nodeLabels[id] ?? id).replace(/^\d+\.\s*/, '');
       const moved = label(nodeId);
       const notes: string[] = [];
       if (warnings.rerouted.length) notes.push(t('studio/scene/move/rerouted', { step: moved, from: warnings.rerouted.map(label).join(', ') }));
       if (warnings.unreachable.length) notes.push(t('studio/scene/move/unreachable', { steps: warnings.unreachable.map(label).join(', ') }));
       setMoveNotice(notes);
-    });
+    };
   const pendingFocus = useRef<{ id: string; where: 'row' | 'text' } | null>(null);
   // Seleção de vários passos (F5.1): `selected` é o principal; Ctrl/Cmd+clique soma ou tira, Shift+clique pega o intervalo do roteiro.
   const [extra, setExtra] = useState<string[]>([]);
@@ -224,10 +227,64 @@ export function ScriptView({ nodes, start, selected, onSelect, onAdded, onError 
       e.currentTarget.closest('li')?.querySelector<HTMLElement>('.se-row')?.focus();
     }
   };
+  // Arrastar pela alça: a linha mostra onde o passo entra; Esc ou soltar fora desiste.
+  const [drag, setDrag] = useState<{ id: string; drop: { row: string; side: 'before' | 'after'; afterId: string | null } | null } | null>(null);
+  const dropAt = (id: string, x: number, y: number): NonNullable<typeof drag>['drop'] => {
+    const li = document.elementFromPoint(x, y)?.closest<HTMLElement>('.se-script > li[data-node]');
+    const row = li?.getAttribute('data-node');
+    if (!li || !row) return null;
+    const box = li.getBoundingClientRect();
+    const at = rows.findIndex((x) => x.node.id === row);
+    // na metade de cima, "antes desta" é "depois da de cima"; a primeira de um ramo só aceita depois dela
+    const upper = y < box.top + box.height / 2 && rows[at]?.via === undefined && !rows[at]?.unreachable;
+    const above = rows[at - 1]?.node.id;
+    const same = at > 0 && rows[at - 1]!.depth === rows[at]!.depth;
+    const afterId = !upper ? row : at === 0 ? null : same ? above! : row;
+    if (!canPlaceAfter(nodes, ctx.store.getState().doc.scenes[ctx.sceneId]?.start as string | undefined, id, afterId)) return null;
+    return { row, side: afterId === row ? 'after' : 'before', afterId };
+  };
+  const grab = (id: string, e: PointerEvent<HTMLElement>): void => {
+    e.preventDefault();
+    const view = e.currentTarget.closest('.se-view');
+    let drop: NonNullable<typeof drag>['drop'] = null;
+    const onMove = (ev: globalThis.PointerEvent): void => {
+      const box = view?.getBoundingClientRect();
+      if (view && box) view.scrollTop += ev.clientY < box.top + 24 ? -12 : ev.clientY > box.bottom - 24 ? 12 : 0;
+      drop = dropAt(id, ev.clientX, ev.clientY);
+      setDrag({ id, drop });
+    };
+    const finish = (apply: boolean): void => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('keydown', onKey, true);
+      setDrag(null);
+      if (!apply || !drop) return;
+      const args = { sceneId: ctx.sceneId, nodeId: id, afterId: drop.afterId };
+      act(() => {
+        const { ops, warnings } = planPlaceNode(ctx.store.getState().doc, args);
+        if (ops.length === 0) return;
+        runCommand(ctx.store, placeNode, args);
+        notice(id, warnings);
+        onSelect(id);
+      })();
+    };
+    const onUp = (): void => finish(true);
+    const onCancel = (): void => finish(false);
+    const onKey = (ev: globalThis.KeyboardEvent): void => {
+      if (ev.key !== 'Escape') return;
+      ev.stopPropagation();
+      finish(false);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('keydown', onKey, true);
+  };
   // Objeto estável: as linhas (memo) chamam sempre a versão mais recente das funções sem receber funções novas a cada tecla.
   const latest = useRef<RowHandlers | null>(null);
   useEffect(() => {
-    latest.current = { onSelect, onText: (id) => id !== selected && (setExtra([]), onSelect(id)), onAdded, onPick: pick, onRowKey, onTextKey, move: (id, to) => move(id, to)(), remove: (nodeId) => act(() => runCommand(ctx.store, removeNode, { sceneId: ctx.sceneId, nodeId }))() };
+    latest.current = { onSelect, onText: (id) => id !== selected && (setExtra([]), onSelect(id)), onAdded, onPick: pick, onRowKey, onTextKey, move: (id, to) => move(id, to)(), remove: (nodeId) => act(() => runCommand(ctx.store, removeNode, { sceneId: ctx.sceneId, nodeId }))(), grab };
   });
   const handlers = useMemo<RowHandlers>(
     () => ({
@@ -239,6 +296,7 @@ export function ScriptView({ nodes, start, selected, onSelect, onAdded, onError 
       onTextKey: (e, r) => latest.current?.onTextKey(e, r),
       move: (id, to) => latest.current?.move(id, to),
       remove: (id) => latest.current?.remove(id),
+      grab: (id, e) => latest.current?.grab(id, e),
     }),
     [],
   );
@@ -267,7 +325,7 @@ export function ScriptView({ nodes, start, selected, onSelect, onAdded, onError 
         <button type="button" onClick={copyChosen}>{t('studio/scene/multi/copy')}</button>
         <button type="button" onClick={() => act(() => { copyChosen(); pasteAfter(lastChosen()); })()}>{t('studio/scene/multi/duplicate')}</button>
         <button type="button" onClick={() => act(removeChosen)()}>{t('studio/scene/multi/delete')}</button>
-        {(['only', 'skip', undefined] as const).map((v) => (
+        {ctx.stream !== false && (['only', 'skip', undefined] as const).map((v) => (
           <button key={String(v)} type="button" onClick={() => act(() => runCommand(ctx.store, setCensorMany, { sceneId: ctx.sceneId, nodeIds: chosenIds.filter((id) => canCensor(nodes.find((n) => n.id === id)!)), value: v }))()}>
             {t(v === 'only' ? 'studio/stream/only_censored' : v === 'skip' ? 'studio/stream/only_uncensored' : 'studio/scene/multi/both')}
           </button>
@@ -310,6 +368,8 @@ export function ScriptView({ nodes, start, selected, onSelect, onAdded, onError 
             store={ctx.store}
             sceneId={ctx.sceneId}
             handlers={handlers}
+            drop={drag?.drop && drag.drop.row === node.id ? drag.drop.side : null}
+            dragged={drag?.id === node.id}
           />
         );
       })}
@@ -328,9 +388,14 @@ interface RowHandlers {
   onTextKey: (e: KeyboardEvent<HTMLElement>, r: number) => void;
   move: (nodeId: string, toIndex: number) => void;
   remove: (nodeId: string) => void;
+  /** Começa a arrastar o passo pela alça. */
+  grab: (nodeId: string, e: PointerEvent<HTMLElement>) => void;
 }
 
 interface ScriptRowProps {
+  /** Linha de soltar: onde o passo arrastado entraria. */
+  drop: 'before' | 'after' | null;
+  dragged: boolean;
   node: SceneNode;
   r: number;
   i: number;
@@ -365,10 +430,14 @@ const ScriptRow = memo(function ScriptRow(p: ScriptRowProps) {
   const band = node.censor === 'only' ? t('studio/stream/only_censored') : node.censor === 'skip' ? t('studio/stream/only_uncensored') : null;
   const noteText = typeof node.note === 'string' ? node.note : '';
   return (
-    <li data-node={node.id} data-depth={p.depth} className={[p.selected ? 'selected' : '', p.unreachable ? 'se-unreachable' : ''].filter(Boolean).join(' ') || undefined} style={p.depth ? { marginLeft: `${p.depth * 1.5}rem` } : undefined}>
+    <li data-node={node.id} data-depth={p.depth} className={[p.selected ? 'selected' : '', p.unreachable ? 'se-unreachable' : '', p.drop ? `se-drop-${p.drop}` : '', p.dragged ? 'se-dragged' : ''].filter(Boolean).join(' ') || undefined} style={p.depth ? { marginLeft: `${p.depth * 1.5}rem` } : undefined}>
       {p.headingBefore && <p className="se-flow-heading">{t('studio/scene/flow/unreachable_heading')}</p>}
       {p.via !== undefined && <p className="se-via">↳ {p.via}</p>}
       <div className="se-row" role="group" aria-label={[t(`studio/scene/node/${node.type}`), node.type === 'line' && typeof node.text === 'string' ? node.text : p.summary].filter(Boolean).join(': ')} tabIndex={p.tabStop ? 0 : -1} aria-current={p.selected || undefined} aria-keyshortcuts="Enter Delete Control+C Control+V Control+D Alt+ArrowUp Alt+ArrowDown" onClick={(e) => handlers.onPick(node.id, e)} onKeyDown={(e) => handlers.onRowKey(e, r)}>
+        <span className="se-grip" aria-hidden="true" title={t('studio/scene/drag_step')} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.button === 0 && handlers.grab(node.id, e)}>
+          ⠿
+        </span>
+        <span className="se-number">{r + 1}</span>
         <span className="se-type" style={stepStyle(node.type)}>
           <span aria-hidden="true" className="se-type-icon">{stepIcon(node.type)}</span> {t(`studio/scene/node/${node.type}`)}
         </span>
@@ -387,8 +456,8 @@ const ScriptRow = memo(function ScriptRow(p: ScriptRowProps) {
           </span>
         ) : node.type === 'line' ? (
           <span className="se-inline" onClick={(e) => e.stopPropagation()} onFocus={() => handlers.onText(node.id)} onKeyDown={(e) => handlers.onTextKey(e, r)}>
-            <Field node={node} spec={NODE_SPECS.line.fields[0]!} />
-            <Field node={node} spec={NODE_SPECS.line.fields[1]!} />
+            <Field compact node={node} spec={NODE_SPECS.line.fields[0]!} />
+            <Field compact node={node} spec={NODE_SPECS.line.fields[1]!} />
           </span>
         ) : (
           <span className="se-summary">{p.summary}</span>

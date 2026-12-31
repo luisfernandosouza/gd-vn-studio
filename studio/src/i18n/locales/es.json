@@ -2030,6 +2030,23 @@
     "studio/chapters/global_help": "Las escenas sin capítulo pueden llamarse desde cualquier escena y, si la configuración del proyecto lo permite, entran en la selección de todos los capítulos.",
     "studio/chapters/group_empty": "ninguna escena todavía",
     "studio/hist/chapter_move": "Mover capítulo",
-    "studio/hist/scene_order": "Cambiar el orden de las escenas"
+    "studio/hist/scene_order": "Cambiar el orden de las escenas",
+    "studio/story/place_step": "el paso {n} de la escena “{scene}”",
+    "studio/story/incomplete": "El paso {n} de la escena “{scene}” está incompleto: {what}",
+    "studio/story/bad_step": "El paso {n} de la escena “{scene}” tiene un valor que el juego no entiende. Mira los detalles.",
+    "studio/story/missing_background": "elige la imagen de este fondo.",
+    "studio/story/missing_audio": "elige el sonido.",
+    "studio/story/missing_character": "elige el personaje.",
+    "studio/story/missing_jump": "elige adónde lleva.",
+    "studio/story/missing_event": "elige el acontecimiento.",
+    "studio/story/missing_activity": "elige el minijuego.",
+    "studio/story/w030_line": "El paso {n} de la escena “{scene}” es una frase sin texto: la caja aparece vacía en el juego.",
+    "studio/story/w030_option": "El paso {n} de la escena “{scene}” tiene una opción sin texto: el botón aparece vacío en el juego.",
+    "studio/scene/test_opening": "Abriendo la vista previa…",
+    "studio/scene/stream_fields": "Mostrar opciones del modo stream",
+    "studio/scene/picker/other_images": "Otras imágenes",
+    "studio/scene/drag_step": "Arrastra para cambiar el orden",
+    "studio/scene/side/hide": "Contraer el inspector",
+    "studio/scene/side/show": "Abrir el inspector"
   }
 }

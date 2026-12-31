@@ -1,5 +1,7 @@
 import type { LogicalDocument } from '../document';
 import type { RevealTarget } from '../navigation/reveal';
+import { stepNumbers } from '../scene-editor/flow';
+import type { SceneNode } from '../scene-editor/nodes';
 import type { FileIndex } from './files';
 
 type Json = Record<string, unknown>;
@@ -74,8 +76,8 @@ export function describePlace(target: RevealTarget, doc: LogicalDocument): strin
       const name = quote(text(scene?.title, 'sem título'));
       if (!target.nodeId) return `a cena ${name}`;
       const nodes = Array.isArray(scene?.nodes) ? (scene.nodes as Json[]) : [];
-      const at = nodes.findIndex((n) => n.id === target.nodeId);
-      return at >= 0 ? `o passo ${at + 1} da cena ${name}` : `um passo da cena ${name}`;
+      const at = stepNumbers(nodes as unknown as SceneNode[], scene?.start as string | undefined).get(target.nodeId);
+      return at ? `o passo ${at} da cena ${name}` : `um passo da cena ${name}`;
     }
     case 'chapter':
       return `o capítulo ${quote(text((doc.chapters[target.chapterId] as Json | undefined)?.title, 'sem título'))}`;

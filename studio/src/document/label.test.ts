@@ -26,7 +26,7 @@ describe('rótulos de desfazer/refazer (#288)', () => {
     expect(pt('/start')).toBe('Editar Passo inicial');
     expect(pt('/options/@o1/censored_label')).toBe('Editar Rótulo censurado');
     expect(pt('/transition/duration')).toBe('Editar Duração da transição (s)');
-    expect(pt('/algo_interno')).toBe('Editar nó');
+    expect(pt('/algo_interno')).toBe('Editar passo');
   });
 
   it('traduz com parâmetros e parâmetros aninhados, no idioma pedido', () => {

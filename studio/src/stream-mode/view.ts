@@ -7,9 +7,14 @@ import { create } from 'zustand';
 export interface StreamViewState {
   on: boolean;
   setOn: (on: boolean) => void;
+  /** O autor pediu os campos de censura no inspetor de um projeto que ainda não usa o modo stream. */
+  fields: boolean;
+  showFields: () => void;
 }
 
 export const useStreamView = create<StreamViewState>((set) => ({
   on: false,
   setOn: (on) => set({ on }),
+  fields: false,
+  showFields: () => set({ fields: true }),
 }));

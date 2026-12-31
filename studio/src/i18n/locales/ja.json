@@ -2030,6 +2030,23 @@
     "studio/chapters/global_help": "章のないシーンはどのシーンからも呼び出せます。プロジェクト設定で許可すると、すべての章の選択にも加わります。",
     "studio/chapters/group_empty": "まだシーンがありません",
     "studio/hist/chapter_move": "章を移動",
-    "studio/hist/scene_order": "シーンの順序を変更"
+    "studio/hist/scene_order": "シーンの順序を変更",
+    "studio/story/place_step": "シーン「{scene}」のステップ{n}",
+    "studio/story/incomplete": "シーン「{scene}」のステップ{n}は未完成です。{what}",
+    "studio/story/bad_step": "シーン「{scene}」のステップ{n}に、ゲームが理解できない値があります。詳細を確認してください。",
+    "studio/story/missing_background": "この背景の画像を選んでください。",
+    "studio/story/missing_audio": "音を選んでください。",
+    "studio/story/missing_character": "キャラクターを選んでください。",
+    "studio/story/missing_jump": "移動先を選んでください。",
+    "studio/story/missing_event": "イベントを選んでください。",
+    "studio/story/missing_activity": "ミニゲームを選んでください。",
+    "studio/story/w030_line": "シーン「{scene}」のステップ{n}はテキストのないセリフです。ゲームでは空の枠が表示されます。",
+    "studio/story/w030_option": "シーン「{scene}」のステップ{n}にテキストのない選択肢があります。ゲームでは空のボタンが表示されます。",
+    "studio/scene/test_opening": "プレビューを開いています…",
+    "studio/scene/stream_fields": "配信モードの項目を表示",
+    "studio/scene/picker/other_images": "その他の画像",
+    "studio/scene/drag_step": "ドラッグして順序を変更",
+    "studio/scene/side/hide": "インスペクターを折りたたむ",
+    "studio/scene/side/show": "インスペクターを開く"
   }
 }

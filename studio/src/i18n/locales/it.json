@@ -2030,6 +2030,23 @@
     "studio/chapters/global_help": "Le scene senza capitolo possono essere chiamate da qualsiasi scena e, se le impostazioni del progetto lo permettono, entrano nella selezione di tutti i capitoli.",
     "studio/chapters/group_empty": "ancora nessuna scena",
     "studio/hist/chapter_move": "Sposta capitolo",
-    "studio/hist/scene_order": "Cambia l'ordine delle scene"
+    "studio/hist/scene_order": "Cambia l'ordine delle scene",
+    "studio/story/place_step": "il passo {n} della scena “{scene}”",
+    "studio/story/incomplete": "Il passo {n} della scena “{scene}” è incompleto: {what}",
+    "studio/story/bad_step": "Il passo {n} della scena “{scene}” ha un valore che il gioco non capisce. Vedi i dettagli.",
+    "studio/story/missing_background": "scegli l'immagine di questo sfondo.",
+    "studio/story/missing_audio": "scegli il suono.",
+    "studio/story/missing_character": "scegli il personaggio.",
+    "studio/story/missing_jump": "scegli dove porta.",
+    "studio/story/missing_event": "scegli l'evento.",
+    "studio/story/missing_activity": "scegli il minigioco.",
+    "studio/story/w030_line": "Il passo {n} della scena “{scene}” è una battuta senza testo: nel gioco il riquadro appare vuoto.",
+    "studio/story/w030_option": "Il passo {n} della scena “{scene}” ha un'opzione senza testo: nel gioco il pulsante appare vuoto.",
+    "studio/scene/test_opening": "Apertura dell'anteprima…",
+    "studio/scene/stream_fields": "Mostra le opzioni della modalità stream",
+    "studio/scene/picker/other_images": "Altre immagini",
+    "studio/scene/drag_step": "Trascina per cambiare l'ordine",
+    "studio/scene/side/hide": "Comprimi l'ispettore",
+    "studio/scene/side/show": "Apri l'ispettore"
   }
 }

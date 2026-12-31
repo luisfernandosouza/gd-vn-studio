@@ -2,7 +2,7 @@ import type { Command, DocumentStore, LogicalDocument, Operation } from '../docu
 import { VNError } from '../document';
 import { followingNode, handlePath, type Handle } from './graph';
 import { PLAY_ONLY_FIELDS } from './inspector-spec';
-import { planMoveNode } from './move';
+import { planMoveNode, planPlaceNode, type PlaceNodeArgs } from './move';
 import { createNode, TERMINAL_TYPES, type Json, type NodeType, type SceneNode } from './nodes';
 import { fieldLab, lab } from '../document/label';
 
@@ -163,6 +163,13 @@ export const moveNode: Command<NodeRef & { toIndex: number }> = {
     sceneNodes(doc, args.sceneId);
     return planMoveNode(doc, args).ops;
   },
+};
+
+/** Encaixa um passo depois de outro na ordem do Roteiro (arrastar). */
+export const placeNode: Command<PlaceNodeArgs> = {
+  id: 'scene.node.place',
+  label: lab('move_node'),
+  build: (doc, args) => planPlaceNode(doc, args).ops,
 };
 
 export interface SetFieldArgs extends NodeRef {

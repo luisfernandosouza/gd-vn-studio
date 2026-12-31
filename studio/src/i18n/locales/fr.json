@@ -2030,6 +2030,23 @@
     "studio/chapters/global_help": "Les scènes sans chapitre peuvent être appelées par toute scène et, si les réglages du projet le permettent, participent à la sélection de tous les chapitres.",
     "studio/chapters/group_empty": "aucune scène pour l'instant",
     "studio/hist/chapter_move": "Déplacer le chapitre",
-    "studio/hist/scene_order": "Changer l'ordre des scènes"
+    "studio/hist/scene_order": "Changer l'ordre des scènes",
+    "studio/story/place_step": "l'étape {n} de la scène « {scene} »",
+    "studio/story/incomplete": "L'étape {n} de la scène « {scene} » est incomplète : {what}",
+    "studio/story/bad_step": "L'étape {n} de la scène « {scene} » contient une valeur que le jeu ne comprend pas. Voir les détails.",
+    "studio/story/missing_background": "choisissez l'image de ce décor.",
+    "studio/story/missing_audio": "choisissez le son.",
+    "studio/story/missing_character": "choisissez le personnage.",
+    "studio/story/missing_jump": "choisissez où elle mène.",
+    "studio/story/missing_event": "choisissez l'événement.",
+    "studio/story/missing_activity": "choisissez le mini-jeu.",
+    "studio/story/w030_line": "L'étape {n} de la scène « {scene} » est une réplique sans texte : la boîte s'affiche vide dans le jeu.",
+    "studio/story/w030_option": "L'étape {n} de la scène « {scene} » a une option sans texte : le bouton s'affiche vide dans le jeu.",
+    "studio/scene/test_opening": "Ouverture de l'aperçu…",
+    "studio/scene/stream_fields": "Afficher les options du mode stream",
+    "studio/scene/picker/other_images": "Autres images",
+    "studio/scene/drag_step": "Glissez pour changer l'ordre",
+    "studio/scene/side/hide": "Replier l'inspecteur",
+    "studio/scene/side/show": "Ouvrir l'inspecteur"
   }
 }

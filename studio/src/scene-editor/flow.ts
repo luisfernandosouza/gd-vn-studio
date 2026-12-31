@@ -125,6 +125,18 @@ export function flowOrder(nodes: readonly SceneNode[], start?: string, tr?: Tr):
   return rows;
 }
 
+const numbers = new WeakMap<readonly SceneNode[], { start: string | undefined; of: ReadonlyMap<string, number> }>();
+
+/** O número de cada passo (1, 2, 3…), o mesmo em toda a interface: a ordem do Roteiro, não a do arquivo. */
+export function stepNumbers(nodes: readonly SceneNode[], start?: string): ReadonlyMap<string, number> {
+  const first = start && nodes.some((n) => n.id === start) ? start : nodes[0]?.id;
+  const known = numbers.get(nodes);
+  if (known && known.start === first) return known.of;
+  const of = new Map(flowOrder(nodes, first).map((row, i) => [row.node.id, i + 1]));
+  numbers.set(nodes, { start: first, of });
+  return of;
+}
+
 /**
  * ↑/↓ no Roteiro movem o passo na ordem do array, que só dita a ordem jogada onde o fluxo segue o array
  * (aresta implícita entre vizinhos no mesmo nível). Onde o destino vem de uma alça (opção, caso, `next`

@@ -22,14 +22,14 @@ const CHANNEL_TYPES: Record<AudioChannel, readonly string[]> = {
  * Asset do projeto com miniatura (imagem) ou botão de ouvir (áudio). Um valor que não está na lista continua visível e
  * marcado. Com `channel`, os sons de outro tipo ficam num grupo à parte, no fim.
  */
-export function AssetPicker({ label, value, kinds, channel, onChange }: { label: string; value: string; kinds: AssetKinds; channel?: AudioChannel; onChange: (v: string) => void }) {
+export function AssetPicker({ label, value, kinds, channel, first, onChange }: { label: string; value: string; kinds: AssetKinds; channel?: AudioChannel; /** Tipo que vem primeiro; os outros ficam num grupo à parte. */ first?: string; onChange: (v: string) => void }) {
   const t = useT();
   const ctx = useEditor();
   const all = ctx.assetInfo ?? ctx.assets.map((id) => ({ id, type: 'image', path: id }));
   const list = all.filter((a) => matches(a.type, kinds));
   const known = all.find((a) => a.id === value);
   const orphan = value !== '' && !list.some((a) => a.id === value);
-  const own = channel ? CHANNEL_TYPES[channel] : undefined;
+  const own = channel ? CHANNEL_TYPES[channel] : first ? [first] : undefined;
   const others = own ? list.filter((a) => !own.includes(a.type)) : [];
   const option = (a: { id: string }) => (
     <option key={a.id} value={a.id}>
@@ -42,7 +42,7 @@ export function AssetPicker({ label, value, kinds, channel, onChange }: { label:
         <option value="">—</option>
         {orphan && <option value={value}>{t('studio/scene/picker/missing', { name: value })}</option>}
         {(own ? list.filter((a) => own.includes(a.type)) : list).map(option)}
-        {others.length > 0 && <optgroup label={t('studio/scene/picker/other_sounds')}>{others.map(option)}</optgroup>}
+        {others.length > 0 && <optgroup label={t(channel ? 'studio/scene/picker/other_sounds' : 'studio/scene/picker/other_images')}>{others.map(option)}</optgroup>}
       </select>
       {known && <AssetThumb path={known.path} type={known.type} alt={known.id} size={32} playable />}
     </span>

@@ -1,9 +1,11 @@
-.preview-panel { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 1rem; }
+.preview-panel { display: flex; flex-direction: column; gap: 0.5rem; height: 100%; }
 .preview-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .preview-bar button[aria-pressed='true'] { outline: 2px solid currentColor; }
 .preview-status { margin: 0; font-size: 0.9em; }
 .preview-frame-host:empty { display: none; }
-.preview-frame { width: 100%; aspect-ratio: 16 / 9; border: 0; background: #000; }
-.preview-log { margin: 0; padding-left: 1.2rem; font-size: 0.85em; }
+/* o jogo inteiro à vista em qualquer altura do painel, sem rolar */
+.preview-frame-host { flex: 1; min-height: 8rem; container-type: size; display: grid; place-items: center; }
+.preview-frame { width: min(100cqw, 100cqh * 16 / 9); aspect-ratio: 16 / 9; border: 0; background: #000; }
+.preview-log { flex: none; max-height: 5rem; overflow: auto; margin: 0; padding-left: 1.2rem; font-size: 0.85em; }
 .preview-log [data-level='error'] { color: #c0392b; }
 .preview-log [data-level='warning'] { color: #b9770e; }

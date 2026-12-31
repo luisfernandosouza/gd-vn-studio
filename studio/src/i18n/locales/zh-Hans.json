@@ -2030,6 +2030,23 @@
     "studio/chapters/global_help": "无章节的场景可由任何场景调用；若项目设置允许，还会参与所有章节的选择。",
     "studio/chapters/group_empty": "还没有场景",
     "studio/hist/chapter_move": "移动章节",
-    "studio/hist/scene_order": "更改场景顺序"
+    "studio/hist/scene_order": "更改场景顺序",
+    "studio/story/place_step": "场景“{scene}”的第 {n} 步",
+    "studio/story/incomplete": "场景“{scene}”的第 {n} 步不完整：{what}",
+    "studio/story/bad_step": "场景“{scene}”的第 {n} 步包含游戏无法识别的值。请查看详细信息。",
+    "studio/story/missing_background": "请选择此背景的图片。",
+    "studio/story/missing_audio": "请选择声音。",
+    "studio/story/missing_character": "请选择角色。",
+    "studio/story/missing_jump": "请选择它通向哪里。",
+    "studio/story/missing_event": "请选择事件。",
+    "studio/story/missing_activity": "请选择小游戏。",
+    "studio/story/w030_line": "场景“{scene}”的第 {n} 步是没有文字的台词：游戏中会显示空白对话框。",
+    "studio/story/w030_option": "场景“{scene}”的第 {n} 步有没有文字的选项：游戏中会显示空白按钮。",
+    "studio/scene/test_opening": "正在打开预览…",
+    "studio/scene/stream_fields": "显示直播模式选项",
+    "studio/scene/picker/other_images": "其他图片",
+    "studio/scene/drag_step": "拖动以更改顺序",
+    "studio/scene/side/hide": "折叠检查器",
+    "studio/scene/side/show": "打开检查器"
   }
 }
